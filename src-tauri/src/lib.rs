@@ -385,7 +385,7 @@ fn handle_window_event(window: &tauri::Window, event: &WindowEvent) {
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
-    let mut builder = tauri::Builder::default();
+    let mut builder = tauri::Builder::default().plugin(tauri_plugin_dialog::init());
 
     #[cfg(any(target_os = "macos", windows, target_os = "linux"))]
     {
@@ -432,6 +432,10 @@ pub fn run() {
         })
         .on_window_event(handle_window_event)
         .invoke_handler(tauri::generate_handler![
+            commands::backup::export_backup_json,
+            commands::backup::export_backup_markdown,
+            commands::backup::pick_and_preview_backup,
+            commands::backup::import_backup_file,
             commands::lists::list_lists,
             commands::lists::create_list,
             commands::lists::rename_list,

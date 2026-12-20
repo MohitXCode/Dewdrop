@@ -112,6 +112,18 @@ function createMemoryAdapter(): DewdropAdapter {
     },
     async hideWindow() {},
     async startWindowDrag() {},
+    async exportBackupJson() {
+      return "dewdrop-backup.json";
+    },
+    async exportBackupMarkdown() {
+      return "dewdrop-tasks.md";
+    },
+    async pickAndPreviewBackup() {
+      return null;
+    },
+    async importBackupFile(_filePath, mode) {
+      return { mode, listsImported: 1, tasksImported: 1, recoveryBackupPath: null };
+    },
   };
 }
 

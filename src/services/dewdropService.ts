@@ -1,5 +1,6 @@
 import { invoke } from "@tauri-apps/api/core";
 import { getCurrentWindow } from "@tauri-apps/api/window";
+import type { BackupPreview, ImportMode, ImportSummary } from "@/types/backup";
 import type { CreateListInput, RenameListInput, TaskListModel } from "@/types/list";
 import {
   DEFAULT_PREFERENCES,
@@ -25,6 +26,10 @@ export interface DewdropAdapter {
   updatePreferences(input: UpdatePreferencesInput): Promise<AppPreferences>;
   hideWindow(): Promise<void>;
   startWindowDrag(): Promise<void>;
+  exportBackupJson(): Promise<string | null>;
+  exportBackupMarkdown(): Promise<string | null>;
+  pickAndPreviewBackup(): Promise<BackupPreview | null>;
+  importBackupFile(filePath: string, mode: ImportMode): Promise<ImportSummary>;
 }
 
 const STORAGE_LISTS_KEY = "dewdrop.preview.lists";
@@ -260,6 +265,23 @@ function createLocalPreviewAdapter(): DewdropAdapter {
     },
     async hideWindow() {},
     async startWindowDrag() {},
+    async exportBackupJson() {
+      return "dewdrop-backup.json";
+    },
+    async exportBackupMarkdown() {
+      return "dewdrop-tasks.md";
+    },
+    async pickAndPreviewBackup() {
+      return null;
+    },
+    async importBackupFile(_filePath, mode) {
+      return {
+        mode,
+        listsImported: 0,
+        tasksImported: 0,
+        recoveryBackupPath: null,
+      };
+    },
   };
 }
 
@@ -285,6 +307,11 @@ const tauriAdapter: DewdropAdapter = {
     await invoke("hide_window");
   },
   startWindowDrag: () => getCurrentWindow().startDragging(),
+  exportBackupJson: () => invoke<string | null>("export_backup_json"),
+  exportBackupMarkdown: () => invoke<string | null>("export_backup_markdown"),
+  pickAndPreviewBackup: () => invoke<BackupPreview | null>("pick_and_preview_backup"),
+  importBackupFile: (filePath, mode) =>
+    invoke<ImportSummary>("import_backup_file", { filePath, mode }),
 };
 
 export function getDewdropAdapter(): DewdropAdapter {

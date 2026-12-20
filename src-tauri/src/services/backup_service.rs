@@ -1,0 +1,455 @@
+use std::collections::HashSet;
+use std::path::Path;
+use std::time::{SystemTime, UNIX_EPOCH};
+
+use rusqlite::params;
+use serde::{Deserialize, Serialize};
+
+use crate::database::Database;
+use crate::models::error::{AppError, AppResult};
+use crate::models::list::TaskList;
+use crate::models::preferences::{AppPreferences, UpdatePreferencesInput};
+use crate::models::task::{Task, TaskPriority};
+use crate::services::{list_service, preferences_service, task_service};
+
+pub const BACKUP_SCHEMA_VERSION: u32 = 1;
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct BackupPayload {
+    pub schema_version: u32,
+    pub exported_at: i64,
+    pub app_version: String,
+    pub lists: Vec<TaskList>,
+    pub tasks: Vec<Task>,
+    pub preferences: Option<AppPreferences>,
+}
+
+#[derive(Debug, Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct BackupPreview {
+    pub file_path: String,
+    pub schema_version: u32,
+    pub exported_at: i64,
+    pub list_count: usize,
+    pub task_count: usize,
+    pub has_preferences: bool,
+}
+
+#[derive(Debug, Clone, Copy, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "camelCase")]
+pub enum ImportMode {
+    Merge,
+    Replace,
+}
+
+#[derive(Debug, Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ImportSummary {
+    pub mode: String,
+    pub lists_imported: usize,
+    pub tasks_imported: usize,
+    pub recovery_backup_path: Option<String>,
+}
+
+fn now_unix_millis() -> AppResult<i64> {
+    let duration = SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .map_err(|err| AppError::Validation(format!("System clock error: {err}")))?;
+    Ok(duration.as_millis() as i64)
+}
+
+pub fn build_backup_payload(db: &Database, app_version: &str) -> AppResult<BackupPayload> {
+    let lists = list_service::list_lists(db)?;
+    let tasks = task_service::list_tasks(db)?;
+    let preferences = preferences_service::get_preferences(db)?;
+    Ok(BackupPayload {
+        schema_version: BACKUP_SCHEMA_VERSION,
+        exported_at: now_unix_millis()?,
+        app_version: app_version.to_string(),
+        lists,
+        tasks,
+        preferences: Some(preferences),
+    })
+}
+
+pub fn export_json(db: &Database, app_version: &str) -> AppResult<String> {
+    let payload = build_backup_payload(db, app_version)?;
+    Ok(serde_json::to_string_pretty(&payload)?)
+}
+
+pub fn export_markdown(db: &Database) -> AppResult<String> {
+    let lists = list_service::list_lists(db)?;
+    let tasks = task_service::list_tasks(db)?;
+
+    let mut out = String::from("# Dewdrop Tasks\n\n");
+    for list in lists {
+        out.push_str(&format!("## {}\n\n", list.name));
+        let list_tasks: Vec<&Task> = tasks.iter().filter(|t| t.list_id == list.id).collect();
+        if list_tasks.is_empty() {
+            out.push_str("_No tasks_\n\n");
+            continue;
+        }
+        for task in list_tasks {
+            let check = if task.completed { "x" } else { " " };
+            let priority_tag = match task.priority {
+                TaskPriority::None => String::new(),
+                TaskPriority::Low => " [Low]".to_string(),
+                TaskPriority::Medium => " [Medium]".to_string(),
+                TaskPriority::High => " [High]".to_string(),
+            };
+            let due_tag = match &task.due_date {
+                Some(d) => format!(" (due {d})"),
+                None => String::new(),
+            };
+            out.push_str(&format!(
+                "- [{check}] {}{priority_tag}{due_tag}\n",
+                task.title
+            ));
+        }
+        out.push('\n');
+    }
+
+    Ok(out)
+}
+
+pub fn parse_and_validate_backup(raw: &str) -> AppResult<BackupPayload> {
+    let mut payload: BackupPayload = serde_json::from_str(raw).map_err(|err| {
+        AppError::Validation(format!("Backup file is not valid Dewdrop JSON: {err}"))
+    })?;
+
+    if payload.schema_version != BACKUP_SCHEMA_VERSION {
+        return Err(AppError::Validation(format!(
+            "Unsupported backup schema version {} (expected {BACKUP_SCHEMA_VERSION})",
+            payload.schema_version
+        )));
+    }
+
+    if payload.lists.is_empty() {
+        return Err(AppError::Validation(
+            "Backup file must contain at least one task list".into(),
+        ));
+    }
+
+    let mut list_ids = HashSet::new();
+    for list in &mut payload.lists {
+        if list.id.trim().is_empty() {
+            return Err(AppError::Validation("Backup list has an empty ID".into()));
+        }
+        list.name = list_service::validate_list_name(&list.name)?;
+        if !list_ids.insert(list.id.clone()) {
+            return Err(AppError::Validation(format!(
+                "Backup contains duplicate list ID {}",
+                list.id
+            )));
+        }
+    }
+
+    let mut task_ids = HashSet::new();
+    for task in &mut payload.tasks {
+        if task.id.trim().is_empty() {
+            return Err(AppError::Validation("Backup task has an empty ID".into()));
+        }
+        if !task_ids.insert(task.id.clone()) {
+            return Err(AppError::Validation(format!(
+                "Backup contains duplicate task ID {}",
+                task.id
+            )));
+        }
+        if !list_ids.contains(&task.list_id) {
+            return Err(AppError::Validation(format!(
+                "Backup task \"{}\" references missing list {}",
+                task.title, task.list_id
+            )));
+        }
+        let normalized = task.title.split_whitespace().collect::<Vec<_>>().join(" ");
+        if normalized.is_empty() {
+            return Err(AppError::Validation(
+                "Backup contains a task with an empty title".into(),
+            ));
+        }
+        task.title = normalized;
+        if let Some(ref due) = task.due_date {
+            task.due_date = Some(task_service::validate_due_date(due)?);
+        }
+    }
+
+    Ok(payload)
+}
+
+pub fn preview_backup_file(path: &Path) -> AppResult<BackupPreview> {
+    let raw = std::fs::read_to_string(path)?;
+    let payload = parse_and_validate_backup(&raw)?;
+    Ok(BackupPreview {
+        file_path: path.to_string_lossy().to_string(),
+        schema_version: payload.schema_version,
+        exported_at: payload.exported_at,
+        list_count: payload.lists.len(),
+        task_count: payload.tasks.len(),
+        has_preferences: payload.preferences.is_some(),
+    })
+}
+
+pub fn import_backup_from_str(
+    db: &Database,
+    raw: &str,
+    mode: ImportMode,
+    recovery_dir: Option<&Path>,
+    app_version: &str,
+) -> AppResult<ImportSummary> {
+    let payload = parse_and_validate_backup(raw)?;
+    let now = now_unix_millis()?;
+
+    let recovery_backup_path = if mode == ImportMode::Replace {
+        if let Some(dir) = recovery_dir {
+            std::fs::create_dir_all(dir)?;
+            let recovery_json = export_json(db, app_version)?;
+            let recovery_file = dir.join(format!("dewdrop-recovery-{now}.json"));
+            std::fs::write(&recovery_file, recovery_json)?;
+            Some(recovery_file.to_string_lossy().to_string())
+        } else {
+            None
+        }
+    } else {
+        None
+    };
+
+    let mut conn = db.lock()?;
+    let tx = conn.transaction()?;
+
+    let (lists_imported, tasks_imported) = match mode {
+        ImportMode::Replace => {
+            tx.execute("DELETE FROM tasks", [])?;
+            tx.execute("DELETE FROM lists", [])?;
+
+            for (idx, list) in payload.lists.iter().enumerate() {
+                tx.execute(
+                    "INSERT INTO lists (id, name, position, created_at, updated_at) VALUES (?1, ?2, ?3, ?4, ?5)",
+                    params![list.id, list.name, idx as i64, list.created_at, now],
+                )?;
+            }
+
+            for task in &payload.tasks {
+                let completed_int: i64 = if task.completed { 1 } else { 0 };
+                tx.execute(
+                    "INSERT INTO tasks (id, list_id, title, completed, priority, due_date, position, created_at, updated_at) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9)",
+                    params![
+                        task.id,
+                        task.list_id,
+                        task.title,
+                        completed_int,
+                        task.priority.as_str(),
+                        task.due_date,
+                        task.position,
+                        task.created_at,
+                        now
+                    ],
+                )?;
+            }
+
+            (payload.lists.len(), payload.tasks.len())
+        }
+        ImportMode::Merge => {
+            let mut inserted_lists = 0usize;
+            for list in &payload.lists {
+                let exists: bool = tx.query_row(
+                    "SELECT EXISTS(SELECT 1 FROM lists WHERE id = ?1)",
+                    [&list.id],
+                    |row| row.get(0),
+                )?;
+                if !exists {
+                    let next_pos: i64 = tx.query_row(
+                        "SELECT COALESCE(MAX(position), -1) + 1 FROM lists",
+                        [],
+                        |row| row.get(0),
+                    )?;
+                    tx.execute(
+                        "INSERT INTO lists (id, name, position, created_at, updated_at) VALUES (?1, ?2, ?3, ?4, ?5)",
+                        params![list.id, list.name, next_pos, list.created_at, now],
+                    )?;
+                    inserted_lists += 1;
+                }
+            }
+
+            let mut inserted_tasks = 0usize;
+            for task in &payload.tasks {
+                let exists: bool = tx.query_row(
+                    "SELECT EXISTS(SELECT 1 FROM tasks WHERE id = ?1)",
+                    [&task.id],
+                    |row| row.get(0),
+                )?;
+                if !exists {
+                    let next_pos: i64 = tx.query_row(
+                        "SELECT COALESCE(MAX(position), -1) + 1 FROM tasks WHERE list_id = ?1",
+                        [&task.list_id],
+                        |row| row.get(0),
+                    )?;
+                    let completed_int: i64 = if task.completed { 1 } else { 0 };
+                    tx.execute(
+                        "INSERT INTO tasks (id, list_id, title, completed, priority, due_date, position, created_at, updated_at) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9)",
+                        params![
+                            task.id,
+                            task.list_id,
+                            task.title,
+                            completed_int,
+                            task.priority.as_str(),
+                            task.due_date,
+                            next_pos,
+                            task.created_at,
+                            now
+                        ],
+                    )?;
+                    inserted_tasks += 1;
+                }
+            }
+
+            (inserted_lists, inserted_tasks)
+        }
+    };
+
+    tx.commit()?;
+    drop(conn);
+
+    // Apply only non-OS-invasive appearance/task preferences on Replace.
+    if mode == ImportMode::Replace {
+        if let Some(imported_prefs) = payload.preferences {
+            let selected_list_id = payload.lists[0].id.clone();
+            let _ = preferences_service::update_preferences(
+                db,
+                UpdatePreferencesInput {
+                    theme: Some(imported_prefs.theme),
+                    accent_color: Some(imported_prefs.accent_color),
+                    opacity: Some(imported_prefs.opacity),
+                    show_completed: Some(imported_prefs.show_completed),
+                    move_completed_to_bottom: Some(imported_prefs.move_completed_to_bottom),
+                    sort_by_priority: Some(imported_prefs.sort_by_priority),
+                    selected_list_id: Some(selected_list_id),
+                    ..Default::default()
+                },
+            )?;
+        }
+    }
+
+    Ok(ImportSummary {
+        mode: match mode {
+            ImportMode::Merge => "merge".into(),
+            ImportMode::Replace => "replace".into(),
+        },
+        lists_imported,
+        tasks_imported,
+        recovery_backup_path,
+    })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::models::list::CreateListInput;
+    use crate::models::task::CreateTaskInput;
+
+    #[test]
+    fn exports_json_and_markdown_and_roundtrips_replace_and_merge() {
+        let db = Database::open_in_memory().expect("db");
+        let work = list_service::create_list(
+            &db,
+            CreateListInput {
+                name: "Work".into(),
+            },
+        )
+        .expect("create work");
+        task_service::create_task(
+            &db,
+            CreateTaskInput {
+                list_id: Some(work.id.clone()),
+                title: "Ship backup".into(),
+                priority: Some(TaskPriority::High),
+                due_date: Some("2026-12-25".into()),
+            },
+        )
+        .expect("create task");
+
+        let json = export_json(&db, "0.1.0").expect("export json");
+        let md = export_markdown(&db).expect("export md");
+        assert!(md.contains("## Work"));
+        assert!(md.contains("- [ ] Ship backup [High] (due 2026-12-25)"));
+
+        // Merge into a fresh DB
+        let db2 = Database::open_in_memory().expect("db2");
+        let summary = import_backup_from_str(&db2, &json, ImportMode::Merge, None, "0.1.0")
+            .expect("merge import");
+        assert_eq!(summary.lists_imported, 1);
+        assert_eq!(summary.tasks_imported, 1);
+
+        // Replace into a temp-backed DB with recovery file
+        let temp_dir = std::env::temp_dir().join("dewdrop-backup-test");
+        let _ = std::fs::remove_dir_all(&temp_dir);
+        let replace_summary =
+            import_backup_from_str(&db2, &json, ImportMode::Replace, Some(&temp_dir), "0.1.0")
+                .expect("replace import");
+        assert!(replace_summary.recovery_backup_path.is_some());
+        let recovery_path = replace_summary.recovery_backup_path.expect("path");
+        assert!(Path::new(&recovery_path).exists());
+        let _ = std::fs::remove_dir_all(&temp_dir);
+    }
+
+    #[test]
+    fn rejects_malformed_or_unsupported_backup_and_preserves_existing_data() {
+        let db = Database::open_in_memory().expect("db");
+        task_service::create_task(
+            &db,
+            CreateTaskInput {
+                list_id: None,
+                title: "Existing safe task".into(),
+                priority: None,
+                due_date: None,
+            },
+        )
+        .expect("existing");
+
+        let bad_json = import_backup_from_str(&db, "{broken", ImportMode::Replace, None, "0.1.0")
+            .expect_err("bad json");
+        assert!(matches!(bad_json, AppError::Validation(_)));
+
+        let wrong_ver = import_backup_from_str(
+            &db,
+            r#"{"schemaVersion":99,"exportedAt":1,"appVersion":"0.1.0","lists":[{"id":"default","name":"Today","position":0,"createdAt":1,"updatedAt":1}],"tasks":[]}"#,
+            ImportMode::Replace,
+            None,
+            "0.1.0",
+        )
+        .expect_err("wrong version");
+        assert!(matches!(wrong_ver, AppError::Validation(_)));
+
+        let tasks = task_service::list_tasks(&db).expect("tasks intact");
+        assert_eq!(tasks.len(), 1);
+        assert_eq!(tasks[0].title, "Existing safe task");
+    }
+
+    #[test]
+    fn does_not_enable_os_autostart_from_imported_preferences() {
+        let db = Database::open_in_memory().expect("db");
+        let backup = r#"{
+            "schemaVersion": 1,
+            "exportedAt": 1,
+            "appVersion": "0.1.0",
+            "lists": [{"id":"default","name":"Today","position":0,"createdAt":1,"updatedAt":1}],
+            "tasks": [],
+            "preferences": {
+                "theme": "dark",
+                "accentColor": "sky",
+                "opacity": 0.75,
+                "alwaysOnTop": true,
+                "launchAtStartup": true,
+                "globalShortcutEnabled": false,
+                "globalShortcut": "Ctrl+Alt+Z"
+            }
+        }"#;
+
+        import_backup_from_str(&db, backup, ImportMode::Replace, None, "0.1.0").expect("import");
+        let prefs = preferences_service::get_preferences(&db).expect("prefs");
+        assert_eq!(prefs.theme, crate::models::preferences::ThemeMode::Dark);
+        assert!(!prefs.launch_at_startup);
+        assert!(prefs.global_shortcut_enabled);
+        assert_eq!(prefs.global_shortcut, "Ctrl+Shift+Space");
+    }
+}

@@ -1,5 +1,6 @@
 import { createStore, useStore } from "zustand";
 import { getDewdropAdapter, type DewdropAdapter } from "@/services/dewdropService";
+import type { BackupPreview, ImportMode } from "@/types/backup";
 import type { TaskListModel } from "@/types/list";
 import {
   DEFAULT_PREFERENCES,
@@ -40,6 +41,10 @@ export interface AppState {
   toggleSettings: () => void;
   hideWindow: () => Promise<void>;
   startWindowDrag: () => Promise<void>;
+  exportBackupJson: () => Promise<string | null>;
+  exportBackupMarkdown: () => Promise<string | null>;
+  pickAndPreviewBackup: () => Promise<BackupPreview | null>;
+  importBackup: (filePath: string, mode: ImportMode) => Promise<string | null>;
   clearError: () => void;
 }
 
@@ -313,6 +318,44 @@ export function createAppStore(adapter: DewdropAdapter = getDewdropAdapter()) {
         await adapter.startWindowDrag();
       } catch {
         // Ignore drag errors outside desktop window context.
+      }
+    },
+
+    async exportBackupJson() {
+      try {
+        return await adapter.exportBackupJson();
+      } catch (error) {
+        set({ error: getErrorMessage(error) });
+        return null;
+      }
+    },
+
+    async exportBackupMarkdown() {
+      try {
+        return await adapter.exportBackupMarkdown();
+      } catch (error) {
+        set({ error: getErrorMessage(error) });
+        return null;
+      }
+    },
+
+    async pickAndPreviewBackup() {
+      try {
+        return await adapter.pickAndPreviewBackup();
+      } catch (error) {
+        set({ error: getErrorMessage(error) });
+        return null;
+      }
+    },
+
+    async importBackup(filePath: string, mode: ImportMode) {
+      try {
+        const summary = await adapter.importBackupFile(filePath, mode);
+        await get().initialize();
+        return `Imported ${summary.listsImported} list(s) and ${summary.tasksImported} task(s) (${summary.mode}).`;
+      } catch (error) {
+        set({ error: getErrorMessage(error) });
+        return null;
       }
     },
 

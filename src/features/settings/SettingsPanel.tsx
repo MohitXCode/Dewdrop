@@ -1,6 +1,7 @@
 import { useState, type KeyboardEvent } from "react";
-import { ArrowLeft, Check, RotateCcw } from "lucide-react";
+import { ArrowLeft, Check, Download, FileText, RotateCcw, Upload } from "lucide-react";
 import { useAppStore } from "@/stores/useAppStore";
+import type { BackupPreview } from "@/types/backup";
 import type { AccentColor, ThemeMode } from "@/types/preferences";
 
 function formatKeyCombo(event: KeyboardEvent<HTMLInputElement>): string | null {
@@ -63,8 +64,15 @@ export function SettingsPanel() {
   const error = useAppStore((state) => state.error);
   const updatePreferences = useAppStore((state) => state.updatePreferences);
   const toggleSettings = useAppStore((state) => state.toggleSettings);
+  const exportBackupJson = useAppStore((state) => state.exportBackupJson);
+  const exportBackupMarkdown = useAppStore((state) => state.exportBackupMarkdown);
+  const pickAndPreviewBackup = useAppStore((state) => state.pickAndPreviewBackup);
+  const importBackup = useAppStore((state) => state.importBackup);
 
   const [isCapturingShortcut, setIsCapturingShortcut] = useState(false);
+  const [backupPreview, setBackupPreview] = useState<BackupPreview | null>(null);
+  const [confirmReplace, setConfirmReplace] = useState(false);
+  const [backupStatus, setBackupStatus] = useState<string | null>(null);
 
   const opacityPercent = Math.round(preferences.opacity * 100);
 
@@ -264,6 +272,115 @@ export function SettingsPanel() {
             checked={preferences.sortByPriority}
             onChange={(checked) => void updatePreferences({ sortByPriority: checked })}
           />
+        </div>
+      </div>
+
+      {/* Backup & Restore */}
+      <div className="space-y-2">
+        <h3 className="text-[11px] font-semibold uppercase tracking-wider text-[var(--text-muted)]">
+          Backup &amp; Restore
+        </h3>
+        <div className="dewdrop-surface space-y-2 p-3">
+          <div className="grid grid-cols-2 gap-1.5">
+            <button
+              type="button"
+              onClick={async () => {
+                setBackupStatus(null);
+                const savedPath = await exportBackupJson();
+                if (savedPath) setBackupStatus("Saved JSON backup.");
+              }}
+              className="dewdrop-focus inline-flex items-center justify-center gap-1.5 rounded-[var(--radius-sm)] bg-[var(--surface-hover)] px-2 py-1.5 text-[11.5px] font-medium text-[var(--text-primary)] hover:bg-[var(--accent-soft)]"
+            >
+              <Download className="h-3.5 w-3.5" aria-hidden="true" />
+              Export JSON
+            </button>
+            <button
+              type="button"
+              onClick={async () => {
+                setBackupStatus(null);
+                const savedPath = await exportBackupMarkdown();
+                if (savedPath) setBackupStatus("Saved Markdown export.");
+              }}
+              className="dewdrop-focus inline-flex items-center justify-center gap-1.5 rounded-[var(--radius-sm)] bg-[var(--surface-hover)] px-2 py-1.5 text-[11.5px] font-medium text-[var(--text-primary)] hover:bg-[var(--accent-soft)]"
+            >
+              <FileText className="h-3.5 w-3.5" aria-hidden="true" />
+              Markdown
+            </button>
+          </div>
+
+          <button
+            type="button"
+            onClick={async () => {
+              setBackupStatus(null);
+              setConfirmReplace(false);
+              const preview = await pickAndPreviewBackup();
+              if (preview) setBackupPreview(preview);
+            }}
+            className="dewdrop-focus flex w-full items-center justify-center gap-1.5 rounded-[var(--radius-sm)] border border-[var(--border-subtle)] px-2 py-1.5 text-[11.5px] font-medium text-[var(--text-primary)] hover:bg-[var(--surface-hover)]"
+          >
+            <Upload className="h-3.5 w-3.5" aria-hidden="true" />
+            Import Backup...
+          </button>
+
+          {backupPreview && (
+            <div className="space-y-2 rounded-[var(--radius-sm)] border border-[var(--border-subtle)] bg-[var(--surface-hover)] p-2.5 text-[11.5px]">
+              <p className="font-medium text-[var(--text-primary)]">
+                Preview: {backupPreview.listCount} list(s), {backupPreview.taskCount} task(s)
+              </p>
+              <div className="flex items-center gap-1.5">
+                <button
+                  type="button"
+                  onClick={async () => {
+                    const msg = await importBackup(backupPreview.filePath, "merge");
+                    setBackupPreview(null);
+                    setConfirmReplace(false);
+                    if (msg) setBackupStatus(msg);
+                  }}
+                  className="dewdrop-focus flex-1 rounded bg-[var(--accent-primary)] px-2 py-1 text-[11px] font-medium text-[var(--accent-contrast)]"
+                >
+                  Merge
+                </button>
+                {confirmReplace ? (
+                  <button
+                    type="button"
+                    onClick={async () => {
+                      const msg = await importBackup(backupPreview.filePath, "replace");
+                      setBackupPreview(null);
+                      setConfirmReplace(false);
+                      if (msg) setBackupStatus(msg);
+                    }}
+                    className="dewdrop-focus flex-1 rounded bg-[var(--danger-soft)] px-2 py-1 text-[11px] font-semibold text-[var(--danger-text)]"
+                  >
+                    Confirm Replace
+                  </button>
+                ) : (
+                  <button
+                    type="button"
+                    onClick={() => setConfirmReplace(true)}
+                    className="dewdrop-focus flex-1 rounded border border-[var(--border-strong)] px-2 py-1 text-[11px] font-medium text-[var(--text-primary)]"
+                  >
+                    Replace
+                  </button>
+                )}
+                <button
+                  type="button"
+                  onClick={() => {
+                    setBackupPreview(null);
+                    setConfirmReplace(false);
+                  }}
+                  className="dewdrop-focus rounded px-2 py-1 text-[11px] text-[var(--text-muted)]"
+                >
+                  Cancel
+                </button>
+              </div>
+            </div>
+          )}
+
+          {backupStatus && (
+            <p role="status" className="text-[11px] text-[var(--accent-primary)]">
+              {backupStatus}
+            </p>
+          )}
         </div>
       </div>
 

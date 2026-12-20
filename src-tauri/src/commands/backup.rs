@@ -1,0 +1,90 @@
+use std::path::PathBuf;
+
+use tauri::{AppHandle, Manager, State};
+use tauri_plugin_dialog::DialogExt;
+
+use crate::database::Database;
+use crate::models::error::{AppError, AppResult};
+use crate::services::backup_service::{self, BackupPreview, ImportMode, ImportSummary};
+
+#[tauri::command]
+pub fn export_backup_json(app: AppHandle, db: State<'_, Database>) -> AppResult<Option<String>> {
+    let json = backup_service::export_json(&db, &app.package_info().version.to_string())?;
+    let path = app
+        .dialog()
+        .file()
+        .set_file_name("dewdrop-backup.json")
+        .add_filter("Dewdrop Backup (JSON)", &["json"])
+        .blocking_save_file();
+
+    let Some(file_path) = path else {
+        return Ok(None);
+    };
+    let resolved = file_path
+        .into_path()
+        .map_err(|err| AppError::Io(std::io::Error::other(err.to_string())))?;
+    std::fs::write(&resolved, json)?;
+    Ok(Some(resolved.to_string_lossy().to_string()))
+}
+
+#[tauri::command]
+pub fn export_backup_markdown(
+    app: AppHandle,
+    db: State<'_, Database>,
+) -> AppResult<Option<String>> {
+    let markdown = backup_service::export_markdown(&db)?;
+    let path = app
+        .dialog()
+        .file()
+        .set_file_name("dewdrop-tasks.md")
+        .add_filter("Markdown", &["md"])
+        .blocking_save_file();
+
+    let Some(file_path) = path else {
+        return Ok(None);
+    };
+    let resolved = file_path
+        .into_path()
+        .map_err(|err| AppError::Io(std::io::Error::other(err.to_string())))?;
+    std::fs::write(&resolved, markdown)?;
+    Ok(Some(resolved.to_string_lossy().to_string()))
+}
+
+#[tauri::command]
+pub fn pick_and_preview_backup(app: AppHandle) -> AppResult<Option<BackupPreview>> {
+    let path = app
+        .dialog()
+        .file()
+        .add_filter("Dewdrop Backup (JSON)", &["json"])
+        .blocking_pick_file();
+
+    let Some(file_path) = path else {
+        return Ok(None);
+    };
+    let resolved = file_path
+        .into_path()
+        .map_err(|err| AppError::Io(std::io::Error::other(err.to_string())))?;
+    backup_service::preview_backup_file(&resolved).map(Some)
+}
+
+#[tauri::command]
+pub fn import_backup_file(
+    app: AppHandle,
+    db: State<'_, Database>,
+    file_path: String,
+    mode: ImportMode,
+) -> AppResult<ImportSummary> {
+    let raw = std::fs::read_to_string(PathBuf::from(&file_path))?;
+    let recovery_dir = app
+        .path()
+        .app_data_dir()
+        .map_err(|err| AppError::Io(std::io::Error::other(err.to_string())))?
+        .join("backups");
+    backup_service::import_backup_from_str(
+        &db,
+        &raw,
+        mode,
+        Some(&recovery_dir),
+        &app.package_info().version.to_string(),
+    )
+}
