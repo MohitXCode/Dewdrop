@@ -9,6 +9,7 @@ pub const MAX_OPACITY: f64 = 1.0;
 pub const DEFAULT_OPACITY: f64 = 0.86;
 pub const DEFAULT_LIST_TITLE: &str = "Today";
 pub const MAX_LIST_TITLE_CHARS: usize = 40;
+pub const DEFAULT_GLOBAL_SHORTCUT: &str = "Ctrl+Shift+Space";
 
 #[derive(Debug, Clone, Copy, Serialize, Deserialize, PartialEq, Eq, Default)]
 #[serde(rename_all = "camelCase")]
@@ -41,6 +42,8 @@ pub struct AppPreferences {
     pub remember_size: bool,
     pub show_completed: bool,
     pub move_completed_to_bottom: bool,
+    pub global_shortcut_enabled: bool,
+    pub global_shortcut: String,
     pub list_title: String,
     pub window_x: Option<i32>,
     pub window_y: Option<i32>,
@@ -60,6 +63,8 @@ impl Default for AppPreferences {
             remember_size: true,
             show_completed: true,
             move_completed_to_bottom: true,
+            global_shortcut_enabled: true,
+            global_shortcut: DEFAULT_GLOBAL_SHORTCUT.to_string(),
             list_title: DEFAULT_LIST_TITLE.to_string(),
             window_x: None,
             window_y: None,
@@ -81,6 +86,8 @@ pub struct UpdatePreferencesInput {
     pub remember_size: Option<bool>,
     pub show_completed: Option<bool>,
     pub move_completed_to_bottom: Option<bool>,
+    pub global_shortcut_enabled: Option<bool>,
+    pub global_shortcut: Option<String>,
     pub list_title: Option<String>,
     pub window_x: Option<i32>,
     pub window_y: Option<i32>,

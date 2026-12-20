@@ -1,6 +1,29 @@
-import { ArrowLeft, Check } from "lucide-react";
+import { useState, type KeyboardEvent } from "react";
+import { ArrowLeft, Check, RotateCcw } from "lucide-react";
 import { useAppStore } from "@/stores/useAppStore";
 import type { AccentColor, ThemeMode } from "@/types/preferences";
+
+function formatKeyCombo(event: KeyboardEvent<HTMLInputElement>): string | null {
+  const modifiers: string[] = [];
+  if (event.ctrlKey) modifiers.push("Ctrl");
+  if (event.altKey) modifiers.push("Alt");
+  if (event.shiftKey) modifiers.push("Shift");
+  if (event.metaKey) modifiers.push("Super");
+
+  if (modifiers.length === 0) {
+    return null;
+  }
+
+  const ignored = new Set(["Control", "Alt", "Shift", "Meta"]);
+  if (ignored.has(event.key)) {
+    return null;
+  }
+
+  const keyName =
+    event.key === " " ? "Space" : event.key.length === 1 ? event.key.toUpperCase() : event.key;
+
+  return [...modifiers, keyName].join("+");
+}
 
 const THEME_OPTIONS: { value: ThemeMode; label: string }[] = [
   { value: "system", label: "System" },
@@ -37,10 +60,27 @@ function SettingToggle({ label, checked, onChange }: SettingToggleProps) {
 
 export function SettingsPanel() {
   const preferences = useAppStore((state) => state.preferences);
+  const error = useAppStore((state) => state.error);
   const updatePreferences = useAppStore((state) => state.updatePreferences);
   const toggleSettings = useAppStore((state) => state.toggleSettings);
 
+  const [isCapturingShortcut, setIsCapturingShortcut] = useState(false);
+
   const opacityPercent = Math.round(preferences.opacity * 100);
+
+  const handleShortcutKeyDown = (event: KeyboardEvent<HTMLInputElement>) => {
+    event.preventDefault();
+    if (event.key === "Escape") {
+      setIsCapturingShortcut(false);
+      return;
+    }
+    const combo = formatKeyCombo(event);
+    if (!combo) {
+      return;
+    }
+    setIsCapturingShortcut(false);
+    void updatePreferences({ globalShortcut: combo, globalShortcutEnabled: true });
+  };
 
   return (
     <section
@@ -165,6 +205,41 @@ export function SettingsPanel() {
             checked={preferences.rememberSize}
             onChange={(checked) => void updatePreferences({ rememberSize: checked })}
           />
+          <div className="border-t border-[var(--border-subtle)] pt-2">
+            <SettingToggle
+              label="Global summon shortcut"
+              checked={preferences.globalShortcutEnabled}
+              onChange={(checked) => void updatePreferences({ globalShortcutEnabled: checked })}
+            />
+            {preferences.globalShortcutEnabled && (
+              <div className="mt-1.5 flex items-center gap-1.5">
+                <input
+                  aria-label="Global keyboard shortcut"
+                  type="text"
+                  readOnly
+                  value={isCapturingShortcut ? "Press shortcut..." : preferences.globalShortcut}
+                  onFocus={() => setIsCapturingShortcut(true)}
+                  onBlur={() => setIsCapturingShortcut(false)}
+                  onKeyDown={handleShortcutKeyDown}
+                  className="dewdrop-focus min-w-0 flex-1 cursor-pointer rounded-[var(--radius-sm)] border border-[var(--border-subtle)] bg-[var(--surface-hover)] px-2.5 py-1 font-mono text-[11.5px] text-[var(--text-primary)]"
+                />
+                <button
+                  type="button"
+                  aria-label="Reset global shortcut"
+                  title="Reset to Ctrl+Shift+Space"
+                  onClick={() => void updatePreferences({ globalShortcut: "Ctrl+Shift+Space" })}
+                  className="dewdrop-focus inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-[var(--radius-sm)] text-[var(--text-muted)] hover:bg-[var(--surface-hover)] hover:text-[var(--text-primary)]"
+                >
+                  <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
+                </button>
+              </div>
+            )}
+            {error && (
+              <p role="alert" className="mt-1 text-[11px] text-[var(--danger-text)]">
+                {error}
+              </p>
+            )}
+          </div>
         </div>
       </div>
 

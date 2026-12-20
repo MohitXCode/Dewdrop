@@ -138,4 +138,17 @@ describe("useAppStore", () => {
     expect(preferences.showCompleted).toBe(false);
     expect(document.documentElement.dataset.accent).toBe("sky");
   });
+
+  it("surfaces global shortcut conflict errors without corrupting state", async () => {
+    const adapter = createMemoryAdapter();
+    adapter.updatePreferences = async () => {
+      throw new Error("Could not register shortcut (it may be in use by another app)");
+    };
+    const store = createAppStore(adapter);
+    await store.getState().initialize();
+
+    await store.getState().updatePreferences({ globalShortcut: "Ctrl+Alt+K" });
+    expect(store.getState().error).toContain("Could not register shortcut");
+    expect(store.getState().preferences.globalShortcut).toBe("Ctrl+Shift+Space");
+  });
 });
