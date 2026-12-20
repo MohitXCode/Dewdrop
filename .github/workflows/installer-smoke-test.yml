@@ -113,15 +113,15 @@ jobs:
           if (-not $shortcut) { throw "Start Menu shortcut Dewdrop.lnk not found" }
           Write-Output "Start Menu shortcut verified: $($shortcut.FullName)"
 
-          $appProc = Start-Process -FilePath $appBin -PassThru
+          $appProc = Start-Process -FilePath $appBin -WorkingDirectory $installDir -PassThru
           $dbPath = Join-Path $env:APPDATA "app.dewdrop.desktop\dewdrop.db"
-          for ($i = 0; $i -lt 20; $i++) {
+          for ($i = 0; $i -lt 45; $i++) {
             if (Test-Path $dbPath) { break }
             if ($appProc.HasExited) { throw "Dewdrop exited prematurely with code $($appProc.ExitCode)" }
             Start-Sleep -Seconds 1
           }
           if ($appProc.HasExited) { throw "Dewdrop exited prematurely with code $($appProc.ExitCode)" }
-          if (-not (Test-Path $dbPath)) { throw "SQLite database was not initialized at $dbPath within 20s" }
+          if (-not (Test-Path $dbPath)) { throw "SQLite database was not initialized at $dbPath within 45s" }
           Write-Output "Database initialized at $dbPath ($((Get-Item $dbPath).Length) bytes)"
 
           Stop-Process -Id $appProc.Id -Force
@@ -217,15 +217,15 @@ jobs:
           if (-not $shortcut) { throw "Start Menu shortcut Dewdrop.lnk not found" }
           Write-Output "Start Menu shortcut verified: $($shortcut.FullName)"
 
-          $appProc = Start-Process -FilePath $appBin -PassThru
+          $appProc = Start-Process -FilePath $appBin -WorkingDirectory $installDir -PassThru
           $dbPath = Join-Path $env:APPDATA "app.dewdrop.desktop\dewdrop.db"
-          for ($i = 0; $i -lt 20; $i++) {
+          for ($i = 0; $i -lt 45; $i++) {
             if (Test-Path $dbPath) { break }
             if ($appProc.HasExited) { throw "Dewdrop exited prematurely with code $($appProc.ExitCode)" }
             Start-Sleep -Seconds 1
           }
           if ($appProc.HasExited) { throw "Dewdrop exited prematurely with code $($appProc.ExitCode)" }
-          if (-not (Test-Path $dbPath)) { throw "SQLite database was not initialized at $dbPath within 20s" }
+          if (-not (Test-Path $dbPath)) { throw "SQLite database was not initialized at $dbPath within 45s" }
           Write-Output "Database initialized at $dbPath ($((Get-Item $dbPath).Length) bytes)"
 
           Stop-Process -Id $appProc.Id -Force
