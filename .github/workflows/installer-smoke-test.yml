@@ -114,6 +114,10 @@ jobs:
           if (-not $shortcut) { throw "Start Menu shortcut Dewdrop.lnk not found" }
           Write-Output "Start Menu shortcut verified: $($shortcut.FullName)"
 
+          $uninstaller = Join-Path $installDir "uninstall.exe"
+          python scripts/verify-windows-branding.py src-tauri/icons/icon.ico $exe.FullName $appBin $uninstaller
+          if ($LASTEXITCODE -ne 0) { throw "NSIS branding verification failed" }
+
           $appProc = Start-Process -FilePath $appBin -WorkingDirectory $installDir -PassThru
           $dbPath = Join-Path $env:APPDATA "app.dewdrop.desktop\dewdrop.db"
           for ($i = 0; $i -lt 45; $i++) {
@@ -219,6 +223,9 @@ jobs:
           if (-not $shortcut) { throw "Start Menu shortcut Dewdrop.lnk not found" }
           Write-Output "Start Menu shortcut verified: $($shortcut.FullName)"
 
+          python scripts/verify-windows-branding.py src-tauri/icons/icon.ico $appBin
+          if ($LASTEXITCODE -ne 0) { throw "MSI installed binary branding verification failed" }
+
           $appProc = Start-Process -FilePath $appBin -WorkingDirectory $installDir -PassThru
           $dbPath = Join-Path $env:APPDATA "app.dewdrop.desktop\dewdrop.db"
           for ($i = 0; $i -lt 45; $i++) {
@@ -242,8 +249,12 @@ jobs:
           Write-Output "MSI smoke test passed cleanly."
 
   upgrade-test-nsis:
-    name: NSIS Upgrade Test (v0.1.0 -> current)
+    name: NSIS Upgrade Test (${{ matrix.from_version }} -> current)
     runs-on: windows-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        from_version: ["v0.1.0", "v0.1.1"]
     steps:
       - name: Checkout repository
         uses: actions/checkout@v7
@@ -277,17 +288,17 @@ jobs:
         if: inputs.release_tag == ''
         run: pnpm tauri build --bundles nsis
 
-      - name: Stage v0.1.0 and candidate NSIS installers
+      - name: Stage ${{ matrix.from_version }} and candidate NSIS installers
         shell: pwsh
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           New-Item -ItemType Directory -Force -Path upgrade-assets/old, upgrade-assets/new | Out-Null
-          gh release download v0.1.0 -R "${{ github.repository }}" -D upgrade-assets/old -p "*setup.exe" -p "checksums.txt"
+          gh release download "${{ matrix.from_version }}" -R "${{ github.repository }}" -D upgrade-assets/old -p "*setup.exe" -p "checksums.txt"
           $oldExe = Get-ChildItem upgrade-assets/old/*setup.exe | Select-Object -First 1
           $expectedOld = (Select-String -Path upgrade-assets/old/checksums.txt -Pattern ([regex]::Escape($oldExe.Name)) | Select-Object -First 1).Line.Split()[0]
           $actualOld = (Get-FileHash $oldExe.FullName -Algorithm SHA256).Hash.ToLowerInvariant()
-          if ($actualOld -ne $expectedOld) { throw "v0.1.0 NSIS checksum mismatch" }
+          if ($actualOld -ne $expectedOld) { throw "${{ matrix.from_version }} NSIS checksum mismatch" }
 
           $tag = "${{ inputs.release_tag }}"
           if ($tag) {
@@ -375,8 +386,12 @@ jobs:
           if (Test-Path $appBin) { throw "Binary remained after uninstall" }
 
   upgrade-test-msi:
-    name: MSI Upgrade Test (v0.1.0 -> current)
+    name: MSI Upgrade Test (${{ matrix.from_version }} -> current)
     runs-on: windows-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        from_version: ["v0.1.0", "v0.1.1"]
     steps:
       - name: Checkout repository
         uses: actions/checkout@v7
@@ -410,17 +425,17 @@ jobs:
         if: inputs.release_tag == ''
         run: pnpm tauri build --bundles msi
 
-      - name: Stage v0.1.0 and candidate MSI installers
+      - name: Stage ${{ matrix.from_version }} and candidate MSI installers
         shell: pwsh
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           New-Item -ItemType Directory -Force -Path upgrade-assets/old, upgrade-assets/new | Out-Null
-          gh release download v0.1.0 -R "${{ github.repository }}" -D upgrade-assets/old -p "*.msi" -p "checksums.txt"
+          gh release download "${{ matrix.from_version }}" -R "${{ github.repository }}" -D upgrade-assets/old -p "*.msi" -p "checksums.txt"
           $oldMsi = Get-ChildItem upgrade-assets/old/*.msi | Select-Object -First 1
           $expectedOld = (Select-String -Path upgrade-assets/old/checksums.txt -Pattern ([regex]::Escape($oldMsi.Name)) | Select-Object -First 1).Line.Split()[0]
           $actualOld = (Get-FileHash $oldMsi.FullName -Algorithm SHA256).Hash.ToLowerInvariant()
-          if ($actualOld -ne $expectedOld) { throw "v0.1.0 MSI checksum mismatch" }
+          if ($actualOld -ne $expectedOld) { throw "${{ matrix.from_version }} MSI checksum mismatch" }
 
           $tag = "${{ inputs.release_tag }}"
           if ($tag) {
