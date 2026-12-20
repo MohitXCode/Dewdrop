@@ -29,12 +29,13 @@ Dewdrop is a lightweight, local-first desktop to-do widget built with Tauri v2, 
 
 Implemented in the current foundation:
 
-- **Focused task management:** Create (with continuous input focus), complete, inline-edit, drag-and-drop or keyboard reorder, delete with undo, and clear completed tasks.
-- **Customizable header:** Editable list title (`Today` by default), remaining task badge, always-on-top pin, settings, and close-to-tray controls.
-- **Local SQLite persistence:** Tasks and preferences are saved locally in SQLite with automatic schema migrations.
-- **Translucent desktop widget:** Compact `320 x 420` frameless window with native Windows Acrylic/Blur backdrop, adjustable opacity (`45%`–`100%`), light/dark/system themes, and curated accent presets.
-- **Behavior & tray integration:** Opt-in launch at startup, configurable window position/size memory, task completion display options, and system tray show/hide and quit controls.
-- **Keyboard-friendly UI:** `Ctrl+N` to focus task entry, `Ctrl+,` to open settings, `Alt+Up`/`Alt+Down` to reorder tasks, `Enter` to save, and `Escape` to cancel.
+- **Focused task management:** Create (with continuous input focus), complete, inline-edit, drag-and-drop or keyboard reorder, delete with undo, duplicate, and clear completed tasks.
+- **Multiple task lists:** Compact header dropdown to create, rename, switch, and delete lists with per-list open counts and move-to-list support.
+- **Priorities & due dates:** Optional priorities (`Low`, `Medium`, `High`) with optional priority sorting, plus local due dates (`Today`, `Tomorrow`, `This weekend`, `Next week`, or custom date) and subtle overdue indicators.
+- **Task context menu:** Right-click or keyboard-accessible menu for editing, priority, due date, moving between lists, duplicating, and deleting.
+- **Global keyboard shortcut:** Configurable system-wide summon/hide shortcut (`Ctrl+Shift+Space` default) with conflict detection.
+- **Local backup & restore:** Export complete JSON backups or Markdown task lists, and import backups with preview, merge/replace modes, and automatic recovery snapshots.
+- **Local SQLite persistence & desktop polish:** Forward-only SQLite migrations, `320 x 420` frameless window with Windows Acrylic/Blur backdrop, light/dark/system themes, accent presets, single-instance focus, opt-in launch at startup, and system tray controls.
 
 ## Installation
 

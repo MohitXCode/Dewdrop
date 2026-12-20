@@ -22,6 +22,9 @@ Dewdrop's visual identity is built for calm, distraction-free utility on a deskt
 | `--text-secondary`     | `#5c6066`                   | `#b4b9c2`                    | Secondary labels and counts             |
 | `--text-muted`         | `#74777d`                   | `#9aa0aa`                    | Placeholders, subtle icons, captions    |
 | `--text-completed`     | `#787d84`                   | `#9399a4`                    | Completed task text with strikethrough  |
+| `--priority-low`       | `#4b7f9e`                   | `#8dbdd9`                    | Low priority indicator                  |
+| `--priority-medium`    | `#9a7b4f`                   | `#d6b484`                    | Medium priority indicator               |
+| `--priority-high`      | `#c2594e`                   | `#e88a80`                    | High priority & overdue indicator       |
 | `--danger-text`        | `#b42318`                   | `#f97066`                    | Delete hover and error alerts           |
 
 ### Accent Presets (`data-accent`)

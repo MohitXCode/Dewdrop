@@ -28,8 +28,8 @@ The frontend lives in `src/` and is intentionally thin:
 
 The backend lives in `src-tauri/src/` and follows a strict separation of concerns:
 
-- **`commands/`:** Thin `#[tauri::command]` entry points (`tasks.rs`, `preferences.rs`, `window.rs`) that delegate to services and synchronize native window state.
-- **`services/`:** Pure business logic and validation (`task_service.rs`, `preferences_service.rs`). Services accept `&Database` directly, enabling fast in-memory SQLite unit testing without launching a Tauri runtime.
+- **`commands/`:** Thin `#[tauri::command]` entry points (`lists.rs`, `tasks.rs`, `preferences.rs`, `backup.rs`, `window.rs`) that delegate to services and synchronize native window/shortcut state.
+- **`services/`:** Pure business logic and validation (`list_service.rs`, `task_service.rs`, `preferences_service.rs`, `backup_service.rs`). Services accept `&Database` directly, enabling fast in-memory SQLite unit testing without launching a Tauri runtime.
 - **`models/`:** Serializable structs (`Task`, `AppPreferences`) using `camelCase` JSON keys and a structured `AppError` enum powered by `thiserror`.
 - **`database/mod.rs`:** Thread-safe `Mutex<Connection>` wrapper around `rusqlite` with WAL mode, foreign keys enabled, and embedded SQL migrations.
 - **`lib.rs`:** Application bootstrap, database initialization in `app_data_dir`, `tauri-plugin-single-instance` (focuses existing window on duplicate launch), `tauri-plugin-autostart` registration, native Windows Acrylic/Blur backdrop application, disconnected-monitor window recovery, debounced window move/resize persistence, and system tray integration.
