@@ -87,6 +87,18 @@ describe("Dewdrop widget workflow", () => {
     await user.type(editInput, "Merge pull request{enter}");
     expect(await screen.findByText("Merge pull request")).toBeInTheDocument();
 
+    // Open task context menu to set High priority and Today due date
+    await user.click(screen.getByRole("button", { name: 'Task actions for "Merge pull request"' }));
+    expect(
+      screen.getByRole("menu", { name: "Actions for Merge pull request" }),
+    ).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "High" }));
+    expect(screen.getByLabelText("High priority")).toBeInTheDocument();
+
+    await user.click(screen.getByRole("button", { name: 'Task actions for "Merge pull request"' }));
+    await user.click(screen.getByRole("button", { name: "Today" }));
+    expect(screen.getByText("Today", { selector: "span" })).toBeInTheDocument();
+
     // Delete and undo deletion
     await user.click(screen.getByRole("button", { name: 'Delete "Merge pull request"' }));
     expect(screen.queryByText("Merge pull request")).not.toBeInTheDocument();
