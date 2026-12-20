@@ -92,17 +92,19 @@ test.describe("Navigation, pages, and internal links", () => {
     await expect(heroDownload).toHaveText("Download for Windows");
     await expect(heroDownload).toHaveAttribute(
       "href",
-      "https://github.com/MohitXCode/Dewdrop/releases/download/v0.1.0/Dewdrop_0.1.0_x64-setup.exe",
+      "https://github.com/MohitXCode/Dewdrop/releases/download/v0.1.1/Dewdrop_0.1.1_x64-setup.exe",
     );
+    await expect(page.locator(".hero-meta")).toContainText("v0.1.1 Beta");
 
     // Navigate to Installation and Privacy pages
     await page.locator('header .desktop-nav a[href$="installation/"]').click();
     await expect(page).toHaveURL(/\/Dewdrop\/installation\/$/);
     await expect(page.locator("h1")).toContainText("Getting Dewdrop on Windows");
+    await expect(page.locator("h2", { hasText: "Download Dewdrop v0.1.1 Beta" })).toBeVisible();
     await expect(
-      page.locator('.release-actions a[href$="Dewdrop_0.1.0_x64-setup.exe"]'),
+      page.locator('.release-actions a[href$="Dewdrop_0.1.1_x64-setup.exe"]'),
     ).toBeVisible();
-    await expect(page.locator('a[href$="Dewdrop_0.1.0_x64_en-US.msi"]')).toBeVisible();
+    await expect(page.locator('a[href$="Dewdrop_0.1.1_x64_en-US.msi"]')).toBeVisible();
     await expect(page.locator('a[href$="checksums.txt"]')).toBeVisible();
 
     await page.locator('footer a[href$="privacy/"]').click();
