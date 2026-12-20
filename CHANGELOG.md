@@ -7,6 +7,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.1.2] - 2026-12-21
+
+Maintenance pre-release fixing Windows installer/uninstaller icon embedding and completing brand asset consistency across Windows and the official website.
+
+### Fixed
+
+- Embed the official multi-resolution Dewdrop `icon.ico` into the Windows NSIS setup EXE (`bundle.windows.nsis.installerIcon`) and uninstaller (`bundle.windows.nsis.uninstallerIcon`).
+- Add Dewdrop-branded native NSIS wizard header (`150×57` BMP) and sidebar (`164×314` BMP) artwork.
+- Add `32×32` PNG favicon fallback and `180×180` Apple touch icon to the official website.
+- Add automated PE `RT_ICON` branding verification and `v0.1.1 → v0.1.2` upgrade smoke tests in GitHub Actions.
+
 ## [0.1.1] - 2026-12-21
 
 Maintenance pre-release focused on high-DPI window sizing, Light-mode and custom accent contrast, and global shortcut conflict reporting.

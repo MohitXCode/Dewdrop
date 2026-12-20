@@ -13,6 +13,8 @@ const files = [
   ["assets/brand/logo-flat.svg", "logo-flat.svg"],
   ["assets/brand/logo-dark.svg", "logo-dark.svg"],
   ["assets/brand/social-preview.png", "social-preview.png"],
+  ["assets/brand/apple-touch-icon.png", "apple-touch-icon.png"],
+  ["src-tauri/icons/32x32.png", "favicon-32.png"],
   ["public/favicon.svg", "favicon.svg"],
   ["docs/assets/preview-light.png", "preview-light.png"],
   ["docs/assets/preview-dark.png", "preview-dark.png"],

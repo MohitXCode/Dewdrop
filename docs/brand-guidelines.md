@@ -56,6 +56,8 @@ Brand colors are distinct from user-selectable application theme presets:
 
 ## Asset & Icon Generation
 
+The Windows setup EXE and uninstaller use `icons/icon.ico` through `bundle.windows.nsis.installerIcon` and `bundle.windows.nsis.uninstallerIcon` in `tauri.conf.json`, with branded `icons/nsis-header.bmp` (`150 × 57`) and `icons/nsis-sidebar.bmp` (`164 × 314`) wizard images. Verify the built setup EXE in File Explorer and via `scripts/verify-windows-branding.py` after changing any icon.
+
 1. Edit [`assets/brand/logo.svg`](../assets/brand/logo.svg) or [`assets/brand/logo-flat.svg`](../assets/brand/logo-flat.svg) as the single vector source of truth.
 2. Export a transparent `1024 × 1024` PNG (`assets/brand/logo.png`).
 3. Run `pnpm tauri icon assets/brand/logo.png` to regenerate `src-tauri/icons/` PNGs and `.icns`, and pack multi-resolution `src-tauri/icons/icon.ico` (`16, 20, 24, 32, 40, 48, 64, 128, 256`).
