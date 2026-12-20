@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- Restore window dimensions in logical pixels (`LogicalSize`) with automatic scale-factor conversion from `v0.1.0` physical bounds and mixed-DPI / disconnected-monitor support.
+- Improve Light theme contrast in `tokens.css` (`#467A6B` default Evergreen accent, `#5C626B` muted text, `#5E646D` completed text, and accessible priority colors).
+- Surface startup global-shortcut registration conflicts with a non-blocking banner and live status/retry controls in Settings → General.
+
 ## [0.1.0] - 2026-12-20
 
 Initial public beta release for Windows 10 and Windows 11 (x64).
