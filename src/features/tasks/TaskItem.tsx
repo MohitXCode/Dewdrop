@@ -1,8 +1,9 @@
 import { memo, useState, type DragEvent, type FormEvent, type KeyboardEvent } from "react";
-import { Check, GripVertical, Trash2 } from "lucide-react";
+import { Calendar, Check, GripVertical, Trash2 } from "lucide-react";
 import { IconButton } from "@/components/ui/IconButton";
 import { useAppStore } from "@/stores/useAppStore";
 import type { Task } from "@/types/task";
+import { formatDueDateLabel } from "@/utils/dates";
 
 const PRIORITY_BADGE: Record<
   Exclude<Task["priority"], "none">,
@@ -177,6 +178,24 @@ export const TaskItem = memo(function TaskItem({
               </span>
             )}
           </div>
+
+          {task.dueDate &&
+            (() => {
+              const due = formatDueDateLabel(task.dueDate);
+              const showOverdue = !task.completed && due.isOverdue;
+              return (
+                <span
+                  className={`mt-0.5 inline-flex items-center gap-1 text-[11px] ${
+                    showOverdue
+                      ? "font-medium text-[var(--priority-high)]"
+                      : "text-[var(--text-muted)]"
+                  }`}
+                >
+                  <Calendar className="h-2.5 w-2.5" aria-hidden="true" />
+                  {due.label}
+                </span>
+              );
+            })()}
         </div>
       )}
 
