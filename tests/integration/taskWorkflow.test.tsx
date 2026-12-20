@@ -109,13 +109,16 @@ describe("Dewdrop widget workflow", () => {
     await user.click(screen.getByRole("button", { name: "Clear completed (1)" }));
     expect(screen.queryByText("Draft release notes")).not.toBeInTheDocument();
 
-    // Open Settings and adjust theme + accent + task visibility
+    // Open Settings and adjust theme + accent + navigate sections
     await user.click(screen.getByRole("button", { name: "Settings" }));
     expect(screen.getByRole("heading", { name: "Settings" })).toBeInTheDocument();
-    await user.click(screen.getByRole("button", { name: "Dark" }));
+    await user.click(screen.getByRole("radio", { name: "Dark" }));
     expect(document.documentElement.dataset.theme).toBe("dark");
     await user.click(screen.getByRole("button", { name: "Sky accent" }));
     expect(document.documentElement.dataset.accent).toBe("sky");
+
+    await user.click(screen.getByRole("tab", { name: "Tasks" }));
+    expect(screen.getByLabelText("Show completed tasks")).toBeInTheDocument();
 
     await user.click(screen.getByRole("button", { name: "Back" }));
     expect(screen.getByPlaceholderText("Add a task...")).toBeInTheDocument();

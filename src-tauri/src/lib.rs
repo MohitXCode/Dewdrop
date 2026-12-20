@@ -316,11 +316,20 @@ fn setup_tray(app: &AppHandle) -> tauri::Result<()> {
     Ok(())
 }
 
-fn apply_native_backdrop(window: &WebviewWindow) {
-    let effects = EffectsBuilder::new()
-        .effects(vec![Effect::Acrylic, Effect::Blur])
-        .state(EffectState::Active)
-        .build();
+pub fn apply_native_backdrop(
+    window: &WebviewWindow,
+    material: models::preferences::BackgroundMaterial,
+) {
+    let effects = match material {
+        models::preferences::BackgroundMaterial::Frosted => EffectsBuilder::new()
+            .effects(vec![Effect::Acrylic, Effect::Blur])
+            .state(EffectState::Active)
+            .build(),
+        models::preferences::BackgroundMaterial::Solid
+        | models::preferences::BackgroundMaterial::Translucent => {
+            EffectsBuilder::new().effects(Vec::new()).build()
+        }
+    };
     let _ = window.set_effects(effects);
 }
 
@@ -330,6 +339,8 @@ fn restore_window_state(window: &WebviewWindow, db: &Database) {
     };
 
     let _ = window.set_always_on_top(prefs.always_on_top);
+    let _ = window.set_resizable(!prefs.lock_size);
+    apply_native_backdrop(window, prefs.background_material);
 
     let (width, height) = if prefs.remember_size {
         (prefs.window_width, prefs.window_height)
@@ -420,7 +431,6 @@ pub fn run() {
             app.manage(Arc::new(WindowBoundsDebouncer::new()));
 
             if let Some(window) = app.get_webview_window("main") {
-                apply_native_backdrop(&window);
                 restore_window_state(&window, &db);
             }
 

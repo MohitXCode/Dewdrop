@@ -8,7 +8,7 @@ use crate::models::error::{AppError, AppResult};
 use crate::models::preferences::{AppPreferences, UpdatePreferencesInput};
 use crate::services::preferences_service;
 use crate::services::reminder_scheduler::{show_native_notification, ReminderScheduler};
-use crate::sync_global_shortcut;
+use crate::{apply_native_backdrop, sync_global_shortcut};
 
 #[tauri::command]
 pub fn get_preferences(db: State<'_, Database>) -> AppResult<AppPreferences> {
@@ -91,6 +91,10 @@ pub fn update_preferences(
         window
             .set_always_on_top(updated.always_on_top)
             .map_err(|err| AppError::Window(err.to_string()))?;
+        window
+            .set_resizable(!updated.lock_size)
+            .map_err(|err| AppError::Window(err.to_string()))?;
+        apply_native_backdrop(&window, updated.background_material);
     }
 
     scheduler.notify();
