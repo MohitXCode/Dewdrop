@@ -29,12 +29,12 @@ Dewdrop is a lightweight, local-first desktop to-do widget built with Tauri v2, 
 
 Implemented in the current foundation:
 
-- **Focused task management:** Create, complete, inline-edit, reorder, and delete tasks.
+- **Focused task management:** Create (with continuous input focus), complete, inline-edit, drag-and-drop or keyboard reorder, delete with undo, and clear completed tasks.
+- **Customizable header:** Editable list title (`Today` by default), remaining task badge, always-on-top pin, settings, and close-to-tray controls.
 - **Local SQLite persistence:** Tasks and preferences are saved locally in SQLite with automatic schema migrations.
-- **Frameless desktop widget:** Drag from the header bar, resize freely, and optionally pin above other windows.
-- **Translucent appearance:** Adjustable background opacity (`45%`–`100%`) with light, dark, and system themes.
-- **Window & tray integration:** Remembers window position and dimensions across restarts, with system tray show/hide and quit controls.
-- **Keyboard-friendly UI:** `Ctrl+N` to focus task entry, `Ctrl+,` to open settings, `Enter` to save, and `Escape` to cancel.
+- **Translucent desktop widget:** Compact `320 x 420` frameless window with native Windows Acrylic/Blur backdrop, adjustable opacity (`45%`–`100%`), light/dark/system themes, and curated accent presets.
+- **Behavior & tray integration:** Opt-in launch at startup, configurable window position/size memory, task completion display options, and system tray show/hide and quit controls.
+- **Keyboard-friendly UI:** `Ctrl+N` to focus task entry, `Ctrl+,` to open settings, `Alt+Up`/`Alt+Down` to reorder tasks, `Enter` to save, and `Escape` to cancel.
 
 ## Installation
 
@@ -104,4 +104,4 @@ Please report security vulnerabilities privately rather than using public issues
 
 ## License
 
-Licensed under the [MIT License](./LICENSE). Copyright (c) 2026 MohitxCode.
+Licensed under the [MIT License](./LICENSE). Copyright (c) 2026 MohitXCode.

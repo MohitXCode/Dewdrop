@@ -12,10 +12,9 @@ Dewdrop is currently in initial development (`0.1.0` unreleased). Security updat
 
 Please **do not** report security vulnerabilities through public GitHub issues.
 
-Instead, report vulnerabilities privately using one of these channels:
+Instead, report vulnerabilities privately through **GitHub Security Advisories**:
 
-1. **GitHub Security Advisories:** Open a private report at <https://github.com/MohitXCode/Dewdrop/security/advisories/new>.
-2. **Email:** Send details to `mohitxcode@gmail.com` with `[Security] Dewdrop` in the subject line.
+- <https://github.com/MohitXCode/Dewdrop/security/advisories/new>
 
 Include as much detail as possible:
 

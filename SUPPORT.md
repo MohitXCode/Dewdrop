@@ -18,7 +18,7 @@ Thank you for using Dewdrop. Use the channels below depending on what you need:
 
 ## General Questions
 
-- Open a question in [GitHub Issues](https://github.com/MohitXCode/Dewdrop/issues) if GitHub Discussions is not enabled, or reach the maintainer at `mohitxcode@gmail.com`.
+- Open a question in [GitHub Issues](https://github.com/MohitXCode/Dewdrop/issues) or [GitHub Discussions](https://github.com/MohitXCode/Dewdrop/discussions) if enabled.
 
 ## Security Vulnerabilities
 
