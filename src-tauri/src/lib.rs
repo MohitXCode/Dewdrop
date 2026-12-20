@@ -11,7 +11,7 @@ use tauri::menu::{Menu, MenuItem};
 use tauri::tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent};
 use tauri::window::{Effect, EffectState, EffectsBuilder};
 use tauri::{
-    AppHandle, Emitter, Manager, PhysicalPosition, PhysicalSize, Position, Size, WebviewWindow,
+    AppHandle, Emitter, LogicalSize, Manager, PhysicalPosition, Position, Size, WebviewWindow,
     WindowEvent,
 };
 #[cfg(target_os = "macos")]
@@ -22,7 +22,8 @@ use tauri_plugin_global_shortcut::{GlobalShortcutExt, Shortcut, ShortcutState};
 use crate::database::Database;
 use crate::models::error::{AppError, AppResult};
 use crate::models::preferences::{
-    AppPreferences, UpdatePreferencesInput, DEFAULT_WINDOW_HEIGHT, DEFAULT_WINDOW_WIDTH,
+    AppPreferences, GlobalShortcutStatus, UpdatePreferencesInput, DEFAULT_WINDOW_HEIGHT,
+    DEFAULT_WINDOW_WIDTH, MIN_WINDOW_HEIGHT, MIN_WINDOW_WIDTH, WINDOW_BOUNDS_FORMAT_LOGICAL,
 };
 use crate::services::preferences_service;
 
@@ -117,23 +118,31 @@ impl WindowBoundsDebouncer {
                 let db = app_handle.state::<Database>();
                 if let Ok(prefs) = preferences_service::get_preferences(&db) {
                     let input = UpdatePreferencesInput {
-                        window_x: if prefs.remember_position {
+                        window_x: if prefs.remember_position && !prefs.lock_position {
                             snapshot.x
                         } else {
                             None
                         },
-                        window_y: if prefs.remember_position {
+                        window_y: if prefs.remember_position && !prefs.lock_position {
                             snapshot.y
                         } else {
                             None
                         },
-                        window_width: if prefs.remember_size {
+                        window_width: if prefs.remember_size && !prefs.lock_size {
                             snapshot.width
                         } else {
                             None
                         },
-                        window_height: if prefs.remember_size {
+                        window_height: if prefs.remember_size && !prefs.lock_size {
                             snapshot.height
+                        } else {
+                            None
+                        },
+                        window_bounds_version: if prefs.remember_size
+                            && !prefs.lock_size
+                            && (snapshot.width.is_some() || snapshot.height.is_some())
+                        {
+                            Some(WINDOW_BOUNDS_FORMAT_LOGICAL)
                         } else {
                             None
                         },
@@ -159,6 +168,118 @@ struct MonitorRect {
     y: i32,
     width: i32,
     height: i32,
+    scale_factor: f64,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+struct RestoreWindowPlan {
+    logical_width: u32,
+    logical_height: u32,
+    position: Option<(i32, i32)>,
+    center: bool,
+    migrated_legacy_bounds: bool,
+}
+
+pub fn physical_to_logical(physical: u32, scale_factor: f64, min_logical: u32) -> u32 {
+    let safe_scale = if scale_factor.is_finite() && scale_factor > 0.25 {
+        scale_factor
+    } else {
+        1.0
+    };
+    let converted = (f64::from(physical) / safe_scale).round();
+    (converted.max(1.0) as u32).max(min_logical)
+}
+
+pub fn logical_to_physical(logical: u32, scale_factor: f64) -> u32 {
+    let safe_scale = if scale_factor.is_finite() && scale_factor > 0.25 {
+        scale_factor
+    } else {
+        1.0
+    };
+    (f64::from(logical) * safe_scale).round().max(1.0) as u32
+}
+
+fn find_monitor_for_point(x: i32, y: i32, monitors: &[MonitorRect]) -> Option<MonitorRect> {
+    monitors
+        .iter()
+        .find(|m| {
+            let right = m.x.saturating_add(m.width);
+            let bottom = m.y.saturating_add(m.height);
+            x >= m.x && x < right && y >= m.y && y < bottom
+        })
+        .copied()
+}
+
+fn resolve_restore_bounds(
+    prefs: &AppPreferences,
+    monitors: &[MonitorRect],
+    fallback_scale: f64,
+) -> RestoreWindowPlan {
+    let target_scale = match (prefs.window_x, prefs.window_y) {
+        (Some(x), Some(y)) => find_monitor_for_point(x, y, monitors)
+            .map(|m| m.scale_factor)
+            .unwrap_or(fallback_scale),
+        _ => fallback_scale,
+    };
+
+    let (logical_width, logical_height, migrated_legacy_bounds) = if prefs.remember_size {
+        if prefs.window_bounds_version == 0 {
+            (
+                physical_to_logical(prefs.window_width, target_scale, MIN_WINDOW_WIDTH),
+                physical_to_logical(prefs.window_height, target_scale, MIN_WINDOW_HEIGHT),
+                true,
+            )
+        } else {
+            (
+                prefs.window_width.max(MIN_WINDOW_WIDTH),
+                prefs.window_height.max(MIN_WINDOW_HEIGHT),
+                false,
+            )
+        }
+    } else {
+        (DEFAULT_WINDOW_WIDTH, DEFAULT_WINDOW_HEIGHT, false)
+    };
+
+    if !prefs.remember_position {
+        return RestoreWindowPlan {
+            logical_width,
+            logical_height,
+            position: None,
+            center: false,
+            migrated_legacy_bounds,
+        };
+    }
+
+    let Some((x, y)) = prefs.window_x.zip(prefs.window_y) else {
+        return RestoreWindowPlan {
+            logical_width,
+            logical_height,
+            position: None,
+            center: false,
+            migrated_legacy_bounds,
+        };
+    };
+
+    let phys_w = logical_to_physical(logical_width, target_scale);
+    let phys_h = logical_to_physical(logical_height, target_scale);
+
+    if is_rect_visible_on_monitors(x, y, phys_w, phys_h, monitors) {
+        RestoreWindowPlan {
+            logical_width,
+            logical_height,
+            position: Some((x, y)),
+            center: false,
+            migrated_legacy_bounds,
+        }
+    } else {
+        RestoreWindowPlan {
+            logical_width,
+            logical_height,
+            position: None,
+            center: true,
+            migrated_legacy_bounds,
+        }
+    }
 }
 
 fn is_rect_visible_on_monitors(
@@ -241,6 +362,34 @@ pub fn validate_shortcut_syntax(raw: &str) -> AppResult<()> {
     Ok(())
 }
 
+pub fn classify_shortcut_error(raw_err: &str) -> (bool, String) {
+    let lower = raw_err.to_ascii_lowercase();
+    if lower.contains("already")
+        || lower.contains("in use")
+        || lower.contains("hotkey")
+        || lower.contains("register")
+    {
+        (
+            true,
+            "This shortcut is already in use. Choose another shortcut in Settings.".to_string(),
+        )
+    } else {
+        (
+            false,
+            format!("Could not register global shortcut: {raw_err}"),
+        )
+    }
+}
+
+pub fn set_shortcut_status(app: &AppHandle, status: GlobalShortcutStatus) {
+    if let Some(state) = app.try_state::<Mutex<GlobalShortcutStatus>>() {
+        if let Ok(mut guard) = state.lock() {
+            *guard = status.clone();
+        }
+    }
+    let _ = app.emit("dewdrop://shortcut-status", status);
+}
+
 pub fn sync_global_shortcut(app: &AppHandle, prefs: &AppPreferences) -> AppResult<()> {
     #[cfg(any(target_os = "macos", windows, target_os = "linux"))]
     {
@@ -248,29 +397,80 @@ pub fn sync_global_shortcut(app: &AppHandle, prefs: &AppPreferences) -> AppResul
         let _ = manager.unregister_all();
 
         if !prefs.global_shortcut_enabled {
+            set_shortcut_status(
+                app,
+                GlobalShortcutStatus {
+                    enabled: false,
+                    shortcut: prefs.global_shortcut.clone(),
+                    registered: false,
+                    conflict: false,
+                    error: None,
+                },
+            );
             return Ok(());
         }
 
-        validate_shortcut_syntax(&prefs.global_shortcut)?;
-        let shortcut: Shortcut = prefs.global_shortcut.parse().map_err(|err| {
-            AppError::Validation(format!(
-                "Invalid shortcut \"{}\": {err}",
-                prefs.global_shortcut
-            ))
-        })?;
+        if let Err(err) = validate_shortcut_syntax(&prefs.global_shortcut) {
+            set_shortcut_status(
+                app,
+                GlobalShortcutStatus {
+                    enabled: true,
+                    shortcut: prefs.global_shortcut.clone(),
+                    registered: false,
+                    conflict: false,
+                    error: Some(err.to_string()),
+                },
+            );
+            return Err(err);
+        }
 
-        manager
-            .on_shortcut(shortcut, |app_handle, _shortcut, event| {
-                if event.state() == ShortcutState::Pressed {
-                    handle_global_shortcut_trigger(app_handle);
-                }
-            })
-            .map_err(|err| {
-                AppError::Validation(format!(
-                    "Could not register shortcut \"{}\" (it may be in use by another app): {err}",
-                    prefs.global_shortcut
-                ))
-            })?;
+        let shortcut: Shortcut = match prefs.global_shortcut.parse() {
+            Ok(s) => s,
+            Err(err) => {
+                let msg = format!("Invalid shortcut \"{}\": {err}", prefs.global_shortcut);
+                set_shortcut_status(
+                    app,
+                    GlobalShortcutStatus {
+                        enabled: true,
+                        shortcut: prefs.global_shortcut.clone(),
+                        registered: false,
+                        conflict: false,
+                        error: Some(msg.clone()),
+                    },
+                );
+                return Err(AppError::Validation(msg));
+            }
+        };
+
+        if let Err(err) = manager.on_shortcut(shortcut, |app_handle, _shortcut, event| {
+            if event.state() == ShortcutState::Pressed {
+                handle_global_shortcut_trigger(app_handle);
+            }
+        }) {
+            let (conflict, message) = classify_shortcut_error(&err.to_string());
+            set_shortcut_status(
+                app,
+                GlobalShortcutStatus {
+                    enabled: true,
+                    shortcut: prefs.global_shortcut.clone(),
+                    registered: false,
+                    conflict,
+                    error: Some(message.clone()),
+                },
+            );
+            return Err(AppError::Validation(message));
+        }
+
+        set_shortcut_status(
+            app,
+            GlobalShortcutStatus {
+                enabled: true,
+                shortcut: prefs.global_shortcut.clone(),
+                registered: true,
+                conflict: false,
+                error: None,
+            },
+        );
     }
     #[cfg(not(any(target_os = "macos", windows, target_os = "linux")))]
     let _ = (app, prefs);
@@ -342,33 +542,42 @@ fn restore_window_state(window: &WebviewWindow, db: &Database) {
     let _ = window.set_resizable(!prefs.lock_size);
     apply_native_backdrop(window, prefs.background_material);
 
-    let (width, height) = if prefs.remember_size {
-        (prefs.window_width, prefs.window_height)
-    } else {
-        (DEFAULT_WINDOW_WIDTH, DEFAULT_WINDOW_HEIGHT)
-    };
-    let _ = window.set_size(Size::Physical(PhysicalSize::new(width, height)));
+    let monitors: Vec<MonitorRect> = window
+        .available_monitors()
+        .unwrap_or_default()
+        .into_iter()
+        .map(|m| MonitorRect {
+            x: m.position().x,
+            y: m.position().y,
+            width: i32::try_from(m.size().width).unwrap_or(i32::MAX),
+            height: i32::try_from(m.size().height).unwrap_or(i32::MAX),
+            scale_factor: m.scale_factor(),
+        })
+        .collect();
+    let fallback_scale = window.scale_factor().unwrap_or(1.0);
+    let plan = resolve_restore_bounds(&prefs, &monitors, fallback_scale);
 
-    if prefs.remember_position {
-        if let (Some(x), Some(y)) = (prefs.window_x, prefs.window_y) {
-            let monitors: Vec<MonitorRect> = window
-                .available_monitors()
-                .unwrap_or_default()
-                .into_iter()
-                .map(|m| MonitorRect {
-                    x: m.position().x,
-                    y: m.position().y,
-                    width: i32::try_from(m.size().width).unwrap_or(i32::MAX),
-                    height: i32::try_from(m.size().height).unwrap_or(i32::MAX),
-                })
-                .collect();
+    let _ = window.set_size(Size::Logical(LogicalSize::new(
+        f64::from(plan.logical_width),
+        f64::from(plan.logical_height),
+    )));
 
-            if is_rect_visible_on_monitors(x, y, width, height, &monitors) {
-                let _ = window.set_position(Position::Physical(PhysicalPosition::new(x, y)));
-            } else {
-                let _ = window.center();
-            }
-        }
+    if let Some((x, y)) = plan.position {
+        let _ = window.set_position(Position::Physical(PhysicalPosition::new(x, y)));
+    } else if plan.center {
+        let _ = window.center();
+    }
+
+    if plan.migrated_legacy_bounds {
+        let _ = preferences_service::update_preferences(
+            db,
+            UpdatePreferencesInput {
+                window_width: Some(plan.logical_width),
+                window_height: Some(plan.logical_height),
+                window_bounds_version: Some(WINDOW_BOUNDS_FORMAT_LOGICAL),
+                ..Default::default()
+            },
+        );
     }
 }
 
@@ -385,7 +594,10 @@ fn handle_window_event(window: &tauri::Window, event: &WindowEvent) {
             debouncer.record_move(window.app_handle(), pos.x, pos.y);
         }
         WindowEvent::Resized(size) if size.width > 0 && size.height > 0 => {
-            debouncer.record_resize(window.app_handle(), size.width, size.height);
+            let scale = window.scale_factor().unwrap_or(1.0);
+            let logical_w = physical_to_logical(size.width, scale, MIN_WINDOW_WIDTH);
+            let logical_h = physical_to_logical(size.height, scale, MIN_WINDOW_HEIGHT);
+            debouncer.record_resize(window.app_handle(), logical_w, logical_h);
         }
         WindowEvent::Destroyed => {
             window.app_handle().exit(0);
@@ -429,6 +641,13 @@ pub fn run() {
                 Database::open(&db_path).map_err(|err| std::io::Error::other(err.to_string()))?;
 
             app.manage(Arc::new(WindowBoundsDebouncer::new()));
+            app.manage(Mutex::new(GlobalShortcutStatus {
+                enabled: false,
+                shortcut: String::new(),
+                registered: false,
+                conflict: false,
+                error: None,
+            }));
 
             if let Some(window) = app.get_webview_window("main") {
                 restore_window_state(&window, &db);
@@ -469,6 +688,8 @@ pub fn run() {
             commands::tasks::move_task_to_list,
             commands::preferences::get_preferences,
             commands::preferences::update_preferences,
+            commands::preferences::get_global_shortcut_status,
+            commands::preferences::retry_global_shortcut,
             commands::preferences::get_notification_permission_state,
             commands::preferences::send_test_notification,
             commands::window::hide_window,
@@ -488,6 +709,7 @@ mod tests {
             y: 0,
             width: 1920,
             height: 1080,
+            scale_factor: 1.0,
         }];
 
         assert!(is_rect_visible_on_monitors(800, 300, 320, 420, &primary));
@@ -501,16 +723,102 @@ mod tests {
                 y: 0,
                 width: 1920,
                 height: 1080,
+                scale_factor: 1.5,
             },
         ];
         assert!(is_rect_visible_on_monitors(2200, 300, 320, 420, &dual));
     }
 
     #[test]
-    fn validates_shortcut_syntax_and_requires_modifier() {
+    fn converts_logical_and_physical_sizes_across_all_windows_scales_without_drift() {
+        for scale in [1.0, 1.25, 1.5, 1.75, 2.0] {
+            let mut logical_w = 340;
+            let mut logical_h = 460;
+            for _ in 0..10 {
+                let phys_w = logical_to_physical(logical_w, scale);
+                let phys_h = logical_to_physical(logical_h, scale);
+                logical_w = physical_to_logical(phys_w, scale, MIN_WINDOW_WIDTH);
+                logical_h = physical_to_logical(phys_h, scale, MIN_WINDOW_HEIGHT);
+            }
+            assert_eq!(logical_w, 340, "width drifted at scale {scale}");
+            assert_eq!(logical_h, 460, "height drifted at scale {scale}");
+        }
+    }
+
+    #[test]
+    fn restores_legacy_v010_physical_bounds_and_mixed_dpi_monitors() {
+        let mixed = [
+            MonitorRect {
+                x: 0,
+                y: 0,
+                width: 2880,
+                height: 1800,
+                scale_factor: 1.5,
+            },
+            MonitorRect {
+                x: 2880,
+                y: 0,
+                width: 1920,
+                height: 1080,
+                scale_factor: 1.0,
+            },
+        ];
+
+        // Legacy v0.1.0 prefs saved 480x630 physical on 150% primary monitor -> 320x420 logical
+        let legacy_prefs = AppPreferences {
+            window_x: Some(200),
+            window_y: Some(200),
+            window_width: 480,
+            window_height: 630,
+            window_bounds_version: 0,
+            ..Default::default()
+        };
+        let plan = resolve_restore_bounds(&legacy_prefs, &mixed, 1.5);
+        assert_eq!(plan.logical_width, 320);
+        assert_eq!(plan.logical_height, 420);
+        assert_eq!(plan.position, Some((200, 200)));
+        assert!(!plan.center);
+        assert!(plan.migrated_legacy_bounds);
+
+        // Logical v0.1.1 prefs on 100% secondary monitor stay exact logical 360x500
+        let modern_prefs = AppPreferences {
+            window_x: Some(3100),
+            window_y: Some(150),
+            window_width: 360,
+            window_height: 500,
+            window_bounds_version: WINDOW_BOUNDS_FORMAT_LOGICAL,
+            ..Default::default()
+        };
+        let modern_plan = resolve_restore_bounds(&modern_prefs, &mixed, 1.5);
+        assert_eq!(modern_plan.logical_width, 360);
+        assert_eq!(modern_plan.logical_height, 500);
+        assert_eq!(modern_plan.position, Some((3100, 150)));
+        assert!(!modern_plan.migrated_legacy_bounds);
+
+        // Disconnected secondary monitor falls back to centered primary while preserving logical size
+        let disconnected_plan = resolve_restore_bounds(&modern_prefs, &mixed[..1], 1.5);
+        assert_eq!(disconnected_plan.logical_width, 360);
+        assert_eq!(disconnected_plan.logical_height, 500);
+        assert!(disconnected_plan.center);
+        assert_eq!(disconnected_plan.position, None);
+    }
+
+    #[test]
+    fn validates_shortcut_syntax_and_classifies_conflicts() {
         assert!(validate_shortcut_syntax("Ctrl+Shift+Space").is_ok());
         assert!(validate_shortcut_syntax("").is_err());
         assert!(validate_shortcut_syntax("Space").is_err());
         assert!(validate_shortcut_syntax("NotAKey+Ctrl").is_err());
+
+        let (is_conflict, msg) = classify_shortcut_error("HotKey already registered");
+        assert!(is_conflict);
+        assert_eq!(
+            msg,
+            "This shortcut is already in use. Choose another shortcut in Settings."
+        );
+
+        let (other_conflict, other_msg) = classify_shortcut_error("permission denied");
+        assert!(!other_conflict);
+        assert!(other_msg.contains("permission denied"));
     }
 }

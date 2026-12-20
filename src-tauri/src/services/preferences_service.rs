@@ -283,6 +283,9 @@ pub fn update_preferences(
     if let Some(height) = input.window_height {
         current.window_height = height;
     }
+    if let Some(window_bounds_version) = input.window_bounds_version {
+        current.window_bounds_version = window_bounds_version;
+    }
 
     let sanitized = sanitize_preferences(current);
     let json = serde_json::to_string(&sanitized)?;

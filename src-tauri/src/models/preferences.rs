@@ -4,6 +4,7 @@ pub const MIN_WINDOW_WIDTH: u32 = 280;
 pub const MIN_WINDOW_HEIGHT: u32 = 340;
 pub const DEFAULT_WINDOW_WIDTH: u32 = 320;
 pub const DEFAULT_WINDOW_HEIGHT: u32 = 420;
+pub const WINDOW_BOUNDS_FORMAT_LOGICAL: u32 = 1;
 pub const MIN_OPACITY: f64 = 0.45;
 pub const MAX_OPACITY: f64 = 1.0;
 pub const DEFAULT_OPACITY: f64 = 0.86;
@@ -101,6 +102,16 @@ pub enum MissedReminderBehavior {
     Skip,
 }
 
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "camelCase")]
+pub struct GlobalShortcutStatus {
+    pub enabled: bool,
+    pub shortcut: String,
+    pub registered: bool,
+    pub conflict: bool,
+    pub error: Option<String>,
+}
+
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
 #[serde(rename_all = "camelCase", default)]
 pub struct AppPreferences {
@@ -143,6 +154,8 @@ pub struct AppPreferences {
     pub window_y: Option<i32>,
     pub window_width: u32,
     pub window_height: u32,
+    #[serde(default)]
+    pub window_bounds_version: u32,
 }
 
 impl Default for AppPreferences {
@@ -187,6 +200,7 @@ impl Default for AppPreferences {
             window_y: None,
             window_width: DEFAULT_WINDOW_WIDTH,
             window_height: DEFAULT_WINDOW_HEIGHT,
+            window_bounds_version: WINDOW_BOUNDS_FORMAT_LOGICAL,
         }
     }
 }
@@ -234,4 +248,5 @@ pub struct UpdatePreferencesInput {
     pub window_y: Option<i32>,
     pub window_width: Option<u32>,
     pub window_height: Option<u32>,
+    pub window_bounds_version: Option<u32>,
 }
