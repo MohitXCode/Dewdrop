@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type DragEvent } from "react";
 import { X } from "lucide-react";
+import { BrandMark } from "@/components/ui/BrandMark";
 import { TaskItem } from "@/features/tasks/TaskItem";
 import { useAppStore, type SearchFilter, type SmartViewId } from "@/stores/useAppStore";
 import type { Task } from "@/types/task";
@@ -228,28 +229,7 @@ export function TaskList() {
 
         {visibleTasks.length === 0 ? (
           <div className="dewdrop-panel-enter flex h-full min-h-[200px] flex-col items-center justify-center gap-2.5 px-4 text-center">
-            <svg
-              width="40"
-              height="40"
-              viewBox="0 0 40 40"
-              fill="none"
-              aria-hidden="true"
-              className="text-[var(--accent-primary)]"
-            >
-              <circle cx="20" cy="20" r="19" fill="var(--accent-soft)" />
-              <path
-                d="M20 10C20 10 13 18.2 13 22.8C13 26.666 16.134 29.8 20 29.8C23.866 29.8 27 26.666 27 22.8C27 18.2 20 10 20 10Z"
-                stroke="currentColor"
-                strokeWidth="1.75"
-                strokeLinejoin="round"
-              />
-              <path
-                d="M17.2 23.2C17.2 24.8 18.4 26 20 26"
-                stroke="currentColor"
-                strokeWidth="1.5"
-                strokeLinecap="round"
-              />
-            </svg>
+            <BrandMark variant="gradient" size={40} />
             <div className="space-y-0.5">
               <p className="text-[13.5px] font-medium text-[var(--text-primary)]">
                 {isSearchOpen ? "No matching tasks." : "All clear."}
