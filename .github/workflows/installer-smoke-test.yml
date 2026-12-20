@@ -318,6 +318,7 @@ jobs:
           $appOld = Start-Process -FilePath $appBin -WorkingDirectory $installDir -PassThru
           for ($i = 0; $i -lt 45; $i++) { if (Test-Path $dbPath) { break }; Start-Sleep -Seconds 1 }
           if (-not (Test-Path $dbPath)) { throw "v0.1.0 did not initialize DB" }
+          Start-Sleep -Seconds 3
           Stop-Process -Id $appOld.Id -Force
           Start-Sleep -Seconds 2
 
@@ -329,9 +330,10 @@ jobs:
           db.execute("INSERT INTO lists (id, name, position, created_at, updated_at) VALUES ('work', 'Work', 1, ?, ?)", (now, now))
           db.execute("INSERT INTO tasks (id, list_id, title, completed, priority, due_date, reminder_at, recurrence_rule, position, created_at, updated_at) VALUES ('t-active', 'work', 'Upgrade survival active', 0, 'high', '2026-12-31', ?, '{\"frequency\":\"daily\",\"interval\":1}', 0, ?, ?)", (now + 3600000, now, now))
           db.execute("INSERT INTO tasks (id, list_id, title, completed, priority, due_date, position, created_at, updated_at) VALUES ('t-done', 'default', 'Upgrade survival completed', 1, 'low', '2026-12-25', 0, ?, ?)", (now, now))
-          prefs = json.loads(db.execute("SELECT value FROM preferences WHERE key='app_preferences'").fetchone()[0])
+          row = db.execute("SELECT value FROM preferences WHERE key='app_preferences'").fetchone()
+          prefs = json.loads(row[0]) if row else {}
           prefs.update({"theme": "dark", "themePreset": "midnight", "customAccentColor": "#467A6B", "windowWidth": 360, "windowHeight": 500, "globalShortcut": "Ctrl+Alt+D"})
-          db.execute("UPDATE preferences SET value=? WHERE key='app_preferences'", (json.dumps(prefs),))
+          db.execute("INSERT OR REPLACE INTO preferences (key, value, updated_at) VALUES ('app_preferences', ?, ?)", (json.dumps(prefs), now))
           db.commit()
           db.close()
           "@
@@ -449,6 +451,7 @@ jobs:
           $appOld = Start-Process -FilePath $appBin -WorkingDirectory $installDir -PassThru
           for ($i = 0; $i -lt 45; $i++) { if (Test-Path $dbPath) { break }; Start-Sleep -Seconds 1 }
           if (-not (Test-Path $dbPath)) { throw "v0.1.0 did not initialize DB" }
+          Start-Sleep -Seconds 3
           Stop-Process -Id $appOld.Id -Force
           Start-Sleep -Seconds 2
 
@@ -459,9 +462,10 @@ jobs:
           db.execute("INSERT INTO lists (id, name, position, created_at, updated_at) VALUES ('work', 'Work', 1, ?, ?)", (now, now))
           db.execute("INSERT INTO tasks (id, list_id, title, completed, priority, due_date, reminder_at, recurrence_rule, position, created_at, updated_at) VALUES ('t-active', 'work', 'Upgrade survival active', 0, 'high', '2026-12-31', ?, '{\"frequency\":\"daily\",\"interval\":1}', 0, ?, ?)", (now + 3600000, now, now))
           db.execute("INSERT INTO tasks (id, list_id, title, completed, priority, due_date, position, created_at, updated_at) VALUES ('t-done', 'default', 'Upgrade survival completed', 1, 'low', '2026-12-25', 0, ?, ?)", (now, now))
-          prefs = json.loads(db.execute("SELECT value FROM preferences WHERE key='app_preferences'").fetchone()[0])
+          row = db.execute("SELECT value FROM preferences WHERE key='app_preferences'").fetchone()
+          prefs = json.loads(row[0]) if row else {}
           prefs.update({"theme": "dark", "themePreset": "midnight", "customAccentColor": "#467A6B", "windowWidth": 360, "windowHeight": 500, "globalShortcut": "Ctrl+Alt+D"})
-          db.execute("UPDATE preferences SET value=? WHERE key='app_preferences'", (json.dumps(prefs),))
+          db.execute("INSERT OR REPLACE INTO preferences (key, value, updated_at) VALUES ('app_preferences', ?, ?)", (json.dumps(prefs), now))
           db.commit()
           db.close()
           "@
