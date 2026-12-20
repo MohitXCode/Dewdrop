@@ -1,0 +1,515 @@
+---
+const base = import.meta.env.BASE_URL.replace(/\/?$/, "/");
+---
+
+<section class="section features-section" id="features">
+  <div class="container">
+    <div class="section-header reveal">
+      <span class="eyebrow">Thoughtful by Design</span>
+      <h2>Everything you need, nothing in your way.</h2>
+      <p>
+        Built to sit quietly alongside your work without turning your to-do list
+        into another full-screen project manager.
+      </p>
+    </div>
+
+    <div class="story-stack">
+      <!-- 1. Always within reach -->
+      <article class="story-row reveal">
+        <div class="story-copy">
+          <span class="story-num">01 · Always within reach</span>
+          <h3>Summon it with a keystroke, tuck it away when done.</h3>
+          <p>
+            Pin Dewdrop above your active windows or toggle it from anywhere on
+            Windows with a configurable global shortcut (default
+            <kbd>Ctrl</kbd> + <kbd>Shift</kbd> + <kbd>Space</kbd>). It opens
+            directly into the task composer so you never lose focus.
+          </p>
+          <ul class="story-points">
+            <li>Always-on-top pin and close-to-tray behavior</li>
+            <li>Remembers window position and dimensions across restarts</li>
+            <li>Single-instance protection prevents duplicate windows</li>
+          </ul>
+        </div>
+        <div class="story-visual card">
+          <div class="shortcut-mockup">
+            <div class="kbd-row" aria-label="Default global shortcut Ctrl Shift Space">
+              <kbd class="kbd-lg">Ctrl</kbd>
+              <span>+</span>
+              <kbd class="kbd-lg">Shift</kbd>
+              <span>+</span>
+              <kbd class="kbd-lg">Space</kbd>
+            </div>
+            <p class="mockup-caption">
+              Show, focus, or hide Dewdrop from any app. Rebind or disable in Settings.
+            </p>
+          </div>
+        </div>
+      </article>
+
+      <!-- 2. Capture tasks naturally -->
+      <article class="story-row story-row-reverse reveal">
+        <div class="story-copy">
+          <span class="story-num">02 · Capture tasks naturally</span>
+          <h3>Type how you think. Keep full control.</h3>
+          <p>
+            Local natural-language parsing recognizes dates, times, and
+            recurrence phrases as you type—with zero cloud AI or external APIs.
+            Detected chips can be removed with one click before saving.
+          </p>
+          <ul class="story-points">
+            <li>100% local parsing in your browser/app process</li>
+            <li>Removable metadata chips never silently alter your text</li>
+            <li>Optional toggle to disable smart parsing anytime</li>
+          </ul>
+        </div>
+        <div class="story-visual card">
+          <div class="parse-mockup">
+            <div class="parse-input">
+              <span class="parse-plus">+</span>
+              <span>Submit project report <strong>tomorrow at 5pm</strong></span>
+            </div>
+            <div class="parse-chips">
+              <span class="chip">Due: Tomorrow</span>
+              <span class="chip">Reminder: 5:00 PM</span>
+              <span class="chip chip-muted">Keep original text ×</span>
+            </div>
+          </div>
+        </div>
+      </article>
+
+      <!-- 3. Never miss the important things -->
+      <article class="story-row reveal">
+        <div class="story-copy">
+          <span class="story-num">03 · Never miss the important things</span>
+          <h3>Due dates, priorities, recurrence, and quiet reminders.</h3>
+          <p>
+            Assign optional priorities (Low, Medium, High), quick due dates, and
+            recurring schedules (daily, weekdays, weekly, monthly, yearly, or
+            custom intervals). Native Windows notifications fire while Dewdrop is
+            running or minimized to the system tray.
+          </p>
+          <ul class="story-points">
+            <li>Quiet hours and privacy mode (hide task titles in notifications)</li>
+            <li>Transactional recurrence creates the next occurrence on completion</li>
+            <li>Accessible priority indicators with text labels, not color alone</li>
+          </ul>
+        </div>
+        <div class="story-visual card">
+          <div class="schedule-mockup">
+            <div class="sched-item">
+              <span class="sched-dot high" aria-hidden="true"></span>
+              <div class="sched-text">
+                <strong>Quarterly budget check-in</strong>
+                <span>High · Tomorrow, 9:00 AM · Monthly</span>
+              </div>
+            </div>
+            <div class="sched-item">
+              <span class="sched-dot med" aria-hidden="true"></span>
+              <div class="sched-text">
+                <strong>Water desk fern</strong>
+                <span>Medium · Every 3 days</span>
+              </div>
+            </div>
+            <div class="sched-note">
+              Notifications are delivered while Dewdrop is open or minimized to the tray.
+            </div>
+          </div>
+        </div>
+      </article>
+
+      <!-- 4. Organize your way -->
+      <article class="story-row story-row-reverse reveal">
+        <div class="story-copy">
+          <span class="story-num">04 · Organize your way</span>
+          <h3>Multiple lists, smart views, and instant search.</h3>
+          <p>
+            Keep separate lists like Today, Personal, and Work in a compact
+            header switcher—no bloated sidebar required. Press <kbd>Ctrl</kbd> +
+            <kbd>F</kbd> to search across lists or filter by overdue, today,
+            high-priority, or recurring tasks.
+          </p>
+          <ul class="story-points">
+            <li>Smart views: All Tasks, Today, Upcoming, Overdue, Completed</li>
+            <li>Drag-and-drop and keyboard task reordering</li>
+            <li>Independent manual ordering preserved per list</li>
+          </ul>
+        </div>
+        <div class="story-visual card">
+          <div class="org-mockup">
+            <div class="org-pills">
+              <span class="org-pill is-active">Today</span>
+              <span class="org-pill">Personal</span>
+              <span class="org-pill">Work</span>
+              <span class="org-pill org-pill-smart">Overdue</span>
+              <span class="org-pill org-pill-smart">Upcoming</span>
+            </div>
+            <div class="org-search">
+              <span>Search tasks…</span>
+              <kbd>Ctrl + F</kbd>
+            </div>
+          </div>
+        </div>
+      </article>
+
+      <!-- 5. Your data belongs to you -->
+      <article class="story-bento card reveal">
+        <div class="bento-head">
+          <span class="story-num">05 · Your data belongs to you</span>
+          <h3>Local-first SQLite storage. Zero accounts, zero telemetry.</h3>
+          <p>
+            Everything you write stays in a local SQLite database on your
+            Windows machine. Export full JSON backups or readable Markdown
+            anytime.
+          </p>
+        </div>
+        <div class="bento-grid">
+          <div class="bento-cell">
+            <h4>Offline by default</h4>
+            <p>Works with zero internet connection. No sign-up, sync server, or ads.</p>
+          </div>
+          <div class="bento-cell">
+            <h4>JSON backup &amp; restore</h4>
+            <p>Versioned backup files with preview, merge/replace choice, and rollback.</p>
+          </div>
+          <div class="bento-cell">
+            <h4>Markdown export</h4>
+            <p>Export any list into clean, portable Markdown for notes or docs.</p>
+          </div>
+          <div class="bento-cell">
+            <h4>Verified privacy</h4>
+            <p>
+              Read our <a href={`${base}privacy/`}>Privacy summary</a> or inspect
+              the Rust backend source directly on GitHub.
+            </p>
+          </div>
+        </div>
+      </article>
+    </div>
+  </div>
+</section>
+
+<style>
+  .section-header {
+    max-width: 620px;
+    margin-bottom: 52px;
+  }
+
+  .section-header h2 {
+    margin: 14px 0 12px;
+    font-size: clamp(1.85rem, 3.2vw, 2.45rem);
+    line-height: 1.15;
+    letter-spacing: -0.025em;
+  }
+
+  .section-header p {
+    margin: 0;
+    color: var(--text-secondary);
+    font-size: 16.5px;
+  }
+
+  .story-stack {
+    display: flex;
+    flex-direction: column;
+    gap: 56px;
+  }
+
+  .story-row {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    align-items: center;
+    gap: 44px;
+  }
+
+  .story-copy,
+  .story-visual {
+    min-width: 0;
+  }
+
+  .story-row-reverse .story-copy {
+    order: 2;
+  }
+
+  .story-num {
+    display: inline-block;
+    font-size: 12.5px;
+    font-weight: 650;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+    color: var(--accent);
+    margin-bottom: 10px;
+  }
+
+  .story-copy h3 {
+    margin: 0 0 12px;
+    font-size: clamp(1.35rem, 2.4vw, 1.7rem);
+    line-height: 1.22;
+    letter-spacing: -0.02em;
+  }
+
+  .story-copy p {
+    margin: 0 0 16px;
+    color: var(--text-secondary);
+  }
+
+  .story-points {
+    margin: 0;
+    padding-left: 18px;
+    color: var(--text-secondary);
+    font-size: 14.5px;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+  }
+
+  kbd {
+    display: inline-block;
+    font-family: inherit;
+    font-size: 12px;
+    font-weight: 600;
+    padding: 2px 7px;
+    border-radius: 6px;
+    background: var(--bg-muted);
+    border: 1px solid var(--border-strong);
+    color: var(--text);
+  }
+
+  .story-visual {
+    padding: 28px;
+    background: var(--bg-elevated);
+  }
+
+  .shortcut-mockup {
+    text-align: center;
+    padding-block: 14px;
+  }
+
+  .kbd-row {
+    display: inline-flex;
+    align-items: center;
+    gap: 10px;
+    margin-bottom: 16px;
+  }
+
+  .kbd-lg {
+    font-size: 15px;
+    padding: 8px 14px;
+    border-radius: 10px;
+    box-shadow: var(--shadow-sm);
+  }
+
+  .mockup-caption {
+    margin: 0 auto;
+    max-width: 300px;
+    font-size: 13.5px;
+    color: var(--text-muted);
+  }
+
+  .parse-mockup {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+  }
+
+  .parse-input {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 12px 14px;
+    border-radius: 12px;
+    background: var(--bg);
+    border: 1px solid var(--border-strong);
+    font-size: 14px;
+  }
+
+  .parse-plus {
+    color: var(--accent);
+    font-weight: 700;
+    font-size: 17px;
+  }
+
+  .parse-chips {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+
+  .chip {
+    font-size: 12px;
+    font-weight: 600;
+    padding: 4px 10px;
+    border-radius: 999px;
+    background: var(--accent-soft);
+    color: var(--accent);
+  }
+
+  .chip-muted {
+    background: var(--bg-muted);
+    color: var(--text-muted);
+  }
+
+  .schedule-mockup {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+  }
+
+  .sched-item {
+    display: flex;
+    align-items: flex-start;
+    gap: 10px;
+    padding: 12px;
+    border-radius: 12px;
+    background: var(--bg);
+    border: 1px solid var(--border);
+  }
+
+  .sched-dot {
+    width: 10px;
+    height: 10px;
+    border-radius: 999px;
+    margin-top: 6px;
+    flex-shrink: 0;
+  }
+
+  .sched-dot.high {
+    background: #c25b4e;
+  }
+
+  .sched-dot.med {
+    background: #c78b36;
+  }
+
+  .sched-text {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    font-size: 13.5px;
+  }
+
+  .sched-text span {
+    font-size: 12px;
+    color: var(--text-muted);
+  }
+
+  .sched-note {
+    font-size: 12px;
+    color: var(--text-muted);
+    padding-top: 4px;
+  }
+
+  .org-mockup {
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+  }
+
+  .org-pills {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+
+  .org-pill {
+    font-size: 13px;
+    font-weight: 500;
+    padding: 6px 12px;
+    border-radius: 999px;
+    background: var(--bg);
+    border: 1px solid var(--border);
+    color: var(--text-secondary);
+  }
+
+  .org-pill.is-active {
+    background: var(--accent);
+    color: var(--accent-contrast);
+    border-color: transparent;
+  }
+
+  .org-pill-smart {
+    border-style: dashed;
+  }
+
+  .org-search {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 10px 14px;
+    border-radius: 12px;
+    background: var(--bg);
+    border: 1px solid var(--border);
+    font-size: 13.5px;
+    color: var(--text-muted);
+  }
+
+  .story-bento {
+    padding: 36px;
+  }
+
+  .bento-head {
+    max-width: 620px;
+    margin-bottom: 28px;
+  }
+
+  .bento-head h3 {
+    margin: 0 0 10px;
+    font-size: clamp(1.4rem, 2.5vw, 1.8rem);
+    letter-spacing: -0.02em;
+  }
+
+  .bento-head p {
+    margin: 0;
+    color: var(--text-secondary);
+  }
+
+  .bento-grid {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 16px;
+  }
+
+  .bento-cell {
+    padding: 18px;
+    border-radius: var(--radius-md);
+    background: var(--bg);
+    border: 1px solid var(--border);
+  }
+
+  .bento-cell h4 {
+    margin: 0 0 6px;
+    font-size: 15px;
+  }
+
+  .bento-cell p {
+    margin: 0;
+    font-size: 13.5px;
+    color: var(--text-secondary);
+  }
+
+  .bento-cell a {
+    color: var(--accent);
+    font-weight: 500;
+  }
+
+  @media (max-width: 880px) {
+    .story-row {
+      grid-template-columns: 1fr;
+      gap: 24px;
+    }
+    .story-row-reverse .story-copy {
+      order: 0;
+    }
+    .bento-grid {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+  }
+
+  @media (max-width: 560px) {
+    .story-bento {
+      padding: 24px 20px;
+    }
+    .bento-grid {
+      grid-template-columns: 1fr;
+    }
+  }
+</style>
