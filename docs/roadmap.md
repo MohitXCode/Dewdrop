@@ -2,6 +2,12 @@
 
 Dewdrop evolves conservatively so the widget remains small, fast, and uncluttered. Items below describe planned maintenance and candidate directions without fixed delivery dates.
 
+## Released — `v0.1.2` Installer & Branding Fixes (2026-12-21)
+
+- Embedded Dewdrop's multi-resolution `icon.ico` (`16×16` through `256×256`) into the Windows NSIS setup EXE (`installerIcon`) and uninstaller (`uninstallerIcon`)
+- Added branded NSIS wizard header (`150×57` BMP) and sidebar (`164×314` BMP) artwork, plus `32×32` PNG favicon fallback and `180×180` Apple touch icon on the official website
+- Added automated PE `RT_ICON` branding verification (`scripts/verify-windows-branding.py`) and `v0.1.0` / `v0.1.1` → `v0.1.2` upgrade smoke tests
+
 ## Released — `v0.1.1` Stability & Accessibility Update (2026-12-21)
 
 - DPI-aware logical window sizing (`LogicalSize`) with `v0.1.0` physical-to-logical migration, launch-monitor scale fallback when `rememberPosition` is disabled, and mixed-DPI / disconnected-monitor recovery
