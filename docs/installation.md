@@ -13,10 +13,13 @@ Dewdrop requires the Microsoft Edge WebView2 Runtime on Windows, which is pre-in
 
 ## Installing from a Release
 
-> Note: Dewdrop is currently in initial development (`0.1.0` unreleased). Pre-built installers will be published on the repository's GitHub Releases page once the first release is tagged.
+> Note: The `v0.1.0` Public Beta is **unsigned** (no Windows Authenticode certificate). Windows SmartScreen may show an unrecognized-app prompt on first launch. Verify your download against `checksums.txt` before running.
 
-1. Download the Windows installer (`.exe` NSIS setup or `.msi`) from GitHub Releases.
-2. Verify the downloaded file's SHA-256 checksum against the release `checksums.txt` file.
+1. Download the recommended [NSIS `.exe` installer](https://github.com/MohitXCode/Dewdrop/releases/download/v0.1.0/Dewdrop_0.1.0_x64-setup.exe) (`2.01 MiB`) or the alternative [`.msi` installer](https://github.com/MohitXCode/Dewdrop/releases/download/v0.1.0/Dewdrop_0.1.0_x64_en-US.msi) (`2.73 MiB`) from the [v0.1.0 Release page](https://github.com/MohitXCode/Dewdrop/releases/tag/v0.1.0).
+2. Verify the downloaded file's SHA-256 checksum in PowerShell against [checksums.txt](https://github.com/MohitXCode/Dewdrop/releases/download/v0.1.0/checksums.txt):
+   ```powershell
+   Get-FileHash .\Dewdrop_0.1.0_x64-setup.exe -Algorithm SHA256
+   ```
 3. Run the installer and launch Dewdrop from the Start Menu.
 
 ## Building from Source

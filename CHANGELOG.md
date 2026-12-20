@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.1.0] - 2026-12-20
+
+Initial public beta release for Windows 10 and Windows 11 (x64).
+
 ### Added
 
 - Initial Tauri v2 desktop application shell with frameless translucent widget window, native Windows Acrylic/Blur backdrop, and system tray integration.
