@@ -6,28 +6,94 @@ import {
   type KeyboardEvent,
   type MouseEvent,
 } from "react";
-import { Check, ChevronDown, Droplet, Pencil, Pin, Plus, Settings, Trash2, X } from "lucide-react";
+import {
+  AlertCircle,
+  Calendar,
+  CalendarClock,
+  Check,
+  CheckCircle2,
+  ChevronDown,
+  Droplet,
+  Layers,
+  Pencil,
+  Pin,
+  Plus,
+  Settings,
+  Trash2,
+  X,
+} from "lucide-react";
 import { IconButton } from "@/components/ui/IconButton";
-import { appStore, useAppStore } from "@/stores/useAppStore";
+import { appStore, useAppStore, type SmartViewId } from "@/stores/useAppStore";
+import { formatLocalIsoDate } from "@/utils/dates";
+
+const SMART_VIEW_META: { id: SmartViewId; label: string }[] = [
+  { id: "smart:all", label: "All Tasks" },
+  { id: "smart:today", label: "Today" },
+  { id: "smart:upcoming", label: "Upcoming" },
+  { id: "smart:overdue", label: "Overdue" },
+  { id: "smart:completed", label: "Completed" },
+];
+
+function getSmartViewCount(
+  tasks: ReturnType<typeof appStore.getState>["tasks"],
+  view: SmartViewId,
+) {
+  const todayIso = formatLocalIsoDate(new Date());
+  switch (view) {
+    case "smart:all":
+      return tasks.filter((t) => !t.completed).length;
+    case "smart:today":
+      return tasks.filter((t) => !t.completed && t.dueDate === todayIso).length;
+    case "smart:upcoming":
+      return tasks.filter((t) => !t.completed && t.dueDate !== null && t.dueDate > todayIso).length;
+    case "smart:overdue":
+      return tasks.filter((t) => !t.completed && t.dueDate !== null && t.dueDate < todayIso).length;
+    case "smart:completed":
+      return tasks.filter((t) => t.completed).length;
+  }
+}
+
+function renderSmartViewIcon(view: SmartViewId) {
+  switch (view) {
+    case "smart:all":
+      return <Layers className="h-3 w-3 shrink-0 opacity-75" aria-hidden="true" />;
+    case "smart:today":
+      return <Calendar className="h-3 w-3 shrink-0 opacity-75" aria-hidden="true" />;
+    case "smart:upcoming":
+      return <CalendarClock className="h-3 w-3 shrink-0 opacity-75" aria-hidden="true" />;
+    case "smart:overdue":
+      return (
+        <AlertCircle className="h-3 w-3 shrink-0 text-[var(--priority-high)]" aria-hidden="true" />
+      );
+    case "smart:completed":
+      return <CheckCircle2 className="h-3 w-3 shrink-0 opacity-75" aria-hidden="true" />;
+  }
+}
 
 export function TitleBar() {
   const lists = useAppStore((state) => state.lists);
   const selectedListId = useAppStore((state) => state.preferences.selectedListId);
+  const activeSmartView = useAppStore((state) => state.activeSmartView);
   const alwaysOnTop = useAppStore((state) => state.preferences.alwaysOnTop);
   const isSettingsOpen = useAppStore((state) => state.isSettingsOpen);
 
   const activeList = lists.find((l) => l.id === selectedListId) ?? lists[0];
   const activeListName = activeList?.name ?? "Today";
   const activeListId = activeList?.id ?? "default";
+  const activeSmartMeta = SMART_VIEW_META.find((v) => v.id === activeSmartView) ?? null;
+  const headerTitle = activeSmartMeta ? activeSmartMeta.label : activeListName;
 
   const openCount = useAppStore((state) =>
-    state.tasks.reduce(
-      (count, task) => (task.listId === activeListId && !task.completed ? count + 1 : count),
-      0,
-    ),
+    activeSmartView
+      ? getSmartViewCount(state.tasks, activeSmartView)
+      : state.tasks.reduce(
+          (count, task) => (task.listId === activeListId && !task.completed ? count + 1 : count),
+          0,
+        ),
   );
 
   const selectList = useAppStore((state) => state.selectList);
+  const selectSmartView = useAppStore((state) => state.selectSmartView);
   const createList = useAppStore((state) => state.createList);
   const renameList = useAppStore((state) => state.renameList);
   const deleteList = useAppStore((state) => state.deleteList);
@@ -145,11 +211,19 @@ export function TitleBar() {
         ) : (
           <div className="flex min-w-0 items-center gap-1">
             <h1
-              onDoubleClick={() => beginEditTitle(activeListId, activeListName)}
-              title="Double-click to rename list"
+              onDoubleClick={() => {
+                if (!activeSmartMeta) {
+                  beginEditTitle(activeListId, activeListName);
+                }
+              }}
+              title={
+                activeSmartMeta
+                  ? `Smart view: ${activeSmartMeta.label}`
+                  : "Double-click to rename list"
+              }
               className="truncate text-[14px] font-semibold tracking-tight text-[var(--text-primary)]"
             >
-              {activeListName}
+              {headerTitle}
             </h1>
             <button
               type="button"
@@ -177,15 +251,46 @@ export function TitleBar() {
         {isDropdownOpen && (
           <div
             role="menu"
-            aria-label="Task lists"
+            aria-label="Task lists and smart views"
             className="dewdrop-panel-enter absolute top-8 left-0 z-30 w-60 rounded-[var(--radius-md)] border border-[var(--border-subtle)] bg-[var(--surface-toast)] p-1.5 text-[var(--text-toast)] shadow-xl backdrop-blur-md"
           >
-            <div className="dewdrop-scroll max-h-48 space-y-0.5 overflow-y-auto">
+            <div className="mb-1 px-2 pt-0.5 text-[10px] font-semibold uppercase tracking-wider opacity-55">
+              Smart views
+            </div>
+            <div className="mb-1.5 space-y-0.5 border-b border-white/10 pb-1.5">
+              {SMART_VIEW_META.map((view) => {
+                const isSelected = activeSmartView === view.id;
+                const count = getSmartViewCount(appStore.getState().tasks, view.id);
+                return (
+                  <button
+                    key={view.id}
+                    type="button"
+                    role="menuitem"
+                    onClick={() => {
+                      selectSmartView(view.id);
+                      setIsDropdownOpen(false);
+                    }}
+                    className={`dewdrop-focus flex w-full items-center gap-2 rounded-[var(--radius-sm)] px-2 py-1 text-left text-xs transition-colors ${
+                      isSelected ? "bg-white/15 font-medium" : "hover:bg-white/8"
+                    }`}
+                  >
+                    {renderSmartViewIcon(view.id)}
+                    <span className="truncate">{view.label}</span>
+                    <span className="ml-auto tabular-nums text-[11px] opacity-65">{count}</span>
+                  </button>
+                );
+              })}
+            </div>
+
+            <div className="mb-1 px-2 text-[10px] font-semibold uppercase tracking-wider opacity-55">
+              Lists
+            </div>
+            <div className="dewdrop-scroll max-h-40 space-y-0.5 overflow-y-auto">
               {lists.map((list) => {
                 const listOpenCount = appStore
                   .getState()
                   .tasks.reduce((c, t) => (t.listId === list.id && !t.completed ? c + 1 : c), 0);
-                const isSelected = list.id === activeListId;
+                const isSelected = !activeSmartView && list.id === activeListId;
                 const isConfirmingDelete = confirmDeleteId === list.id;
 
                 if (editingListId === list.id) {

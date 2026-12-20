@@ -29,12 +29,13 @@ Dewdrop is a lightweight, local-first desktop to-do widget built with Tauri v2, 
 
 Implemented in the current foundation:
 
-- **Focused task management:** Create (with continuous input focus), complete, inline-edit, drag-and-drop or keyboard reorder, delete with undo, duplicate, and clear completed tasks.
-- **Multiple task lists:** Compact header dropdown to create, rename, switch, and delete lists with per-list open counts and move-to-list support.
-- **Priorities & due dates:** Optional priorities (`Low`, `Medium`, `High`) with optional priority sorting, plus local due dates (`Today`, `Tomorrow`, `This weekend`, `Next week`, or custom date) and subtle overdue indicators.
-- **Task context menu:** Right-click or keyboard-accessible menu for editing, priority, due date, moving between lists, duplicating, and deleting.
+- **Focused task management:** Create (with continuous input focus and optional local smart date/time/recurrence parsing), complete, inline-edit, drag-and-drop or keyboard reorder, delete with undo, duplicate, and clear completed tasks.
+- **Multiple task lists & Smart Views:** Compact header dropdown to manage user lists alongside derived Smart Views (`All Tasks`, `Today`, `Upcoming`, `Overdue`, `Completed`).
+- **Priorities, due dates & recurring tasks:** Optional priorities (`Low`, `Medium`, `High`), local due dates, and flexible recurrence (`Daily`, `Weekdays`, `Weekly`, `Monthly`, `Yearly`, `Custom` intervals/weekdays with end date or occurrence limits).
+- **Local reminders & Windows notifications:** Centralized Rust reminder scheduler with native Windows toast notifications while running or minimized to tray, quiet hours, missed-reminder controls, and notification privacy masking.
+- **Quick search (`Ctrl+F`) & context menu:** Cross-list search with status/date/priority/recurrence filters, plus a compact right-click/keyboard context menu.
 - **Global keyboard shortcut:** Configurable system-wide summon/hide shortcut (`Ctrl+Shift+Space` default) with conflict detection.
-- **Local backup & restore:** Export complete JSON backups or Markdown task lists, and import backups with preview, merge/replace modes, and automatic recovery snapshots.
+- **Local backup & restore:** Export complete JSON backups or Markdown task lists, and import backups with preview, merge/replace modes, automatic recovery snapshots, and explicit opt-in for imported reminders.
 - **Local SQLite persistence & desktop polish:** Forward-only SQLite migrations, `320 x 420` frameless window with Windows Acrylic/Blur backdrop, light/dark/system themes, accent presets, single-instance focus, opt-in launch at startup, and system tray controls.
 
 ## Installation

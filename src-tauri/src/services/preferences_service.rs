@@ -32,6 +32,19 @@ fn validate_list_title(raw: &str) -> AppResult<String> {
     Ok(trimmed.to_string())
 }
 
+fn is_valid_hhmm(raw: &str) -> bool {
+    let Some((hh, mm)) = raw.split_once(':') else {
+        return false;
+    };
+    if hh.len() != 2 || mm.len() != 2 {
+        return false;
+    }
+    matches!(
+        (hh.parse::<u32>(), mm.parse::<u32>()),
+        (Ok(h), Ok(m)) if h < 24 && m < 60
+    )
+}
+
 fn sanitize_preferences(mut prefs: AppPreferences) -> AppPreferences {
     if !prefs.opacity.is_finite() {
         prefs.opacity = AppPreferences::default().opacity;
@@ -58,6 +71,16 @@ fn sanitize_preferences(mut prefs: AppPreferences) -> AppPreferences {
         prefs.selected_list_id = DEFAULT_LIST_ID.to_string();
     } else {
         prefs.selected_list_id = trimmed_selected.to_string();
+    }
+
+    if !is_valid_hhmm(&prefs.default_reminder_time) {
+        prefs.default_reminder_time = "09:00".to_string();
+    }
+    if !is_valid_hhmm(&prefs.quiet_hours_start) {
+        prefs.quiet_hours_start = "22:00".to_string();
+    }
+    if !is_valid_hhmm(&prefs.quiet_hours_end) {
+        prefs.quiet_hours_end = "08:00".to_string();
     }
 
     prefs.window_width = prefs.window_width.max(MIN_WINDOW_WIDTH);
@@ -145,6 +168,51 @@ pub fn update_preferences(
     }
     if let Some(list_title) = input.list_title {
         current.list_title = validate_list_title(&list_title)?;
+    }
+    if let Some(reminders_enabled) = input.reminders_enabled {
+        current.reminders_enabled = reminders_enabled;
+    }
+    if let Some(default_reminder_time) = input.default_reminder_time {
+        let trimmed = default_reminder_time.trim();
+        if !is_valid_hhmm(trimmed) {
+            return Err(AppError::Validation(
+                "Default reminder time must use HH:MM 24-hour format".into(),
+            ));
+        }
+        current.default_reminder_time = trimmed.to_string();
+    }
+    if let Some(reminder_sound_enabled) = input.reminder_sound_enabled {
+        current.reminder_sound_enabled = reminder_sound_enabled;
+    }
+    if let Some(quiet_hours_enabled) = input.quiet_hours_enabled {
+        current.quiet_hours_enabled = quiet_hours_enabled;
+    }
+    if let Some(quiet_hours_start) = input.quiet_hours_start {
+        let trimmed = quiet_hours_start.trim();
+        if !is_valid_hhmm(trimmed) {
+            return Err(AppError::Validation(
+                "Quiet hours start must use HH:MM 24-hour format".into(),
+            ));
+        }
+        current.quiet_hours_start = trimmed.to_string();
+    }
+    if let Some(quiet_hours_end) = input.quiet_hours_end {
+        let trimmed = quiet_hours_end.trim();
+        if !is_valid_hhmm(trimmed) {
+            return Err(AppError::Validation(
+                "Quiet hours end must use HH:MM 24-hour format".into(),
+            ));
+        }
+        current.quiet_hours_end = trimmed.to_string();
+    }
+    if let Some(missed_reminder_behavior) = input.missed_reminder_behavior {
+        current.missed_reminder_behavior = missed_reminder_behavior;
+    }
+    if let Some(show_task_title_in_notifications) = input.show_task_title_in_notifications {
+        current.show_task_title_in_notifications = show_task_title_in_notifications;
+    }
+    if let Some(smart_parsing_enabled) = input.smart_parsing_enabled {
+        current.smart_parsing_enabled = smart_parsing_enabled;
     }
     if let Some(x) = input.window_x {
         current.window_x = Some(x);

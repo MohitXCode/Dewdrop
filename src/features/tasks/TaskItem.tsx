@@ -6,12 +6,12 @@ import {
   type KeyboardEvent,
   type MouseEvent,
 } from "react";
-import { Calendar, Check, GripVertical, MoreHorizontal, Trash2 } from "lucide-react";
+import { Bell, Calendar, Check, GripVertical, MoreHorizontal, Repeat, Trash2 } from "lucide-react";
 import { IconButton } from "@/components/ui/IconButton";
 import { TaskContextMenu } from "@/features/tasks/TaskContextMenu";
 import { appStore } from "@/stores/useAppStore";
 import type { Task } from "@/types/task";
-import { formatDueDateLabel } from "@/utils/dates";
+import { formatDueDateLabel, formatRecurrenceLabel, formatReminderLabel } from "@/utils/dates";
 
 const PRIORITY_BADGE: Record<
   Exclude<Task["priority"], "none">,
@@ -162,77 +162,110 @@ export const TaskItem = memo(function TaskItem({
           </form>
         ) : (
           <div className="min-w-0 flex-1">
-            <div className="flex items-start gap-1.5">
-              <span
-                onDoubleClick={startEditing}
-                title="Double-click to edit"
-                className={`min-w-0 flex-1 cursor-text break-words [overflow-wrap:anywhere] text-[13.5px] leading-[1.45] transition-colors duration-[var(--motion-standard)] ${
-                  task.completed
-                    ? "text-[var(--text-completed)] line-through"
-                    : "text-[var(--text-primary)]"
-                }`}
-              >
-                {task.title}
-              </span>
+            <span
+              onDoubleClick={startEditing}
+              title="Double-click to edit"
+              className={`block min-w-0 cursor-text break-words [overflow-wrap:anywhere] text-[13.5px] leading-[1.45] transition-colors duration-[var(--motion-standard)] ${
+                task.completed
+                  ? "text-[var(--text-completed)] line-through"
+                  : "text-[var(--text-primary)]"
+              }`}
+            >
+              {task.title}
+            </span>
 
-              {task.priority !== "none" && (
-                <span
-                  aria-label={PRIORITY_BADGE[task.priority].label}
-                  title={PRIORITY_BADGE[task.priority].label}
-                  className="mt-0.5 inline-flex shrink-0 items-center gap-1 rounded-full bg-[var(--surface-hover)] px-1.5 py-0.5 text-[10px] font-medium text-[var(--text-secondary)]"
-                >
+            {(task.priority !== "none" ||
+              Boolean(task.dueDate) ||
+              task.reminderAt != null ||
+              task.recurrenceRule != null) && (
+              <div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1">
+                {task.priority !== "none" && (
                   <span
-                    aria-hidden="true"
-                    style={{ backgroundColor: PRIORITY_BADGE[task.priority].colorVar }}
-                    className="h-1.5 w-1.5 rounded-full"
-                  />
-                  {PRIORITY_BADGE[task.priority].shortLabel}
-                </span>
-              )}
-            </div>
+                    aria-label={PRIORITY_BADGE[task.priority].label}
+                    title={PRIORITY_BADGE[task.priority].label}
+                    className="inline-flex shrink-0 items-center gap-1 rounded-full bg-[var(--surface-hover)] px-1.5 py-0.5 text-[10px] font-medium text-[var(--text-secondary)]"
+                  >
+                    <span
+                      aria-hidden="true"
+                      style={{ backgroundColor: PRIORITY_BADGE[task.priority].colorVar }}
+                      className="h-1.5 w-1.5 rounded-full"
+                    />
+                    {PRIORITY_BADGE[task.priority].shortLabel}
+                  </span>
+                )}
 
-            {task.dueDate &&
-              (() => {
-                const due = formatDueDateLabel(task.dueDate);
-                const showOverdue = !task.completed && due.isOverdue;
-                return (
+                {task.dueDate &&
+                  (() => {
+                    const due = formatDueDateLabel(task.dueDate);
+                    const showOverdue = !task.completed && due.isOverdue;
+                    return (
+                      <span
+                        className={`inline-flex items-center gap-1 text-[11px] ${
+                          showOverdue
+                            ? "font-medium text-[var(--priority-high)]"
+                            : "text-[var(--text-muted)]"
+                        }`}
+                      >
+                        <Calendar className="h-2.5 w-2.5" aria-hidden="true" />
+                        {due.label}
+                      </span>
+                    );
+                  })()}
+
+                {task.reminderAt != null && (
                   <span
-                    className={`mt-0.5 inline-flex items-center gap-1 text-[11px] ${
-                      showOverdue
-                        ? "font-medium text-[var(--priority-high)]"
+                    title="Scheduled reminder"
+                    className={`inline-flex items-center gap-1 text-[11px] ${
+                      !task.completed &&
+                      task.reminderFiredAt == null &&
+                      task.reminderAt <= Date.now()
+                        ? "font-medium text-[var(--priority-medium)]"
                         : "text-[var(--text-muted)]"
                     }`}
                   >
-                    <Calendar className="h-2.5 w-2.5" aria-hidden="true" />
-                    {due.label}
+                    <Bell className="h-2.5 w-2.5" aria-hidden="true" />
+                    {formatReminderLabel(task.reminderAt)}
                   </span>
-                );
-              })()}
+                )}
+
+                {task.recurrenceRule != null && (
+                  <span
+                    title="Recurring task"
+                    className="inline-flex items-center gap-1 text-[11px] text-[var(--text-muted)]"
+                  >
+                    <Repeat className="h-2.5 w-2.5" aria-hidden="true" />
+                    {formatRecurrenceLabel(task.recurrenceRule)}
+                  </span>
+                )}
+              </div>
+            )}
           </div>
         )}
 
-        <div className="flex shrink-0 items-center gap-0.5 opacity-0 transition-opacity duration-[var(--motion-hover)] group-focus-within:opacity-100 group-hover:opacity-100">
-          <IconButton
-            label={`Task actions for "${task.title}"`}
-            aria-haspopup="menu"
-            aria-expanded={menuAnchor !== null}
-            onClick={(event) => {
-              const rect = event.currentTarget.getBoundingClientRect();
-              setMenuAnchor({ x: rect.left, y: rect.bottom + 4 });
-            }}
-            className="h-6 w-6"
-          >
-            <MoreHorizontal className="h-3.5 w-3.5" aria-hidden="true" />
-          </IconButton>
+        {!isEditing && (
+          <div className="pointer-events-none absolute top-1.5 right-1.5 flex items-center gap-0.5 rounded-[var(--radius-sm)] bg-[var(--surface-elevated)]/95 px-0.5 opacity-0 shadow-xs transition-opacity duration-[var(--motion-hover)] group-focus-within:pointer-events-auto group-focus-within:opacity-100 group-hover:pointer-events-auto group-hover:opacity-100">
+            <IconButton
+              label={`Task actions for "${task.title}"`}
+              aria-haspopup="menu"
+              aria-expanded={menuAnchor !== null}
+              onClick={(event) => {
+                const rect = event.currentTarget.getBoundingClientRect();
+                setMenuAnchor({ x: rect.left, y: rect.bottom + 4 });
+              }}
+              className="h-6 w-6"
+            >
+              <MoreHorizontal className="h-3.5 w-3.5" aria-hidden="true" />
+            </IconButton>
 
-          <IconButton
-            label={`Delete "${task.title}"`}
-            onClick={() => void appStore.getState().removeTask(task.id)}
-            className="h-6 w-6 hover:bg-[var(--danger-soft)] hover:text-[var(--danger-text)]"
-          >
-            <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
-          </IconButton>
-        </div>
+            <IconButton
+              label={`Delete "${task.title}"`}
+              onClick={() => void appStore.getState().removeTask(task.id)}
+              className="h-6 w-6 hover:bg-[var(--danger-soft)] hover:text-[var(--danger-text)]"
+            >
+              <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
+            </IconButton>
+          </div>
+        )}
       </li>
       {menuAnchor && (
         <TaskContextMenu

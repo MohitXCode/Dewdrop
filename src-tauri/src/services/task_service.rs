@@ -1,12 +1,24 @@
 use std::time::{SystemTime, UNIX_EPOCH};
 
+use chrono::Local;
 use rusqlite::{params, OptionalExtension};
 use uuid::Uuid;
 
 use crate::database::Database;
 use crate::models::error::{AppError, AppResult};
 use crate::models::preferences::DEFAULT_LIST_ID;
-use crate::models::task::{CreateTaskInput, Task, TaskPriority, UpdateTaskInput};
+use crate::models::task::{CreateTaskInput, RecurrenceRule, Task, TaskPriority, UpdateTaskInput};
+use crate::services::recurrence_service::{
+    format_iso_date, next_occurrence_date, parse_iso_date, shift_reminder_to_date,
+    validate_recurrence_rule,
+};
+
+#[derive(Debug, Clone, serde::Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct UpdateTaskOutcome {
+    pub task: Task,
+    pub next_occurrence: Option<Task>,
+}
 
 const MAX_TITLE_CHARS: usize = 280;
 
@@ -70,9 +82,16 @@ pub fn validate_due_date(raw: &str) -> AppResult<String> {
     Ok(trimmed.to_string())
 }
 
+const TASK_COLUMNS: &str =
+    "id, list_id, title, completed, priority, due_date, reminder_at, reminder_fired_at, recurrence_rule, recurrence_series_id, position, created_at, updated_at";
+
 fn map_task_row(row: &rusqlite::Row<'_>) -> rusqlite::Result<Task> {
     let completed_int: i64 = row.get(3)?;
     let priority_raw: String = row.get(4)?;
+    let recurrence_raw: Option<String> = row.get(8)?;
+    let recurrence_rule = recurrence_raw
+        .as_deref()
+        .and_then(|json| serde_json::from_str::<RecurrenceRule>(json).ok());
     Ok(Task {
         id: row.get(0)?,
         list_id: row.get(1)?,
@@ -80,21 +99,22 @@ fn map_task_row(row: &rusqlite::Row<'_>) -> rusqlite::Result<Task> {
         completed: completed_int != 0,
         priority: TaskPriority::from_db(&priority_raw),
         due_date: row.get(5)?,
-        position: row.get(6)?,
-        created_at: row.get(7)?,
-        updated_at: row.get(8)?,
+        reminder_at: row.get(6)?,
+        reminder_fired_at: row.get(7)?,
+        recurrence_rule,
+        recurrence_series_id: row.get(9)?,
+        position: row.get(10)?,
+        created_at: row.get(11)?,
+        updated_at: row.get(12)?,
     })
 }
 
 pub fn list_tasks(db: &Database) -> AppResult<Vec<Task>> {
     let conn = db.lock()?;
-    let mut stmt = conn.prepare(
-        "
-        SELECT id, list_id, title, completed, priority, due_date, position, created_at, updated_at
-        FROM tasks
-        ORDER BY list_id ASC, position ASC, created_at ASC
-        ",
-    )?;
+    let sql = format!(
+        "SELECT {TASK_COLUMNS} FROM tasks ORDER BY list_id ASC, position ASC, created_at ASC"
+    );
+    let mut stmt = conn.prepare(&sql)?;
     let rows = stmt.query_map([], map_task_row)?;
     let mut tasks = Vec::new();
     for task in rows {
@@ -117,6 +137,15 @@ pub fn create_task(db: &Database, input: CreateTaskInput) -> AppResult<Task> {
         Some(raw) => Some(validate_due_date(&raw)?),
         None => None,
     };
+    let recurrence_rule = match input.recurrence_rule {
+        Some(rule) => Some(validate_recurrence_rule(&rule)?),
+        None => None,
+    };
+    let recurrence_series_id = recurrence_rule.as_ref().map(|_| Uuid::new_v4().to_string());
+    let recurrence_json = recurrence_rule
+        .as_ref()
+        .map(serde_json::to_string)
+        .transpose()?;
 
     let now = now_unix_millis()?;
     let id = Uuid::new_v4().to_string();
@@ -139,8 +168,12 @@ pub fn create_task(db: &Database, input: CreateTaskInput) -> AppResult<Task> {
 
     conn.execute(
         "
-        INSERT INTO tasks (id, list_id, title, completed, priority, due_date, position, created_at, updated_at)
-        VALUES (?1, ?2, ?3, 0, ?4, ?5, ?6, ?7, ?8)
+        INSERT INTO tasks (
+            id, list_id, title, completed, priority, due_date,
+            reminder_at, reminder_fired_at, recurrence_rule, recurrence_series_id,
+            position, created_at, updated_at
+        )
+        VALUES (?1, ?2, ?3, 0, ?4, ?5, ?6, NULL, ?7, ?8, ?9, ?10, ?11)
         ",
         params![
             id,
@@ -148,6 +181,9 @@ pub fn create_task(db: &Database, input: CreateTaskInput) -> AppResult<Task> {
             title,
             priority.as_str(),
             due_date,
+            input.reminder_at,
+            recurrence_json,
+            recurrence_series_id,
             next_position,
             now,
             now
@@ -161,27 +197,26 @@ pub fn create_task(db: &Database, input: CreateTaskInput) -> AppResult<Task> {
         completed: false,
         priority,
         due_date,
+        reminder_at: input.reminder_at,
+        reminder_fired_at: None,
+        recurrence_rule,
+        recurrence_series_id,
         position: next_position,
         created_at: now,
         updated_at: now,
     })
 }
 
-pub fn update_task(db: &Database, input: UpdateTaskInput) -> AppResult<Task> {
-    let conn = db.lock()?;
-    let existing: Option<Task> = conn
-        .query_row(
-            "
-            SELECT id, list_id, title, completed, priority, due_date, position, created_at, updated_at
-            FROM tasks
-            WHERE id = ?1
-            ",
-            [&input.id],
-            map_task_row,
-        )
+pub fn update_task(db: &Database, input: UpdateTaskInput) -> AppResult<UpdateTaskOutcome> {
+    let mut conn = db.lock()?;
+    let tx = conn.transaction()?;
+    let select_sql = format!("SELECT {TASK_COLUMNS} FROM tasks WHERE id = ?1");
+    let existing: Option<Task> = tx
+        .query_row(&select_sql, [&input.id], map_task_row)
         .optional()?;
 
     let mut task = existing.ok_or_else(|| AppError::NotFound(format!("Task {}", input.id)))?;
+    let was_completed = task.completed;
 
     if let Some(raw_title) = input.title {
         task.title = validate_title(&raw_title)?;
@@ -197,26 +232,137 @@ pub fn update_task(db: &Database, input: UpdateTaskInput) -> AppResult<Task> {
     } else if let Some(raw_date) = input.due_date {
         task.due_date = Some(validate_due_date(&raw_date)?);
     }
+    if input.clear_reminder_at.unwrap_or(false) {
+        task.reminder_at = None;
+        task.reminder_fired_at = None;
+    } else if let Some(reminder_at) = input.reminder_at {
+        if task.reminder_at != Some(reminder_at) {
+            task.reminder_at = Some(reminder_at);
+            task.reminder_fired_at = None;
+        }
+    }
+    if input.clear_recurrence_rule.unwrap_or(false) {
+        task.recurrence_rule = None;
+        task.recurrence_series_id = None;
+    } else if let Some(rule) = input.recurrence_rule {
+        task.recurrence_rule = Some(validate_recurrence_rule(&rule)?);
+        if task.recurrence_series_id.is_none() {
+            task.recurrence_series_id = Some(Uuid::new_v4().to_string());
+        }
+    }
     task.updated_at = now_unix_millis()?;
 
+    let recurrence_json = task
+        .recurrence_rule
+        .as_ref()
+        .map(serde_json::to_string)
+        .transpose()?;
     let completed_int: i64 = if task.completed { 1 } else { 0 };
-    conn.execute(
+    tx.execute(
         "
         UPDATE tasks
-        SET title = ?1, completed = ?2, priority = ?3, due_date = ?4, updated_at = ?5
-        WHERE id = ?6
+        SET title = ?1, completed = ?2, priority = ?3, due_date = ?4,
+            reminder_at = ?5, reminder_fired_at = ?6, recurrence_rule = ?7,
+            recurrence_series_id = ?8, updated_at = ?9
+        WHERE id = ?10
         ",
         params![
             task.title,
             completed_int,
             task.priority.as_str(),
             task.due_date,
+            task.reminder_at,
+            task.reminder_fired_at,
+            recurrence_json,
+            task.recurrence_series_id,
             task.updated_at,
             task.id
         ],
     )?;
 
-    Ok(task)
+    let mut next_occurrence: Option<Task> = None;
+    if !was_completed && task.completed {
+        if let Some(rule) = &task.recurrence_rule {
+            let series_id = task
+                .recurrence_series_id
+                .clone()
+                .unwrap_or_else(|| Uuid::new_v4().to_string());
+            let already_has_open_future: bool = tx.query_row(
+                "SELECT EXISTS(SELECT 1 FROM tasks WHERE recurrence_series_id = ?1 AND completed = 0 AND id != ?2)",
+                params![&series_id, &task.id],
+                |row| row.get(0),
+            )?;
+
+            if !already_has_open_future {
+                let anchor = task
+                    .due_date
+                    .as_deref()
+                    .and_then(|s| parse_iso_date(s).ok())
+                    .unwrap_or_else(|| Local::now().date_naive());
+                if let Some(next_date) = next_occurrence_date(anchor, rule) {
+                    let mut next_rule = rule.clone();
+                    next_rule.completed_count = next_rule.completed_count.saturating_add(1);
+                    let next_due = format_iso_date(next_date);
+                    let next_reminder = task
+                        .reminder_at
+                        .and_then(|ms| shift_reminder_to_date(ms, next_date));
+                    let next_pos: i64 = tx.query_row(
+                        "SELECT COALESCE(MAX(position), -1) + 1 FROM tasks WHERE list_id = ?1",
+                        [&task.list_id],
+                        |row| row.get(0),
+                    )?;
+                    let next_id = Uuid::new_v4().to_string();
+                    let next_rule_json = serde_json::to_string(&next_rule)?;
+
+                    tx.execute(
+                        "
+                        INSERT INTO tasks (
+                            id, list_id, title, completed, priority, due_date,
+                            reminder_at, reminder_fired_at, recurrence_rule, recurrence_series_id,
+                            position, created_at, updated_at
+                        )
+                        VALUES (?1, ?2, ?3, 0, ?4, ?5, ?6, NULL, ?7, ?8, ?9, ?10, ?11)
+                        ",
+                        params![
+                            next_id,
+                            task.list_id,
+                            task.title,
+                            task.priority.as_str(),
+                            next_due,
+                            next_reminder,
+                            next_rule_json,
+                            series_id,
+                            next_pos,
+                            task.updated_at,
+                            task.updated_at
+                        ],
+                    )?;
+
+                    next_occurrence = Some(Task {
+                        id: next_id,
+                        list_id: task.list_id.clone(),
+                        title: task.title.clone(),
+                        completed: false,
+                        priority: task.priority,
+                        due_date: Some(next_due),
+                        reminder_at: next_reminder,
+                        reminder_fired_at: None,
+                        recurrence_rule: Some(next_rule),
+                        recurrence_series_id: Some(series_id),
+                        position: next_pos,
+                        created_at: task.updated_at,
+                        updated_at: task.updated_at,
+                    });
+                }
+            }
+        }
+    }
+
+    tx.commit()?;
+    Ok(UpdateTaskOutcome {
+        task,
+        next_occurrence,
+    })
 }
 
 pub fn delete_task(db: &Database, id: &str) -> AppResult<()> {
@@ -226,6 +372,32 @@ pub fn delete_task(db: &Database, id: &str) -> AppResult<()> {
         return Err(AppError::NotFound(format!("Task {id}")));
     }
     Ok(())
+}
+
+pub fn delete_future_occurrences(db: &Database, task_id: &str) -> AppResult<Vec<Task>> {
+    let conn = db.lock()?;
+    let series_id: Option<String> = conn
+        .query_row(
+            "SELECT recurrence_series_id FROM tasks WHERE id = ?1",
+            [task_id],
+            |row| row.get(0),
+        )
+        .optional()?
+        .flatten();
+
+    if let Some(series) = series_id {
+        conn.execute(
+            "DELETE FROM tasks WHERE recurrence_series_id = ?1 AND (completed = 0 OR id = ?2)",
+            params![series, task_id],
+        )?;
+    } else {
+        let affected = conn.execute("DELETE FROM tasks WHERE id = ?1", [task_id])?;
+        if affected == 0 {
+            return Err(AppError::NotFound(format!("Task {task_id}")));
+        }
+    }
+    drop(conn);
+    list_tasks(db)
 }
 
 pub fn restore_task(db: &Database, task: Task) -> AppResult<Vec<Task>> {
@@ -257,10 +429,20 @@ pub fn restore_task(db: &Database, task: Task) -> AppResult<Vec<Task>> {
         params![target_list_id, target_pos],
     )?;
 
+    let recurrence_json = task
+        .recurrence_rule
+        .as_ref()
+        .map(serde_json::to_string)
+        .transpose()?;
+
     tx.execute(
         "
-        INSERT INTO tasks (id, list_id, title, completed, priority, due_date, position, created_at, updated_at)
-        VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9)
+        INSERT INTO tasks (
+            id, list_id, title, completed, priority, due_date,
+            reminder_at, reminder_fired_at, recurrence_rule, recurrence_series_id,
+            position, created_at, updated_at
+        )
+        VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13)
         ",
         params![
             task.id,
@@ -269,6 +451,10 @@ pub fn restore_task(db: &Database, task: Task) -> AppResult<Vec<Task>> {
             completed_int,
             task.priority.as_str(),
             due_date,
+            task.reminder_at,
+            task.reminder_fired_at,
+            recurrence_json,
+            task.recurrence_series_id,
             target_pos,
             task.created_at,
             now
@@ -445,6 +631,7 @@ mod tests {
                 title: "  Write architecture doc  ".into(),
                 priority: Some(TaskPriority::High),
                 due_date: Some("2026-12-25".into()),
+                ..Default::default()
             },
         )
         .expect("create first");
@@ -462,6 +649,7 @@ mod tests {
                 title: "Run tests".into(),
                 priority: None,
                 due_date: None,
+                ..Default::default()
             },
         )
         .expect("create second");
@@ -479,10 +667,10 @@ mod tests {
             },
         )
         .expect("update first");
-        assert_eq!(updated.title, "Review architecture doc");
-        assert!(updated.completed);
-        assert_eq!(updated.priority, TaskPriority::Low);
-        assert_eq!(updated.due_date, None);
+        assert_eq!(updated.task.title, "Review architecture doc");
+        assert!(updated.task.completed);
+        assert_eq!(updated.task.priority, TaskPriority::Low);
+        assert_eq!(updated.task.due_date, None);
 
         let reordered =
             reorder_tasks(&db, None, vec![second.id.clone(), first.id.clone()]).expect("reorder");
@@ -507,6 +695,7 @@ mod tests {
                 title: "One".into(),
                 priority: None,
                 due_date: None,
+                ..Default::default()
             },
         )
         .expect("t1");
@@ -517,6 +706,7 @@ mod tests {
                 title: "Two".into(),
                 priority: None,
                 due_date: None,
+                ..Default::default()
             },
         )
         .expect("t2");
@@ -527,6 +717,7 @@ mod tests {
                 title: "Three".into(),
                 priority: None,
                 due_date: None,
+                ..Default::default()
             },
         )
         .expect("t3");
@@ -582,6 +773,7 @@ mod tests {
                 title: "Default A".into(),
                 priority: None,
                 due_date: None,
+                ..Default::default()
             },
         )
         .expect("a");
@@ -592,6 +784,7 @@ mod tests {
                 title: "Default B".into(),
                 priority: None,
                 due_date: None,
+                ..Default::default()
             },
         )
         .expect("b");
@@ -625,6 +818,7 @@ mod tests {
                 title: "   ".into(),
                 priority: None,
                 due_date: None,
+                ..Default::default()
             },
         )
         .expect_err("empty title should fail");
@@ -638,6 +832,7 @@ mod tests {
                 title: too_long,
                 priority: None,
                 due_date: None,
+                ..Default::default()
             },
         )
         .expect_err("oversized title should fail");
@@ -654,6 +849,7 @@ mod tests {
                 title: "One".into(),
                 priority: None,
                 due_date: None,
+                ..Default::default()
             },
         )
         .expect("t1");
@@ -664,6 +860,7 @@ mod tests {
                 title: "Two".into(),
                 priority: None,
                 due_date: None,
+                ..Default::default()
             },
         )
         .expect("t2");
@@ -683,6 +880,7 @@ mod tests {
                 title: "Line one\r\nLine two\tLine three 🚀 日本語".into(),
                 priority: None,
                 due_date: None,
+                ..Default::default()
             },
         )
         .expect("multiline unicode");
@@ -696,6 +894,7 @@ mod tests {
                 title: max_title.clone(),
                 priority: None,
                 due_date: None,
+                ..Default::default()
             },
         )
         .expect("d1");
@@ -706,6 +905,7 @@ mod tests {
                 title: max_title,
                 priority: None,
                 due_date: None,
+                ..Default::default()
             },
         )
         .expect("d2");
@@ -721,6 +921,7 @@ mod tests {
                     title: format!("Bulk task {i}"),
                     priority: None,
                     due_date: None,
+                    ..Default::default()
                 },
             )
             .expect("bulk create");
@@ -728,5 +929,72 @@ mod tests {
         let elapsed = start.elapsed();
         assert!(elapsed.as_secs_f64() < 5.0, "500 creates took {elapsed:?}");
         assert_eq!(list_tasks(&db).expect("list 503").len(), 503);
+    }
+
+    #[test]
+    fn recurring_task_completion_undo_and_delete_future() {
+        let db = Database::open_in_memory().expect("in-memory DB");
+        let rule = RecurrenceRule {
+            kind: crate::models::task::RecurrenceKind::Daily,
+            interval: 1,
+            weekdays: vec![],
+            end_date: None,
+            max_occurrences: None,
+            completed_count: 0,
+        };
+        let first = create_task(
+            &db,
+            CreateTaskInput {
+                list_id: None,
+                title: "Standup".into(),
+                priority: Some(TaskPriority::Medium),
+                due_date: Some("2026-12-20".into()),
+                reminder_at: Some(1_797_753_600_000),
+                recurrence_rule: Some(rule),
+            },
+        )
+        .expect("create recurring");
+
+        let outcome = update_task(
+            &db,
+            UpdateTaskInput {
+                id: first.id.clone(),
+                completed: Some(true),
+                ..Default::default()
+            },
+        )
+        .expect("complete recurring");
+        let next = outcome.next_occurrence.expect("next occurrence generated");
+        assert_eq!(next.due_date.as_deref(), Some("2026-12-21"));
+        assert_eq!(next.priority, TaskPriority::Medium);
+        assert!(next.reminder_at.is_some());
+        assert_eq!(next.recurrence_series_id, outcome.task.recurrence_series_id);
+
+        // Undo completion and re-complete should NOT duplicate the open next occurrence.
+        update_task(
+            &db,
+            UpdateTaskInput {
+                id: first.id.clone(),
+                completed: Some(false),
+                ..Default::default()
+            },
+        )
+        .expect("undo complete");
+        let re_complete = update_task(
+            &db,
+            UpdateTaskInput {
+                id: first.id.clone(),
+                completed: Some(true),
+                ..Default::default()
+            },
+        )
+        .expect("re-complete");
+        assert!(re_complete.next_occurrence.is_none());
+        assert_eq!(list_tasks(&db).expect("all").len(), 2);
+
+        // Delete future occurrences removes open next while keeping completed history if invoked on open task.
+        let remaining = delete_future_occurrences(&db, &next.id).expect("delete future");
+        assert_eq!(remaining.len(), 1);
+        assert_eq!(remaining[0].id, first.id);
     }
 }

@@ -31,6 +31,14 @@ pub enum AccentColor {
     Slate,
 }
 
+#[derive(Debug, Clone, Copy, Serialize, Deserialize, PartialEq, Eq, Default)]
+#[serde(rename_all = "camelCase")]
+pub enum MissedReminderBehavior {
+    #[default]
+    NotifyOnce,
+    Skip,
+}
+
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
 #[serde(rename_all = "camelCase", default)]
 pub struct AppPreferences {
@@ -48,6 +56,15 @@ pub struct AppPreferences {
     pub global_shortcut_enabled: bool,
     pub global_shortcut: String,
     pub list_title: String,
+    pub reminders_enabled: bool,
+    pub default_reminder_time: String,
+    pub reminder_sound_enabled: bool,
+    pub quiet_hours_enabled: bool,
+    pub quiet_hours_start: String,
+    pub quiet_hours_end: String,
+    pub missed_reminder_behavior: MissedReminderBehavior,
+    pub show_task_title_in_notifications: bool,
+    pub smart_parsing_enabled: bool,
     pub window_x: Option<i32>,
     pub window_y: Option<i32>,
     pub window_width: u32,
@@ -71,6 +88,15 @@ impl Default for AppPreferences {
             global_shortcut_enabled: true,
             global_shortcut: DEFAULT_GLOBAL_SHORTCUT.to_string(),
             list_title: DEFAULT_LIST_TITLE.to_string(),
+            reminders_enabled: true,
+            default_reminder_time: "09:00".to_string(),
+            reminder_sound_enabled: true,
+            quiet_hours_enabled: false,
+            quiet_hours_start: "22:00".to_string(),
+            quiet_hours_end: "08:00".to_string(),
+            missed_reminder_behavior: MissedReminderBehavior::NotifyOnce,
+            show_task_title_in_notifications: true,
+            smart_parsing_enabled: true,
             window_x: None,
             window_y: None,
             window_width: DEFAULT_WINDOW_WIDTH,
@@ -96,6 +122,15 @@ pub struct UpdatePreferencesInput {
     pub global_shortcut_enabled: Option<bool>,
     pub global_shortcut: Option<String>,
     pub list_title: Option<String>,
+    pub reminders_enabled: Option<bool>,
+    pub default_reminder_time: Option<String>,
+    pub reminder_sound_enabled: Option<bool>,
+    pub quiet_hours_enabled: Option<bool>,
+    pub quiet_hours_start: Option<String>,
+    pub quiet_hours_end: Option<String>,
+    pub missed_reminder_behavior: Option<MissedReminderBehavior>,
+    pub show_task_title_in_notifications: Option<bool>,
+    pub smart_parsing_enabled: Option<bool>,
     pub window_x: Option<i32>,
     pub window_y: Option<i32>,
     pub window_width: Option<u32>,

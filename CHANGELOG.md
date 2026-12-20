@@ -17,4 +17,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Keyboard-accessible and right-click task context menu (`Edit`, `Priority`, `Due date`, `Move to list`, `Duplicate`, `Delete`).
 - Local JSON (`schemaVersion: 1`) and Markdown backup export, plus validated JSON import with preview, `merge` / `replace` modes, automatic recovery backups, and transactional rollback.
 - Single-instance enforcement (`tauri-plugin-single-instance`), disconnected-monitor window recovery, debounced window bounds persistence, and opt-in launch at startup (`tauri-plugin-autostart`).
-- Vitest, React Testing Library, and Rust unit/integration test suites covering migrations, backups, lists, priorities, and due dates.
+- Local task reminder scheduling (`reminder_at`, `reminder_fired_at`) using a centralized Rust `Condvar` scheduler and native Windows notifications (`tauri-plugin-notification`) while Dewdrop is running or minimized to tray, with quiet hours, missed-reminder handling, and privacy preview masking.
+- Recurring tasks (`daily`, `weekdays`, `weekly`, `monthly`, `yearly`, `custom` intervals, selected weekdays, optional end date and max occurrences) with leap-year/month-end clamping, transactional next-occurrence generation, and single vs. future-occurrence deletion.
+- Local natural-language quick task entry (`smartParse.ts`) with removable preview chips and an opt-out preference.
+- Lightweight `Ctrl+F` cross-list search and filter bar, plus derived Smart Views (`All Tasks`, `Today`, `Upcoming`, `Overdue`, `Completed`) in the header dropdown.
+- Vitest, React Testing Library, and Rust unit/integration test suites covering migrations, backups, lists, priorities, due dates, reminders, recurrence, smart parsing, search, and smart views.
+
+### Fixed
+
+- Compact task row layout at 280px–320px widths so task titles use full row width with metadata below and overlay hover/focus actions.
+- Context menu max-height scrolling so bottom actions stay accessible at compact widget heights.

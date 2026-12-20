@@ -1,5 +1,9 @@
 import { createStore, useStore } from "zustand";
-import { getDewdropAdapter, type DewdropAdapter } from "@/services/dewdropService";
+import {
+  getDewdropAdapter,
+  type DewdropAdapter,
+  type NotificationPermissionState,
+} from "@/services/dewdropService";
 import type { BackupPreview, ImportMode } from "@/types/backup";
 import type { TaskListModel } from "@/types/list";
 import {
@@ -7,8 +11,22 @@ import {
   type AppPreferences,
   type UpdatePreferencesInput,
 } from "@/types/preferences";
-import type { Task, TaskPriority, UpdateTaskInput } from "@/types/task";
+import type { RecurrenceRule, Task, TaskPriority, UpdateTaskInput } from "@/types/task";
 import { applyVisualPreferences } from "@/utils/theme";
+
+export type SmartViewId =
+  "smart:all" | "smart:today" | "smart:upcoming" | "smart:overdue" | "smart:completed";
+
+export type SearchFilter =
+  "all" | "active" | "completed" | "overdue" | "today" | "upcoming" | "high" | "recurring";
+
+export interface AddTaskOptions {
+  listId?: string;
+  priority?: TaskPriority;
+  dueDate?: string | null;
+  reminderAt?: number | null;
+  recurrenceRule?: RecurrenceRule | null;
+}
 
 export interface AppState {
   lists: TaskListModel[];
@@ -17,34 +35,52 @@ export interface AppState {
   isLoading: boolean;
   error: string | null;
   isSettingsOpen: boolean;
+  activeSmartView: SmartViewId | null;
+  isSearchOpen: boolean;
+  searchQuery: string;
+  searchFilter: SearchFilter;
   lastDeletedTask: Task | null;
   initialize: () => Promise<void>;
   selectList: (listId: string) => Promise<void>;
+  selectSmartView: (view: SmartViewId | null) => void;
+  openSearch: () => void;
+  closeSearch: () => void;
+  setSearchQuery: (query: string) => void;
+  setSearchFilter: (filter: SearchFilter) => void;
   createList: (name: string) => Promise<TaskListModel | null>;
   renameList: (id: string, name: string) => Promise<boolean>;
   deleteList: (id: string) => Promise<boolean>;
-  addTask: (title: string) => Promise<boolean>;
+  addTask: (title: string, options?: AddTaskOptions) => Promise<boolean>;
   toggleTask: (id: string) => Promise<void>;
   updateTaskDetails: (input: UpdateTaskInput) => Promise<boolean>;
   renameTask: (id: string, title: string) => Promise<boolean>;
   setTaskPriority: (id: string, priority: TaskPriority) => Promise<void>;
   setTaskDueDate: (id: string, dueDate: string | null) => Promise<void>;
+  setTaskReminder: (id: string, reminderAt: number | null) => Promise<void>;
+  setTaskRecurrence: (id: string, rule: RecurrenceRule | null) => Promise<void>;
   duplicateTask: (id: string) => Promise<void>;
   moveTaskToList: (taskId: string, targetListId: string) => Promise<void>;
   removeTask: (id: string) => Promise<void>;
+  removeFutureOccurrences: (id: string) => Promise<void>;
   undoDelete: () => Promise<void>;
   dismissUndo: () => void;
   clearCompleted: () => Promise<void>;
   moveTask: (id: string, direction: "up" | "down") => Promise<void>;
   reorderTaskIds: (orderedIds: string[]) => Promise<void>;
   updatePreferences: (input: UpdatePreferencesInput) => Promise<void>;
+  getNotificationPermissionState: () => Promise<NotificationPermissionState>;
+  sendTestNotification: () => Promise<void>;
   toggleSettings: () => void;
   hideWindow: () => Promise<void>;
   startWindowDrag: () => Promise<void>;
   exportBackupJson: () => Promise<string | null>;
   exportBackupMarkdown: () => Promise<string | null>;
   pickAndPreviewBackup: () => Promise<BackupPreview | null>;
-  importBackup: (filePath: string, mode: ImportMode) => Promise<string | null>;
+  importBackup: (
+    filePath: string,
+    mode: ImportMode,
+    activateReminders?: boolean,
+  ) => Promise<string | null>;
   clearError: () => void;
 }
 
@@ -62,6 +98,10 @@ export function createAppStore(adapter: DewdropAdapter = getDewdropAdapter()) {
     isLoading: true,
     error: null,
     isSettingsOpen: false,
+    activeSmartView: null,
+    isSearchOpen: false,
+    searchQuery: "",
+    searchFilter: "all",
     lastDeletedTask: null,
 
     async initialize() {
@@ -92,7 +132,28 @@ export function createAppStore(adapter: DewdropAdapter = getDewdropAdapter()) {
 
     async selectList(listId: string) {
       if (!get().lists.some((l) => l.id === listId)) return;
+      set({ activeSmartView: null });
       await get().updatePreferences({ selectedListId: listId });
+    },
+
+    selectSmartView(view: SmartViewId | null) {
+      set({ activeSmartView: view, isSettingsOpen: false });
+    },
+
+    openSearch() {
+      set({ isSearchOpen: true, isSettingsOpen: false });
+    },
+
+    closeSearch() {
+      set({ isSearchOpen: false, searchQuery: "", searchFilter: "all" });
+    },
+
+    setSearchQuery(query: string) {
+      set({ searchQuery: query });
+    },
+
+    setSearchFilter(filter: SearchFilter) {
+      set({ searchFilter: filter });
     },
 
     async createList(name: string) {
@@ -147,12 +208,19 @@ export function createAppStore(adapter: DewdropAdapter = getDewdropAdapter()) {
       }
     },
 
-    async addTask(title: string) {
+    async addTask(title: string, options?: AddTaskOptions) {
       const trimmed = title.trim();
       if (!trimmed) return false;
-      const listId = get().preferences.selectedListId;
+      const listId = options?.listId ?? get().preferences.selectedListId;
       try {
-        const created = await adapter.createTask({ listId, title: trimmed });
+        const created = await adapter.createTask({
+          listId,
+          title: trimmed,
+          priority: options?.priority,
+          dueDate: options?.dueDate,
+          reminderAt: options?.reminderAt,
+          recurrenceRule: options?.recurrenceRule,
+        });
         set((state) => ({ tasks: [...state.tasks, created], error: null }));
         return true;
       } catch (error) {
@@ -169,11 +237,19 @@ export function createAppStore(adapter: DewdropAdapter = getDewdropAdapter()) {
 
     async updateTaskDetails(input: UpdateTaskInput) {
       try {
-        const updated = await adapter.updateTask(input);
-        set((state) => ({
-          tasks: state.tasks.map((task) => (task.id === input.id ? updated : task)),
-          error: null,
-        }));
+        const outcome = await adapter.updateTask(input);
+        set((state) => {
+          const updatedList = state.tasks.map((task) =>
+            task.id === input.id ? outcome.task : task,
+          );
+          if (
+            outcome.nextOccurrence &&
+            !updatedList.some((t) => t.id === outcome.nextOccurrence?.id)
+          ) {
+            updatedList.push(outcome.nextOccurrence);
+          }
+          return { tasks: updatedList, error: null };
+        });
         return true;
       } catch (error) {
         set({ error: getErrorMessage(error) });
@@ -199,6 +275,22 @@ export function createAppStore(adapter: DewdropAdapter = getDewdropAdapter()) {
       }
     },
 
+    async setTaskReminder(id: string, reminderAt: number | null) {
+      if (reminderAt === null) {
+        await get().updateTaskDetails({ id, clearReminderAt: true });
+      } else {
+        await get().updateTaskDetails({ id, reminderAt });
+      }
+    },
+
+    async setTaskRecurrence(id: string, rule: RecurrenceRule | null) {
+      if (rule === null) {
+        await get().updateTaskDetails({ id, clearRecurrenceRule: true });
+      } else {
+        await get().updateTaskDetails({ id, recurrenceRule: rule });
+      }
+    },
+
     async duplicateTask(id: string) {
       const target = get().tasks.find((t) => t.id === id);
       if (!target) return;
@@ -208,6 +300,8 @@ export function createAppStore(adapter: DewdropAdapter = getDewdropAdapter()) {
           title: target.title,
           priority: target.priority,
           dueDate: target.dueDate,
+          reminderAt: target.reminderAt,
+          recurrenceRule: target.recurrenceRule,
         });
         set((state) => ({ tasks: [...state.tasks, created], error: null }));
       } catch (error) {
@@ -233,6 +327,15 @@ export function createAppStore(adapter: DewdropAdapter = getDewdropAdapter()) {
           lastDeletedTask: deleted,
           error: null,
         }));
+      } catch (error) {
+        set({ error: getErrorMessage(error) });
+      }
+    },
+
+    async removeFutureOccurrences(id: string) {
+      try {
+        const remaining = await adapter.deleteFutureOccurrences(id);
+        set({ tasks: remaining, lastDeletedTask: null, error: null });
       } catch (error) {
         set({ error: getErrorMessage(error) });
       }
@@ -301,6 +404,22 @@ export function createAppStore(adapter: DewdropAdapter = getDewdropAdapter()) {
       }
     },
 
+    async getNotificationPermissionState() {
+      try {
+        return await adapter.getNotificationPermissionState();
+      } catch {
+        return "unsupported";
+      }
+    },
+
+    async sendTestNotification() {
+      try {
+        await adapter.sendTestNotification();
+      } catch (error) {
+        set({ error: getErrorMessage(error) });
+      }
+    },
+
     toggleSettings() {
       set((state) => ({ isSettingsOpen: !state.isSettingsOpen }));
     },
@@ -348,9 +467,9 @@ export function createAppStore(adapter: DewdropAdapter = getDewdropAdapter()) {
       }
     },
 
-    async importBackup(filePath: string, mode: ImportMode) {
+    async importBackup(filePath: string, mode: ImportMode, activateReminders = false) {
       try {
-        const summary = await adapter.importBackupFile(filePath, mode);
+        const summary = await adapter.importBackupFile(filePath, mode, activateReminders);
         await get().initialize();
         return `Imported ${summary.listsImported} list(s) and ${summary.tasksImported} task(s) (${summary.mode}).`;
       } catch (error) {

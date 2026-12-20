@@ -385,7 +385,9 @@ fn handle_window_event(window: &tauri::Window, event: &WindowEvent) {
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
-    let mut builder = tauri::Builder::default().plugin(tauri_plugin_dialog::init());
+    let mut builder = tauri::Builder::default()
+        .plugin(tauri_plugin_dialog::init())
+        .plugin(tauri_plugin_notification::init());
 
     #[cfg(any(target_os = "macos", windows, target_os = "linux"))]
     {
@@ -426,6 +428,12 @@ pub fn run() {
                 let _ = sync_global_shortcut(app.handle(), &prefs);
             }
 
+            let scheduler = services::reminder_scheduler::ReminderScheduler::new();
+            if let Err(err) = scheduler.start(app.handle().clone(), db_path) {
+                eprintln!("{err}");
+            }
+            app.manage(scheduler);
+
             app.manage(db);
             setup_tray(app.handle())?;
             Ok(())
@@ -444,12 +452,15 @@ pub fn run() {
             commands::tasks::create_task,
             commands::tasks::update_task,
             commands::tasks::delete_task,
+            commands::tasks::delete_future_occurrences,
             commands::tasks::restore_task,
             commands::tasks::clear_completed_tasks,
             commands::tasks::reorder_tasks,
             commands::tasks::move_task_to_list,
             commands::preferences::get_preferences,
             commands::preferences::update_preferences,
+            commands::preferences::get_notification_permission_state,
+            commands::preferences::send_test_notification,
             commands::window::hide_window,
         ])
         .run(tauri::generate_context!())

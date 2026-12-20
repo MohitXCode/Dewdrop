@@ -1,8 +1,9 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type DragEvent } from "react";
 import { X } from "lucide-react";
 import { TaskItem } from "@/features/tasks/TaskItem";
-import { useAppStore } from "@/stores/useAppStore";
+import { useAppStore, type SearchFilter, type SmartViewId } from "@/stores/useAppStore";
 import type { Task } from "@/types/task";
+import { formatLocalIsoDate } from "@/utils/dates";
 
 const PRIORITY_WEIGHT: Record<Task["priority"], number> = {
   high: 3,
@@ -10,6 +11,42 @@ const PRIORITY_WEIGHT: Record<Task["priority"], number> = {
   low: 1,
   none: 0,
 };
+
+function matchesSearchFilter(task: Task, filter: SearchFilter, todayIso: string): boolean {
+  switch (filter) {
+    case "all":
+      return true;
+    case "active":
+      return !task.completed;
+    case "completed":
+      return task.completed;
+    case "overdue":
+      return !task.completed && task.dueDate !== null && task.dueDate < todayIso;
+    case "today":
+      return !task.completed && task.dueDate === todayIso;
+    case "upcoming":
+      return !task.completed && task.dueDate !== null && task.dueDate > todayIso;
+    case "high":
+      return task.priority === "high";
+    case "recurring":
+      return task.recurrenceRule !== null;
+  }
+}
+
+function filterBySmartView(tasks: Task[], view: SmartViewId, todayIso: string): Task[] {
+  switch (view) {
+    case "smart:all":
+      return tasks;
+    case "smart:today":
+      return tasks.filter((t) => t.dueDate === todayIso);
+    case "smart:upcoming":
+      return tasks.filter((t) => !t.completed && t.dueDate !== null && t.dueDate > todayIso);
+    case "smart:overdue":
+      return tasks.filter((t) => !t.completed && t.dueDate !== null && t.dueDate < todayIso);
+    case "smart:completed":
+      return tasks.filter((t) => t.completed);
+  }
+}
 
 function buildDisplayTasks(
   tasks: Task[],
@@ -34,6 +71,10 @@ function buildDisplayTasks(
 export function TaskList() {
   const tasks = useAppStore((state) => state.tasks);
   const selectedListId = useAppStore((state) => state.preferences.selectedListId);
+  const activeSmartView = useAppStore((state) => state.activeSmartView);
+  const isSearchOpen = useAppStore((state) => state.isSearchOpen);
+  const searchQuery = useAppStore((state) => state.searchQuery);
+  const searchFilter = useAppStore((state) => state.searchFilter);
   const showCompleted = useAppStore((state) => state.preferences.showCompleted);
   const moveCompletedToBottom = useAppStore((state) => state.preferences.moveCompletedToBottom);
   const sortByPriority = useAppStore((state) => state.preferences.sortByPriority);
@@ -52,14 +93,29 @@ export function TaskList() {
   const tasksRef = useRef(tasks);
   const visibleTasksRef = useRef<Task[]>([]);
 
-  const listTasks = useMemo(
-    () => tasks.filter((task) => task.listId === selectedListId),
-    [tasks, selectedListId],
-  );
+  const todayIso = formatLocalIsoDate(new Date());
+
+  const listTasks = useMemo(() => {
+    if (isSearchOpen) {
+      const q = searchQuery.trim().toLowerCase();
+      return tasks.filter((task) => {
+        if (q && !task.title.toLowerCase().includes(q)) return false;
+        return matchesSearchFilter(task, searchFilter, todayIso);
+      });
+    }
+    if (activeSmartView) {
+      return filterBySmartView(tasks, activeSmartView, todayIso);
+    }
+    return tasks.filter((task) => task.listId === selectedListId);
+  }, [tasks, selectedListId, activeSmartView, isSearchOpen, searchQuery, searchFilter, todayIso]);
+
+  const effectiveShowCompleted =
+    isSearchOpen || activeSmartView === "smart:completed" ? true : showCompleted;
 
   const visibleTasks = useMemo(
-    () => buildDisplayTasks(listTasks, showCompleted, moveCompletedToBottom, sortByPriority),
-    [listTasks, showCompleted, moveCompletedToBottom, sortByPriority],
+    () =>
+      buildDisplayTasks(listTasks, effectiveShowCompleted, moveCompletedToBottom, sortByPriority),
+    [listTasks, effectiveShowCompleted, moveCompletedToBottom, sortByPriority],
   );
 
   useEffect(() => {
@@ -195,8 +251,14 @@ export function TaskList() {
               />
             </svg>
             <div className="space-y-0.5">
-              <p className="text-[13.5px] font-medium text-[var(--text-primary)]">All clear.</p>
-              <p className="text-[12px] text-[var(--text-muted)]">Enjoy a little breathing room.</p>
+              <p className="text-[13.5px] font-medium text-[var(--text-primary)]">
+                {isSearchOpen ? "No matching tasks." : "All clear."}
+              </p>
+              <p className="text-[12px] text-[var(--text-muted)]">
+                {isSearchOpen
+                  ? "Try a different search term or filter."
+                  : "Enjoy a little breathing room."}
+              </p>
             </div>
           </div>
         ) : (
@@ -218,7 +280,7 @@ export function TaskList() {
         )}
       </div>
 
-      {completedCount > 0 && showCompleted && (
+      {completedCount > 0 && showCompleted && !isSearchOpen && !activeSmartView && (
         <div className="flex items-center justify-end border-t border-[var(--border-subtle)] px-4 py-2">
           <button
             type="button"

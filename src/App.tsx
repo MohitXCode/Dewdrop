@@ -2,6 +2,7 @@ import { useEffect } from "react";
 import { listen } from "@tauri-apps/api/event";
 import { TitleBar } from "@/components/layout/TitleBar";
 import { SettingsPanel } from "@/features/settings/SettingsPanel";
+import { SearchBar } from "@/features/tasks/SearchBar";
 import { TaskComposer } from "@/features/tasks/TaskComposer";
 import { TaskList } from "@/features/tasks/TaskList";
 import { isTauriRuntime } from "@/services/dewdropService";
@@ -67,6 +68,7 @@ export function App() {
         <SettingsPanel />
       ) : (
         <>
+          <SearchBar />
           <TaskComposer />
           <TaskList />
         </>

@@ -1,8 +1,9 @@
-import { useState, type KeyboardEvent } from "react";
-import { ArrowLeft, Check, Download, FileText, RotateCcw, Upload } from "lucide-react";
+import { useEffect, useState, type KeyboardEvent } from "react";
+import { ArrowLeft, Bell, Check, Download, FileText, RotateCcw, Upload } from "lucide-react";
+import type { NotificationPermissionState } from "@/services/dewdropService";
 import { useAppStore } from "@/stores/useAppStore";
 import type { BackupPreview } from "@/types/backup";
-import type { AccentColor, ThemeMode } from "@/types/preferences";
+import type { AccentColor, MissedReminderBehavior, ThemeMode } from "@/types/preferences";
 
 function formatKeyCombo(event: KeyboardEvent<HTMLInputElement>): string | null {
   const modifiers: string[] = [];
@@ -68,11 +69,21 @@ export function SettingsPanel() {
   const exportBackupMarkdown = useAppStore((state) => state.exportBackupMarkdown);
   const pickAndPreviewBackup = useAppStore((state) => state.pickAndPreviewBackup);
   const importBackup = useAppStore((state) => state.importBackup);
+  const getNotificationPermissionState = useAppStore(
+    (state) => state.getNotificationPermissionState,
+  );
+  const sendTestNotification = useAppStore((state) => state.sendTestNotification);
 
   const [isCapturingShortcut, setIsCapturingShortcut] = useState(false);
   const [backupPreview, setBackupPreview] = useState<BackupPreview | null>(null);
+  const [activateImportedReminders, setActivateImportedReminders] = useState(false);
   const [confirmReplace, setConfirmReplace] = useState(false);
   const [backupStatus, setBackupStatus] = useState<string | null>(null);
+  const [permissionState, setPermissionState] = useState<NotificationPermissionState>("prompt");
+
+  useEffect(() => {
+    void getNotificationPermissionState().then(setPermissionState);
+  }, [getNotificationPermissionState]);
 
   const opacityPercent = Math.round(preferences.opacity * 100);
 
@@ -272,6 +283,133 @@ export function SettingsPanel() {
             checked={preferences.sortByPriority}
             onChange={(checked) => void updatePreferences({ sortByPriority: checked })}
           />
+          <SettingToggle
+            label="Smart date parsing"
+            checked={preferences.smartParsingEnabled}
+            onChange={(checked) => void updatePreferences({ smartParsingEnabled: checked })}
+          />
+        </div>
+      </div>
+
+      {/* Reminders */}
+      <div className="space-y-2">
+        <h3 className="text-[11px] font-semibold uppercase tracking-wider text-[var(--text-muted)]">
+          Reminders
+        </h3>
+        <div className="dewdrop-surface space-y-2 p-3">
+          <SettingToggle
+            label="Enable reminders"
+            checked={preferences.remindersEnabled}
+            onChange={(checked) => void updatePreferences({ remindersEnabled: checked })}
+          />
+
+          <div className="flex items-center justify-between gap-2">
+            <label
+              htmlFor="default-reminder-time"
+              className="text-[12.5px] text-[var(--text-primary)]"
+            >
+              Default reminder time
+            </label>
+            <input
+              id="default-reminder-time"
+              type="time"
+              value={preferences.defaultReminderTime}
+              onChange={(event) => {
+                if (event.target.value) {
+                  void updatePreferences({ defaultReminderTime: event.target.value });
+                }
+              }}
+              className="dewdrop-focus rounded-[var(--radius-sm)] border border-[var(--border-subtle)] bg-[var(--surface-hover)] px-2 py-0.5 text-[12px] text-[var(--text-primary)]"
+            />
+          </div>
+
+          <SettingToggle
+            label="Notification sound"
+            checked={preferences.reminderSoundEnabled}
+            onChange={(checked) => void updatePreferences({ reminderSoundEnabled: checked })}
+          />
+
+          <SettingToggle
+            label="Quiet hours"
+            checked={preferences.quietHoursEnabled}
+            onChange={(checked) => void updatePreferences({ quietHoursEnabled: checked })}
+          />
+
+          {preferences.quietHoursEnabled && (
+            <div className="flex items-center justify-between gap-2 pl-2 text-[11.5px] text-[var(--text-secondary)]">
+              <input
+                aria-label="Quiet hours start"
+                type="time"
+                value={preferences.quietHoursStart}
+                onChange={(event) => {
+                  if (event.target.value) {
+                    void updatePreferences({ quietHoursStart: event.target.value });
+                  }
+                }}
+                className="dewdrop-focus rounded-[var(--radius-sm)] border border-[var(--border-subtle)] bg-[var(--surface-hover)] px-2 py-0.5 text-[11.5px] text-[var(--text-primary)]"
+              />
+              <span>to</span>
+              <input
+                aria-label="Quiet hours end"
+                type="time"
+                value={preferences.quietHoursEnd}
+                onChange={(event) => {
+                  if (event.target.value) {
+                    void updatePreferences({ quietHoursEnd: event.target.value });
+                  }
+                }}
+                className="dewdrop-focus rounded-[var(--radius-sm)] border border-[var(--border-subtle)] bg-[var(--surface-hover)] px-2 py-0.5 text-[11.5px] text-[var(--text-primary)]"
+              />
+            </div>
+          )}
+
+          <div className="flex items-center justify-between gap-2">
+            <label
+              htmlFor="missed-reminder-select"
+              className="text-[12.5px] text-[var(--text-primary)]"
+            >
+              Missed reminders
+            </label>
+            <select
+              id="missed-reminder-select"
+              value={preferences.missedReminderBehavior}
+              onChange={(event) =>
+                void updatePreferences({
+                  missedReminderBehavior: event.target.value as MissedReminderBehavior,
+                })
+              }
+              className="dewdrop-focus rounded-[var(--radius-sm)] border border-[var(--border-subtle)] bg-[var(--surface-hover)] px-2 py-1 text-[11.5px] text-[var(--text-primary)]"
+            >
+              <option value="notifyOnce">Notify once</option>
+              <option value="skip">Skip missed</option>
+            </select>
+          </div>
+
+          <SettingToggle
+            label="Show task titles in notifications"
+            checked={preferences.showTaskTitleInNotifications}
+            onChange={(checked) =>
+              void updatePreferences({ showTaskTitleInNotifications: checked })
+            }
+          />
+
+          <div className="flex items-center justify-between gap-2 border-t border-[var(--border-subtle)] pt-2">
+            <span className="text-[11px] text-[var(--text-muted)]">
+              Permission: <span className="font-medium capitalize">{permissionState}</span>
+            </span>
+            <button
+              type="button"
+              onClick={async () => {
+                await sendTestNotification();
+                const next = await getNotificationPermissionState();
+                setPermissionState(next);
+              }}
+              className="dewdrop-focus inline-flex items-center gap-1 rounded-[var(--radius-sm)] bg-[var(--surface-hover)] px-2.5 py-1 text-[11.5px] font-medium text-[var(--text-primary)] hover:bg-[var(--accent-soft)]"
+            >
+              <Bell className="h-3 w-3" aria-hidden="true" />
+              Test notification
+            </button>
+          </div>
         </div>
       </div>
 
@@ -313,6 +451,7 @@ export function SettingsPanel() {
             onClick={async () => {
               setBackupStatus(null);
               setConfirmReplace(false);
+              setActivateImportedReminders(false);
               const preview = await pickAndPreviewBackup();
               if (preview) setBackupPreview(preview);
             }}
@@ -327,11 +466,26 @@ export function SettingsPanel() {
               <p className="font-medium text-[var(--text-primary)]">
                 Preview: {backupPreview.listCount} list(s), {backupPreview.taskCount} task(s)
               </p>
+              {backupPreview.reminderCount > 0 && (
+                <label className="flex cursor-pointer items-center gap-2 text-[11px] text-[var(--text-secondary)]">
+                  <input
+                    type="checkbox"
+                    checked={activateImportedReminders}
+                    onChange={(event) => setActivateImportedReminders(event.target.checked)}
+                    className="dewdrop-focus h-3.5 w-3.5 rounded accent-[var(--accent-primary)]"
+                  />
+                  Activate {backupPreview.reminderCount} imported reminder(s)
+                </label>
+              )}
               <div className="flex items-center gap-1.5">
                 <button
                   type="button"
                   onClick={async () => {
-                    const msg = await importBackup(backupPreview.filePath, "merge");
+                    const msg = await importBackup(
+                      backupPreview.filePath,
+                      "merge",
+                      activateImportedReminders,
+                    );
                     setBackupPreview(null);
                     setConfirmReplace(false);
                     if (msg) setBackupStatus(msg);
@@ -344,7 +498,11 @@ export function SettingsPanel() {
                   <button
                     type="button"
                     onClick={async () => {
-                      const msg = await importBackup(backupPreview.filePath, "replace");
+                      const msg = await importBackup(
+                        backupPreview.filePath,
+                        "replace",
+                        activateImportedReminders,
+                      );
                       setBackupPreview(null);
                       setConfirmReplace(false);
                       if (msg) setBackupStatus(msg);

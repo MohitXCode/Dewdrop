@@ -3,7 +3,8 @@ use tauri::State;
 use crate::database::Database;
 use crate::models::error::AppResult;
 use crate::models::task::{CreateTaskInput, Task, UpdateTaskInput};
-use crate::services::task_service;
+use crate::services::reminder_scheduler::ReminderScheduler;
+use crate::services::task_service::{self, UpdateTaskOutcome};
 
 #[tauri::command]
 pub fn list_tasks(db: State<'_, Database>) -> AppResult<Vec<Task>> {
@@ -11,31 +12,69 @@ pub fn list_tasks(db: State<'_, Database>) -> AppResult<Vec<Task>> {
 }
 
 #[tauri::command]
-pub fn create_task(db: State<'_, Database>, input: CreateTaskInput) -> AppResult<Task> {
-    task_service::create_task(&db, input)
+pub fn create_task(
+    db: State<'_, Database>,
+    scheduler: State<'_, ReminderScheduler>,
+    input: CreateTaskInput,
+) -> AppResult<Task> {
+    let created = task_service::create_task(&db, input)?;
+    scheduler.notify();
+    Ok(created)
 }
 
 #[tauri::command]
-pub fn update_task(db: State<'_, Database>, input: UpdateTaskInput) -> AppResult<Task> {
-    task_service::update_task(&db, input)
+pub fn update_task(
+    db: State<'_, Database>,
+    scheduler: State<'_, ReminderScheduler>,
+    input: UpdateTaskInput,
+) -> AppResult<UpdateTaskOutcome> {
+    let outcome = task_service::update_task(&db, input)?;
+    scheduler.notify();
+    Ok(outcome)
 }
 
 #[tauri::command]
-pub fn delete_task(db: State<'_, Database>, id: String) -> AppResult<()> {
-    task_service::delete_task(&db, &id)
+pub fn delete_task(
+    db: State<'_, Database>,
+    scheduler: State<'_, ReminderScheduler>,
+    id: String,
+) -> AppResult<()> {
+    task_service::delete_task(&db, &id)?;
+    scheduler.notify();
+    Ok(())
 }
 
 #[tauri::command]
-pub fn restore_task(db: State<'_, Database>, task: Task) -> AppResult<Vec<Task>> {
-    task_service::restore_task(&db, task)
+pub fn delete_future_occurrences(
+    db: State<'_, Database>,
+    scheduler: State<'_, ReminderScheduler>,
+    id: String,
+) -> AppResult<Vec<Task>> {
+    let tasks = task_service::delete_future_occurrences(&db, &id)?;
+    scheduler.notify();
+    Ok(tasks)
+}
+
+#[tauri::command]
+pub fn restore_task(
+    db: State<'_, Database>,
+    scheduler: State<'_, ReminderScheduler>,
+    task: Task,
+) -> AppResult<Vec<Task>> {
+    let tasks = task_service::restore_task(&db, task)?;
+    scheduler.notify();
+    Ok(tasks)
 }
 
 #[tauri::command]
 pub fn clear_completed_tasks(
     db: State<'_, Database>,
+    scheduler: State<'_, ReminderScheduler>,
     list_id: Option<String>,
 ) -> AppResult<Vec<Task>> {
-    task_service::clear_completed_tasks(&db, list_id.as_deref())
+    let tasks = task_service::clear_completed_tasks(&db, list_id.as_deref())?;
+    scheduler.notify();
+    Ok(tasks)
 }
 
 #[tauri::command]

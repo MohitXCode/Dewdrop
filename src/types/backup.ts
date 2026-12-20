@@ -4,6 +4,7 @@ export interface BackupPreview {
   exportedAt: number;
   listCount: number;
   taskCount: number;
+  reminderCount: number;
   hasPreferences: boolean;
 }
 
