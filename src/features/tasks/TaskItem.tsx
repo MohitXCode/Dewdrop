@@ -9,7 +9,7 @@ import {
 import { Calendar, Check, GripVertical, MoreHorizontal, Trash2 } from "lucide-react";
 import { IconButton } from "@/components/ui/IconButton";
 import { TaskContextMenu } from "@/features/tasks/TaskContextMenu";
-import { useAppStore } from "@/stores/useAppStore";
+import { appStore } from "@/stores/useAppStore";
 import type { Task } from "@/types/task";
 import { formatDueDateLabel } from "@/utils/dates";
 
@@ -47,11 +47,6 @@ export const TaskItem = memo(function TaskItem({
   const [draftTitle, setDraftTitle] = useState(task.title);
   const [menuAnchor, setMenuAnchor] = useState<{ x: number; y: number } | null>(null);
 
-  const toggleTask = useAppStore((state) => state.toggleTask);
-  const renameTask = useAppStore((state) => state.renameTask);
-  const removeTask = useAppStore((state) => state.removeTask);
-  const moveTask = useAppStore((state) => state.moveTask);
-
   const startEditing = () => {
     setDraftTitle(task.title);
     setIsEditing(true);
@@ -65,7 +60,7 @@ export const TaskItem = memo(function TaskItem({
       return;
     }
     if (trimmed !== task.title) {
-      await renameTask(task.id, trimmed);
+      await appStore.getState().renameTask(task.id, trimmed);
     }
     setIsEditing(false);
   };
@@ -88,10 +83,10 @@ export const TaskItem = memo(function TaskItem({
     }
     if (event.key === "ArrowUp") {
       event.preventDefault();
-      void moveTask(task.id, "up");
+      void appStore.getState().moveTask(task.id, "up");
     } else if (event.key === "ArrowDown") {
       event.preventDefault();
-      void moveTask(task.id, "down");
+      void appStore.getState().moveTask(task.id, "down");
     }
   };
 
@@ -135,7 +130,7 @@ export const TaskItem = memo(function TaskItem({
           aria-label={
             task.completed ? `Mark "${task.title}" as incomplete` : `Complete "${task.title}"`
           }
-          onClick={() => void toggleTask(task.id)}
+          onClick={() => void appStore.getState().toggleTask(task.id)}
           className={`dewdrop-focus mt-0.5 flex h-[18px] w-[18px] shrink-0 items-center justify-center rounded-full border transition-all duration-[var(--motion-standard)] ${
             task.completed
               ? "scale-100 border-[var(--accent-primary)] bg-[var(--accent-primary)] text-[var(--accent-contrast)]"
@@ -232,7 +227,7 @@ export const TaskItem = memo(function TaskItem({
 
           <IconButton
             label={`Delete "${task.title}"`}
-            onClick={() => void removeTask(task.id)}
+            onClick={() => void appStore.getState().removeTask(task.id)}
             className="h-6 w-6 hover:bg-[var(--danger-soft)] hover:text-[var(--danger-text)]"
           >
             <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
