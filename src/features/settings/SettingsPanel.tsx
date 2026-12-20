@@ -124,6 +124,8 @@ export function SettingsPanel() {
   const error = useAppStore((state) => state.error);
   const settingsSection = useAppStore((state) => state.settingsSection);
   const setSettingsSection = useAppStore((state) => state.setSettingsSection);
+  const shortcutStatus = useAppStore((state) => state.shortcutStatus);
+  const retryGlobalShortcut = useAppStore((state) => state.retryGlobalShortcut);
   const updatePreferences = useAppStore((state) => state.updatePreferences);
   const resetAppearance = useAppStore((state) => state.resetAppearance);
   const toggleSettings = useAppStore((state) => state.toggleSettings);
@@ -591,6 +593,26 @@ export function SettingsPanel() {
             </div>
 
             <div className="dewdrop-surface space-y-1.5 p-3">
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-[11px] font-medium text-[var(--text-muted)]">Status</span>
+                <span
+                  className={`text-[11px] font-medium ${
+                    !preferences.globalShortcutEnabled
+                      ? "text-[var(--text-muted)]"
+                      : shortcutStatus?.registered !== false
+                        ? "text-[var(--accent-primary)]"
+                        : "text-[var(--danger-text)]"
+                  }`}
+                >
+                  {!preferences.globalShortcutEnabled
+                    ? "Disabled"
+                    : shortcutStatus?.registered === false
+                      ? shortcutStatus.conflict
+                        ? "Conflict"
+                        : "Not registered"
+                      : "Registered"}
+                </span>
+              </div>
               <SettingToggle
                 label="Global summon shortcut"
                 checked={preferences.globalShortcutEnabled}
@@ -608,6 +630,15 @@ export function SettingsPanel() {
                     onKeyDown={handleShortcutKeyDown}
                     className="dewdrop-focus min-w-0 flex-1 cursor-pointer rounded-[var(--radius-sm)] border border-[var(--border-subtle)] bg-[var(--surface-hover)] px-2.5 py-1 font-mono text-[11.5px] text-[var(--text-primary)]"
                   />
+                  {shortcutStatus && !shortcutStatus.registered && (
+                    <button
+                      type="button"
+                      onClick={() => void retryGlobalShortcut()}
+                      className="dewdrop-focus shrink-0 rounded-[var(--radius-sm)] border border-[var(--border-subtle)] px-2 py-1 text-[11px] font-medium text-[var(--text-primary)] hover:bg-[var(--surface-hover)]"
+                    >
+                      Retry
+                    </button>
+                  )}
                   <button
                     type="button"
                     aria-label="Reset global shortcut"
@@ -619,6 +650,14 @@ export function SettingsPanel() {
                   </button>
                 </div>
               )}
+              {shortcutStatus &&
+                shortcutStatus.enabled &&
+                !shortcutStatus.registered &&
+                shortcutStatus.error && (
+                  <p role="alert" className="text-[11px] text-[var(--danger-text)]">
+                    {shortcutStatus.error}
+                  </p>
+                )}
               {error && (
                 <p role="alert" className="text-[11px] text-[var(--danger-text)]">
                   {error}

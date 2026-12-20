@@ -7,6 +7,7 @@ import { TaskComposer } from "@/features/tasks/TaskComposer";
 import { TaskList } from "@/features/tasks/TaskList";
 import { isTauriRuntime } from "@/services/dewdropService";
 import { appStore, useAppStore } from "@/stores/useAppStore";
+import type { GlobalShortcutStatus } from "@/types/preferences";
 import { applyVisualPreferences } from "@/utils/theme";
 
 export function App() {
@@ -14,6 +15,9 @@ export function App() {
   const isSettingsOpen = useAppStore((state) => state.isSettingsOpen);
   const toggleSettings = useAppStore((state) => state.toggleSettings);
   const preferences = useAppStore((state) => state.preferences);
+  const shortcutStatus = useAppStore((state) => state.shortcutStatus);
+  const retryGlobalShortcut = useAppStore((state) => state.retryGlobalShortcut);
+  const updatePreferences = useAppStore((state) => state.updatePreferences);
 
   useEffect(() => {
     void initialize();
@@ -44,7 +48,8 @@ export function App() {
     if (!isTauriRuntime()) {
       return;
     }
-    let unlisten: (() => void) | undefined;
+    let unlistenFocus: (() => void) | undefined;
+    let unlistenShortcut: (() => void) | undefined;
     void listen("dewdrop://focus-composer", () => {
       const state = appStore.getState();
       if (state.isSettingsOpen) {
@@ -56,12 +61,24 @@ export function App() {
         }, 20);
       }
     }).then((fn) => {
-      unlisten = fn;
+      unlistenFocus = fn;
+    });
+    void listen<GlobalShortcutStatus>("dewdrop://shortcut-status", (event) => {
+      appStore.setState({ shortcutStatus: event.payload });
+    }).then((fn) => {
+      unlistenShortcut = fn;
     });
     return () => {
-      unlisten?.();
+      unlistenFocus?.();
+      unlistenShortcut?.();
     };
   }, []);
+
+  const showShortcutWarning =
+    shortcutStatus !== null &&
+    shortcutStatus.enabled &&
+    !shortcutStatus.registered &&
+    shortcutStatus.error !== null;
 
   return (
     <main className="dewdrop-shell flex h-full w-full flex-col overflow-hidden">
@@ -70,6 +87,39 @@ export function App() {
         <SettingsPanel />
       ) : (
         <>
+          {showShortcutWarning && (
+            <div
+              role="status"
+              className="mx-4 mt-2 flex flex-wrap items-center justify-between gap-1.5 rounded-[var(--radius-sm)] border border-[var(--border-subtle)] bg-[var(--danger-soft)] px-2.5 py-1.5 text-[11px] text-[var(--danger-text)]"
+            >
+              <span className="min-w-0 flex-1 leading-snug">{shortcutStatus.error}</span>
+              <div className="flex shrink-0 items-center gap-1.5 font-medium">
+                <button
+                  type="button"
+                  onClick={() =>
+                    appStore.setState({ isSettingsOpen: true, settingsSection: "general" })
+                  }
+                  className="dewdrop-focus rounded px-1.5 py-0.5 underline hover:bg-[var(--surface-hover)]"
+                >
+                  Settings
+                </button>
+                <button
+                  type="button"
+                  onClick={() => void retryGlobalShortcut()}
+                  className="dewdrop-focus rounded px-1.5 py-0.5 hover:bg-[var(--surface-hover)]"
+                >
+                  Retry
+                </button>
+                <button
+                  type="button"
+                  onClick={() => void updatePreferences({ globalShortcutEnabled: false })}
+                  className="dewdrop-focus rounded px-1.5 py-0.5 hover:bg-[var(--surface-hover)]"
+                >
+                  Disable
+                </button>
+              </div>
+            </div>
+          )}
           <SearchBar />
           <TaskComposer />
           <TaskList />

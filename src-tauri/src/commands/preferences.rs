@@ -1,3 +1,5 @@
+use std::sync::Mutex;
+
 use tauri::{AppHandle, Manager, State};
 #[cfg(any(target_os = "macos", windows, target_os = "linux"))]
 use tauri_plugin_autostart::ManagerExt;
@@ -5,7 +7,7 @@ use tauri_plugin_notification::{NotificationExt, PermissionState};
 
 use crate::database::Database;
 use crate::models::error::{AppError, AppResult};
-use crate::models::preferences::{AppPreferences, UpdatePreferencesInput};
+use crate::models::preferences::{AppPreferences, GlobalShortcutStatus, UpdatePreferencesInput};
 use crate::services::preferences_service;
 use crate::services::reminder_scheduler::{show_native_notification, ReminderScheduler};
 use crate::{apply_native_backdrop, sync_global_shortcut};
@@ -13,6 +15,30 @@ use crate::{apply_native_backdrop, sync_global_shortcut};
 #[tauri::command]
 pub fn get_preferences(db: State<'_, Database>) -> AppResult<AppPreferences> {
     preferences_service::get_preferences(&db)
+}
+
+#[tauri::command]
+pub fn get_global_shortcut_status(
+    status: State<'_, Mutex<GlobalShortcutStatus>>,
+) -> AppResult<GlobalShortcutStatus> {
+    let guard = status
+        .lock()
+        .map_err(|_| AppError::Window("Failed to read shortcut status".into()))?;
+    Ok(guard.clone())
+}
+
+#[tauri::command]
+pub fn retry_global_shortcut(
+    app: AppHandle,
+    db: State<'_, Database>,
+    status: State<'_, Mutex<GlobalShortcutStatus>>,
+) -> AppResult<GlobalShortcutStatus> {
+    let prefs = preferences_service::get_preferences(&db)?;
+    let _ = sync_global_shortcut(&app, &prefs);
+    let guard = status
+        .lock()
+        .map_err(|_| AppError::Window("Failed to read shortcut status".into()))?;
+    Ok(guard.clone())
 }
 
 #[tauri::command]
