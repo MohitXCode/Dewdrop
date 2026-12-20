@@ -1,0 +1,384 @@
+---
+import { DEWDROP_THEMES } from "../data/site";
+
+const base = import.meta.env.BASE_URL.replace(/\/?$/, "/");
+---
+
+<section class="section themes-section" id="themes">
+  <div class="container">
+    <div class="themes-header reveal">
+      <div>
+        <span class="eyebrow">Eight Curated Themes</span>
+        <h2>Designed for light mornings and late nights.</h2>
+        <p>
+          Every preset supports Light, Dark, and System modes, adjustable
+          transparency, custom accent colors, and three task densities.
+        </p>
+      </div>
+
+      <div class="mode-switch" role="group" aria-label="Theme preview mode">
+        <button type="button" class="mode-btn is-active" data-preview-mode="light" aria-pressed="true">
+          Light
+        </button>
+        <button type="button" class="mode-btn" data-preview-mode="dark" aria-pressed="false">
+          Dark
+        </button>
+      </div>
+    </div>
+
+    <div class="themes-stage card reveal">
+      <div class="theme-picker" role="listbox" aria-label="Dewdrop theme presets">
+        {
+          DEWDROP_THEMES.map((theme, idx) => (
+            <button
+              type="button"
+              role="option"
+              aria-selected={idx === 0 ? "true" : "false"}
+              class:list={["theme-option", idx === 0 && "is-active"]}
+              data-theme-id={theme.id}
+            >
+              <span class="theme-dot" style={`background: ${theme.swatch};`} aria-hidden="true" />
+              <span>{theme.name}</span>
+            </button>
+          ))
+        }
+      </div>
+
+      <div class="theme-preview-wrap" id="theme-preview-wrap">
+        <div class="tp-widget" id="tp-widget">
+          <div class="tp-head">
+            <div class="tp-brand">
+              <img src={`${base}brand/logo-flat.svg`} alt="" width="18" height="18" />
+              <span>Today</span>
+            </div>
+            <span class="tp-badge" id="tp-theme-label">Dewdrop · Light</span>
+          </div>
+
+          <div class="tp-composer">
+            <span>+</span>
+            <span>Add a task...</span>
+          </div>
+
+          <div class="tp-rows">
+            <div class="tp-row">
+              <span class="tp-circle"></span>
+              <div class="tp-text">
+                <strong>Prepare sprint demo</strong>
+                <span>Today · 4:00 PM</span>
+              </div>
+            </div>
+            <div class="tp-row">
+              <span class="tp-circle"></span>
+              <div class="tp-text">
+                <strong>Review pull request #8</strong>
+                <span>High priority</span>
+              </div>
+            </div>
+            <div class="tp-row is-done">
+              <span class="tp-circle checked"></span>
+              <div class="tp-text">
+                <strong>Sync local main branch</strong>
+                <span>Completed</span>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<script define:vars={{ themes: DEWDROP_THEMES }}>
+  let currentId = "dewdrop";
+  let currentMode = document.documentElement.dataset.theme === "dark" ? "dark" : "light";
+
+  const wrap = document.getElementById("theme-preview-wrap");
+  const widget = document.getElementById("tp-widget");
+  const label = document.getElementById("tp-theme-label");
+  const optionBtns = document.querySelectorAll("[data-theme-id]");
+  const modeBtns = document.querySelectorAll("[data-preview-mode]");
+
+  function renderPreview() {
+    const theme = themes.find((t) => t.id === currentId) || themes[0];
+    const tokens = theme[currentMode];
+    if (widget && wrap && label) {
+      widget.style.setProperty("--tp-canvas", tokens.canvas);
+      widget.style.setProperty("--tp-surface", tokens.surface);
+      widget.style.setProperty("--tp-text", tokens.text);
+      widget.style.setProperty("--tp-muted", tokens.muted);
+      widget.style.setProperty("--tp-accent", tokens.accent);
+      widget.style.setProperty("--tp-contrast", tokens.contrast);
+      wrap.dataset.mode = currentMode;
+      label.textContent = `${theme.name} · ${currentMode === "dark" ? "Dark" : "Light"}`;
+    }
+
+    modeBtns.forEach((btn) => {
+      const active = btn.getAttribute("data-preview-mode") === currentMode;
+      btn.classList.toggle("is-active", active);
+      btn.setAttribute("aria-pressed", active ? "true" : "false");
+    });
+
+    optionBtns.forEach((btn) => {
+      const active = btn.getAttribute("data-theme-id") === currentId;
+      btn.classList.toggle("is-active", active);
+      btn.setAttribute("aria-selected", active ? "true" : "false");
+    });
+  }
+
+  optionBtns.forEach((btn) => {
+    btn.addEventListener("click", () => {
+      currentId = btn.getAttribute("data-theme-id") || "dewdrop";
+      renderPreview();
+    });
+  });
+
+  modeBtns.forEach((btn) => {
+    btn.addEventListener("click", () => {
+      currentMode = btn.getAttribute("data-preview-mode") === "dark" ? "dark" : "light";
+      renderPreview();
+    });
+  });
+
+  window.addEventListener("dewdrop-site-theme-change", (event) => {
+    const nextTheme = event?.detail?.theme;
+    if (nextTheme === "dark" || nextTheme === "light") {
+      currentMode = nextTheme;
+      renderPreview();
+    }
+  });
+
+  renderPreview();
+</script>
+
+<style>
+  .themes-header {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-end;
+    justify-content: space-between;
+    gap: 20px;
+    margin-bottom: 28px;
+  }
+
+  .themes-header h2 {
+    margin: 14px 0 10px;
+    font-size: clamp(1.8rem, 3vw, 2.35rem);
+    letter-spacing: -0.025em;
+    line-height: 1.15;
+  }
+
+  .themes-header p {
+    margin: 0;
+    max-width: 560px;
+    color: var(--text-secondary);
+  }
+
+  .mode-switch {
+    display: inline-flex;
+    padding: 4px;
+    border-radius: 10px;
+    background: var(--bg-muted);
+    border: 1px solid var(--border);
+    gap: 4px;
+  }
+
+  .mode-btn {
+    border: none;
+    background: transparent;
+    color: var(--text-secondary);
+    font: inherit;
+    font-size: 13.5px;
+    font-weight: 600;
+    padding: 7px 14px;
+    border-radius: 7px;
+    cursor: pointer;
+  }
+
+  .mode-btn.is-active {
+    background: var(--bg-elevated);
+    color: var(--text);
+    box-shadow: var(--shadow-sm);
+  }
+
+  .themes-stage {
+    padding: 24px;
+    display: grid;
+    grid-template-columns: 240px 1fr;
+    gap: 24px;
+    align-items: stretch;
+  }
+
+  .theme-picker,
+  .theme-preview-wrap {
+    min-width: 0;
+  }
+
+  .theme-picker {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+  }
+
+  .theme-option {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 10px 12px;
+    border-radius: 10px;
+    border: 1px solid transparent;
+    background: transparent;
+    color: var(--text-secondary);
+    font: inherit;
+    font-size: 14px;
+    font-weight: 500;
+    text-align: left;
+    cursor: pointer;
+    transition: background-color 140ms ease, color 140ms ease;
+  }
+
+  .theme-option:hover {
+    background: var(--bg-muted);
+    color: var(--text);
+  }
+
+  .theme-option.is-active {
+    background: var(--accent-soft);
+    color: var(--text);
+    font-weight: 600;
+    border-color: var(--border);
+  }
+
+  .theme-dot {
+    width: 14px;
+    height: 14px;
+    border-radius: 999px;
+    flex-shrink: 0;
+  }
+
+  .theme-preview-wrap {
+    border-radius: 16px;
+    padding: 32px 20px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: linear-gradient(135deg, #dcebe5 0%, #c6dcd4 100%);
+    transition: background 220ms ease;
+  }
+
+  .theme-preview-wrap[data-mode="dark"] {
+    background: linear-gradient(135deg, #16221e 0%, #101715 100%);
+  }
+
+  .tp-widget {
+    width: 100%;
+    max-width: 340px;
+    background: var(--tp-canvas);
+    color: var(--tp-text);
+    border-radius: 18px;
+    padding: 16px;
+    border: 1px solid rgba(128, 128, 128, 0.22);
+    box-shadow: 0 22px 48px -14px rgba(0, 0, 0, 0.3);
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    transition: background-color 180ms ease, color 180ms ease;
+  }
+
+  .tp-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+  }
+
+  .tp-brand {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-weight: 650;
+    font-size: 15px;
+  }
+
+  .tp-badge {
+    font-size: 11.5px;
+    font-weight: 600;
+    color: var(--tp-muted);
+    background: var(--tp-surface);
+    padding: 3px 9px;
+    border-radius: 999px;
+  }
+
+  .tp-composer {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 9px 12px;
+    border-radius: 10px;
+    background: var(--tp-surface);
+    font-size: 13px;
+    color: var(--tp-muted);
+  }
+
+  .tp-composer span:first-child {
+    color: var(--tp-accent);
+    font-weight: 700;
+  }
+
+  .tp-rows {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+
+  .tp-row {
+    display: flex;
+    align-items: flex-start;
+    gap: 10px;
+    padding: 10px 12px;
+    border-radius: 10px;
+    background: var(--tp-surface);
+  }
+
+  .tp-row.is-done {
+    opacity: 0.7;
+  }
+
+  .tp-circle {
+    width: 16px;
+    height: 16px;
+    border-radius: 999px;
+    border: 2px solid var(--tp-accent);
+    margin-top: 2px;
+    flex-shrink: 0;
+  }
+
+  .tp-circle.checked {
+    background: var(--tp-accent);
+  }
+
+  .tp-text {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    font-size: 13px;
+  }
+
+  .tp-text span {
+    font-size: 11.5px;
+    color: var(--tp-muted);
+  }
+
+  .tp-row.is-done .tp-text strong {
+    text-decoration: line-through;
+    color: var(--tp-muted);
+  }
+
+  @media (max-width: 780px) {
+    .themes-stage {
+      grid-template-columns: 1fr;
+    }
+    .theme-picker {
+      flex-direction: row;
+      flex-wrap: wrap;
+    }
+  }
+</style>

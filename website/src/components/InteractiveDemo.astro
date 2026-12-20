@@ -1,0 +1,630 @@
+---
+import { DEWDROP_THEMES } from "../data/site";
+
+const base = import.meta.env.BASE_URL.replace(/\/?$/, "/");
+---
+
+<section class="section demo-section" id="demo">
+  <div class="container demo-grid">
+    <div class="demo-intro reveal">
+      <span class="eyebrow">Interactive Demonstration</span>
+      <h2>Try the widget flow right here.</h2>
+      <p>
+        Add a task, check it off, delete and undo, switch between lists, or try
+        one of the eight built-in themes.
+      </p>
+      <p class="demo-disclaimer">
+        Everything in this preview runs locally in your browser tab. No data is
+        sent anywhere. The Windows app stores your real tasks in a local SQLite
+        database.
+      </p>
+
+      <div class="demo-controls-block">
+        <span class="control-label">Widget theme</span>
+        <div class="demo-swatches" role="group" aria-label="Demo widget theme">
+          {
+            DEWDROP_THEMES.map((theme, idx) => (
+              <button
+                type="button"
+                class:list={["swatch-btn", idx === 0 && "is-active"]}
+                data-demo-theme={theme.id}
+                aria-label={`Use ${theme.name} theme`}
+                aria-pressed={idx === 0 ? "true" : "false"}
+                title={theme.name}
+                style={`--swatch-color: ${theme.swatch};`}
+              />
+            ))
+          }
+        </div>
+      </div>
+
+      <div class="demo-footer-actions">
+        <button type="button" class="btn btn-secondary btn-sm" id="demo-reset-btn">
+          Reset demo
+        </button>
+      </div>
+    </div>
+
+    <div class="demo-stage reveal">
+      <div class="demo-widget" id="demo-widget" data-widget-theme="dewdrop">
+        <div class="dw-header">
+          <div class="dw-title-group">
+            <img src={`${base}brand/logo-flat.svg`} alt="" width="18" height="18" class="dw-logo" />
+            <label class="sr-only" for="demo-list-select">Task list</label>
+            <select id="demo-list-select" class="dw-list-select">
+              <option value="today">Today</option>
+              <option value="personal">Personal</option>
+              <option value="work">Work</option>
+            </select>
+          </div>
+          <span class="dw-count" id="demo-remaining-count">3 left</span>
+        </div>
+
+        <form class="dw-composer" id="demo-composer">
+          <span class="dw-plus" aria-hidden="true">+</span>
+          <label class="sr-only" for="demo-task-input">Add a task</label>
+          <input
+            id="demo-task-input"
+            type="text"
+            placeholder="Add a task..."
+            maxlength="120"
+            autocomplete="off"
+          />
+          <button type="submit" class="dw-add-btn">Add</button>
+        </form>
+
+        <ul class="dw-list" id="demo-task-list" aria-live="polite"></ul>
+
+        <div class="dw-empty" id="demo-empty" hidden>
+          <p class="dw-empty-title">All clear.</p>
+          <p class="dw-empty-sub">Enjoy a little breathing room.</p>
+        </div>
+
+        <div class="dw-statusbar">
+          <button type="button" class="dw-clear-btn" id="demo-clear-completed" hidden>
+            Clear completed
+          </button>
+          <div class="dw-undo" id="demo-undo-banner" hidden>
+            <span>Task deleted</span>
+            <button type="button" id="demo-undo-btn">Undo</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<script define:vars={{ themes: DEWDROP_THEMES }}>
+  const INITIAL_DATA = {
+    today: [
+      { id: "t1", title: "Review release notes for v0.1.0", done: false, meta: "Today · High", priority: "high" },
+      { id: "t2", title: "Pick up coffee beans", done: false, meta: "5:30 PM", priority: "none" },
+      { id: "t3", title: "Reply to contributor PR feedback", done: false, meta: "Medium", priority: "medium" },
+      { id: "t4", title: "Export weekly SQLite backup", done: true, meta: "Done", priority: "none" },
+    ],
+    personal: [
+      { id: "p1", title: "Water balcony plants", done: false, meta: "Every 2 days", priority: "low" },
+      { id: "p2", title: "Read 20 pages before bed", done: false, meta: "Evening", priority: "none" },
+    ],
+    work: [
+      { id: "w1", title: "Run cargo clippy and pnpm check", done: false, meta: "Today · High", priority: "high" },
+      { id: "w2", title: "Update docs/design-system.md", done: true, meta: "Done", priority: "none" },
+    ],
+  };
+
+  let state = structuredClone(INITIAL_DATA);
+  let activeList = "today";
+  let activeThemeId = "dewdrop";
+  let lastDeleted = null;
+
+  const widget = document.getElementById("demo-widget");
+  const listSelect = document.getElementById("demo-list-select");
+  const taskListEl = document.getElementById("demo-task-list");
+  const emptyEl = document.getElementById("demo-empty");
+  const countEl = document.getElementById("demo-remaining-count");
+  const clearBtn = document.getElementById("demo-clear-completed");
+  const undoBanner = document.getElementById("demo-undo-banner");
+  const undoBtn = document.getElementById("demo-undo-btn");
+  const composer = document.getElementById("demo-composer");
+  const input = document.getElementById("demo-task-input");
+  const resetBtn = document.getElementById("demo-reset-btn");
+  const swatchBtns = document.querySelectorAll("[data-demo-theme]");
+
+  function applyWidgetTheme() {
+    if (!widget) return;
+    const theme = themes.find((t) => t.id === activeThemeId) || themes[0];
+    const mode = document.documentElement.dataset.theme === "dark" ? "dark" : "light";
+    const tokens = theme[mode];
+    widget.style.setProperty("--dw-canvas", tokens.canvas);
+    widget.style.setProperty("--dw-surface", tokens.surface);
+    widget.style.setProperty("--dw-text", tokens.text);
+    widget.style.setProperty("--dw-muted", tokens.muted);
+    widget.style.setProperty("--dw-accent", tokens.accent);
+    widget.style.setProperty("--dw-contrast", tokens.contrast);
+  }
+
+  function render() {
+    if (!taskListEl || !emptyEl || !countEl || !clearBtn || !undoBanner) return;
+    const items = state[activeList] || [];
+    const remaining = items.filter((t) => !t.done).length;
+    const hasDone = items.some((t) => t.done);
+
+    countEl.textContent = `${remaining} left`;
+    clearBtn.hidden = !hasDone;
+    undoBanner.hidden = !lastDeleted;
+
+    taskListEl.innerHTML = "";
+    if (items.length === 0) {
+      emptyEl.hidden = false;
+      return;
+    }
+    emptyEl.hidden = true;
+
+    for (const item of items) {
+      const li = document.createElement("li");
+      li.className = `dw-row${item.done ? " is-done" : ""}`;
+
+      const checkBtn = document.createElement("button");
+      checkBtn.type = "button";
+      checkBtn.className = "dw-check";
+      checkBtn.setAttribute("aria-label", item.done ? `Mark "${item.title}" incomplete` : `Complete "${item.title}"`);
+      checkBtn.setAttribute("aria-pressed", item.done ? "true" : "false");
+      checkBtn.innerHTML = item.done
+        ? '<svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"></polyline></svg>'
+        : "";
+      checkBtn.addEventListener("click", () => {
+        item.done = !item.done;
+        render();
+      });
+
+      const body = document.createElement("div");
+      body.className = "dw-row-body";
+
+      const titleSpan = document.createElement("span");
+      titleSpan.className = "dw-row-title";
+      titleSpan.textContent = item.title;
+      body.appendChild(titleSpan);
+
+      if (item.meta) {
+        const metaSpan = document.createElement("span");
+        metaSpan.className = `dw-row-meta priority-${item.priority || "none"}`;
+        metaSpan.textContent = item.meta;
+        body.appendChild(metaSpan);
+      }
+
+      const delBtn = document.createElement("button");
+      delBtn.type = "button";
+      delBtn.className = "dw-del";
+      delBtn.setAttribute("aria-label", `Delete "${item.title}"`);
+      delBtn.innerHTML =
+        '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg>';
+      delBtn.addEventListener("click", () => {
+        const idx = state[activeList].findIndex((t) => t.id === item.id);
+        if (idx !== -1) {
+          const [removed] = state[activeList].splice(idx, 1);
+          lastDeleted = { list: activeList, index: idx, item: removed };
+          render();
+        }
+      });
+
+      li.append(checkBtn, body, delBtn);
+      taskListEl.appendChild(li);
+    }
+  }
+
+  composer?.addEventListener("submit", (e) => {
+    e.preventDefault();
+    if (!input) return;
+    const text = input.value.trim();
+    if (!text) return;
+    state[activeList].unshift({
+      id: `demo-${Date.now()}`,
+      title: text,
+      done: false,
+      meta: "Just added",
+      priority: "none",
+    });
+    input.value = "";
+    lastDeleted = null;
+    render();
+    input.focus();
+  });
+
+  listSelect?.addEventListener("change", () => {
+    activeList = listSelect.value;
+    lastDeleted = null;
+    render();
+  });
+
+  clearBtn?.addEventListener("click", () => {
+    state[activeList] = state[activeList].filter((t) => !t.done);
+    render();
+  });
+
+  undoBtn?.addEventListener("click", () => {
+    if (!lastDeleted) return;
+    state[lastDeleted.list].splice(lastDeleted.index, 0, lastDeleted.item);
+    activeList = lastDeleted.list;
+    if (listSelect) listSelect.value = activeList;
+    lastDeleted = null;
+    render();
+  });
+
+  resetBtn?.addEventListener("click", () => {
+    state = structuredClone(INITIAL_DATA);
+    activeList = "today";
+    if (listSelect) listSelect.value = "today";
+    lastDeleted = null;
+    render();
+  });
+
+  swatchBtns.forEach((btn) => {
+    btn.addEventListener("click", () => {
+      activeThemeId = btn.getAttribute("data-demo-theme") || "dewdrop";
+      swatchBtns.forEach((b) => {
+        const active = b === btn;
+        b.classList.toggle("is-active", active);
+        b.setAttribute("aria-pressed", active ? "true" : "false");
+      });
+      applyWidgetTheme();
+    });
+  });
+
+  window.addEventListener("dewdrop-site-theme-change", applyWidgetTheme);
+  applyWidgetTheme();
+  render();
+</script>
+
+<style>
+  .sr-only {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip: rect(0, 0, 0, 0);
+    white-space: nowrap;
+  }
+
+  .demo-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    align-items: center;
+    gap: 48px;
+  }
+
+  .demo-intro,
+  .demo-stage {
+    min-width: 0;
+  }
+
+  .demo-intro h2 {
+    margin: 14px 0 12px;
+    font-size: clamp(1.75rem, 3vw, 2.3rem);
+    letter-spacing: -0.025em;
+    line-height: 1.15;
+  }
+
+  .demo-intro p {
+    margin: 0 0 14px;
+    color: var(--text-secondary);
+    max-width: 440px;
+  }
+
+  .demo-disclaimer {
+    font-size: 13.5px;
+    color: var(--text-muted);
+  }
+
+  .demo-controls-block {
+    margin-top: 24px;
+  }
+
+  .control-label {
+    display: block;
+    font-size: 12.5px;
+    font-weight: 600;
+    color: var(--text-muted);
+    margin-bottom: 10px;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+  }
+
+  .demo-swatches {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px;
+  }
+
+  .swatch-btn {
+    width: 28px;
+    height: 28px;
+    border-radius: 999px;
+    border: 2px solid transparent;
+    background: var(--swatch-color);
+    cursor: pointer;
+    transition: transform 140ms ease, box-shadow 140ms ease;
+  }
+
+  .swatch-btn:hover {
+    transform: scale(1.1);
+  }
+
+  .swatch-btn.is-active {
+    box-shadow: 0 0 0 2px var(--bg), 0 0 0 4px var(--text);
+  }
+
+  .demo-footer-actions {
+    margin-top: 20px;
+  }
+
+  .btn-sm {
+    padding: 8px 14px;
+    font-size: 13.5px;
+  }
+
+  .demo-stage {
+    display: flex;
+    justify-content: center;
+  }
+
+  .demo-widget {
+    width: 100%;
+    max-width: 360px;
+    min-height: 410px;
+    background: var(--dw-canvas, var(--bg-elevated));
+    color: var(--dw-text, var(--text));
+    border: 1px solid var(--border-strong);
+    border-radius: 20px;
+    padding: 16px;
+    box-shadow: var(--shadow-lg);
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    transition: background-color 200ms ease, color 200ms ease;
+  }
+
+  .dw-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+  }
+
+  .dw-title-group {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+
+  .dw-list-select {
+    font: inherit;
+    font-size: 15px;
+    font-weight: 650;
+    color: var(--dw-text);
+    background: transparent;
+    border: 1px solid transparent;
+    border-radius: 8px;
+    padding: 3px 6px;
+    cursor: pointer;
+  }
+
+  .dw-list-select:hover {
+    background: var(--dw-surface);
+    border-color: var(--border);
+  }
+
+  .dw-count {
+    font-size: 12px;
+    font-weight: 600;
+    color: var(--dw-muted);
+    background: var(--dw-surface);
+    padding: 3px 9px;
+    border-radius: 999px;
+    border: 1px solid var(--border);
+  }
+
+  .dw-composer {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    background: var(--dw-surface);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 6px 8px 6px 12px;
+  }
+
+  .dw-plus {
+    color: var(--dw-accent);
+    font-weight: 700;
+    font-size: 16px;
+  }
+
+  .dw-composer input {
+    flex: 1;
+    min-width: 0;
+    border: none;
+    background: transparent;
+    color: var(--dw-text);
+    font: inherit;
+    font-size: 13.5px;
+    outline: none;
+  }
+
+  .dw-composer input::placeholder {
+    color: var(--dw-muted);
+  }
+
+  .dw-add-btn {
+    border: none;
+    border-radius: 8px;
+    background: var(--dw-accent);
+    color: var(--dw-contrast);
+    font: inherit;
+    font-size: 12.5px;
+    font-weight: 600;
+    padding: 6px 10px;
+    cursor: pointer;
+  }
+
+  .dw-list {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    flex: 1;
+  }
+
+  :global(.dw-row) {
+    display: flex;
+    align-items: flex-start;
+    gap: 10px;
+    padding: 9px 10px;
+    border-radius: 11px;
+    background: var(--dw-surface);
+    border: 1px solid var(--border);
+    transition: opacity 150ms ease;
+  }
+
+  :global(.dw-row.is-done) {
+    opacity: 0.72;
+  }
+
+  :global(.dw-check) {
+    width: 18px;
+    height: 18px;
+    margin-top: 2px;
+    border-radius: 999px;
+    border: 1.8px solid var(--dw-accent);
+    background: transparent;
+    color: var(--dw-contrast);
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+    cursor: pointer;
+    padding: 0;
+  }
+
+  :global(.dw-row.is-done .dw-check) {
+    background: var(--dw-accent);
+  }
+
+  :global(.dw-row-body) {
+    flex: 1;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+  }
+
+  :global(.dw-row-title) {
+    font-size: 13.5px;
+    line-height: 1.35;
+    word-break: break-word;
+  }
+
+  :global(.dw-row.is-done .dw-row-title) {
+    text-decoration: line-through;
+    color: var(--dw-muted);
+  }
+
+  :global(.dw-row-meta) {
+    font-size: 11.5px;
+    color: var(--dw-muted);
+  }
+
+  :global(.dw-row-meta.priority-high) {
+    color: #c25b4e;
+    font-weight: 500;
+  }
+
+  :global(.dw-row-meta.priority-medium) {
+    color: #a6782e;
+  }
+
+  :global(.dw-del) {
+    border: none;
+    background: transparent;
+    color: var(--dw-muted);
+    padding: 2px;
+    border-radius: 6px;
+    cursor: pointer;
+    opacity: 0.75;
+    flex-shrink: 0;
+  }
+
+  :global(.dw-del:hover) {
+    opacity: 1;
+    color: var(--dw-text);
+  }
+
+  .dw-empty {
+    text-align: center;
+    padding: 40px 12px;
+    color: var(--dw-muted);
+  }
+
+  .dw-empty-title {
+    margin: 0 0 4px;
+    font-weight: 600;
+    color: var(--dw-text);
+  }
+
+  .dw-empty-sub {
+    margin: 0;
+    font-size: 13px;
+  }
+
+  .dw-statusbar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    min-height: 26px;
+    font-size: 12px;
+  }
+
+  .dw-clear-btn {
+    border: none;
+    background: transparent;
+    color: var(--dw-muted);
+    font: inherit;
+    font-size: 12px;
+    cursor: pointer;
+    padding: 2px 4px;
+  }
+
+  .dw-clear-btn:hover {
+    color: var(--dw-text);
+  }
+
+  .dw-undo {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    margin-left: auto;
+    background: var(--dw-surface);
+    border: 1px solid var(--border);
+    padding: 4px 10px;
+    border-radius: 999px;
+  }
+
+  .dw-undo button {
+    border: none;
+    background: transparent;
+    color: var(--dw-accent);
+    font: inherit;
+    font-weight: 650;
+    cursor: pointer;
+    padding: 0;
+  }
+
+  @media (max-width: 860px) {
+    .demo-grid {
+      grid-template-columns: 1fr;
+      gap: 32px;
+    }
+  }
+</style>
