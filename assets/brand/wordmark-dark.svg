@@ -1,0 +1,33 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 220 64" fill="none">
+  <defs>
+    <linearGradient id="wmd-grad" x1="14" y1="6" x2="50" y2="58" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#B8D8CC" />
+      <stop offset="52%" stop-color="#92C5B4" />
+      <stop offset="100%" stop-color="#638B80" />
+    </linearGradient>
+    <mask id="wmd-mask">
+      <rect width="64" height="64" fill="white" />
+      <path
+        d="M21.5 39.5L28.8 46.8L43 32.2"
+        stroke="black"
+        stroke-width="5.8"
+        stroke-linecap="round"
+        stroke-linejoin="round"
+      />
+    </mask>
+  </defs>
+  <path
+    d="M32 4C32 4 54 27 54 40.5C54 51.8 44.15 60 32 60C19.85 60 10 51.8 10 40.5C10 27 32 4 32 4Z"
+    fill="url(#wmd-grad)"
+    mask="url(#wmd-mask)"
+  />
+  <text
+    x="70"
+    y="42"
+    fill="#F6F9F8"
+    font-family="Inter, 'Segoe UI Variable Display', 'Segoe UI', system-ui, sans-serif"
+    font-size="31"
+    font-weight="600"
+    letter-spacing="-0.6"
+  >Dewdrop</text>
+</svg>
