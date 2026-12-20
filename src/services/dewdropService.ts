@@ -7,7 +7,9 @@ import {
   type AppPreferences,
   type UpdatePreferencesInput,
 } from "@/types/preferences";
-import type { CreateTaskInput, Task, UpdateTaskInput } from "@/types/task";
+import type { CreateTaskInput, Task, UpdateTaskInput, UpdateTaskOutcome } from "@/types/task";
+
+export type NotificationPermissionState = "granted" | "prompt" | "denied" | "unsupported";
 
 export interface DewdropAdapter {
   listLists(): Promise<TaskListModel[]>;
@@ -16,20 +18,27 @@ export interface DewdropAdapter {
   deleteList(id: string): Promise<TaskListModel[]>;
   listTasks(): Promise<Task[]>;
   createTask(input: CreateTaskInput): Promise<Task>;
-  updateTask(input: UpdateTaskInput): Promise<Task>;
+  updateTask(input: UpdateTaskInput): Promise<UpdateTaskOutcome>;
   deleteTask(id: string): Promise<void>;
+  deleteFutureOccurrences(id: string): Promise<Task[]>;
   restoreTask(task: Task): Promise<Task[]>;
   clearCompletedTasks(listId?: string): Promise<Task[]>;
   reorderTasks(listId: string, orderedIds: string[]): Promise<Task[]>;
   moveTaskToList(taskId: string, targetListId: string): Promise<Task[]>;
   getPreferences(): Promise<AppPreferences>;
   updatePreferences(input: UpdatePreferencesInput): Promise<AppPreferences>;
+  getNotificationPermissionState(): Promise<NotificationPermissionState>;
+  sendTestNotification(): Promise<void>;
   hideWindow(): Promise<void>;
   startWindowDrag(): Promise<void>;
   exportBackupJson(): Promise<string | null>;
   exportBackupMarkdown(): Promise<string | null>;
   pickAndPreviewBackup(): Promise<BackupPreview | null>;
-  importBackupFile(filePath: string, mode: ImportMode): Promise<ImportSummary>;
+  importBackupFile(
+    filePath: string,
+    mode: ImportMode,
+    activateReminders?: boolean,
+  ): Promise<ImportSummary>;
 }
 
 const STORAGE_LISTS_KEY = "dewdrop.preview.lists";
@@ -74,6 +83,10 @@ function createLocalPreviewAdapter(): DewdropAdapter {
         completed: t.completed ?? false,
         priority: t.priority ?? "none",
         dueDate: t.dueDate ?? null,
+        reminderAt: t.reminderAt ?? null,
+        reminderFiredAt: t.reminderFiredAt ?? null,
+        recurrenceRule: t.recurrenceRule ?? null,
+        recurrenceSeriesId: t.recurrenceSeriesId ?? null,
         position: t.position ?? 0,
         createdAt: t.createdAt ?? Date.now(),
         updatedAt: t.updatedAt ?? Date.now(),
@@ -160,6 +173,10 @@ function createLocalPreviewAdapter(): DewdropAdapter {
         completed: false,
         priority: input.priority ?? "none",
         dueDate: input.dueDate ?? null,
+        reminderAt: input.reminderAt ?? null,
+        reminderFiredAt: null,
+        recurrenceRule: input.recurrenceRule ?? null,
+        recurrenceSeriesId: input.recurrenceRule ? crypto.randomUUID() : null,
         position: nextPosition,
         createdAt: now,
         updatedAt: now,
@@ -175,6 +192,16 @@ function createLocalPreviewAdapter(): DewdropAdapter {
       if (!existing) throw new Error(`Task ${input.id} not found`);
       const nextTitle = input.title !== undefined ? input.title.trim() : existing.title;
       if (!nextTitle) throw new Error("Task title cannot be empty");
+      const nextReminderAt = input.clearReminderAt
+        ? null
+        : input.reminderAt !== undefined
+          ? input.reminderAt
+          : existing.reminderAt;
+      const nextRecurrence = input.clearRecurrenceRule
+        ? null
+        : input.recurrenceRule !== undefined
+          ? input.recurrenceRule
+          : existing.recurrenceRule;
       const updated: Task = {
         ...existing,
         title: nextTitle,
@@ -185,15 +212,36 @@ function createLocalPreviewAdapter(): DewdropAdapter {
           : input.dueDate !== undefined
             ? input.dueDate
             : existing.dueDate,
+        reminderAt: nextReminderAt,
+        reminderFiredAt:
+          nextReminderAt !== existing.reminderAt ? null : existing.reminderFiredAt,
+        recurrenceRule: nextRecurrence,
+        recurrenceSeriesId: input.clearRecurrenceRule
+          ? null
+          : nextRecurrence
+            ? (existing.recurrenceSeriesId ?? crypto.randomUUID())
+            : existing.recurrenceSeriesId,
         updatedAt: Date.now(),
       };
       const nextTasks = [...tasks];
       nextTasks[index] = updated;
       writeTasks(nextTasks);
-      return updated;
+      return { task: updated, nextOccurrence: null };
     },
     async deleteTask(id) {
       writeTasks(readTasks().filter((item) => item.id !== id));
+    },
+    async deleteFutureOccurrences(id) {
+      const tasks = readTasks();
+      const target = tasks.find((t) => t.id === id);
+      const remaining = target?.recurrenceSeriesId
+        ? tasks.filter(
+            (t) =>
+              t.recurrenceSeriesId !== target.recurrenceSeriesId || (t.completed && t.id !== id),
+          )
+        : tasks.filter((t) => t.id !== id);
+      writeTasks(remaining);
+      return remaining;
     },
     async restoreTask(task) {
       const tasks = readTasks();
@@ -263,6 +311,10 @@ function createLocalPreviewAdapter(): DewdropAdapter {
       window.localStorage.setItem(STORAGE_PREFS_KEY, JSON.stringify(next));
       return next;
     },
+    async getNotificationPermissionState() {
+      return "granted";
+    },
+    async sendTestNotification() {},
     async hideWindow() {},
     async startWindowDrag() {},
     async exportBackupJson() {
@@ -292,10 +344,11 @@ const tauriAdapter: DewdropAdapter = {
   deleteList: (id) => invoke<TaskListModel[]>("delete_list", { id }),
   listTasks: () => invoke<Task[]>("list_tasks"),
   createTask: (input) => invoke<Task>("create_task", { input }),
-  updateTask: (input) => invoke<Task>("update_task", { input }),
+  updateTask: (input) => invoke<UpdateTaskOutcome>("update_task", { input }),
   deleteTask: async (id) => {
     await invoke("delete_task", { id });
   },
+  deleteFutureOccurrences: (id) => invoke<Task[]>("delete_future_occurrences", { id }),
   restoreTask: (task) => invoke<Task[]>("restore_task", { task }),
   clearCompletedTasks: (listId) => invoke<Task[]>("clear_completed_tasks", { listId }),
   reorderTasks: (listId, orderedIds) => invoke<Task[]>("reorder_tasks", { listId, orderedIds }),
@@ -303,6 +356,11 @@ const tauriAdapter: DewdropAdapter = {
     invoke<Task[]>("move_task_to_list", { taskId, targetListId }),
   getPreferences: () => invoke<AppPreferences>("get_preferences"),
   updatePreferences: (input) => invoke<AppPreferences>("update_preferences", { input }),
+  getNotificationPermissionState: () =>
+    invoke<NotificationPermissionState>("get_notification_permission_state"),
+  sendTestNotification: async () => {
+    await invoke("send_test_notification");
+  },
   hideWindow: async () => {
     await invoke("hide_window");
   },
@@ -310,8 +368,8 @@ const tauriAdapter: DewdropAdapter = {
   exportBackupJson: () => invoke<string | null>("export_backup_json"),
   exportBackupMarkdown: () => invoke<string | null>("export_backup_markdown"),
   pickAndPreviewBackup: () => invoke<BackupPreview | null>("pick_and_preview_backup"),
-  importBackupFile: (filePath, mode) =>
-    invoke<ImportSummary>("import_backup_file", { filePath, mode }),
+  importBackupFile: (filePath, mode, activateReminders = false) =>
+    invoke<ImportSummary>("import_backup_file", { filePath, mode, activateReminders }),
 };
 
 export function getDewdropAdapter(): DewdropAdapter {

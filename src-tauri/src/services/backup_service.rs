@@ -33,6 +33,7 @@ pub struct BackupPreview {
     pub exported_at: i64,
     pub list_count: usize,
     pub task_count: usize,
+    pub reminder_count: usize,
     pub has_preferences: bool,
 }
 
@@ -180,22 +181,40 @@ pub fn parse_and_validate_backup(raw: &str) -> AppResult<BackupPayload> {
 pub fn preview_backup_file(path: &Path) -> AppResult<BackupPreview> {
     let raw = std::fs::read_to_string(path)?;
     let payload = parse_and_validate_backup(&raw)?;
+    let reminder_count = payload
+        .tasks
+        .iter()
+        .filter(|t| t.reminder_at.is_some() && !t.completed)
+        .count();
     Ok(BackupPreview {
         file_path: path.to_string_lossy().to_string(),
         schema_version: payload.schema_version,
         exported_at: payload.exported_at,
         list_count: payload.lists.len(),
         task_count: payload.tasks.len(),
+        reminder_count,
         has_preferences: payload.preferences.is_some(),
     })
 }
 
+#[cfg(test)]
 pub fn import_backup_from_str(
     db: &Database,
     raw: &str,
     mode: ImportMode,
     recovery_dir: Option<&Path>,
     app_version: &str,
+) -> AppResult<ImportSummary> {
+    import_backup_from_str_with_options(db, raw, mode, recovery_dir, app_version, false)
+}
+
+pub fn import_backup_from_str_with_options(
+    db: &Database,
+    raw: &str,
+    mode: ImportMode,
+    recovery_dir: Option<&Path>,
+    app_version: &str,
+    activate_reminders: bool,
 ) -> AppResult<ImportSummary> {
     let payload = parse_and_validate_backup(raw)?;
     let now = now_unix_millis()?;
@@ -231,8 +250,21 @@ pub fn import_backup_from_str(
 
             for task in &payload.tasks {
                 let completed_int: i64 = if task.completed { 1 } else { 0 };
+                let reminder_at = if activate_reminders { task.reminder_at } else { None };
+                let recurrence_json = task
+                    .recurrence_rule
+                    .as_ref()
+                    .map(serde_json::to_string)
+                    .transpose()?;
                 tx.execute(
-                    "INSERT INTO tasks (id, list_id, title, completed, priority, due_date, position, created_at, updated_at) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9)",
+                    "
+                    INSERT INTO tasks (
+                        id, list_id, title, completed, priority, due_date,
+                        reminder_at, reminder_fired_at, recurrence_rule, recurrence_series_id,
+                        position, created_at, updated_at
+                    )
+                    VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, NULL, ?8, ?9, ?10, ?11, ?12)
+                    ",
                     params![
                         task.id,
                         task.list_id,
@@ -240,6 +272,9 @@ pub fn import_backup_from_str(
                         completed_int,
                         task.priority.as_str(),
                         task.due_date,
+                        reminder_at,
+                        recurrence_json,
+                        task.recurrence_series_id,
                         task.position,
                         task.created_at,
                         now
@@ -285,8 +320,21 @@ pub fn import_backup_from_str(
                         |row| row.get(0),
                     )?;
                     let completed_int: i64 = if task.completed { 1 } else { 0 };
+                    let reminder_at = if activate_reminders { task.reminder_at } else { None };
+                    let recurrence_json = task
+                        .recurrence_rule
+                        .as_ref()
+                        .map(serde_json::to_string)
+                        .transpose()?;
                     tx.execute(
-                        "INSERT INTO tasks (id, list_id, title, completed, priority, due_date, position, created_at, updated_at) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9)",
+                        "
+                        INSERT INTO tasks (
+                            id, list_id, title, completed, priority, due_date,
+                            reminder_at, reminder_fired_at, recurrence_rule, recurrence_series_id,
+                            position, created_at, updated_at
+                        )
+                        VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, NULL, ?8, ?9, ?10, ?11, ?12)
+                        ",
                         params![
                             task.id,
                             task.list_id,
@@ -294,6 +342,9 @@ pub fn import_backup_from_str(
                             completed_int,
                             task.priority.as_str(),
                             task.due_date,
+                            reminder_at,
+                            recurrence_json,
+                            task.recurrence_series_id,
                             next_pos,
                             task.created_at,
                             now
@@ -364,6 +415,7 @@ mod tests {
                 title: "Ship backup".into(),
                 priority: Some(TaskPriority::High),
                 due_date: Some("2026-12-25".into()),
+                ..Default::default()
             },
         )
         .expect("create task");
@@ -402,6 +454,7 @@ mod tests {
                 title: "Existing safe task".into(),
                 priority: None,
                 due_date: None,
+                ..Default::default()
             },
         )
         .expect("existing");
@@ -451,5 +504,39 @@ mod tests {
         assert!(!prefs.launch_at_startup);
         assert!(prefs.global_shortcut_enabled);
         assert_eq!(prefs.global_shortcut, "Ctrl+Shift+Space");
+    }
+
+    #[test]
+    fn imports_phase5_backup_and_gates_reminders_on_explicit_opt_in() {
+        let db = Database::open_in_memory().expect("db");
+        let phase5_backup = r#"{
+            "schemaVersion": 1,
+            "exportedAt": 1,
+            "appVersion": "0.1.0",
+            "lists": [{"id":"default","name":"Today","position":0,"createdAt":1,"updatedAt":1}],
+            "tasks": [
+                {"id":"p5","listId":"default","title":"Legacy Phase 5","completed":false,"priority":"high","dueDate":"2026-12-25","position":0,"createdAt":1,"updatedAt":1},
+                {"id":"p6","listId":"default","title":"With reminder","completed":false,"priority":"none","dueDate":null,"reminderAt":9999999,"position":1,"createdAt":1,"updatedAt":1}
+            ]
+        }"#;
+
+        import_backup_from_str(&db, phase5_backup, ImportMode::Replace, None, "0.1.0")
+            .expect("default import");
+        let tasks = task_service::list_tasks(&db).expect("tasks");
+        assert_eq!(tasks.len(), 2);
+        assert_eq!(tasks[0].title, "Legacy Phase 5");
+        assert_eq!(tasks[1].reminder_at, None);
+
+        import_backup_from_str_with_options(
+            &db,
+            phase5_backup,
+            ImportMode::Replace,
+            None,
+            "0.1.0",
+            true,
+        )
+        .expect("opt-in reminder import");
+        let tasks_opt_in = task_service::list_tasks(&db).expect("tasks opt-in");
+        assert_eq!(tasks_opt_in[1].reminder_at, Some(9999999));
     }
 }

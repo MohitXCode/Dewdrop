@@ -38,6 +38,10 @@ describe("TaskList", () => {
       listId: "default",
       completed: false,
       dueDate: null,
+      reminderAt: null,
+      reminderFiredAt: null,
+      recurrenceRule: null,
+      recurrenceSeriesId: null,
       createdAt: 1,
       updatedAt: 1,
     };

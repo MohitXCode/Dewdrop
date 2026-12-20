@@ -6,6 +6,7 @@ use tauri_plugin_dialog::DialogExt;
 use crate::database::Database;
 use crate::models::error::{AppError, AppResult};
 use crate::services::backup_service::{self, BackupPreview, ImportMode, ImportSummary};
+use crate::services::reminder_scheduler::ReminderScheduler;
 
 #[tauri::command]
 pub fn export_backup_json(app: AppHandle, db: State<'_, Database>) -> AppResult<Option<String>> {
@@ -71,8 +72,10 @@ pub fn pick_and_preview_backup(app: AppHandle) -> AppResult<Option<BackupPreview
 pub fn import_backup_file(
     app: AppHandle,
     db: State<'_, Database>,
+    scheduler: State<'_, ReminderScheduler>,
     file_path: String,
     mode: ImportMode,
+    activate_reminders: Option<bool>,
 ) -> AppResult<ImportSummary> {
     let raw = std::fs::read_to_string(PathBuf::from(&file_path))?;
     let recovery_dir = app
@@ -80,11 +83,14 @@ pub fn import_backup_file(
         .app_data_dir()
         .map_err(|err| AppError::Io(std::io::Error::other(err.to_string())))?
         .join("backups");
-    backup_service::import_backup_from_str(
+    let summary = backup_service::import_backup_from_str_with_options(
         &db,
         &raw,
         mode,
         Some(&recovery_dir),
         &app.package_info().version.to_string(),
-    )
+        activate_reminders.unwrap_or(false),
+    )?;
+    scheduler.notify();
+    Ok(summary)
 }

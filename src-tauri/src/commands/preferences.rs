@@ -1,11 +1,13 @@
 use tauri::{AppHandle, Manager, State};
 #[cfg(any(target_os = "macos", windows, target_os = "linux"))]
 use tauri_plugin_autostart::ManagerExt;
+use tauri_plugin_notification::{NotificationExt, PermissionState};
 
 use crate::database::Database;
 use crate::models::error::{AppError, AppResult};
 use crate::models::preferences::{AppPreferences, UpdatePreferencesInput};
 use crate::services::preferences_service;
+use crate::services::reminder_scheduler::{show_native_notification, ReminderScheduler};
 use crate::sync_global_shortcut;
 
 #[tauri::command]
@@ -14,9 +16,36 @@ pub fn get_preferences(db: State<'_, Database>) -> AppResult<AppPreferences> {
 }
 
 #[tauri::command]
+pub fn get_notification_permission_state(app: AppHandle) -> String {
+    match app.notification().permission_state() {
+        Ok(PermissionState::Granted) => "granted".to_string(),
+        Ok(PermissionState::Denied) => "denied".to_string(),
+        Ok(PermissionState::Prompt | PermissionState::PromptWithRationale) => "prompt".to_string(),
+        Err(_) => "unsupported".to_string(),
+    }
+}
+
+#[tauri::command]
+pub fn send_test_notification(app: AppHandle, db: State<'_, Database>) -> AppResult<()> {
+    let prefs = preferences_service::get_preferences(&db)?;
+    let state = app.notification().permission_state();
+    if matches!(state, Ok(PermissionState::Prompt | PermissionState::PromptWithRationale)) {
+        let _ = app.notification().request_permission();
+    }
+    let body = if prefs.show_task_title_in_notifications {
+        "Sample reminder: Review today's priorities"
+    } else {
+        "You have a scheduled task reminder."
+    };
+    show_native_notification(&app, "Dewdrop Reminder", body, prefs.reminder_sound_enabled);
+    Ok(())
+}
+
+#[tauri::command]
 pub fn update_preferences(
     app: AppHandle,
     db: State<'_, Database>,
+    scheduler: State<'_, ReminderScheduler>,
     input: UpdatePreferencesInput,
 ) -> AppResult<AppPreferences> {
     let previous = preferences_service::get_preferences(&db)?;
@@ -60,5 +89,6 @@ pub fn update_preferences(
             .map_err(|err| AppError::Window(err.to_string()))?;
     }
 
+    scheduler.notify();
     Ok(updated)
 }

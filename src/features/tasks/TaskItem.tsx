@@ -6,12 +6,12 @@ import {
   type KeyboardEvent,
   type MouseEvent,
 } from "react";
-import { Calendar, Check, GripVertical, MoreHorizontal, Trash2 } from "lucide-react";
+import { Bell, Calendar, Check, GripVertical, MoreHorizontal, Repeat, Trash2 } from "lucide-react";
 import { IconButton } from "@/components/ui/IconButton";
 import { TaskContextMenu } from "@/features/tasks/TaskContextMenu";
 import { appStore } from "@/stores/useAppStore";
 import type { Task } from "@/types/task";
-import { formatDueDateLabel } from "@/utils/dates";
+import { formatDueDateLabel, formatRecurrenceLabel, formatReminderLabel } from "@/utils/dates";
 
 const PRIORITY_BADGE: Record<
   Exclude<Task["priority"], "none">,
@@ -174,7 +174,10 @@ export const TaskItem = memo(function TaskItem({
               {task.title}
             </span>
 
-            {(task.priority !== "none" || task.dueDate) && (
+            {(task.priority !== "none" ||
+              Boolean(task.dueDate) ||
+              task.reminderAt != null ||
+              task.recurrenceRule != null) && (
               <div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1">
                 {task.priority !== "none" && (
                   <span
@@ -208,6 +211,30 @@ export const TaskItem = memo(function TaskItem({
                       </span>
                     );
                   })()}
+
+                {task.reminderAt != null && (
+                  <span
+                    title="Scheduled reminder"
+                    className={`inline-flex items-center gap-1 text-[11px] ${
+                      !task.completed && task.reminderFiredAt == null && task.reminderAt <= Date.now()
+                        ? "font-medium text-[var(--priority-medium)]"
+                        : "text-[var(--text-muted)]"
+                    }`}
+                  >
+                    <Bell className="h-2.5 w-2.5" aria-hidden="true" />
+                    {formatReminderLabel(task.reminderAt)}
+                  </span>
+                )}
+
+                {task.recurrenceRule != null && (
+                  <span
+                    title="Recurring task"
+                    className="inline-flex items-center gap-1 text-[11px] text-[var(--text-muted)]"
+                  >
+                    <Repeat className="h-2.5 w-2.5" aria-hidden="true" />
+                    {formatRecurrenceLabel(task.recurrenceRule)}
+                  </span>
+                )}
               </div>
             )}
           </div>

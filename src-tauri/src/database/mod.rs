@@ -22,6 +22,11 @@ const MIGRATIONS: &[Migration] = &[
         name: "002_lists_priorities_due_dates",
         sql: include_str!("../../migrations/002_lists_priorities_due_dates.sql"),
     },
+    Migration {
+        version: 3,
+        name: "003_reminders_and_recurrence",
+        sql: include_str!("../../migrations/003_reminders_and_recurrence.sql"),
+    },
 ];
 
 pub struct Database {
@@ -178,6 +183,44 @@ mod tests {
         assert_eq!(list_id, "default");
         assert_eq!(priority, "none");
         assert_eq!(due_date, None);
+    }
+
+    #[test]
+    fn migrates_v2_database_preserving_tasks_for_reminders_and_recurrence() {
+        let mut conn = Connection::open_in_memory().expect("in-memory sqlite");
+        Database::apply_migrations(&mut conn, &MIGRATIONS[..2]).expect("apply v1+v2");
+
+        conn.execute(
+            "INSERT INTO lists (id, name, position, created_at, updated_at) VALUES ('work', 'Work', 1, 100, 100)",
+            [],
+        )
+        .expect("insert v2 list");
+        conn.execute(
+            "INSERT INTO tasks (id, list_id, title, completed, priority, due_date, position, created_at, updated_at) VALUES ('t2', 'work', 'Phase 5 task', 0, 'high', '2026-12-25', 3, 100, 100)",
+            [],
+        )
+        .expect("insert v2 task");
+
+        Database::apply_migrations(&mut conn, MIGRATIONS).expect("upgrade to v3");
+
+        let (title, priority, due_date, reminder_at, recurrence_rule): (
+            String,
+            String,
+            Option<String>,
+            Option<i64>,
+            Option<String>,
+        ) = conn
+            .query_row(
+                "SELECT title, priority, due_date, reminder_at, recurrence_rule FROM tasks WHERE id = 't2'",
+                [],
+                |row| Ok((row.get(0)?, row.get(1)?, row.get(2)?, row.get(3)?, row.get(4)?)),
+            )
+            .expect("migrated v3 task");
+        assert_eq!(title, "Phase 5 task");
+        assert_eq!(priority, "high");
+        assert_eq!(due_date.as_deref(), Some("2026-12-25"));
+        assert_eq!(reminder_at, None);
+        assert_eq!(recurrence_rule, None);
     }
 
     #[test]

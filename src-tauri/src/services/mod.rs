@@ -1,4 +1,6 @@
 pub mod backup_service;
 pub mod list_service;
 pub mod preferences_service;
+pub mod recurrence_service;
+pub mod reminder_scheduler;
 pub mod task_service;

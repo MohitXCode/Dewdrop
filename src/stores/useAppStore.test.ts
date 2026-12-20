@@ -53,6 +53,10 @@ function createMemoryAdapter(): DewdropAdapter {
         completed: false,
         priority,
         dueDate,
+        reminderAt: null,
+        reminderFiredAt: null,
+        recurrenceRule: null,
+        recurrenceSeriesId: null,
         position: inList.length,
         createdAt: now,
         updatedAt: now,
@@ -72,10 +76,14 @@ function createMemoryAdapter(): DewdropAdapter {
         updatedAt: Date.now(),
       };
       tasks = tasks.map((item) => (item.id === id ? updated : item));
-      return updated;
+      return { task: updated, nextOccurrence: null };
     },
     async deleteTask(id) {
       tasks = tasks.filter((item) => item.id !== id);
+    },
+    async deleteFutureOccurrences(id) {
+      tasks = tasks.filter((item) => item.id !== id);
+      return [...tasks];
     },
     async restoreTask(task) {
       const next = [...tasks];
@@ -110,6 +118,10 @@ function createMemoryAdapter(): DewdropAdapter {
       prefs = { ...prefs, ...input };
       return { ...prefs };
     },
+    async getNotificationPermissionState() {
+      return "granted";
+    },
+    async sendTestNotification() {},
     async hideWindow() {},
     async startWindowDrag() {},
     async exportBackupJson() {
