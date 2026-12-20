@@ -215,11 +215,16 @@ fn resolve_restore_bounds(
     monitors: &[MonitorRect],
     fallback_scale: f64,
 ) -> RestoreWindowPlan {
-    let target_scale = match (prefs.window_x, prefs.window_y) {
-        (Some(x), Some(y)) => find_monitor_for_point(x, y, monitors)
-            .map(|m| m.scale_factor)
-            .unwrap_or(fallback_scale),
-        _ => fallback_scale,
+    // Only use saved coordinates to pick a monitor scale when position restoration is enabled.
+    let target_scale = if prefs.remember_position {
+        match (prefs.window_x, prefs.window_y) {
+            (Some(x), Some(y)) => find_monitor_for_point(x, y, monitors)
+                .map(|m| m.scale_factor)
+                .unwrap_or(fallback_scale),
+            _ => fallback_scale,
+        }
+    } else {
+        fallback_scale
     };
 
     let (logical_width, logical_height, migrated_legacy_bounds) = if prefs.remember_size {
@@ -801,6 +806,25 @@ mod tests {
         assert_eq!(disconnected_plan.logical_height, 500);
         assert!(disconnected_plan.center);
         assert_eq!(disconnected_plan.position, None);
+
+        // rememberPosition=false with stale coordinates on a 100% secondary monitor uses launch monitor's 1.5x scale
+        let no_pos_legacy = AppPreferences {
+            remember_position: false,
+            remember_size: true,
+            lock_size: true,
+            window_x: Some(3100),
+            window_y: Some(150),
+            window_width: 480,
+            window_height: 630,
+            window_bounds_version: 0,
+            ..Default::default()
+        };
+        let no_pos_plan = resolve_restore_bounds(&no_pos_legacy, &mixed, 1.5);
+        assert_eq!(no_pos_plan.logical_width, 320);
+        assert_eq!(no_pos_plan.logical_height, 420);
+        assert_eq!(no_pos_plan.position, None);
+        assert!(!no_pos_plan.center);
+        assert!(no_pos_plan.migrated_legacy_bounds);
     }
 
     #[test]
