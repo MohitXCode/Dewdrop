@@ -1,39 +1,74 @@
 import { describe, expect, it } from "vitest";
 import { createAppStore } from "@/stores/useAppStore";
 import type { DewdropAdapter } from "@/services/dewdropService";
+import type { TaskListModel } from "@/types/list";
 import { DEFAULT_PREFERENCES, type AppPreferences } from "@/types/preferences";
 import type { Task } from "@/types/task";
 
 function createMemoryAdapter(): DewdropAdapter {
+  let lists: TaskListModel[] = [
+    { id: "default", name: "Today", position: 0, createdAt: 1, updatedAt: 1 },
+  ];
   let tasks: Task[] = [];
   let prefs: AppPreferences = { ...DEFAULT_PREFERENCES };
 
   return {
+    async listLists() {
+      return [...lists];
+    },
+    async createList({ name }) {
+      const list: TaskListModel = {
+        id: `list-${lists.length + 1}`,
+        name,
+        position: lists.length,
+        createdAt: Date.now(),
+        updatedAt: Date.now(),
+      };
+      lists = [...lists, list];
+      return list;
+    },
+    async renameList({ id, name }) {
+      const updated = lists.find((l) => l.id === id);
+      if (!updated) throw new Error("Missing list");
+      const next = { ...updated, name, updatedAt: Date.now() };
+      lists = lists.map((l) => (l.id === id ? next : l));
+      return next;
+    },
+    async deleteList(id) {
+      if (lists.length <= 1) throw new Error("Cannot delete the final remaining list");
+      lists = lists.filter((l) => l.id !== id);
+      tasks = tasks.filter((t) => t.listId !== id);
+      return [...lists];
+    },
     async listTasks() {
       return [...tasks];
     },
-    async createTask({ title }) {
+    async createTask({ listId = "default", title, priority = "none", dueDate = null }) {
       const now = Date.now();
+      const inList = tasks.filter((t) => t.listId === listId);
       const task: Task = {
         id: `task-${tasks.length + 1}`,
+        listId,
         title,
         completed: false,
-        position: tasks.length,
+        priority,
+        dueDate,
+        position: inList.length,
         createdAt: now,
         updatedAt: now,
       };
       tasks = [...tasks, task];
       return task;
     },
-    async updateTask({ id, title, completed }) {
+    async updateTask({ id, title, completed, priority, dueDate, clearDueDate }) {
       const target = tasks.find((item) => item.id === id);
-      if (!target) {
-        throw new Error("Missing task");
-      }
+      if (!target) throw new Error("Missing task");
       const updated: Task = {
         ...target,
         title: title ?? target.title,
         completed: completed ?? target.completed,
+        priority: priority ?? target.priority,
+        dueDate: clearDueDate ? null : dueDate !== undefined ? dueDate : target.dueDate,
         updatedAt: Date.now(),
       };
       tasks = tasks.map((item) => (item.id === id ? updated : item));
@@ -48,21 +83,24 @@ function createMemoryAdapter(): DewdropAdapter {
       tasks = next.map((item, position) => ({ ...item, position }));
       return [...tasks];
     },
-    async clearCompletedTasks() {
+    async clearCompletedTasks(listId = "default") {
       tasks = tasks
-        .filter((item) => !item.completed)
+        .filter((item) => item.listId !== listId || !item.completed)
         .map((item, position) => ({ ...item, position }));
       return [...tasks];
     },
-    async reorderTasks(orderedIds) {
+    async reorderTasks(listId, orderedIds) {
       const byId = new Map(tasks.map((item) => [item.id, item]));
-      tasks = orderedIds.map((id, position) => {
+      const reordered = orderedIds.map((id, position) => {
         const item = byId.get(id);
-        if (!item) {
-          throw new Error("Missing task");
-        }
+        if (!item) throw new Error("Missing task");
         return { ...item, position };
       });
+      tasks = [...tasks.filter((t) => t.listId !== listId), ...reordered];
+      return [...tasks];
+    },
+    async moveTaskToList(taskId, targetListId) {
+      tasks = tasks.map((t) => (t.id === taskId ? { ...t, listId: targetListId, position: 0 } : t));
       return [...tasks];
     },
     async getPreferences() {
@@ -107,6 +145,32 @@ describe("useAppStore", () => {
 
     await store.getState().clearCompleted();
     expect(store.getState().tasks.map((t) => t.title)).toEqual(["Second"]);
+  });
+
+  it("creates, switches, renames, moves tasks between, and deletes lists", async () => {
+    const store = createAppStore(createMemoryAdapter());
+    await store.getState().initialize();
+
+    expect(await store.getState().deleteList("default")).toBe(false);
+
+    const work = await store.getState().createList("Work");
+    expect(work?.name).toBe("Work");
+    expect(store.getState().preferences.selectedListId).toBe(work?.id);
+
+    await store.getState().addTask("Work item");
+    expect(store.getState().tasks[0]?.listId).toBe(work?.id);
+
+    const taskId = store.getState().tasks[0]?.id ?? "";
+    await store.getState().moveTaskToList(taskId, "default");
+    expect(store.getState().tasks[0]?.listId).toBe("default");
+
+    await store.getState().selectList("default");
+    expect(store.getState().preferences.selectedListId).toBe("default");
+
+    if (work) {
+      expect(await store.getState().deleteList(work.id)).toBe(true);
+    }
+    expect(store.getState().lists).toHaveLength(1);
   });
 
   it("ignores blank task titles", async () => {

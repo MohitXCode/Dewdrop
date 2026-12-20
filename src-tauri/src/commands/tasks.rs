@@ -31,11 +31,27 @@ pub fn restore_task(db: State<'_, Database>, task: Task) -> AppResult<Vec<Task>>
 }
 
 #[tauri::command]
-pub fn clear_completed_tasks(db: State<'_, Database>) -> AppResult<Vec<Task>> {
-    task_service::clear_completed_tasks(&db)
+pub fn clear_completed_tasks(
+    db: State<'_, Database>,
+    list_id: Option<String>,
+) -> AppResult<Vec<Task>> {
+    task_service::clear_completed_tasks(&db, list_id.as_deref())
 }
 
 #[tauri::command]
-pub fn reorder_tasks(db: State<'_, Database>, ordered_ids: Vec<String>) -> AppResult<Vec<Task>> {
-    task_service::reorder_tasks(&db, ordered_ids)
+pub fn reorder_tasks(
+    db: State<'_, Database>,
+    list_id: Option<String>,
+    ordered_ids: Vec<String>,
+) -> AppResult<Vec<Task>> {
+    task_service::reorder_tasks(&db, list_id.as_deref(), ordered_ids)
+}
+
+#[tauri::command]
+pub fn move_task_to_list(
+    db: State<'_, Database>,
+    task_id: String,
+    target_list_id: String,
+) -> AppResult<Vec<Task>> {
+    task_service::move_task_to_list(&db, &task_id, &target_list_id)
 }

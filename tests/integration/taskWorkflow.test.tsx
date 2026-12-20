@@ -9,6 +9,7 @@ describe("Dewdrop widget workflow", () => {
   beforeEach(() => {
     window.localStorage.clear();
     appStore.setState({
+      lists: [{ id: "default", name: "Today", position: 0, createdAt: 1, updatedAt: 1 }],
       tasks: [],
       preferences: { ...DEFAULT_PREFERENCES },
       isLoading: true,

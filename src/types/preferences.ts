@@ -11,6 +11,8 @@ export interface AppPreferences {
   rememberSize: boolean;
   showCompleted: boolean;
   moveCompletedToBottom: boolean;
+  sortByPriority: boolean;
+  selectedListId: string;
   globalShortcutEnabled: boolean;
   globalShortcut: string;
   listTitle: string;
@@ -30,6 +32,8 @@ export interface UpdatePreferencesInput {
   rememberSize?: boolean;
   showCompleted?: boolean;
   moveCompletedToBottom?: boolean;
+  sortByPriority?: boolean;
+  selectedListId?: string;
   globalShortcutEnabled?: boolean;
   globalShortcut?: string;
   listTitle?: string;
@@ -49,6 +53,8 @@ export const DEFAULT_PREFERENCES: AppPreferences = {
   rememberSize: true,
   showCompleted: true,
   moveCompletedToBottom: true,
+  sortByPriority: false,
+  selectedListId: "default",
   globalShortcutEnabled: true,
   globalShortcut: "Ctrl+Shift+Space",
   listTitle: "Today",

@@ -432,6 +432,10 @@ pub fn run() {
         })
         .on_window_event(handle_window_event)
         .invoke_handler(tauri::generate_handler![
+            commands::lists::list_lists,
+            commands::lists::create_list,
+            commands::lists::rename_list,
+            commands::lists::delete_list,
             commands::tasks::list_tasks,
             commands::tasks::create_task,
             commands::tasks::update_task,
@@ -439,6 +443,7 @@ pub fn run() {
             commands::tasks::restore_task,
             commands::tasks::clear_completed_tasks,
             commands::tasks::reorder_tasks,
+            commands::tasks::move_task_to_list,
             commands::preferences::get_preferences,
             commands::preferences::update_preferences,
             commands::window::hide_window,

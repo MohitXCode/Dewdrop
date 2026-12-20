@@ -1,24 +1,74 @@
-import { useState, type FormEvent, type KeyboardEvent, type MouseEvent } from "react";
-import { Droplet, Pin, Settings, X } from "lucide-react";
+import {
+  useEffect,
+  useRef,
+  useState,
+  type FormEvent,
+  type KeyboardEvent,
+  type MouseEvent,
+} from "react";
+import { Check, ChevronDown, Droplet, Pencil, Pin, Plus, Settings, Trash2, X } from "lucide-react";
 import { IconButton } from "@/components/ui/IconButton";
 import { useAppStore } from "@/stores/useAppStore";
 
 export function TitleBar() {
-  const openCount = useAppStore((state) =>
-    state.tasks.reduce((count, task) => (task.completed ? count : count + 1), 0),
-  );
-  const preferences = useAppStore((state) => state.preferences);
+  const lists = useAppStore((state) => state.lists);
+  const tasks = useAppStore((state) => state.tasks);
+  const selectedListId = useAppStore((state) => state.preferences.selectedListId);
+  const alwaysOnTop = useAppStore((state) => state.preferences.alwaysOnTop);
   const isSettingsOpen = useAppStore((state) => state.isSettingsOpen);
+
+  const selectList = useAppStore((state) => state.selectList);
+  const createList = useAppStore((state) => state.createList);
+  const renameList = useAppStore((state) => state.renameList);
+  const deleteList = useAppStore((state) => state.deleteList);
   const updatePreferences = useAppStore((state) => state.updatePreferences);
   const toggleSettings = useAppStore((state) => state.toggleSettings);
   const hideWindow = useAppStore((state) => state.hideWindow);
   const startWindowDrag = useAppStore((state) => state.startWindowDrag);
 
-  const [isEditingTitle, setIsEditingTitle] = useState(false);
-  const [draftTitle, setDraftTitle] = useState(preferences.listTitle);
+  const activeList = lists.find((l) => l.id === selectedListId) ?? lists[0];
+  const activeListName = activeList?.name ?? "Today";
+  const activeListId = activeList?.id ?? "default";
+
+  const openCount = tasks.reduce(
+    (count, task) => (task.listId === activeListId && !task.completed ? count + 1 : count),
+    0,
+  );
+
+  const [isDropdownOpen, setIsDropdownOpen] = useState(false);
+  const [editingListId, setEditingListId] = useState<string | null>(null);
+  const [draftTitle, setDraftTitle] = useState(activeListName);
+  const [newListName, setNewListName] = useState("");
+  const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
+
+  const dropdownRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    if (!isDropdownOpen) {
+      return;
+    }
+    const handlePointerDown = (event: globalThis.MouseEvent) => {
+      if (dropdownRef.current && !dropdownRef.current.contains(event.target as Node)) {
+        setIsDropdownOpen(false);
+        setConfirmDeleteId(null);
+      }
+    };
+    const handleEscape = (event: globalThis.KeyboardEvent) => {
+      if (event.key === "Escape") {
+        setIsDropdownOpen(false);
+        setConfirmDeleteId(null);
+      }
+    };
+    document.addEventListener("mousedown", handlePointerDown);
+    document.addEventListener("keydown", handleEscape);
+    return () => {
+      document.removeEventListener("mousedown", handlePointerDown);
+      document.removeEventListener("keydown", handleEscape);
+    };
+  }, [isDropdownOpen]);
 
   const handleMouseDown = (event: MouseEvent<HTMLDivElement>) => {
-    if (event.button !== 0 || isEditingTitle) {
+    if (event.button !== 0 || editingListId !== null) {
       return;
     }
     const target = event.target as HTMLElement;
@@ -28,22 +78,19 @@ export function TitleBar() {
     void startWindowDrag();
   };
 
-  const beginEditTitle = () => {
-    setDraftTitle(preferences.listTitle);
-    setIsEditingTitle(true);
+  const beginEditTitle = (id: string, currentName: string) => {
+    setDraftTitle(currentName);
+    setEditingListId(id);
   };
 
   const commitTitle = async () => {
+    const targetId = editingListId;
+    if (!targetId) return;
     const trimmed = draftTitle.trim();
-    if (!trimmed) {
-      setDraftTitle(preferences.listTitle);
-      setIsEditingTitle(false);
-      return;
+    if (trimmed) {
+      await renameList(targetId, trimmed);
     }
-    if (trimmed !== preferences.listTitle) {
-      await updatePreferences({ listTitle: trimmed });
-    }
-    setIsEditingTitle(false);
+    setEditingListId(null);
   };
 
   const handleTitleSubmit = (event: FormEvent<HTMLFormElement>) => {
@@ -53,8 +100,16 @@ export function TitleBar() {
 
   const handleTitleKeyDown = (event: KeyboardEvent<HTMLInputElement>) => {
     if (event.key === "Escape") {
-      setDraftTitle(preferences.listTitle);
-      setIsEditingTitle(false);
+      setEditingListId(null);
+    }
+  };
+
+  const handleCreateList = async (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    const created = await createList(newListName);
+    if (created) {
+      setNewListName("");
+      setIsDropdownOpen(false);
     }
   };
 
@@ -62,9 +117,9 @@ export function TitleBar() {
     <header
       data-tauri-drag-region
       onMouseDown={handleMouseDown}
-      className="flex items-center justify-between gap-2 px-4 pt-3.5 pb-2"
+      className="relative flex items-center justify-between gap-2 px-4 pt-3.5 pb-2"
     >
-      <div className="flex min-w-0 items-center gap-2">
+      <div className="relative flex min-w-0 items-center gap-2" ref={dropdownRef}>
         <span
           className="pointer-events-none flex h-6 w-6 shrink-0 items-center justify-center rounded-[var(--radius-sm)] bg-[var(--accent-soft)] text-[var(--accent-primary)]"
           aria-hidden="true"
@@ -72,7 +127,7 @@ export function TitleBar() {
           <Droplet className="h-3.5 w-3.5" strokeWidth={2.2} />
         </span>
 
-        {isEditingTitle ? (
+        {editingListId === activeListId && !isDropdownOpen ? (
           <form onSubmit={handleTitleSubmit} className="min-w-0">
             <input
               aria-label="Edit list title"
@@ -87,13 +142,28 @@ export function TitleBar() {
             />
           </form>
         ) : (
-          <h1
-            onDoubleClick={beginEditTitle}
-            title="Double-click to rename list"
-            className="truncate text-[14px] font-semibold tracking-tight text-[var(--text-primary)]"
-          >
-            {preferences.listTitle}
-          </h1>
+          <div className="flex min-w-0 items-center gap-1">
+            <h1
+              onDoubleClick={() => beginEditTitle(activeListId, activeListName)}
+              title="Double-click to rename list"
+              className="truncate text-[14px] font-semibold tracking-tight text-[var(--text-primary)]"
+            >
+              {activeListName}
+            </h1>
+            <button
+              type="button"
+              aria-label="Switch task list"
+              aria-expanded={isDropdownOpen}
+              aria-haspopup="menu"
+              onClick={() => {
+                setIsDropdownOpen((prev) => !prev);
+                setConfirmDeleteId(null);
+              }}
+              className="dewdrop-focus inline-flex h-5 w-5 shrink-0 items-center justify-center rounded-[var(--radius-sm)] text-[var(--text-muted)] transition-colors duration-[var(--motion-hover)] hover:bg-[var(--surface-hover)] hover:text-[var(--text-primary)]"
+            >
+              <ChevronDown className="h-3.5 w-3.5" aria-hidden="true" />
+            </button>
+          </div>
         )}
 
         <span
@@ -102,14 +172,140 @@ export function TitleBar() {
         >
           {openCount}
         </span>
+
+        {isDropdownOpen && (
+          <div
+            role="menu"
+            aria-label="Task lists"
+            className="dewdrop-panel-enter absolute top-8 left-0 z-30 w-60 rounded-[var(--radius-md)] border border-[var(--border-subtle)] bg-[var(--surface-toast)] p-1.5 text-[var(--text-toast)] shadow-xl backdrop-blur-md"
+          >
+            <div className="dewdrop-scroll max-h-48 space-y-0.5 overflow-y-auto">
+              {lists.map((list) => {
+                const listOpenCount = tasks.reduce(
+                  (c, t) => (t.listId === list.id && !t.completed ? c + 1 : c),
+                  0,
+                );
+                const isSelected = list.id === activeListId;
+                const isConfirmingDelete = confirmDeleteId === list.id;
+
+                if (editingListId === list.id) {
+                  return (
+                    <form key={list.id} onSubmit={handleTitleSubmit} className="px-1 py-0.5">
+                      <input
+                        aria-label={`Rename ${list.name}`}
+                        type="text"
+                        autoFocus
+                        maxLength={40}
+                        value={draftTitle}
+                        onChange={(event) => setDraftTitle(event.target.value)}
+                        onBlur={() => void commitTitle()}
+                        onKeyDown={handleTitleKeyDown}
+                        className="w-full rounded bg-white/15 px-2 py-1 text-xs text-white outline-none ring-1 ring-[var(--accent-primary)]"
+                      />
+                    </form>
+                  );
+                }
+
+                return (
+                  <div
+                    key={list.id}
+                    className={`group flex items-center justify-between gap-1 rounded-[var(--radius-sm)] px-2 py-1.5 text-xs transition-colors ${
+                      isSelected ? "bg-white/12 font-medium" : "hover:bg-white/8"
+                    }`}
+                  >
+                    <button
+                      type="button"
+                      role="menuitem"
+                      onClick={() => {
+                        void selectList(list.id);
+                        setIsDropdownOpen(false);
+                      }}
+                      className="flex min-w-0 flex-1 items-center gap-2 text-left"
+                    >
+                      <Check
+                        className={`h-3 w-3 shrink-0 text-[var(--accent-primary)] ${
+                          isSelected ? "opacity-100" : "opacity-0"
+                        }`}
+                        aria-hidden="true"
+                      />
+                      <span className="truncate">{list.name}</span>
+                      <span className="ml-auto tabular-nums text-[11px] opacity-65">
+                        {listOpenCount}
+                      </span>
+                    </button>
+
+                    <div className="flex shrink-0 items-center gap-0.5">
+                      {isConfirmingDelete ? (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            void deleteList(list.id);
+                            setConfirmDeleteId(null);
+                          }}
+                          className="rounded bg-red-500/25 px-1.5 py-0.5 text-[10.5px] font-semibold text-red-200 hover:bg-red-500/40"
+                        >
+                          Delete?
+                        </button>
+                      ) : (
+                        <>
+                          <button
+                            type="button"
+                            aria-label={`Rename list "${list.name}"`}
+                            onClick={() => beginEditTitle(list.id, list.name)}
+                            className="rounded p-1 opacity-60 hover:bg-white/10 hover:opacity-100"
+                          >
+                            <Pencil className="h-3 w-3" aria-hidden="true" />
+                          </button>
+                          {lists.length > 1 && (
+                            <button
+                              type="button"
+                              aria-label={`Delete list "${list.name}"`}
+                              onClick={() => setConfirmDeleteId(list.id)}
+                              className="rounded p-1 opacity-60 hover:bg-red-500/25 hover:text-red-200 hover:opacity-100"
+                            >
+                              <Trash2 className="h-3 w-3" aria-hidden="true" />
+                            </button>
+                          )}
+                        </>
+                      )}
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+
+            <form
+              onSubmit={(event) => void handleCreateList(event)}
+              className="mt-1.5 flex items-center gap-1 border-t border-white/10 pt-1.5"
+            >
+              <Plus className="ml-1 h-3.5 w-3.5 shrink-0 opacity-65" aria-hidden="true" />
+              <input
+                aria-label="New list name"
+                type="text"
+                maxLength={40}
+                value={newListName}
+                onChange={(event) => setNewListName(event.target.value)}
+                placeholder="New list..."
+                className="min-w-0 flex-1 bg-transparent px-1 py-1 text-xs text-white placeholder:text-white/50 focus:outline-none"
+              />
+              <button
+                type="submit"
+                disabled={!newListName.trim()}
+                className="rounded bg-white/15 px-2 py-0.5 text-[11px] font-medium hover:bg-white/25 disabled:opacity-35"
+              >
+                Add
+              </button>
+            </form>
+          </div>
+        )}
       </div>
 
       <div className="flex shrink-0 items-center gap-0.5">
         <IconButton
-          label={preferences.alwaysOnTop ? "Unpin window" : "Pin window on top"}
-          active={preferences.alwaysOnTop}
-          aria-pressed={preferences.alwaysOnTop}
-          onClick={() => void updatePreferences({ alwaysOnTop: !preferences.alwaysOnTop })}
+          label={alwaysOnTop ? "Unpin window" : "Pin window on top"}
+          active={alwaysOnTop}
+          aria-pressed={alwaysOnTop}
+          onClick={() => void updatePreferences({ alwaysOnTop: !alwaysOnTop })}
         >
           <Pin className="h-3.5 w-3.5" aria-hidden="true" />
         </IconButton>
