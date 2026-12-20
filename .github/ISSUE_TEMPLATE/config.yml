@@ -3,6 +3,9 @@ contact_links:
   - name: Security Vulnerability
     url: https://github.com/MohitXCode/Dewdrop/security/advisories/new
     about: Report security issues privately instead of opening a public issue.
-  - name: Support and Questions
+  - name: GitHub Discussions
+    url: https://github.com/MohitXCode/Dewdrop/discussions
+    about: Ask questions, share feedback, or discuss ideas with the community.
+  - name: Support and Troubleshooting
     url: https://github.com/MohitXCode/Dewdrop/blob/main/SUPPORT.md
-    about: Check troubleshooting resources and community support options.
+    about: Check troubleshooting resources and documentation.

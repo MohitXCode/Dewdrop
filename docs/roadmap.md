@@ -1,38 +1,41 @@
 # Roadmap
 
-Dewdrop evolves conservatively so the widget remains small, fast, and uncluttered. Items below describe planned capabilities without fixed delivery dates.
+Dewdrop evolves conservatively so the widget remains small, fast, and uncluttered. Items below describe planned maintenance and candidate directions without fixed delivery dates.
 
-## MVP (`v0.1.0` Public Beta — Released 2026-12-20)
+## Released — `v0.1.0` Public Beta (2026-12-20)
 
-Implemented in the current codebase:
+- Frameless translucent desktop widget (`320 × 420` default, `280 × 340` minimum) with native Windows Acrylic/Blur backdrop and CSS translucency fallback
+- Task management (create, complete, inline-edit, drag-and-drop/keyboard reorder, delete with undo, clear completed, right-click/keyboard context menu)
+- Multiple lists, derived Smart Views (`All Tasks`, `Today`, `Upcoming`, `Overdue`, `Completed`), `Ctrl+F` cross-list search, and local natural-language capture
+- Priorities, due dates, recurring tasks, and local reminder notifications while running or minimized to the system tray (with quiet hours and privacy masking)
+- Eight curated themes, Light/Dark/System modes, custom HEX accent picker, density/font/corner-radius controls, and JSON/Markdown backup & restore
+- Global shortcut (`Ctrl+Shift+Space`), single-instance focus, opt-in launch at startup, and Windows NSIS (`.exe`) and MSI (`.msi`) installers
 
-- Create, complete, inline-edit, drag-and-drop/keyboard reorder, delete, undo-delete, and clear-completed tasks
-- Editable list heading (`Today`) and remaining task counter
-- Local SQLite persistence with automatic schema migrations
-- Frameless translucent desktop widget (`320 x 420` default, `280 x 340` minimum)
-- Native Windows Acrylic/Blur backdrop with CSS translucency fallback
-- Adjustable background opacity and curated accent color presets
-- Light, dark, and system appearance modes
-- Always-on-top pin toggle, launch at startup (opt-in), and configurable window position/size persistence
-- Task visibility, priority sorting, and smart date parsing preferences
-- Local task reminders and Windows notifications (while running or minimized to tray) with quiet hours and privacy mode
-- Recurring tasks (`daily`, `weekdays`, `weekly`, `monthly`, `yearly`, `custom`) with transactional next-occurrence generation
-- `Ctrl+F` cross-list search/filtering and derived Smart Views (`All Tasks`, `Today`, `Upcoming`, `Overdue`, `Completed`)
-- System tray show/hide and quit menu
-- Keyboard shortcuts (`Ctrl+Shift+Space`, `Ctrl+N`, `Ctrl+F`, `Ctrl+,`, `Alt+Up`/`Alt+Down`, `Enter`, `Escape`)
-- Windows MSI and NSIS installer generation (`v0.1.0` unsigned public beta with SHA-256 checksums)
+## `v0.1.1` Maintenance Priorities
 
-## Next
+### Confirmed bugs
 
-- Global shortcut customization presets and multi-list drag-and-drop
-- Dedicated Code of Conduct private reporting channel
+- None reported yet following the `v0.1.0` Public Beta launch; incoming issues will be triaged here.
 
-## Future
+### Reliability improvements
 
+- Interactive GUI verification of NSIS/MSI installers, SmartScreen UX, and live notification click-through on clean Windows 10/11 sandboxes
+- Multi-monitor DPI scaling (`100%`–`200%`) and disconnected-display window recovery edge cases
+- Long-running idle memory and WebView2 footprint monitoring
+
+### Accessibility improvements
+
+- Screen reader announcements and high-contrast Windows theme edge cases across Settings and context menus
+- Dedicated Code of Conduct private reporting contact once published
+
+### Community requests
+
+- Triaged from [GitHub Discussions](https://github.com/MohitXCode/Dewdrop/discussions) and [GitHub Issues](https://github.com/MohitXCode/Dewdrop/issues) after `v0.1.0` beta feedback.
+
+## Future feature candidates
+
+- Windows Authenticode code signing for installers
+- `v0.2.0`: Global shortcut presets and multi-list drag-and-drop
+- Background OS task scheduler integration for reminders when Dewdrop is fully exited
 - macOS and Linux packaged releases
-- Background OS task scheduler integration when Dewdrop is fully exited
-
-## Under Consideration
-
-- Custom font selection
 - Optional user-controlled local/peer folder synchronization (never mandatory cloud accounts)

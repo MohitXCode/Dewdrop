@@ -1,6 +1,6 @@
 ## Summary
 
-Describe the change and why it is needed.
+Describe the change and why it is needed. See [CONTRIBUTING.md](./CONTRIBUTING.md) for environment setup, running the app, and test commands.
 
 ## Related Issues
 

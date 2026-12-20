@@ -1,0 +1,43 @@
+name: Installation Problem
+description: Report an issue installing, launching, or uninstalling Dewdrop on Windows.
+title: "[Install]: "
+labels: ["installer", "windows", "needs reproduction"]
+body:
+  - type: dropdown
+    id: installer_type
+    attributes:
+      label: Installer Type
+      options:
+        - NSIS (.exe)
+        - MSI (.msi)
+        - Built from source
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Dewdrop Version
+      placeholder: "v0.1.0"
+    validations:
+      required: true
+  - type: input
+    id: os_version
+    attributes:
+      label: Windows Version & Architecture
+      placeholder: "Windows 11 24H2 (x64)"
+    validations:
+      required: true
+  - type: checkboxes
+    id: checksum
+    attributes:
+      label: Pre-flight Checks
+      options:
+        - label: Verified SHA-256 checksum against checksums.txt
+        - label: Microsoft Edge WebView2 Runtime is installed
+  - type: textarea
+    id: details
+    attributes:
+      label: What happened?
+      description: Describe the error message or unexpected behavior. Do not include personal file paths or task text.
+    validations:
+      required: true
