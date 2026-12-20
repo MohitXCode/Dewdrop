@@ -103,10 +103,11 @@ jobs:
           $appBin = Join-Path $installDir "dewdrop.exe"
           if (-not (Test-Path $appBin)) { throw "Installed binary missing at $appBin" }
 
+          $expectedVersion = if ("${{ inputs.release_tag }}") { "${{ inputs.release_tag }}".TrimStart("v") } else { (Get-Content package.json -Raw | ConvertFrom-Json).version }
           $ver = (Get-Item $appBin).VersionInfo
           Write-Output "Metadata: ProductName=$($ver.ProductName) | ProductVersion=$($ver.ProductVersion) | CompanyName=$($ver.CompanyName)"
           if ($ver.ProductName -ne "Dewdrop") { throw "Unexpected ProductName: $($ver.ProductName)" }
-          if ($ver.ProductVersion -ne "0.1.0") { throw "Unexpected ProductVersion: $($ver.ProductVersion)" }
+          if ($ver.ProductVersion -ne $expectedVersion) { throw "Unexpected ProductVersion: $($ver.ProductVersion) (expected $expectedVersion)" }
           if ($ver.CompanyName -ne "MohitXCode") { throw "Unexpected CompanyName: $($ver.CompanyName)" }
 
           $shortcut = Get-ChildItem "$env:APPDATA\Microsoft\Windows\Start Menu\Programs" -Recurse -Filter "Dewdrop.lnk" -ErrorAction SilentlyContinue | Select-Object -First 1
@@ -207,10 +208,11 @@ jobs:
           $appBin = Join-Path $installDir "dewdrop.exe"
           if (-not (Test-Path $appBin)) { throw "Installed binary missing at $appBin" }
 
+          $expectedVersion = if ("${{ inputs.release_tag }}") { "${{ inputs.release_tag }}".TrimStart("v") } else { (Get-Content package.json -Raw | ConvertFrom-Json).version }
           $ver = (Get-Item $appBin).VersionInfo
           Write-Output "Metadata: ProductName=$($ver.ProductName) | ProductVersion=$($ver.ProductVersion) | CompanyName=$($ver.CompanyName)"
           if ($ver.ProductName -ne "Dewdrop") { throw "Unexpected ProductName: $($ver.ProductName)" }
-          if ($ver.ProductVersion -ne "0.1.0") { throw "Unexpected ProductVersion: $($ver.ProductVersion)" }
+          if ($ver.ProductVersion -ne $expectedVersion) { throw "Unexpected ProductVersion: $($ver.ProductVersion) (expected $expectedVersion)" }
           if ($ver.CompanyName -ne "MohitXCode") { throw "Unexpected CompanyName: $($ver.CompanyName)" }
 
           $shortcut = Get-ChildItem "$env:ProgramData\Microsoft\Windows\Start Menu\Programs", "$env:APPDATA\Microsoft\Windows\Start Menu\Programs" -Recurse -Filter "Dewdrop.lnk" -ErrorAction SilentlyContinue | Select-Object -First 1
