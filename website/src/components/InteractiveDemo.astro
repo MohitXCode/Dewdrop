@@ -488,7 +488,7 @@ const base = import.meta.env.BASE_URL.replace(/\/?$/, "/");
   }
 
   :global(.dw-row.is-done) {
-    opacity: 0.72;
+    opacity: 1;
   }
 
   :global(.dw-check) {
@@ -536,12 +536,20 @@ const base = import.meta.env.BASE_URL.replace(/\/?$/, "/");
   }
 
   :global(.dw-row-meta.priority-high) {
-    color: #c25b4e;
+    color: #b24336;
     font-weight: 500;
   }
 
+  :global(:root[data-theme="dark"] .dw-row-meta.priority-high) {
+    color: #e5887c;
+  }
+
   :global(.dw-row-meta.priority-medium) {
-    color: #a6782e;
+    color: #8d6218;
+  }
+
+  :global(:root[data-theme="dark"] .dw-row-meta.priority-medium) {
+    color: #e0b060;
   }
 
   :global(.dw-del) {

@@ -64,17 +64,19 @@ const primaryLabel = SITE.releaseDownloadUrl ? "Download for Windows" : "View on
             src={`${base}brand/preview-light.png`}
             alt="Dewdrop desktop widget in light theme showing Today tasks"
             class="widget-shot widget-shot-light"
-            width="360"
-            height="460"
+            width="322"
+            height="422"
             loading="eager"
+            fetchpriority="high"
           />
           <img
             src={`${base}brand/preview-dark.png`}
             alt="Dewdrop desktop widget in dark theme showing Today tasks"
             class="widget-shot widget-shot-dark"
-            width="360"
-            height="460"
+            width="322"
+            height="422"
             loading="eager"
+            fetchpriority="high"
           />
         </div>
       </div>
@@ -169,7 +171,7 @@ const primaryLabel = SITE.releaseDownloadUrl ? "Download for Windows" : "View on
   .widget-stage {
     position: relative;
     z-index: 1;
-    width: min(100%, 340px);
+    width: min(100%, 322px);
     display: flex;
     justify-content: center;
   }
