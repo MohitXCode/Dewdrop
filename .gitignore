@@ -5,6 +5,10 @@ node_modules/
 # Build outputs
 dist/
 dist-ssr/
+.astro/
+website/public/brand/
+website/test-results/
+website/playwright-report/
 src-tauri/target/
 src-tauri/gen/
 

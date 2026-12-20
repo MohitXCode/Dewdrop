@@ -1,0 +1,133 @@
+---
+import BaseLayout from "../layouts/BaseLayout.astro";
+import { SITE } from "../data/site";
+
+const base = import.meta.env.BASE_URL.replace(/\/?$/, "/");
+---
+
+<BaseLayout
+  title={`Privacy — ${SITE.name}`}
+  description="How Dewdrop handles your tasks, local SQLite storage, notifications, and backups without cloud accounts or telemetry."
+  canonicalPath="privacy/"
+>
+  <section class="section page-doc">
+    <div class="container doc-container">
+      <a class="back-link" href={base}>← Back to Dewdrop</a>
+      <span class="eyebrow">Privacy Summary</span>
+      <h1>Your tasks never leave your machine.</h1>
+      <p class="lead">
+        Dewdrop is local-first and offline-first by architecture. There are no
+        user accounts, no analytics, no telemetry, and no background network
+        sync.
+      </p>
+
+      <div class="doc-blocks">
+        <article class="card doc-card">
+          <h2>Where your data is stored</h2>
+          <p>
+            Tasks, lists, priorities, due dates, reminders, and recurrence rules
+            are stored in a local SQLite database inside your Windows local
+            application data directory. Window preferences and appearance
+            settings are also persisted locally.
+          </p>
+        </article>
+
+        <article class="card doc-card">
+          <h2>Network &amp; telemetry</h2>
+          <p>
+            Dewdrop makes zero outbound network requests during normal
+            operation. It does not bundle analytics SDKs, crash reporters,
+            advertising trackers, or automatic update pings.
+          </p>
+        </article>
+
+        <article class="card doc-card">
+          <h2>Notification privacy</h2>
+          <p>
+            Native Windows notifications are triggered locally while Dewdrop is
+            open or minimized to the system tray. You can disable task titles in
+            notification previews from Settings → Reminders so sensitive tasks
+            stay hidden on lock screens.
+          </p>
+        </article>
+
+        <article class="card doc-card">
+          <h2>Backups &amp; control</h2>
+          <p>
+            You can export a complete versioned JSON backup or readable Markdown
+            export at any time. Restoring a backup shows a preview first and
+            creates a recovery backup before replacing existing data.
+          </p>
+        </article>
+      </div>
+
+      <p class="doc-foot">
+        For full details, see <a href={`${SITE.repoUrl}/blob/main/PRIVACY.md`} target="_blank" rel="noopener noreferrer">PRIVACY.md</a> on GitHub.
+      </p>
+    </div>
+  </section>
+</BaseLayout>
+
+<style>
+  .doc-container {
+    max-width: 820px;
+  }
+
+  .back-link {
+    display: block;
+    width: fit-content;
+    margin-bottom: 24px;
+    font-size: 14px;
+    font-weight: 500;
+    color: var(--text-secondary);
+    text-decoration: none;
+  }
+
+  .back-link:hover {
+    color: var(--accent);
+  }
+
+  h1 {
+    margin: 14px 0 14px;
+    font-size: clamp(2rem, 3.6vw, 2.75rem);
+    letter-spacing: -0.03em;
+    line-height: 1.12;
+  }
+
+  .lead {
+    margin: 0 0 36px;
+    font-size: 17px;
+    color: var(--text-secondary);
+  }
+
+  .doc-blocks {
+    display: grid;
+    gap: 16px;
+  }
+
+  .doc-card {
+    padding: 24px;
+  }
+
+  .doc-card h2 {
+    margin: 0 0 8px;
+    font-size: 18px;
+  }
+
+  .doc-card p {
+    margin: 0;
+    color: var(--text-secondary);
+    font-size: 15px;
+  }
+
+  .doc-foot {
+    margin-top: 28px;
+    font-size: 14px;
+    color: var(--text-muted);
+  }
+
+  .doc-foot a {
+    color: var(--accent);
+    font-weight: 500;
+  }
+</style>

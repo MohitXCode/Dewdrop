@@ -1,0 +1,94 @@
+---
+import { FAQ_ITEMS } from "../data/site";
+---
+
+<section class="section faq-section" id="faq">
+  <div class="container faq-wrap">
+    <div class="faq-head reveal">
+      <span class="eyebrow">Frequently Asked Questions</span>
+      <h2>Clear answers, no surprises.</h2>
+    </div>
+
+    <div class="faq-list reveal">
+      {
+        FAQ_ITEMS.map((item) => (
+          <details class="faq-item">
+            <summary>
+              <span>{item.q}</span>
+              <span class="faq-chevron" aria-hidden="true">+</span>
+            </summary>
+            <div class="faq-answer">
+              <p>{item.a}</p>
+            </div>
+          </details>
+        ))
+      }
+    </div>
+  </div>
+</section>
+
+<style>
+  .faq-wrap {
+    max-width: 820px;
+  }
+
+  .faq-head {
+    margin-bottom: 32px;
+  }
+
+  .faq-head h2 {
+    margin: 14px 0 0;
+    font-size: clamp(1.8rem, 3vw, 2.3rem);
+    letter-spacing: -0.025em;
+  }
+
+  .faq-list {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+  }
+
+  .faq-item {
+    background: var(--bg-elevated);
+    border: 1px solid var(--border);
+    border-radius: 14px;
+    overflow: hidden;
+  }
+
+  .faq-item summary {
+    list-style: none;
+    padding: 18px 20px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+    font-weight: 600;
+    font-size: 15.5px;
+    cursor: pointer;
+  }
+
+  .faq-item summary::-webkit-details-marker {
+    display: none;
+  }
+
+  .faq-chevron {
+    font-size: 18px;
+    color: var(--accent);
+    transition: transform 180ms ease;
+    flex-shrink: 0;
+  }
+
+  .faq-item[open] .faq-chevron {
+    transform: rotate(45deg);
+  }
+
+  .faq-answer {
+    padding: 0 20px 18px;
+    color: var(--text-secondary);
+    font-size: 14.5px;
+  }
+
+  .faq-answer p {
+    margin: 0;
+  }
+</style>

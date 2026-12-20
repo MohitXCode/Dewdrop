@@ -1,0 +1,119 @@
+---
+import { SITE } from "../data/site";
+---
+
+<section class="section oss-section">
+  <div class="container">
+    <div class="oss-card card reveal">
+      <div class="oss-copy">
+        <span class="eyebrow">Free &amp; Open Source</span>
+        <h2>Built in the open.</h2>
+        <p>
+          Dewdrop is licensed under the MIT License and developed transparently
+          on GitHub. Inspect the Rust backend, review the SQLite migrations,
+          report an issue, or contribute improvements.
+        </p>
+      </div>
+
+      <div class="oss-links">
+        <a class="oss-link" href={SITE.repoUrl} target="_blank" rel="noopener noreferrer">
+          <strong>GitHub Repository</strong>
+          <span>Browse source code and commits</span>
+        </a>
+        <a class="oss-link" href={SITE.issuesUrl} target="_blank" rel="noopener noreferrer">
+          <strong>Issue Tracker</strong>
+          <span>Report bugs or request features</span>
+        </a>
+        <a class="oss-link" href={SITE.contributingUrl} target="_blank" rel="noopener noreferrer">
+          <strong>Contributing Guide</strong>
+          <span>Setup, coding standards, and PR workflow</span>
+        </a>
+        <a class="oss-link" href={SITE.docsUrl} target="_blank" rel="noopener noreferrer">
+          <strong>Documentation</strong>
+          <span>Architecture, data storage, and design tokens</span>
+        </a>
+        <a class="oss-link" href={SITE.licenseUrl} target="_blank" rel="noopener noreferrer">
+          <strong>MIT License</strong>
+          <span>Permissive open-source licensing</span>
+        </a>
+        <a class="oss-link" href={SITE.securityUrl} target="_blank" rel="noopener noreferrer">
+          <strong>Security Policy</strong>
+          <span>Responsible disclosure guidelines</span>
+        </a>
+      </div>
+    </div>
+  </div>
+</section>
+
+<style>
+  .oss-card {
+    padding: 40px;
+    display: grid;
+    grid-template-columns: 1fr 1.25fr;
+    gap: 36px;
+    align-items: center;
+  }
+
+  .oss-copy,
+  .oss-links {
+    min-width: 0;
+  }
+
+  .oss-copy h2 {
+    margin: 14px 0 12px;
+    font-size: clamp(1.8rem, 3vw, 2.3rem);
+    letter-spacing: -0.025em;
+    line-height: 1.15;
+  }
+
+  .oss-copy p {
+    margin: 0;
+    color: var(--text-secondary);
+  }
+
+  .oss-links {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 12px;
+  }
+
+  .oss-link {
+    display: flex;
+    flex-direction: column;
+    gap: 3px;
+    padding: 14px 16px;
+    border-radius: var(--radius-md);
+    background: var(--bg);
+    border: 1px solid var(--border);
+    text-decoration: none;
+    transition: border-color 140ms ease, background-color 140ms ease;
+  }
+
+  .oss-link:hover {
+    border-color: var(--accent);
+    background: var(--bg-muted);
+  }
+
+  .oss-link strong {
+    font-size: 14px;
+    color: var(--text);
+  }
+
+  .oss-link span {
+    font-size: 12.5px;
+    color: var(--text-muted);
+  }
+
+  @media (max-width: 860px) {
+    .oss-card {
+      grid-template-columns: 1fr;
+      padding: 28px 22px;
+    }
+  }
+
+  @media (max-width: 540px) {
+    .oss-links {
+      grid-template-columns: 1fr;
+    }
+  }
+</style>
