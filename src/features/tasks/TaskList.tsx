@@ -1,61 +1,240 @@
-import { Droplet, X } from "lucide-react";
+import { useCallback, useEffect, useMemo, useRef, useState, type DragEvent } from "react";
+import { X } from "lucide-react";
 import { TaskItem } from "@/features/tasks/TaskItem";
 import { useAppStore } from "@/stores/useAppStore";
+import type { Task } from "@/types/task";
+
+function buildDisplayTasks(
+  tasks: Task[],
+  showCompleted: boolean,
+  moveCompletedToBottom: boolean,
+): Task[] {
+  const filtered = showCompleted ? tasks : tasks.filter((task) => !task.completed);
+  if (!moveCompletedToBottom || !showCompleted) {
+    return filtered;
+  }
+  const active = filtered.filter((task) => !task.completed);
+  const completed = filtered.filter((task) => task.completed);
+  return [...active, ...completed];
+}
 
 export function TaskList() {
   const tasks = useAppStore((state) => state.tasks);
+  const showCompleted = useAppStore((state) => state.preferences.showCompleted);
+  const moveCompletedToBottom = useAppStore((state) => state.preferences.moveCompletedToBottom);
   const isLoading = useAppStore((state) => state.isLoading);
   const error = useAppStore((state) => state.error);
+  const lastDeletedTask = useAppStore((state) => state.lastDeletedTask);
   const clearError = useAppStore((state) => state.clearError);
+  const reorderTaskIds = useAppStore((state) => state.reorderTaskIds);
+  const clearCompleted = useAppStore((state) => state.clearCompleted);
+  const undoDelete = useAppStore((state) => state.undoDelete);
+  const dismissUndo = useAppStore((state) => state.dismissUndo);
+
+  const [draggingId, setDraggingId] = useState<string | null>(null);
+  const [dropTargetId, setDropTargetId] = useState<string | null>(null);
+  const draggingIdRef = useRef<string | null>(null);
+  const tasksRef = useRef(tasks);
+  const visibleTasksRef = useRef<Task[]>([]);
+
+  const visibleTasks = useMemo(
+    () => buildDisplayTasks(tasks, showCompleted, moveCompletedToBottom),
+    [tasks, showCompleted, moveCompletedToBottom],
+  );
+
+  useEffect(() => {
+    tasksRef.current = tasks;
+    visibleTasksRef.current = visibleTasks;
+  }, [tasks, visibleTasks]);
+
+  useEffect(() => {
+    if (!lastDeletedTask) {
+      return;
+    }
+    const timer = window.setTimeout(() => {
+      dismissUndo();
+    }, 5000);
+    return () => window.clearTimeout(timer);
+  }, [lastDeletedTask, dismissUndo]);
+
+  const completedCount = useMemo(
+    () => tasks.reduce((count, task) => (task.completed ? count + 1 : count), 0),
+    [tasks],
+  );
+
+  const handleDragStart = useCallback((id: string, event: DragEvent<HTMLLIElement>) => {
+    draggingIdRef.current = id;
+    setDraggingId(id);
+    event.dataTransfer.effectAllowed = "move";
+    event.dataTransfer.setData("text/plain", id);
+  }, []);
+
+  const handleDragOver = useCallback((id: string, event: DragEvent<HTMLLIElement>) => {
+    event.preventDefault();
+    event.dataTransfer.dropEffect = "move";
+    if (draggingIdRef.current && draggingIdRef.current !== id) {
+      setDropTargetId(id);
+    }
+  }, []);
+
+  const handleDrop = useCallback(
+    (targetId: string, event: DragEvent<HTMLLIElement>) => {
+      event.preventDefault();
+      const sourceId = draggingIdRef.current ?? event.dataTransfer.getData("text/plain");
+      draggingIdRef.current = null;
+      setDraggingId(null);
+      setDropTargetId(null);
+
+      if (!sourceId || sourceId === targetId) {
+        return;
+      }
+
+      // Reorder relative to the visible sequence, then append any hidden tasks in their order.
+      const visibleIds = visibleTasksRef.current.map((task) => task.id);
+      const fromIndex = visibleIds.indexOf(sourceId);
+      const toIndex = visibleIds.indexOf(targetId);
+      if (fromIndex === -1 || toIndex === -1) {
+        return;
+      }
+
+      const reorderedVisible = [...visibleIds];
+      const [moved] = reorderedVisible.splice(fromIndex, 1);
+      if (!moved) {
+        return;
+      }
+      reorderedVisible.splice(toIndex, 0, moved);
+
+      const visibleSet = new Set(reorderedVisible);
+      const hiddenIds = tasksRef.current
+        .filter((task) => !visibleSet.has(task.id))
+        .map((task) => task.id);
+
+      void reorderTaskIds([...reorderedVisible, ...hiddenIds]);
+    },
+    [reorderTaskIds],
+  );
+
+  const handleDragEnd = useCallback(() => {
+    draggingIdRef.current = null;
+    setDraggingId(null);
+    setDropTargetId(null);
+  }, []);
 
   if (isLoading) {
     return (
       <div className="flex flex-1 items-center justify-center px-4 py-8">
-        <p className="text-sm text-[var(--text-muted)]">Loading tasks...</p>
+        <p className="text-[13px] text-[var(--text-muted)]">Loading tasks...</p>
       </div>
     );
   }
 
+  const animateEntries = visibleTasks.length <= 60;
+
   return (
-    <div className="dewdrop-scroll flex-1 overflow-y-auto px-2.5 pb-3">
-      {error && (
-        <div
-          role="alert"
-          className="mx-1 mb-2 flex items-center justify-between gap-2 rounded-[var(--radius-md)] bg-[var(--danger-soft)] px-3 py-2 text-xs text-[var(--danger-text)]"
-        >
-          <span>{error}</span>
+    <div className="relative flex min-h-0 flex-1 flex-col">
+      <div className="dewdrop-scroll flex-1 overflow-y-auto px-4 pb-3">
+        {error && (
+          <div
+            role="alert"
+            className="mb-2 flex items-center justify-between gap-2 rounded-[var(--radius-md)] bg-[var(--danger-soft)] px-3 py-2 text-xs text-[var(--danger-text)]"
+          >
+            <span>{error}</span>
+            <button
+              type="button"
+              aria-label="Dismiss error"
+              onClick={clearError}
+              className="dewdrop-focus rounded p-0.5 hover:opacity-80"
+            >
+              <X className="h-3.5 w-3.5" aria-hidden="true" />
+            </button>
+          </div>
+        )}
+
+        {visibleTasks.length === 0 ? (
+          <div className="dewdrop-panel-enter flex h-full min-h-[200px] flex-col items-center justify-center gap-2.5 px-4 text-center">
+            <svg
+              width="40"
+              height="40"
+              viewBox="0 0 40 40"
+              fill="none"
+              aria-hidden="true"
+              className="text-[var(--accent-primary)]"
+            >
+              <circle cx="20" cy="20" r="19" fill="var(--accent-soft)" />
+              <path
+                d="M20 10C20 10 13 18.2 13 22.8C13 26.666 16.134 29.8 20 29.8C23.866 29.8 27 26.666 27 22.8C27 18.2 20 10 20 10Z"
+                stroke="currentColor"
+                strokeWidth="1.75"
+                strokeLinejoin="round"
+              />
+              <path
+                d="M17.2 23.2C17.2 24.8 18.4 26 20 26"
+                stroke="currentColor"
+                strokeWidth="1.5"
+                strokeLinecap="round"
+              />
+            </svg>
+            <div className="space-y-0.5">
+              <p className="text-[13.5px] font-medium text-[var(--text-primary)]">All clear.</p>
+              <p className="text-[12px] text-[var(--text-muted)]">Enjoy a little breathing room.</p>
+            </div>
+          </div>
+        ) : (
+          <ul aria-label="Task list" className="flex flex-col gap-[var(--task-gap)]">
+            {visibleTasks.map((task) => (
+              <TaskItem
+                key={task.id}
+                task={task}
+                animateEntry={animateEntries}
+                isDragging={draggingId === task.id}
+                isDropTarget={dropTargetId === task.id}
+                onDragStartTask={handleDragStart}
+                onDragOverTask={handleDragOver}
+                onDropTask={handleDrop}
+                onDragEndTask={handleDragEnd}
+              />
+            ))}
+          </ul>
+        )}
+      </div>
+
+      {completedCount > 0 && showCompleted && (
+        <div className="flex items-center justify-end border-t border-[var(--border-subtle)] px-4 py-2">
           <button
             type="button"
-            aria-label="Dismiss error"
-            onClick={clearError}
-            className="dewdrop-focus rounded p-0.5 hover:opacity-80"
+            onClick={() => void clearCompleted()}
+            className="dewdrop-focus rounded-[var(--radius-sm)] px-2 py-1 text-[11.5px] font-medium text-[var(--text-muted)] transition-colors duration-[var(--motion-hover)] hover:bg-[var(--surface-hover)] hover:text-[var(--text-primary)]"
           >
-            <X className="h-3.5 w-3.5" aria-hidden="true" />
+            Clear completed ({completedCount})
           </button>
         </div>
       )}
 
-      {tasks.length === 0 ? (
-        <div className="flex h-full min-h-[220px] flex-col items-center justify-center gap-2 px-6 text-center">
-          <span className="flex h-10 w-10 items-center justify-center rounded-full bg-[var(--accent-soft)] text-[var(--accent-primary)]">
-            <Droplet className="h-5 w-5" aria-hidden="true" />
-          </span>
-          <p className="text-sm font-medium text-[var(--text-primary)]">Clear sky</p>
-          <p className="text-xs text-[var(--text-muted)]">
-            Add a task above to keep your day in focus.
-          </p>
+      {lastDeletedTask && (
+        <div
+          role="status"
+          aria-live="polite"
+          className="dewdrop-panel-enter absolute right-4 bottom-3 left-4 flex items-center justify-between gap-2 rounded-[var(--radius-md)] bg-[var(--surface-toast)] px-3 py-2 text-xs text-[var(--text-toast)] shadow-lg"
+        >
+          <span className="truncate">Deleted &ldquo;{lastDeletedTask.title}&rdquo;</span>
+          <div className="flex shrink-0 items-center gap-1.5">
+            <button
+              type="button"
+              onClick={() => void undoDelete()}
+              className="dewdrop-focus rounded px-2 py-0.5 font-semibold text-[var(--accent-primary)] hover:underline"
+            >
+              Undo
+            </button>
+            <button
+              type="button"
+              aria-label="Dismiss undo"
+              onClick={dismissUndo}
+              className="dewdrop-focus rounded p-0.5 opacity-70 hover:opacity-100"
+            >
+              <X className="h-3 w-3" aria-hidden="true" />
+            </button>
+          </div>
         </div>
-      ) : (
-        <ul aria-label="Task list" className="space-y-0.5">
-          {tasks.map((task, index) => (
-            <TaskItem
-              key={task.id}
-              task={task}
-              isFirst={index === 0}
-              isLast={index === tasks.length - 1}
-            />
-          ))}
-        </ul>
       )}
     </div>
   );

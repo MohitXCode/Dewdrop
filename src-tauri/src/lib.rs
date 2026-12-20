@@ -3,20 +3,192 @@ mod database;
 mod models;
 mod services;
 
+use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
+use std::sync::{Arc, Mutex};
+use std::time::Duration;
+
 use tauri::menu::{Menu, MenuItem};
 use tauri::tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent};
+use tauri::window::{Effect, EffectState, EffectsBuilder};
 use tauri::{
     AppHandle, Manager, PhysicalPosition, PhysicalSize, Position, Size, WebviewWindow, WindowEvent,
 };
+#[cfg(target_os = "macos")]
+use tauri_plugin_autostart::MacosLauncher;
 
 use crate::database::Database;
-use crate::models::preferences::UpdatePreferencesInput;
+use crate::models::preferences::{
+    UpdatePreferencesInput, DEFAULT_WINDOW_HEIGHT, DEFAULT_WINDOW_WIDTH,
+};
 use crate::services::preferences_service;
 
 const DB_FILENAME: &str = "dewdrop.db";
 const TRAY_MENU_TOGGLE: &str = "toggle_window";
 const TRAY_MENU_QUIT: &str = "quit_app";
 const MIN_VALID_WINDOW_COORD: i32 = -10_000;
+const MIN_VISIBLE_WINDOW_PX: i32 = 48;
+const WINDOW_SAVE_DEBOUNCE_MS: u64 = 400;
+
+#[derive(Debug, Default)]
+struct PendingBounds {
+    x: Option<i32>,
+    y: Option<i32>,
+    width: Option<u32>,
+    height: Option<u32>,
+}
+
+struct WindowBoundsDebouncer {
+    pending: Mutex<PendingBounds>,
+    generation: AtomicU64,
+    worker_running: AtomicBool,
+}
+
+impl WindowBoundsDebouncer {
+    fn new() -> Self {
+        Self {
+            pending: Mutex::new(PendingBounds::default()),
+            generation: AtomicU64::new(0),
+            worker_running: AtomicBool::new(false),
+        }
+    }
+
+    fn record_move(&self, app: &AppHandle, x: i32, y: i32) {
+        if let Ok(mut pending) = self.pending.lock() {
+            pending.x = Some(x);
+            pending.y = Some(y);
+        }
+        self.schedule_flush(app);
+    }
+
+    fn record_resize(&self, app: &AppHandle, width: u32, height: u32) {
+        if let Ok(mut pending) = self.pending.lock() {
+            pending.width = Some(width);
+            pending.height = Some(height);
+        }
+        self.schedule_flush(app);
+    }
+
+    fn schedule_flush(&self, app: &AppHandle) {
+        self.generation.fetch_add(1, Ordering::SeqCst);
+        if self
+            .worker_running
+            .compare_exchange(false, true, Ordering::SeqCst, Ordering::SeqCst)
+            .is_err()
+        {
+            return;
+        }
+
+        let app_handle = app.clone();
+        std::thread::spawn(move || loop {
+            let state = app_handle.state::<Arc<WindowBoundsDebouncer>>();
+            let seen_gen = state.generation.load(Ordering::SeqCst);
+            std::thread::sleep(Duration::from_millis(WINDOW_SAVE_DEBOUNCE_MS));
+
+            if state.generation.load(Ordering::SeqCst) != seen_gen {
+                continue;
+            }
+
+            let snapshot = match state.pending.lock() {
+                Ok(mut guard) => std::mem::take(&mut *guard),
+                Err(_) => PendingBounds::default(),
+            };
+
+            state.worker_running.store(false, Ordering::SeqCst);
+
+            // Re-check in case an event arrived right as we cleared worker_running.
+            if state.generation.load(Ordering::SeqCst) != seen_gen
+                && state
+                    .worker_running
+                    .compare_exchange(false, true, Ordering::SeqCst, Ordering::SeqCst)
+                    .is_ok()
+            {
+                continue;
+            }
+
+            if snapshot.x.is_some()
+                || snapshot.y.is_some()
+                || snapshot.width.is_some()
+                || snapshot.height.is_some()
+            {
+                let db = app_handle.state::<Database>();
+                if let Ok(prefs) = preferences_service::get_preferences(&db) {
+                    let input = UpdatePreferencesInput {
+                        window_x: if prefs.remember_position {
+                            snapshot.x
+                        } else {
+                            None
+                        },
+                        window_y: if prefs.remember_position {
+                            snapshot.y
+                        } else {
+                            None
+                        },
+                        window_width: if prefs.remember_size {
+                            snapshot.width
+                        } else {
+                            None
+                        },
+                        window_height: if prefs.remember_size {
+                            snapshot.height
+                        } else {
+                            None
+                        },
+                        ..Default::default()
+                    };
+                    if input.window_x.is_some()
+                        || input.window_y.is_some()
+                        || input.window_width.is_some()
+                        || input.window_height.is_some()
+                    {
+                        let _ = preferences_service::update_preferences(&db, input);
+                    }
+                }
+            }
+            break;
+        });
+    }
+}
+
+#[derive(Debug, Clone, Copy)]
+struct MonitorRect {
+    x: i32,
+    y: i32,
+    width: i32,
+    height: i32,
+}
+
+fn is_rect_visible_on_monitors(
+    x: i32,
+    y: i32,
+    width: u32,
+    height: u32,
+    monitors: &[MonitorRect],
+) -> bool {
+    if monitors.is_empty() {
+        return x > MIN_VALID_WINDOW_COORD && y > MIN_VALID_WINDOW_COORD;
+    }
+
+    let win_w = i32::try_from(width).unwrap_or(i32::MAX);
+    let win_h = i32::try_from(height).unwrap_or(i32::MAX);
+    let win_right = x.saturating_add(win_w);
+    let win_bottom = y.saturating_add(win_h);
+
+    monitors.iter().any(|m| {
+        let mon_right = m.x.saturating_add(m.width);
+        let mon_bottom = m.y.saturating_add(m.height);
+        let overlap_x = win_right.min(mon_right) - x.max(m.x);
+        let overlap_y = win_bottom.min(mon_bottom) - y.max(m.y);
+        overlap_x >= MIN_VISIBLE_WINDOW_PX && overlap_y >= MIN_VISIBLE_WINDOW_PX
+    })
+}
+
+fn reveal_main_window(app: &AppHandle) {
+    if let Some(window) = app.get_webview_window("main") {
+        let _ = window.unminimize();
+        let _ = window.show();
+        let _ = window.set_focus();
+    }
+}
 
 fn toggle_main_window(app: &AppHandle) {
     if let Some(window) = app.get_webview_window("main") {
@@ -24,8 +196,7 @@ fn toggle_main_window(app: &AppHandle) {
         if is_visible {
             let _ = window.hide();
         } else {
-            let _ = window.show();
-            let _ = window.set_focus();
+            reveal_main_window(app);
         }
     }
 }
@@ -69,20 +240,47 @@ fn setup_tray(app: &AppHandle) -> tauri::Result<()> {
     Ok(())
 }
 
+fn apply_native_backdrop(window: &WebviewWindow) {
+    let effects = EffectsBuilder::new()
+        .effects(vec![Effect::Acrylic, Effect::Blur])
+        .state(EffectState::Active)
+        .build();
+    let _ = window.set_effects(effects);
+}
+
 fn restore_window_state(window: &WebviewWindow, db: &Database) {
     let Ok(prefs) = preferences_service::get_preferences(db) else {
         return;
     };
 
     let _ = window.set_always_on_top(prefs.always_on_top);
-    let _ = window.set_size(Size::Physical(PhysicalSize::new(
-        prefs.window_width,
-        prefs.window_height,
-    )));
 
-    if let (Some(x), Some(y)) = (prefs.window_x, prefs.window_y) {
-        if x > MIN_VALID_WINDOW_COORD && y > MIN_VALID_WINDOW_COORD {
-            let _ = window.set_position(Position::Physical(PhysicalPosition::new(x, y)));
+    let (width, height) = if prefs.remember_size {
+        (prefs.window_width, prefs.window_height)
+    } else {
+        (DEFAULT_WINDOW_WIDTH, DEFAULT_WINDOW_HEIGHT)
+    };
+    let _ = window.set_size(Size::Physical(PhysicalSize::new(width, height)));
+
+    if prefs.remember_position {
+        if let (Some(x), Some(y)) = (prefs.window_x, prefs.window_y) {
+            let monitors: Vec<MonitorRect> = window
+                .available_monitors()
+                .unwrap_or_default()
+                .into_iter()
+                .map(|m| MonitorRect {
+                    x: m.position().x,
+                    y: m.position().y,
+                    width: i32::try_from(m.size().width).unwrap_or(i32::MAX),
+                    height: i32::try_from(m.size().height).unwrap_or(i32::MAX),
+                })
+                .collect();
+
+            if is_rect_visible_on_monitors(x, y, width, height, &monitors) {
+                let _ = window.set_position(Position::Physical(PhysicalPosition::new(x, y)));
+            } else {
+                let _ = window.center();
+            }
         }
     }
 }
@@ -92,29 +290,15 @@ fn handle_window_event(window: &tauri::Window, event: &WindowEvent) {
         return;
     }
 
-    let db = window.state::<Database>();
+    let debouncer = window.state::<Arc<WindowBoundsDebouncer>>();
     match event {
         WindowEvent::Moved(pos)
             if pos.x > MIN_VALID_WINDOW_COORD && pos.y > MIN_VALID_WINDOW_COORD =>
         {
-            let _ = preferences_service::update_preferences(
-                &db,
-                UpdatePreferencesInput {
-                    window_x: Some(pos.x),
-                    window_y: Some(pos.y),
-                    ..Default::default()
-                },
-            );
+            debouncer.record_move(window.app_handle(), pos.x, pos.y);
         }
         WindowEvent::Resized(size) if size.width > 0 && size.height > 0 => {
-            let _ = preferences_service::update_preferences(
-                &db,
-                UpdatePreferencesInput {
-                    window_width: Some(size.width),
-                    window_height: Some(size.height),
-                    ..Default::default()
-                },
-            );
+            debouncer.record_resize(window.app_handle(), size.width, size.height);
         }
         WindowEvent::Destroyed => {
             window.app_handle().exit(0);
@@ -125,14 +309,39 @@ fn handle_window_event(window: &tauri::Window, event: &WindowEvent) {
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
-    tauri::Builder::default()
+    let mut builder = tauri::Builder::default();
+
+    #[cfg(any(target_os = "macos", windows, target_os = "linux"))]
+    {
+        builder = builder.plugin(tauri_plugin_single_instance::init(|app, _args, _cwd| {
+            reveal_main_window(app);
+        }));
+    }
+
+    #[cfg(target_os = "macos")]
+    {
+        builder = builder.plugin(tauri_plugin_autostart::init(
+            MacosLauncher::LaunchAgent,
+            None,
+        ));
+    }
+
+    #[cfg(any(windows, target_os = "linux"))]
+    {
+        builder = builder.plugin(tauri_plugin_autostart::Builder::new().build());
+    }
+
+    builder
         .setup(|app| {
             let app_data_dir = app.path().app_data_dir()?;
             let db_path = app_data_dir.join(DB_FILENAME);
             let db =
                 Database::open(&db_path).map_err(|err| std::io::Error::other(err.to_string()))?;
 
+            app.manage(Arc::new(WindowBoundsDebouncer::new()));
+
             if let Some(window) = app.get_webview_window("main") {
+                apply_native_backdrop(&window);
                 restore_window_state(&window, &db);
             }
 
@@ -146,6 +355,8 @@ pub fn run() {
             commands::tasks::create_task,
             commands::tasks::update_task,
             commands::tasks::delete_task,
+            commands::tasks::restore_task,
+            commands::tasks::clear_completed_tasks,
             commands::tasks::reorder_tasks,
             commands::preferences::get_preferences,
             commands::preferences::update_preferences,
@@ -153,4 +364,34 @@ pub fn run() {
         ])
         .run(tauri::generate_context!())
         .expect("error while running Dewdrop");
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn detects_visible_vs_disconnected_monitor_positions() {
+        let primary = [MonitorRect {
+            x: 0,
+            y: 0,
+            width: 1920,
+            height: 1080,
+        }];
+
+        assert!(is_rect_visible_on_monitors(800, 300, 320, 420, &primary));
+        assert!(!is_rect_visible_on_monitors(2200, 300, 320, 420, &primary));
+        assert!(!is_rect_visible_on_monitors(-500, 300, 320, 420, &primary));
+
+        let dual = [
+            primary[0],
+            MonitorRect {
+                x: 1920,
+                y: 0,
+                width: 1920,
+                height: 1080,
+            },
+        ];
+        assert!(is_rect_visible_on_monitors(2200, 300, 320, 420, &dual));
+    }
 }

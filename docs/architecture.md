@@ -32,7 +32,7 @@ The backend lives in `src-tauri/src/` and follows a strict separation of concern
 - **`services/`:** Pure business logic and validation (`task_service.rs`, `preferences_service.rs`). Services accept `&Database` directly, enabling fast in-memory SQLite unit testing without launching a Tauri runtime.
 - **`models/`:** Serializable structs (`Task`, `AppPreferences`) using `camelCase` JSON keys and a structured `AppError` enum powered by `thiserror`.
 - **`database/mod.rs`:** Thread-safe `Mutex<Connection>` wrapper around `rusqlite` with WAL mode, foreign keys enabled, and embedded SQL migrations.
-- **`lib.rs`:** Application bootstrap, database initialization in `app_data_dir`, window position/size restoration, system tray integration, and window move/resize persistence.
+- **`lib.rs`:** Application bootstrap, database initialization in `app_data_dir`, `tauri-plugin-single-instance` (focuses existing window on duplicate launch), `tauri-plugin-autostart` registration, native Windows Acrylic/Blur backdrop application, disconnected-monitor window recovery, debounced window move/resize persistence, and system tray integration.
 
 ## IPC Data Flow
 

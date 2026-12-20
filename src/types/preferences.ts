@@ -1,9 +1,17 @@
 export type ThemeMode = "system" | "light" | "dark";
+export type AccentColor = "sage" | "sky" | "sand" | "slate";
 
 export interface AppPreferences {
   theme: ThemeMode;
+  accentColor: AccentColor;
   opacity: number;
   alwaysOnTop: boolean;
+  launchAtStartup: boolean;
+  rememberPosition: boolean;
+  rememberSize: boolean;
+  showCompleted: boolean;
+  moveCompletedToBottom: boolean;
+  listTitle: string;
   windowX: number | null;
   windowY: number | null;
   windowWidth: number;
@@ -12,8 +20,15 @@ export interface AppPreferences {
 
 export interface UpdatePreferencesInput {
   theme?: ThemeMode;
+  accentColor?: AccentColor;
   opacity?: number;
   alwaysOnTop?: boolean;
+  launchAtStartup?: boolean;
+  rememberPosition?: boolean;
+  rememberSize?: boolean;
+  showCompleted?: boolean;
+  moveCompletedToBottom?: boolean;
+  listTitle?: string;
   windowX?: number;
   windowY?: number;
   windowWidth?: number;
@@ -22,10 +37,17 @@ export interface UpdatePreferencesInput {
 
 export const DEFAULT_PREFERENCES: AppPreferences = {
   theme: "system",
-  opacity: 0.92,
+  accentColor: "sage",
+  opacity: 0.86,
   alwaysOnTop: false,
+  launchAtStartup: false,
+  rememberPosition: true,
+  rememberSize: true,
+  showCompleted: true,
+  moveCompletedToBottom: true,
+  listTitle: "Today",
   windowX: null,
   windowY: null,
-  windowWidth: 380,
-  windowHeight: 540,
+  windowWidth: 320,
+  windowHeight: 420,
 };

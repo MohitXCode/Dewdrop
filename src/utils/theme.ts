@@ -1,4 +1,4 @@
-import type { ThemeMode } from "@/types/preferences";
+import type { AccentColor, ThemeMode } from "@/types/preferences";
 
 export function resolveTheme(mode: ThemeMode): "light" | "dark" {
   if (mode === "light" || mode === "dark") {
@@ -10,11 +10,16 @@ export function resolveTheme(mode: ThemeMode): "light" | "dark" {
   return "light";
 }
 
-export function applyVisualPreferences(theme: ThemeMode, opacity: number): void {
+export function applyVisualPreferences(
+  theme: ThemeMode,
+  opacity: number,
+  accentColor: AccentColor = "sage",
+): void {
   if (typeof document === "undefined") {
     return;
   }
   const resolved = resolveTheme(theme);
   document.documentElement.dataset.theme = resolved;
+  document.documentElement.dataset.accent = accentColor;
   document.documentElement.style.setProperty("--dewdrop-opacity", String(opacity));
 }

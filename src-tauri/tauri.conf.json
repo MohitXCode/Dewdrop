@@ -14,12 +14,13 @@
       {
         "label": "main",
         "title": "Dewdrop",
-        "width": 380,
-        "height": 540,
-        "minWidth": 320,
-        "minHeight": 380,
+        "width": 320,
+        "height": 420,
+        "minWidth": 280,
+        "minHeight": 340,
         "decorations": false,
         "transparent": true,
+        "dragDropEnabled": false,
         "resizable": true,
         "alwaysOnTop": false,
         "skipTaskbar": false,
@@ -34,8 +35,8 @@
   "bundle": {
     "active": true,
     "targets": "all",
-    "publisher": "MohitxCode",
-    "copyright": "Copyright (c) 2026 MohitxCode",
+    "publisher": "MohitXCode",
+    "copyright": "Copyright (c) 2026 MohitXCode",
     "category": "Productivity",
     "shortDescription": "A little clarity for your day.",
     "icon": [

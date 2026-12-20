@@ -17,16 +17,16 @@ fn now_unix_millis() -> AppResult<i64> {
 }
 
 fn validate_title(raw: &str) -> AppResult<String> {
-    let trimmed = raw.trim();
-    if trimmed.is_empty() {
+    let normalized = raw.split_whitespace().collect::<Vec<_>>().join(" ");
+    if normalized.is_empty() {
         return Err(AppError::Validation("Task title cannot be empty".into()));
     }
-    if trimmed.chars().count() > MAX_TITLE_CHARS {
+    if normalized.chars().count() > MAX_TITLE_CHARS {
         return Err(AppError::Validation(format!(
             "Task title cannot exceed {MAX_TITLE_CHARS} characters"
         )));
     }
-    Ok(trimmed.to_string())
+    Ok(normalized)
 }
 
 fn map_task_row(row: &rusqlite::Row<'_>) -> rusqlite::Result<Task> {
@@ -134,6 +134,68 @@ pub fn delete_task(db: &Database, id: &str) -> AppResult<()> {
     Ok(())
 }
 
+pub fn restore_task(db: &Database, task: Task) -> AppResult<Vec<Task>> {
+    let title = validate_title(&task.title)?;
+    let now = now_unix_millis()?;
+    let completed_int: i64 = if task.completed { 1 } else { 0 };
+
+    let mut conn = db.lock()?;
+    let tx = conn.transaction()?;
+
+    let target_pos = task.position.max(0);
+    tx.execute(
+        "UPDATE tasks SET position = position + 1 WHERE position >= ?1",
+        [target_pos],
+    )?;
+
+    tx.execute(
+        "
+        INSERT INTO tasks (id, title, completed, position, created_at, updated_at)
+        VALUES (?1, ?2, ?3, ?4, ?5, ?6)
+        ",
+        params![
+            task.id,
+            title,
+            completed_int,
+            target_pos,
+            task.created_at,
+            now
+        ],
+    )?;
+
+    tx.commit()?;
+    drop(conn);
+    list_tasks(db)
+}
+
+pub fn clear_completed_tasks(db: &Database) -> AppResult<Vec<Task>> {
+    let mut conn = db.lock()?;
+    let tx = conn.transaction()?;
+
+    tx.execute("DELETE FROM tasks WHERE completed = 1", [])?;
+
+    let mut remaining_ids = Vec::new();
+    {
+        let mut stmt = tx.prepare("SELECT id FROM tasks ORDER BY position ASC, created_at ASC")?;
+        let rows = stmt.query_map([], |row| row.get::<_, String>(0))?;
+        for id in rows {
+            remaining_ids.push(id?);
+        }
+    }
+
+    let now = now_unix_millis()?;
+    for (index, id) in remaining_ids.iter().enumerate() {
+        tx.execute(
+            "UPDATE tasks SET position = ?1, updated_at = ?2 WHERE id = ?3",
+            params![index as i64, now, id],
+        )?;
+    }
+
+    tx.commit()?;
+    drop(conn);
+    list_tasks(db)
+}
+
 pub fn reorder_tasks(db: &Database, ordered_ids: Vec<String>) -> AppResult<Vec<Task>> {
     let mut conn = db.lock()?;
     let tx = conn.transaction()?;
@@ -216,6 +278,64 @@ mod tests {
     }
 
     #[test]
+    fn restores_deleted_task_and_clears_completed() {
+        let db = Database::open_in_memory().expect("in-memory DB");
+        let first = create_task(
+            &db,
+            CreateTaskInput {
+                title: "One".into(),
+            },
+        )
+        .expect("t1");
+        let second = create_task(
+            &db,
+            CreateTaskInput {
+                title: "Two".into(),
+            },
+        )
+        .expect("t2");
+        let third = create_task(
+            &db,
+            CreateTaskInput {
+                title: "Three".into(),
+            },
+        )
+        .expect("t3");
+
+        update_task(
+            &db,
+            UpdateTaskInput {
+                id: first.id.clone(),
+                title: None,
+                completed: Some(true),
+            },
+        )
+        .expect("complete first");
+
+        delete_task(&db, &second.id).expect("delete second");
+        let after_restore = restore_task(&db, second.clone()).expect("restore second");
+        assert_eq!(
+            after_restore
+                .iter()
+                .map(|t| t.title.as_str())
+                .collect::<Vec<_>>(),
+            vec!["One", "Two", "Three"]
+        );
+
+        let after_clear = clear_completed_tasks(&db).expect("clear completed");
+        assert_eq!(
+            after_clear
+                .iter()
+                .map(|t| t.title.as_str())
+                .collect::<Vec<_>>(),
+            vec!["Two", "Three"]
+        );
+        assert_eq!(after_clear[0].position, 0);
+        assert_eq!(after_clear[1].id, third.id);
+        assert_eq!(after_clear[1].position, 1);
+    }
+
+    #[test]
     fn rejects_empty_and_oversized_titles() {
         let db = Database::open_in_memory().expect("in-memory DB");
 
@@ -254,5 +374,52 @@ mod tests {
 
         let err = reorder_tasks(&db, vec![t1.id]).expect_err("partial reorder should fail");
         assert!(matches!(err, AppError::Validation(_)));
+    }
+
+    #[test]
+    fn normalizes_multiline_pasted_text_and_supports_unicode_and_500_tasks() {
+        let db = Database::open_in_memory().expect("in-memory DB");
+
+        let multiline = create_task(
+            &db,
+            CreateTaskInput {
+                title: "Line one\r\nLine two\tLine three 🚀 日本語".into(),
+            },
+        )
+        .expect("multiline unicode");
+        assert_eq!(multiline.title, "Line one Line two Line three 🚀 日本語");
+
+        // Duplicate titles and 280-char boundary are supported.
+        let max_title = "é".repeat(MAX_TITLE_CHARS);
+        let d1 = create_task(
+            &db,
+            CreateTaskInput {
+                title: max_title.clone(),
+            },
+        )
+        .expect("d1");
+        let d2 = create_task(
+            &db,
+            CreateTaskInput {
+                title: max_title.clone(),
+            },
+        )
+        .expect("d2");
+        assert_ne!(d1.id, d2.id);
+        assert_eq!(d1.title, d2.title);
+
+        let start = std::time::Instant::now();
+        for i in 0..500 {
+            create_task(
+                &db,
+                CreateTaskInput {
+                    title: format!("Bulk task {i}"),
+                },
+            )
+            .expect("bulk create");
+        }
+        let elapsed = start.elapsed();
+        assert!(elapsed.as_secs_f64() < 5.0, "500 creates took {elapsed:?}");
+        assert_eq!(list_tasks(&db).expect("list 503").len(), 503);
     }
 }

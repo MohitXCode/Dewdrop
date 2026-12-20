@@ -14,12 +14,17 @@ export interface AppState {
   isLoading: boolean;
   error: string | null;
   isSettingsOpen: boolean;
+  lastDeletedTask: Task | null;
   initialize: () => Promise<void>;
   addTask: (title: string) => Promise<boolean>;
   toggleTask: (id: string) => Promise<void>;
   renameTask: (id: string, title: string) => Promise<boolean>;
   removeTask: (id: string) => Promise<void>;
+  undoDelete: () => Promise<void>;
+  dismissUndo: () => void;
+  clearCompleted: () => Promise<void>;
   moveTask: (id: string, direction: "up" | "down") => Promise<void>;
+  reorderTaskIds: (orderedIds: string[]) => Promise<void>;
   updatePreferences: (input: UpdatePreferencesInput) => Promise<void>;
   toggleSettings: () => void;
   hideWindow: () => Promise<void>;
@@ -44,6 +49,7 @@ export function createAppStore(adapter: DewdropAdapter = getDewdropAdapter()) {
     isLoading: true,
     error: null,
     isSettingsOpen: false,
+    lastDeletedTask: null,
 
     async initialize() {
       set({ isLoading: true, error: null });
@@ -52,7 +58,7 @@ export function createAppStore(adapter: DewdropAdapter = getDewdropAdapter()) {
           adapter.listTasks(),
           adapter.getPreferences(),
         ]);
-        applyVisualPreferences(preferences.theme, preferences.opacity);
+        applyVisualPreferences(preferences.theme, preferences.opacity, preferences.accentColor);
         set({ tasks, preferences, isLoading: false });
       } catch (error) {
         set({ isLoading: false, error: getErrorMessage(error) });
@@ -109,12 +115,40 @@ export function createAppStore(adapter: DewdropAdapter = getDewdropAdapter()) {
     },
 
     async removeTask(id: string) {
+      const deleted = get().tasks.find((task) => task.id === id) ?? null;
       try {
         await adapter.deleteTask(id);
         set((state) => ({
           tasks: state.tasks.filter((task) => task.id !== id),
+          lastDeletedTask: deleted,
           error: null,
         }));
+      } catch (error) {
+        set({ error: getErrorMessage(error) });
+      }
+    },
+
+    async undoDelete() {
+      const target = get().lastDeletedTask;
+      if (!target) {
+        return;
+      }
+      try {
+        const restored = await adapter.restoreTask(target);
+        set({ tasks: restored, lastDeletedTask: null, error: null });
+      } catch (error) {
+        set({ error: getErrorMessage(error) });
+      }
+    },
+
+    dismissUndo() {
+      set({ lastDeletedTask: null });
+    },
+
+    async clearCompleted() {
+      try {
+        const remaining = await adapter.clearCompletedTasks();
+        set({ tasks: remaining, error: null });
       } catch (error) {
         set({ error: getErrorMessage(error) });
       }
@@ -140,8 +174,12 @@ export function createAppStore(adapter: DewdropAdapter = getDewdropAdapter()) {
       reordered[index] = swapped;
       reordered[targetIndex] = moved;
 
+      await get().reorderTaskIds(reordered.map((task) => task.id));
+    },
+
+    async reorderTaskIds(orderedIds: string[]) {
       try {
-        const saved = await adapter.reorderTasks(reordered.map((task) => task.id));
+        const saved = await adapter.reorderTasks(orderedIds);
         set({ tasks: saved, error: null });
       } catch (error) {
         set({ error: getErrorMessage(error) });
@@ -151,7 +189,7 @@ export function createAppStore(adapter: DewdropAdapter = getDewdropAdapter()) {
     async updatePreferences(input: UpdatePreferencesInput) {
       try {
         const updated = await adapter.updatePreferences(input);
-        applyVisualPreferences(updated.theme, updated.opacity);
+        applyVisualPreferences(updated.theme, updated.opacity, updated.accentColor);
         set({ preferences: updated, error: null });
       } catch (error) {
         set({ error: getErrorMessage(error) });
