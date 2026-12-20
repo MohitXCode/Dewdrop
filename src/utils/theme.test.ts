@@ -2,6 +2,19 @@ import { describe, expect, it } from "vitest";
 import { DEFAULT_PREFERENCES } from "@/types/preferences";
 import { applyVisualPreferences, deriveCustomAccentTokens, normalizeHexColor } from "@/utils/theme";
 
+function contrastRatio(fgHex: string, bgHex: string): number {
+  const lum = (hex: string) => {
+    const rgb = [hex.slice(1, 3), hex.slice(3, 5), hex.slice(5, 7)].map((c) => {
+      const s = parseInt(c, 16) / 255;
+      return s <= 0.03928 ? s / 12.92 : Math.pow((s + 0.055) / 1.055, 2.4);
+    });
+    return 0.2126 * (rgb[0] ?? 0) + 0.7152 * (rgb[1] ?? 0) + 0.0722 * (rgb[2] ?? 0);
+  };
+  const l1 = lum(fgHex);
+  const l2 = lum(bgHex);
+  return (Math.max(l1, l2) + 0.05) / (Math.min(l1, l2) + 0.05);
+}
+
 describe("theme utilities", () => {
   it("normalizes and validates hex accent colors", () => {
     expect(normalizeHexColor(" #3b66b0 ")).toBe("#3B66B0");
@@ -44,5 +57,27 @@ describe("theme utilities", () => {
 
     applyVisualPreferences(DEFAULT_PREFERENCES);
     expect(root.style.getPropertyValue("--accent-primary")).toBe("");
+  });
+
+  it("meets WCAG 2.2 AA contrast (>= 4.5:1) for light-mode design tokens", () => {
+    expect(contrastRatio("#467A6B", "#FFFFFF")).toBeGreaterThanOrEqual(4.5);
+    expect(contrastRatio("#5C626B", "#FBFBFC")).toBeGreaterThanOrEqual(4.5);
+    expect(contrastRatio("#5E646D", "#FBFBFC")).toBeGreaterThanOrEqual(4.5);
+    expect(contrastRatio("#396B8A", "#FFFFFF")).toBeGreaterThanOrEqual(4.5);
+    expect(contrastRatio("#856129", "#FFFFFF")).toBeGreaterThanOrEqual(4.5);
+    expect(contrastRatio("#B24336", "#FFFFFF")).toBeGreaterThanOrEqual(4.5);
+
+    for (const sample of ["#467A6B", "#3B66B0", "#7658A6", "#FFE066", "#111111"]) {
+      const lightTokens = deriveCustomAccentTokens(sample, "light");
+      const darkTokens = deriveCustomAccentTokens(sample, "dark");
+      expect(lightTokens).not.toBeNull();
+      expect(darkTokens).not.toBeNull();
+      if (lightTokens && darkTokens) {
+        expect(contrastRatio(lightTokens.contrast, lightTokens.primary)).toBeGreaterThanOrEqual(
+          4.5,
+        );
+        expect(contrastRatio(darkTokens.contrast, darkTokens.primary)).toBeGreaterThanOrEqual(4.5);
+      }
+    }
   });
 });

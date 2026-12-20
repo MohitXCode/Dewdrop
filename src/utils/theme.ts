@@ -47,7 +47,7 @@ export function deriveCustomAccentTokens(
   const lum = relativeLuminance(rgb);
   let { r, g, b } = rgb;
   if (resolvedTheme === "light" && lum > 0.68) {
-    const factor = 0.55;
+    const factor = 0.45;
     r = Math.round(r * factor);
     g = Math.round(g * factor);
     b = Math.round(b * factor);
@@ -71,7 +71,10 @@ export function deriveCustomAccentTokens(
     .toUpperCase()}`;
 
   const adjustedLum = relativeLuminance({ r, g, b });
-  const contrast = adjustedLum > 0.34 ? "#16181D" : "#FFFFFF";
+  const darkTextLum = relativeLuminance({ r: 0x16, g: 0x18, b: 0x1d });
+  const contrastWithDark = (adjustedLum + 0.05) / (darkTextLum + 0.05);
+  const contrastWithWhite = (1.0 + 0.05) / (adjustedLum + 0.05);
+  const contrast = contrastWithDark >= contrastWithWhite ? "#16181D" : "#FFFFFF";
   const soft = `rgba(${r}, ${g}, ${b}, ${resolvedTheme === "dark" ? 0.18 : 0.14})`;
 
   return { primary, hover, soft, contrast };
