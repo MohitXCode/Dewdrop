@@ -18,6 +18,7 @@ Before starting `dev` or `build`, `scripts/sync-assets.mjs` copies the canonical
 ```bash
 pnpm --dir website check
 pnpm --dir website build
+pnpm --dir website test:e2e
 pnpm --dir website preview
 ```
 
