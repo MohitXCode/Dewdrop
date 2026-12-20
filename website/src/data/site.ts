@@ -10,16 +10,20 @@ export const SITE = {
   securityUrl: "https://github.com/MohitXCode/Dewdrop/blob/main/SECURITY.md",
   licenseUrl: "https://github.com/MohitXCode/Dewdrop/blob/main/LICENSE",
   docsUrl: "https://github.com/MohitXCode/Dewdrop/tree/main/docs",
-  // Keep download links null until v0.1.0 is published; expected release asset URLs:
-  // - EXE: https://github.com/MohitXCode/Dewdrop/releases/download/v0.1.0/Dewdrop_0.1.0_x64-setup.exe
-  // - MSI: https://github.com/MohitXCode/Dewdrop/releases/download/v0.1.0/Dewdrop_0.1.0_x64_en-US.msi
-  // - Notes: https://github.com/MohitXCode/Dewdrop/releases/tag/v0.1.0
-  // - Checksums: https://github.com/MohitXCode/Dewdrop/releases/download/v0.1.0/checksums.txt
-  releaseDownloadUrl: null as string | null,
-  releaseExeUrl: null as string | null,
-  releaseMsiUrl: null as string | null,
-  releaseNotesUrl: null as string | null,
-  releaseChecksumsUrl: null as string | null,
+  releaseDownloadUrl:
+    "https://github.com/MohitXCode/Dewdrop/releases/download/v0.1.0/Dewdrop_0.1.0_x64-setup.exe" as
+      string | null,
+  releaseExeUrl:
+    "https://github.com/MohitXCode/Dewdrop/releases/download/v0.1.0/Dewdrop_0.1.0_x64-setup.exe" as
+      string | null,
+  releaseMsiUrl:
+    "https://github.com/MohitXCode/Dewdrop/releases/download/v0.1.0/Dewdrop_0.1.0_x64_en-US.msi" as
+      string | null,
+  releaseNotesUrl: "https://github.com/MohitXCode/Dewdrop/releases/tag/v0.1.0" as string | null,
+  releaseChecksumsUrl:
+    "https://github.com/MohitXCode/Dewdrop/releases/download/v0.1.0/checksums.txt" as string | null,
+  releaseExeSize: "2.01 MiB",
+  releaseMsiSize: "2.73 MiB",
   creator: "MohitXCode",
   version: "0.1.0",
 } as const;
@@ -264,6 +268,6 @@ export const FAQ_ITEMS: { q: string; a: string }[] = [
   },
   {
     q: "How do I install Dewdrop?",
-    a: "Dewdrop is currently in pre-release feature freeze (0.1.0). You can build the Windows MSI or NSIS installer from source today using the Installation guide.",
+    a: "Download the Windows NSIS (.exe) or MSI (.msi) installer from the Dewdrop v0.1.0 Public Beta release on GitHub, verify the SHA-256 checksum, and run the installer on Windows 10 or Windows 11.",
   },
 ];

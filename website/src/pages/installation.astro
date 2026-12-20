@@ -16,35 +16,14 @@ const base = import.meta.env.BASE_URL.replace(/\/?$/, "/");
       <span class="eyebrow">Installation</span>
       <h1>Getting Dewdrop on Windows.</h1>
       <p class="lead">
-        Dewdrop is currently at pre-release version {SITE.version}. Public
-        GitHub Release installers will be linked here once published. Until then,
-        you can build the desktop app locally from source.
+        Dewdrop v{SITE.version} (Public Beta) is available for 64-bit Windows 10
+        and Windows 11. Download the signed-checksum installer below or build
+        directly from source.
       </p>
 
       <div class="doc-blocks">
         <article class="card doc-card">
-          <h2>System requirements</h2>
-          <ul>
-            <li>Windows 10 (1809 or newer) or Windows 11 (x64)</li>
-            <li>Microsoft Edge WebView2 Runtime (pre-installed on Windows 11)</li>
-            <li>Rust toolchain, Node.js 22+, and pnpm 10+ (for building from source)</li>
-          </ul>
-        </article>
-
-        <article class="card doc-card">
-          <h2>Build from source</h2>
-          <pre><code>git clone https://github.com/MohitXCode/Dewdrop.git
-cd Dewdrop
-pnpm install
-pnpm tauri build</code></pre>
-          <p>
-            The Windows MSI and NSIS installers are generated under{" "}
-            <code>src-tauri/target/release/bundle/</code>.
-          </p>
-        </article>
-
-        <article class="card doc-card">
-          <h2>Release status</h2>
+          <h2>Download Dewdrop v{SITE.version} Beta</h2>
           {
             SITE.releaseDownloadUrl ? (
               <div class="release-downloads">
@@ -53,16 +32,16 @@ pnpm tauri build</code></pre>
                     class="btn btn-primary"
                     href={SITE.releaseExeUrl ?? SITE.releaseDownloadUrl}
                   >
-                    Download Windows Installer (.exe)
+                    Download Windows Installer (.exe · {SITE.releaseExeSize})
                   </a>
                   {SITE.releaseMsiUrl && (
                     <a class="btn btn-secondary" href={SITE.releaseMsiUrl}>
-                      Alternative MSI (.msi)
+                      Alternative MSI (.msi · {SITE.releaseMsiSize})
                     </a>
                   )}
                 </div>
                 <p class="release-meta">
-                  Version {SITE.version}
+                  v{SITE.version} Beta · Windows 10/11 · x64
                   {SITE.releaseNotesUrl && (
                     <>
                       {" · "}
@@ -92,6 +71,72 @@ pnpm tauri build</code></pre>
               </p>
             )
           }
+        </article>
+
+        <article class="card doc-card">
+          <h2>System requirements</h2>
+          <ul>
+            <li>Windows 10 (1809 or newer, 64-bit x64) or Windows 11 (64-bit x64)</li>
+            <li>Microsoft Edge WebView2 Runtime (pre-installed on Windows 11 and most Windows 10 systems)</li>
+          </ul>
+        </article>
+
+        <article class="card doc-card">
+          <h2>Unsigned beta &amp; SHA-256 verification</h2>
+          <p>
+            This initial <code>v{SITE.version}</code> public beta is unsigned (no
+            Windows Authenticode certificate), so Windows SmartScreen may show an
+            unrecognized-app prompt on first launch. Verify your download against{" "}
+            <code>checksums.txt</code> in PowerShell before running:
+          </p>
+          <pre><code>Get-FileHash .\Dewdrop_{SITE.version}_x64-setup.exe -Algorithm SHA256</code></pre>
+        </article>
+
+        <article class="card doc-card">
+          <h2>Uninstalling &amp; known limitations</h2>
+          <ul>
+            <li>
+              <strong>Uninstall:</strong> Remove Dewdrop from{" "}
+              <strong>Settings → Apps → Installed apps</strong>. Your SQLite task
+              database at <code>%APPDATA%\app.dewdrop.desktop\dewdrop.db</code> is
+              preserved unless you delete it manually.
+            </li>
+            <li>
+              <strong>Reminders:</strong> Scheduled notifications fire only while
+              Dewdrop is running or minimized to the system tray.
+            </li>
+            <li>
+              <strong>Need help?</strong> See{" "}
+              <a
+                href={`${SITE.repoUrl}/blob/main/docs/troubleshooting.md`}
+                target="_blank"
+                rel="noopener noreferrer"
+              >
+                Troubleshooting
+              </a>{" "}
+              or{" "}
+              <a
+                href={`${SITE.repoUrl}/blob/main/docs/installation.md`}
+                target="_blank"
+                rel="noopener noreferrer"
+              >
+                full installation docs
+              </a>
+              .
+            </li>
+          </ul>
+        </article>
+
+        <article class="card doc-card">
+          <h2>Build from source</h2>
+          <pre><code>git clone https://github.com/MohitXCode/Dewdrop.git
+cd Dewdrop
+pnpm install
+pnpm tauri build</code></pre>
+          <p>
+            The Windows MSI and NSIS installers are generated under{" "}
+            <code>src-tauri/target/release/bundle/</code>.
+          </p>
         </article>
       </div>
     </div>
