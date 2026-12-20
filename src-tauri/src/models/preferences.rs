@@ -23,6 +23,68 @@ pub enum ThemeMode {
 
 #[derive(Debug, Clone, Copy, Serialize, Deserialize, PartialEq, Eq, Default)]
 #[serde(rename_all = "camelCase")]
+pub enum ThemePreset {
+    #[default]
+    Dewdrop,
+    Midnight,
+    Lavender,
+    Ocean,
+    Forest,
+    Rose,
+    Sand,
+    Graphite,
+}
+
+#[derive(Debug, Clone, Copy, Serialize, Deserialize, PartialEq, Eq, Default)]
+#[serde(rename_all = "camelCase")]
+pub enum BackgroundMaterial {
+    #[default]
+    Frosted,
+    Solid,
+    Translucent,
+}
+
+#[derive(Debug, Clone, Copy, Serialize, Deserialize, PartialEq, Eq, Default)]
+#[serde(rename_all = "camelCase")]
+pub enum CornerRadiusPreset {
+    Sharp,
+    #[default]
+    Rounded,
+    Pill,
+}
+
+#[derive(Debug, Clone, Copy, Serialize, Deserialize, PartialEq, Eq, Default)]
+#[serde(rename_all = "camelCase")]
+pub enum FontFamilyPreset {
+    #[default]
+    System,
+    SegoeUi,
+    SegoeUiVariable,
+    Inter,
+    Mono,
+}
+
+#[derive(Debug, Clone, Copy, Serialize, Deserialize, PartialEq, Eq, Default)]
+#[serde(rename_all = "camelCase")]
+pub enum FontSizePreset {
+    Small,
+    #[default]
+    Default,
+    Large,
+    ExtraLarge,
+}
+
+#[derive(Debug, Clone, Copy, Serialize, Deserialize, PartialEq, Eq, Default)]
+#[serde(rename_all = "camelCase")]
+pub enum TaskDensity {
+    Compact,
+    #[default]
+    Comfortable,
+    Spacious,
+}
+
+#[derive(Debug, Clone, Copy, Serialize, Deserialize, PartialEq, Eq, Default)]
+#[serde(rename_all = "camelCase")]
 pub enum AccentColor {
     #[default]
     Sage,
@@ -43,12 +105,24 @@ pub enum MissedReminderBehavior {
 #[serde(rename_all = "camelCase", default)]
 pub struct AppPreferences {
     pub theme: ThemeMode,
+    pub theme_preset: ThemePreset,
     pub accent_color: AccentColor,
+    pub custom_accent_color: Option<String>,
     pub opacity: f64,
+    pub background_material: BackgroundMaterial,
+    pub corner_radius: CornerRadiusPreset,
+    pub font_family: FontFamilyPreset,
+    pub font_size: FontSizePreset,
+    pub task_density: TaskDensity,
+    pub reduce_motion: bool,
     pub always_on_top: bool,
     pub launch_at_startup: bool,
     pub remember_position: bool,
     pub remember_size: bool,
+    pub lock_position: bool,
+    pub lock_size: bool,
+    pub auto_focus_composer: bool,
+    pub show_task_count: bool,
     pub show_completed: bool,
     pub move_completed_to_bottom: bool,
     pub sort_by_priority: bool,
@@ -75,12 +149,24 @@ impl Default for AppPreferences {
     fn default() -> Self {
         Self {
             theme: ThemeMode::System,
+            theme_preset: ThemePreset::Dewdrop,
             accent_color: AccentColor::Sage,
+            custom_accent_color: None,
             opacity: DEFAULT_OPACITY,
+            background_material: BackgroundMaterial::Frosted,
+            corner_radius: CornerRadiusPreset::Rounded,
+            font_family: FontFamilyPreset::System,
+            font_size: FontSizePreset::Default,
+            task_density: TaskDensity::Comfortable,
+            reduce_motion: false,
             always_on_top: false,
             launch_at_startup: false,
             remember_position: true,
             remember_size: true,
+            lock_position: false,
+            lock_size: false,
+            auto_focus_composer: true,
+            show_task_count: true,
             show_completed: true,
             move_completed_to_bottom: true,
             sort_by_priority: false,
@@ -109,12 +195,25 @@ impl Default for AppPreferences {
 #[serde(rename_all = "camelCase")]
 pub struct UpdatePreferencesInput {
     pub theme: Option<ThemeMode>,
+    pub theme_preset: Option<ThemePreset>,
     pub accent_color: Option<AccentColor>,
+    pub custom_accent_color: Option<String>,
+    pub clear_custom_accent_color: Option<bool>,
     pub opacity: Option<f64>,
+    pub background_material: Option<BackgroundMaterial>,
+    pub corner_radius: Option<CornerRadiusPreset>,
+    pub font_family: Option<FontFamilyPreset>,
+    pub font_size: Option<FontSizePreset>,
+    pub task_density: Option<TaskDensity>,
+    pub reduce_motion: Option<bool>,
     pub always_on_top: Option<bool>,
     pub launch_at_startup: Option<bool>,
     pub remember_position: Option<bool>,
     pub remember_size: Option<bool>,
+    pub lock_position: Option<bool>,
+    pub lock_size: Option<bool>,
+    pub auto_focus_composer: Option<bool>,
+    pub show_task_count: Option<bool>,
     pub show_completed: Option<bool>,
     pub move_completed_to_bottom: Option<bool>,
     pub sort_by_priority: Option<bool>,

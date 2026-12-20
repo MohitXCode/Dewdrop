@@ -102,7 +102,7 @@ export function TaskComposer() {
       <label htmlFor="new-task-input" className="sr-only">
         Add a new task
       </label>
-      <div className="dewdrop-surface flex items-center gap-2 px-3 py-2 transition-colors duration-[var(--motion-hover)] focus-within:border-[var(--accent-primary)]">
+      <div className="dewdrop-surface flex items-center gap-2 px-3 py-[var(--composer-py)] transition-colors duration-[var(--motion-hover)] focus-within:border-[var(--accent-primary)]">
         <Plus className="h-4 w-4 shrink-0 text-[var(--text-muted)]" aria-hidden="true" />
         <input
           id="new-task-input"
@@ -118,7 +118,7 @@ export function TaskComposer() {
           onKeyDown={handleKeyDown}
           maxLength={280}
           placeholder="Add a task..."
-          className="w-full bg-transparent text-[13.5px] text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:outline-none"
+          className="w-full bg-transparent text-[length:var(--font-size-task)] text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:outline-none"
         />
       </div>
 

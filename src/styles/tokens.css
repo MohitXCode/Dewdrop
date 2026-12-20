@@ -2,6 +2,8 @@
   --dewdrop-opacity: 0.86;
   --font-sans:
     "Segoe UI Variable Text", "Segoe UI", system-ui, -apple-system, BlinkMacSystemFont, sans-serif;
+  --font-size-task: 13.5px;
+  --font-size-meta: 11px;
 
   /* Geometry & spacing */
   --radius-widget: 10px;
@@ -9,6 +11,8 @@
   --radius-sm: 7px;
   --widget-padding: 16px;
   --task-gap: 6px;
+  --row-py: 6px;
+  --composer-py: 8px;
 
   /* Motion timings */
   --motion-hover: 120ms;
@@ -32,7 +36,7 @@
   --text-muted: #74777d;
   --text-completed: #787d84;
 
-  /* Default Sage accent (light) */
+  /* Default Dewdrop Sage accent (light) */
   --accent-primary: #638b80;
   --accent-primary-hover: #52766c;
   --accent-soft: rgba(99, 139, 128, 0.14);
@@ -48,6 +52,7 @@
   --shadow-widget: 0 14px 36px -12px rgba(15, 23, 42, 0.16), 0 0 0 1px var(--border-subtle);
 }
 
+/* Legacy / Quick Accent Overrides */
 :root[data-accent="sky"] {
   --accent-primary: #4b7f9e;
   --accent-primary-hover: #3d6b87;
@@ -69,6 +74,7 @@
   --accent-contrast: #ffffff;
 }
 
+/* Dark Base */
 :root[data-theme="dark"] {
   --surface-canvas-rgb: 18, 20, 24;
   --surface-elevated: rgba(34, 37, 43, 0.66);
@@ -85,7 +91,6 @@
   --text-muted: #9aa0aa;
   --text-completed: #9399a4;
 
-  /* Default Sage accent (dark) */
   --accent-primary: #92c5b4;
   --accent-primary-hover: #a7d4c5;
   --accent-soft: rgba(146, 197, 180, 0.16);
@@ -120,6 +125,190 @@
   --accent-primary-hover: #bcc5d0;
   --accent-soft: rgba(166, 176, 189, 0.16);
   --accent-contrast: #16191d;
+}
+
+/* Curated Theme Presets (Light + Dark) */
+:root[data-preset="midnight"] {
+  --surface-canvas-rgb: 243, 246, 252;
+  --accent-primary: #3b66b0;
+  --accent-primary-hover: #2f5391;
+  --accent-soft: rgba(59, 102, 176, 0.14);
+  --accent-contrast: #ffffff;
+}
+:root[data-theme="dark"][data-preset="midnight"] {
+  --surface-canvas-rgb: 14, 18, 28;
+  --surface-elevated: rgba(25, 31, 46, 0.72);
+  --accent-primary: #7ca7f2;
+  --accent-primary-hover: #96b9f5;
+  --accent-soft: rgba(124, 167, 242, 0.18);
+  --accent-contrast: #0c1526;
+}
+
+:root[data-preset="lavender"] {
+  --surface-canvas-rgb: 248, 246, 253;
+  --accent-primary: #7658a6;
+  --accent-primary-hover: #61468c;
+  --accent-soft: rgba(118, 88, 166, 0.14);
+  --accent-contrast: #ffffff;
+}
+:root[data-theme="dark"][data-preset="lavender"] {
+  --surface-canvas-rgb: 24, 20, 34;
+  --surface-elevated: rgba(38, 32, 52, 0.7);
+  --accent-primary: #bca2e8;
+  --accent-primary-hover: #ccb7f0;
+  --accent-soft: rgba(188, 162, 232, 0.18);
+  --accent-contrast: #1d152b;
+}
+
+:root[data-preset="ocean"] {
+  --surface-canvas-rgb: 243, 250, 252;
+  --accent-primary: #25788f;
+  --accent-primary-hover: #1d6275;
+  --accent-soft: rgba(37, 120, 143, 0.14);
+  --accent-contrast: #ffffff;
+}
+:root[data-theme="dark"][data-preset="ocean"] {
+  --surface-canvas-rgb: 14, 23, 28;
+  --surface-elevated: rgba(24, 38, 46, 0.7);
+  --accent-primary: #6ec4d9;
+  --accent-primary-hover: #8bd1e3;
+  --accent-soft: rgba(110, 196, 217, 0.18);
+  --accent-contrast: #0c1e24;
+}
+
+:root[data-preset="forest"] {
+  --surface-canvas-rgb: 245, 250, 246;
+  --accent-primary: #3f7a54;
+  --accent-primary-hover: #326344;
+  --accent-soft: rgba(63, 122, 84, 0.14);
+  --accent-contrast: #ffffff;
+}
+:root[data-theme="dark"][data-preset="forest"] {
+  --surface-canvas-rgb: 16, 24, 19;
+  --surface-elevated: rgba(26, 38, 30, 0.7);
+  --accent-primary: #82c499;
+  --accent-primary-hover: #9bd1ae;
+  --accent-soft: rgba(130, 196, 153, 0.18);
+  --accent-contrast: #0e1e14;
+}
+
+:root[data-preset="rose"] {
+  --surface-canvas-rgb: 253, 246, 248;
+  --accent-primary: #a84e68;
+  --accent-primary-hover: #8c3e55;
+  --accent-soft: rgba(168, 78, 104, 0.14);
+  --accent-contrast: #ffffff;
+}
+:root[data-theme="dark"][data-preset="rose"] {
+  --surface-canvas-rgb: 28, 18, 22;
+  --surface-elevated: rgba(44, 29, 35, 0.7);
+  --accent-primary: #e394aa;
+  --accent-primary-hover: #ebaabc;
+  --accent-soft: rgba(227, 148, 170, 0.18);
+  --accent-contrast: #261218;
+}
+
+:root[data-preset="sand"] {
+  --surface-canvas-rgb: 252, 249, 243;
+  --accent-primary: #8c6b3f;
+  --accent-primary-hover: #735732;
+  --accent-soft: rgba(140, 107, 63, 0.14);
+  --accent-contrast: #ffffff;
+}
+:root[data-theme="dark"][data-preset="sand"] {
+  --surface-canvas-rgb: 26, 23, 18;
+  --surface-elevated: rgba(42, 37, 29, 0.7);
+  --accent-primary: #d9b582;
+  --accent-primary-hover: #e3c69c;
+  --accent-soft: rgba(217, 181, 130, 0.18);
+  --accent-contrast: #241c11;
+}
+
+:root[data-preset="graphite"] {
+  --surface-canvas-rgb: 247, 247, 248;
+  --accent-primary: #4c525c;
+  --accent-primary-hover: #3a3f47;
+  --accent-soft: rgba(76, 82, 92, 0.14);
+  --accent-contrast: #ffffff;
+}
+:root[data-theme="dark"][data-preset="graphite"] {
+  --surface-canvas-rgb: 20, 21, 24;
+  --surface-elevated: rgba(36, 38, 42, 0.72);
+  --accent-primary: #b2b8c2;
+  --accent-primary-hover: #c7ccd4;
+  --accent-soft: rgba(178, 184, 194, 0.18);
+  --accent-contrast: #141619;
+}
+
+/* Corner Radius Presets */
+:root[data-radius="sharp"] {
+  --radius-widget: 8px;
+  --radius-md: 6px;
+  --radius-sm: 4px;
+}
+:root[data-radius="rounded"] {
+  --radius-widget: 14px;
+  --radius-md: 10px;
+  --radius-sm: 7px;
+}
+:root[data-radius="pill"] {
+  --radius-widget: 22px;
+  --radius-md: 14px;
+  --radius-sm: 10px;
+}
+
+/* Typography Presets */
+:root[data-font="segoeUi"] {
+  --font-sans: "Segoe UI", system-ui, sans-serif;
+}
+:root[data-font="segoeUiVariable"] {
+  --font-sans: "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif;
+}
+:root[data-font="inter"] {
+  --font-sans: "Inter", "Segoe UI Variable Text", system-ui, sans-serif;
+}
+:root[data-font="mono"] {
+  --font-sans: "Cascadia Mono", "Consolas", "SFMono-Regular", ui-monospace, monospace;
+}
+
+:root[data-font-size="small"] {
+  --font-size-task: 12.5px;
+  --font-size-meta: 10.5px;
+}
+:root[data-font-size="default"] {
+  --font-size-task: 13.5px;
+  --font-size-meta: 11px;
+}
+:root[data-font-size="large"] {
+  --font-size-task: 15px;
+  --font-size-meta: 11.5px;
+}
+:root[data-font-size="extraLarge"] {
+  --font-size-task: 16.5px;
+  --font-size-meta: 12px;
+}
+
+/* Density Presets */
+:root[data-density="compact"] {
+  --row-py: 3px;
+  --task-gap: 3px;
+  --composer-py: 6px;
+}
+:root[data-density="comfortable"] {
+  --row-py: 6px;
+  --task-gap: 6px;
+  --composer-py: 8px;
+}
+:root[data-density="spacious"] {
+  --row-py: 9px;
+  --task-gap: 10px;
+  --composer-py: 10px;
+}
+
+:root[data-motion="reduced"] {
+  --motion-hover: 0ms;
+  --motion-standard: 0ms;
+  --motion-panel: 0ms;
 }
 
 @media (prefers-contrast: more) {

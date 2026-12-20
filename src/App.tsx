@@ -24,11 +24,10 @@ export function App() {
       return;
     }
     const media = window.matchMedia("(prefers-color-scheme: dark)");
-    const handleChange = () =>
-      applyVisualPreferences("system", preferences.opacity, preferences.accentColor);
+    const handleChange = () => applyVisualPreferences(preferences);
     media.addEventListener("change", handleChange);
     return () => media.removeEventListener("change", handleChange);
-  }, [preferences.theme, preferences.opacity, preferences.accentColor]);
+  }, [preferences]);
 
   useEffect(() => {
     const handleKeyDown = (event: KeyboardEvent) => {
@@ -47,12 +46,15 @@ export function App() {
     }
     let unlisten: (() => void) | undefined;
     void listen("dewdrop://focus-composer", () => {
-      if (appStore.getState().isSettingsOpen) {
+      const state = appStore.getState();
+      if (state.isSettingsOpen) {
         appStore.setState({ isSettingsOpen: false });
       }
-      window.setTimeout(() => {
-        document.getElementById("new-task-input")?.focus();
-      }, 20);
+      if (state.preferences.autoFocusComposer) {
+        window.setTimeout(() => {
+          document.getElementById("new-task-input")?.focus();
+        }, 20);
+      }
     }).then((fn) => {
       unlisten = fn;
     });

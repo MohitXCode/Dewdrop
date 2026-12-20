@@ -32,6 +32,18 @@ fn validate_list_title(raw: &str) -> AppResult<String> {
     Ok(trimmed.to_string())
 }
 
+fn normalize_hex_color(raw: &str) -> Option<String> {
+    let trimmed = raw.trim();
+    if trimmed.len() != 7 || !trimmed.starts_with('#') {
+        return None;
+    }
+    if trimmed[1..].bytes().all(|b| b.is_ascii_hexdigit()) {
+        Some(trimmed.to_ascii_uppercase())
+    } else {
+        None
+    }
+}
+
 fn is_valid_hhmm(raw: &str) -> bool {
     let Some((hh, mm)) = raw.split_once(':') else {
         return false;
@@ -82,6 +94,10 @@ fn sanitize_preferences(mut prefs: AppPreferences) -> AppPreferences {
     if !is_valid_hhmm(&prefs.quiet_hours_end) {
         prefs.quiet_hours_end = "08:00".to_string();
     }
+    prefs.custom_accent_color = prefs
+        .custom_accent_color
+        .as_deref()
+        .and_then(normalize_hex_color);
 
     prefs.window_width = prefs.window_width.max(MIN_WINDOW_WIDTH);
     prefs.window_height = prefs.window_height.max(MIN_WINDOW_HEIGHT);
@@ -116,8 +132,19 @@ pub fn update_preferences(
     if let Some(theme) = input.theme {
         current.theme = theme;
     }
+    if let Some(theme_preset) = input.theme_preset {
+        current.theme_preset = theme_preset;
+    }
     if let Some(accent_color) = input.accent_color {
         current.accent_color = accent_color;
+    }
+    if input.clear_custom_accent_color.unwrap_or(false) {
+        current.custom_accent_color = None;
+    } else if let Some(raw_hex) = input.custom_accent_color {
+        let normalized = normalize_hex_color(&raw_hex).ok_or_else(|| {
+            AppError::Validation("Custom accent color must be a #RRGGBB hex value".into())
+        })?;
+        current.custom_accent_color = Some(normalized);
     }
     if let Some(opacity) = input.opacity {
         if !opacity.is_finite() {
@@ -126,6 +153,24 @@ pub fn update_preferences(
             ));
         }
         current.opacity = opacity;
+    }
+    if let Some(background_material) = input.background_material {
+        current.background_material = background_material;
+    }
+    if let Some(corner_radius) = input.corner_radius {
+        current.corner_radius = corner_radius;
+    }
+    if let Some(font_family) = input.font_family {
+        current.font_family = font_family;
+    }
+    if let Some(font_size) = input.font_size {
+        current.font_size = font_size;
+    }
+    if let Some(task_density) = input.task_density {
+        current.task_density = task_density;
+    }
+    if let Some(reduce_motion) = input.reduce_motion {
+        current.reduce_motion = reduce_motion;
     }
     if let Some(always_on_top) = input.always_on_top {
         current.always_on_top = always_on_top;
@@ -138,6 +183,18 @@ pub fn update_preferences(
     }
     if let Some(remember_size) = input.remember_size {
         current.remember_size = remember_size;
+    }
+    if let Some(lock_position) = input.lock_position {
+        current.lock_position = lock_position;
+    }
+    if let Some(lock_size) = input.lock_size {
+        current.lock_size = lock_size;
+    }
+    if let Some(auto_focus_composer) = input.auto_focus_composer {
+        current.auto_focus_composer = auto_focus_composer;
+    }
+    if let Some(show_task_count) = input.show_task_count {
+        current.show_task_count = show_task_count;
     }
     if let Some(show_completed) = input.show_completed {
         current.show_completed = show_completed;

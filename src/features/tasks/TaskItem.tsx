@@ -109,7 +109,7 @@ export const TaskItem = memo(function TaskItem({
         tabIndex={0}
         aria-keyshortcuts="Alt+ArrowUp Alt+ArrowDown"
         aria-label={`Task: ${task.title}${task.completed ? ", completed" : ""}`}
-        className={`dewdrop-row dewdrop-focus group relative flex items-start gap-2.5 py-1.5 pr-2 pl-3 ${
+        className={`dewdrop-row dewdrop-focus group relative flex items-start gap-2.5 pr-2 pl-3 ${
           animateEntry ? "dewdrop-task-enter" : ""
         } ${isDragging ? "opacity-45" : "opacity-100"} ${
           isDropTarget ? "ring-1 ring-[var(--accent-primary)] bg-[var(--accent-soft)]" : ""
@@ -157,7 +157,7 @@ export const TaskItem = memo(function TaskItem({
               onChange={(event) => setDraftTitle(event.target.value)}
               onBlur={() => void commitEdit()}
               onKeyDown={handleEditKeyDown}
-              className="w-full rounded-[var(--radius-sm)] bg-[var(--surface-elevated)] px-2 py-0.5 text-[13.5px] leading-[1.45] text-[var(--text-primary)] outline-none ring-1 ring-[var(--accent-primary)]"
+              className="w-full rounded-[var(--radius-sm)] bg-[var(--surface-elevated)] px-2 py-0.5 text-[length:var(--font-size-task)] leading-[1.45] text-[var(--text-primary)] outline-none ring-1 ring-[var(--accent-primary)]"
             />
           </form>
         ) : (
@@ -165,7 +165,7 @@ export const TaskItem = memo(function TaskItem({
             <span
               onDoubleClick={startEditing}
               title="Double-click to edit"
-              className={`block min-w-0 cursor-text break-words [overflow-wrap:anywhere] text-[13.5px] leading-[1.45] transition-colors duration-[var(--motion-standard)] ${
+              className={`block min-w-0 cursor-text break-words [overflow-wrap:anywhere] text-[length:var(--font-size-task)] leading-[1.45] transition-colors duration-[var(--motion-standard)] ${
                 task.completed
                   ? "text-[var(--text-completed)] line-through"
                   : "text-[var(--text-primary)]"
@@ -200,7 +200,7 @@ export const TaskItem = memo(function TaskItem({
                     const showOverdue = !task.completed && due.isOverdue;
                     return (
                       <span
-                        className={`inline-flex items-center gap-1 text-[11px] ${
+                        className={`inline-flex items-center gap-1 text-[length:var(--font-size-meta)] ${
                           showOverdue
                             ? "font-medium text-[var(--priority-high)]"
                             : "text-[var(--text-muted)]"
@@ -215,7 +215,7 @@ export const TaskItem = memo(function TaskItem({
                 {task.reminderAt != null && (
                   <span
                     title="Scheduled reminder"
-                    className={`inline-flex items-center gap-1 text-[11px] ${
+                    className={`inline-flex items-center gap-1 text-[length:var(--font-size-meta)] ${
                       !task.completed &&
                       task.reminderFiredAt == null &&
                       task.reminderAt <= Date.now()
@@ -231,7 +231,7 @@ export const TaskItem = memo(function TaskItem({
                 {task.recurrenceRule != null && (
                   <span
                     title="Recurring task"
-                    className="inline-flex items-center gap-1 text-[11px] text-[var(--text-muted)]"
+                    className="inline-flex items-center gap-1 text-[length:var(--font-size-meta)] text-[var(--text-muted)]"
                   >
                     <Repeat className="h-2.5 w-2.5" aria-hidden="true" />
                     {formatRecurrenceLabel(task.recurrenceRule)}

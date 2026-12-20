@@ -28,6 +28,8 @@ export interface AddTaskOptions {
   recurrenceRule?: RecurrenceRule | null;
 }
 
+export type SettingsSection = "appearance" | "general" | "tasks" | "reminders" | "data" | "about";
+
 export interface AppState {
   lists: TaskListModel[];
   tasks: Task[];
@@ -35,6 +37,7 @@ export interface AppState {
   isLoading: boolean;
   error: string | null;
   isSettingsOpen: boolean;
+  settingsSection: SettingsSection;
   activeSmartView: SmartViewId | null;
   isSearchOpen: boolean;
   searchQuery: string;
@@ -68,6 +71,8 @@ export interface AppState {
   moveTask: (id: string, direction: "up" | "down") => Promise<void>;
   reorderTaskIds: (orderedIds: string[]) => Promise<void>;
   updatePreferences: (input: UpdatePreferencesInput) => Promise<void>;
+  resetAppearance: () => Promise<void>;
+  setSettingsSection: (section: SettingsSection) => void;
   getNotificationPermissionState: () => Promise<NotificationPermissionState>;
   sendTestNotification: () => Promise<void>;
   toggleSettings: () => void;
@@ -98,6 +103,7 @@ export function createAppStore(adapter: DewdropAdapter = getDewdropAdapter()) {
     isLoading: true,
     error: null,
     isSettingsOpen: false,
+    settingsSection: "appearance",
     activeSmartView: null,
     isSearchOpen: false,
     searchQuery: "",
@@ -119,11 +125,7 @@ export function createAppStore(adapter: DewdropAdapter = getDewdropAdapter()) {
           validSelected === preferences.selectedListId
             ? preferences
             : { ...preferences, selectedListId: validSelected };
-        applyVisualPreferences(
-          normalizedPrefs.theme,
-          normalizedPrefs.opacity,
-          normalizedPrefs.accentColor,
-        );
+        applyVisualPreferences(normalizedPrefs);
         set({ lists, tasks, preferences: normalizedPrefs, isLoading: false });
       } catch (error) {
         set({ isLoading: false, error: getErrorMessage(error) });
@@ -397,11 +399,31 @@ export function createAppStore(adapter: DewdropAdapter = getDewdropAdapter()) {
     async updatePreferences(input: UpdatePreferencesInput) {
       try {
         const updated = await adapter.updatePreferences(input);
-        applyVisualPreferences(updated.theme, updated.opacity, updated.accentColor);
+        applyVisualPreferences(updated);
         set({ preferences: updated, error: null });
       } catch (error) {
         set({ error: getErrorMessage(error) });
       }
+    },
+
+    async resetAppearance() {
+      await get().updatePreferences({
+        theme: DEFAULT_PREFERENCES.theme,
+        themePreset: DEFAULT_PREFERENCES.themePreset,
+        accentColor: DEFAULT_PREFERENCES.accentColor,
+        clearCustomAccentColor: true,
+        opacity: DEFAULT_PREFERENCES.opacity,
+        backgroundMaterial: DEFAULT_PREFERENCES.backgroundMaterial,
+        cornerRadius: DEFAULT_PREFERENCES.cornerRadius,
+        fontFamily: DEFAULT_PREFERENCES.fontFamily,
+        fontSize: DEFAULT_PREFERENCES.fontSize,
+        taskDensity: DEFAULT_PREFERENCES.taskDensity,
+        reduceMotion: DEFAULT_PREFERENCES.reduceMotion,
+      });
+    },
+
+    setSettingsSection(section: SettingsSection) {
+      set({ settingsSection: section });
     },
 
     async getNotificationPermissionState() {

@@ -36,7 +36,8 @@ Implemented in the current foundation:
 - **Quick search (`Ctrl+F`) & context menu:** Cross-list search with status/date/priority/recurrence filters, plus a compact right-click/keyboard context menu.
 - **Global keyboard shortcut:** Configurable system-wide summon/hide shortcut (`Ctrl+Shift+Space` default) with conflict detection.
 - **Local backup & restore:** Export complete JSON backups or Markdown task lists, and import backups with preview, merge/replace modes, automatic recovery snapshots, and explicit opt-in for imported reminders.
-- **Local SQLite persistence & desktop polish:** Forward-only SQLite migrations, `320 x 420` frameless window with Windows Acrylic/Blur backdrop, light/dark/system themes, accent presets, single-instance focus, opt-in launch at startup, and system tray controls.
+- **Personalization & themes:** Eight curated presets (`Dewdrop`, `Midnight`, `Lavender`, `Ocean`, `Forest`, `Rose`, `Sand`, `Graphite`), Light/Dark/System modes, custom HEX accent picker, background materials (`Frosted`, `Glass`, `Solid`), corner radius, typography/size scaling, and task density (`Compact`, `Comfortable`, `Spacious`).
+- **Local SQLite persistence & desktop polish:** Forward-only SQLite migrations, `320 x 420` frameless window with Windows Acrylic/Blur backdrop, single-instance focus, position/size locking, opt-in launch at startup, and system tray controls.
 
 ## Installation
 

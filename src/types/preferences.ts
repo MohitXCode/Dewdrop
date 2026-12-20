@@ -1,15 +1,34 @@
 export type ThemeMode = "system" | "light" | "dark";
+export type ThemePreset =
+  "dewdrop" | "midnight" | "lavender" | "ocean" | "forest" | "rose" | "sand" | "graphite";
+export type BackgroundMaterial = "frosted" | "solid" | "translucent";
+export type CornerRadiusPreset = "sharp" | "rounded" | "pill";
+export type FontFamilyPreset = "system" | "segoeUi" | "segoeUiVariable" | "inter" | "mono";
+export type FontSizePreset = "small" | "default" | "large" | "extraLarge";
+export type TaskDensity = "compact" | "comfortable" | "spacious";
 export type AccentColor = "sage" | "sky" | "sand" | "slate";
 export type MissedReminderBehavior = "notifyOnce" | "skip";
 
 export interface AppPreferences {
   theme: ThemeMode;
+  themePreset: ThemePreset;
   accentColor: AccentColor;
+  customAccentColor: string | null;
   opacity: number;
+  backgroundMaterial: BackgroundMaterial;
+  cornerRadius: CornerRadiusPreset;
+  fontFamily: FontFamilyPreset;
+  fontSize: FontSizePreset;
+  taskDensity: TaskDensity;
+  reduceMotion: boolean;
   alwaysOnTop: boolean;
   launchAtStartup: boolean;
   rememberPosition: boolean;
   rememberSize: boolean;
+  lockPosition: boolean;
+  lockSize: boolean;
+  autoFocusComposer: boolean;
+  showTaskCount: boolean;
   showCompleted: boolean;
   moveCompletedToBottom: boolean;
   sortByPriority: boolean;
@@ -34,12 +53,25 @@ export interface AppPreferences {
 
 export interface UpdatePreferencesInput {
   theme?: ThemeMode;
+  themePreset?: ThemePreset;
   accentColor?: AccentColor;
+  customAccentColor?: string | null;
+  clearCustomAccentColor?: boolean;
   opacity?: number;
+  backgroundMaterial?: BackgroundMaterial;
+  cornerRadius?: CornerRadiusPreset;
+  fontFamily?: FontFamilyPreset;
+  fontSize?: FontSizePreset;
+  taskDensity?: TaskDensity;
+  reduceMotion?: boolean;
   alwaysOnTop?: boolean;
   launchAtStartup?: boolean;
   rememberPosition?: boolean;
   rememberSize?: boolean;
+  lockPosition?: boolean;
+  lockSize?: boolean;
+  autoFocusComposer?: boolean;
+  showTaskCount?: boolean;
   showCompleted?: boolean;
   moveCompletedToBottom?: boolean;
   sortByPriority?: boolean;
@@ -64,12 +96,24 @@ export interface UpdatePreferencesInput {
 
 export const DEFAULT_PREFERENCES: AppPreferences = {
   theme: "system",
+  themePreset: "dewdrop",
   accentColor: "sage",
+  customAccentColor: null,
   opacity: 0.86,
+  backgroundMaterial: "frosted",
+  cornerRadius: "rounded",
+  fontFamily: "system",
+  fontSize: "default",
+  taskDensity: "comfortable",
+  reduceMotion: false,
   alwaysOnTop: false,
   launchAtStartup: false,
   rememberPosition: true,
   rememberSize: true,
+  lockPosition: false,
+  lockSize: false,
+  autoFocusComposer: true,
+  showTaskCount: true,
   showCompleted: true,
   moveCompletedToBottom: true,
   sortByPriority: false,

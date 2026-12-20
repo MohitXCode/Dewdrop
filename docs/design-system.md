@@ -36,6 +36,17 @@ Dewdrop's visual identity is built for calm, distraction-free utility on a deskt
 | `sand`           | `#8c704b`                  | `#d4b489`                 |
 | `slate`          | `#596370`                  | `#a6b0bd`                 |
 
+### Theme Presets (`data-preset`)
+
+Dewdrop provides eight curated theme presets (`dewdrop`, `midnight`, `lavender`, `ocean`, `forest`, `rose`, `sand`, `graphite`) supporting Light, Dark, and System modes, plus a custom `#RRGGBB` accent color picker (`deriveCustomAccentTokens`) that clamps extreme luminance and derives accessible `--accent-contrast` foregrounds.
+
+### Background Materials, Radii, Typography & Density
+
+- **Materials (`data-material`):** `frosted` (native Windows Acrylic/Blur + CSS `backdrop-filter`), `translucent` (translucent surface without heavy blur), and `solid` (opaque surface).
+- **Corner Radius (`data-radius`):** `sharp` (`8px`), `rounded` (`14px`), `pill` (`22px`).
+- **Typography (`data-font`, `data-font-size`):** `system`, `segoeUi`, `segoeUiVariable`, `inter`, `mono` across `small` (`12.5px`), `default` (`13.5px`), `large` (`15px`), and `extraLarge` (`16.5px`).
+- **Density (`data-density`):** `compact` (`3px` row padding/gap), `comfortable` (`6px`), and `spacious` (`9px` / `10px`).
+
 ## Typography, Spacing, and Radii
 
 - **Font stack:** `"Segoe UI Variable Text", "Segoe UI", system-ui, -apple-system, BlinkMacSystemFont, sans-serif`

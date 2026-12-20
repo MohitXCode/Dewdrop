@@ -75,6 +75,8 @@ export function TitleBar() {
   const selectedListId = useAppStore((state) => state.preferences.selectedListId);
   const activeSmartView = useAppStore((state) => state.activeSmartView);
   const alwaysOnTop = useAppStore((state) => state.preferences.alwaysOnTop);
+  const lockPosition = useAppStore((state) => state.preferences.lockPosition);
+  const showTaskCount = useAppStore((state) => state.preferences.showTaskCount);
   const isSettingsOpen = useAppStore((state) => state.isSettingsOpen);
 
   const activeList = lists.find((l) => l.id === selectedListId) ?? lists[0];
@@ -135,7 +137,7 @@ export function TitleBar() {
   }, [isDropdownOpen]);
 
   const handleMouseDown = (event: MouseEvent<HTMLDivElement>) => {
-    if (event.button !== 0 || editingListId !== null) {
+    if (event.button !== 0 || editingListId !== null || lockPosition) {
       return;
     }
     const target = event.target as HTMLElement;
@@ -241,12 +243,14 @@ export function TitleBar() {
           </div>
         )}
 
-        <span
-          aria-label={`${openCount} remaining tasks`}
-          className="pointer-events-none shrink-0 rounded-full bg-[var(--surface-hover)] px-2 py-0.5 text-[11px] font-medium tabular-nums text-[var(--text-secondary)]"
-        >
-          {openCount}
-        </span>
+        {showTaskCount && (
+          <span
+            aria-label={`${openCount} remaining tasks`}
+            className="pointer-events-none shrink-0 rounded-full bg-[var(--surface-hover)] px-2 py-0.5 text-[11px] font-medium tabular-nums text-[var(--text-secondary)]"
+          >
+            {openCount}
+          </span>
+        )}
 
         {isDropdownOpen && (
           <div
