@@ -47,11 +47,40 @@ pnpm tauri build</code></pre>
           <h2>Release status</h2>
           {
             SITE.releaseDownloadUrl ? (
-              <p>
-                <a class="btn btn-primary" href={SITE.releaseDownloadUrl}>
-                  Download for Windows
-                </a>
-              </p>
+              <div class="release-downloads">
+                <div class="release-actions">
+                  <a
+                    class="btn btn-primary"
+                    href={SITE.releaseExeUrl ?? SITE.releaseDownloadUrl}
+                  >
+                    Download Windows Installer (.exe)
+                  </a>
+                  {SITE.releaseMsiUrl && (
+                    <a class="btn btn-secondary" href={SITE.releaseMsiUrl}>
+                      Alternative MSI (.msi)
+                    </a>
+                  )}
+                </div>
+                <p class="release-meta">
+                  Version {SITE.version}
+                  {SITE.releaseNotesUrl && (
+                    <>
+                      {" · "}
+                      <a href={SITE.releaseNotesUrl} target="_blank" rel="noopener noreferrer">
+                        Release notes
+                      </a>
+                    </>
+                  )}
+                  {SITE.releaseChecksumsUrl && (
+                    <>
+                      {" · "}
+                      <a href={SITE.releaseChecksumsUrl} target="_blank" rel="noopener noreferrer">
+                        SHA-256 checksums
+                      </a>
+                    </>
+                  )}
+                </p>
+              </div>
             ) : (
               <p>
                 No public release binary has been published yet. Follow updates
@@ -132,6 +161,31 @@ pnpm tauri build</code></pre>
   .doc-card a {
     color: var(--accent);
     font-weight: 500;
+  }
+
+  .release-downloads {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+  }
+
+  .release-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px;
+  }
+
+  .release-actions .btn-primary {
+    color: var(--accent-contrast);
+  }
+
+  .release-actions .btn-secondary {
+    color: var(--text);
+  }
+
+  .release-meta {
+    font-size: 13.5px;
+    color: var(--text-muted);
   }
 
   pre {

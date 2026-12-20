@@ -10,8 +10,12 @@ export const SITE = {
   securityUrl: "https://github.com/MohitXCode/Dewdrop/blob/main/SECURITY.md",
   licenseUrl: "https://github.com/MohitXCode/Dewdrop/blob/main/LICENSE",
   docsUrl: "https://github.com/MohitXCode/Dewdrop/tree/main/docs",
-  // Set to a verified GitHub Release asset URL only after v0.1.0 is published.
+  // Set to verified GitHub Release asset URLs only after v0.1.0 is published.
   releaseDownloadUrl: null as string | null,
+  releaseExeUrl: null as string | null,
+  releaseMsiUrl: null as string | null,
+  releaseNotesUrl: null as string | null,
+  releaseChecksumsUrl: null as string | null,
   creator: "MohitXCode",
   version: "0.1.0",
 } as const;
