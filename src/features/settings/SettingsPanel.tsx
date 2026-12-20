@@ -1,5 +1,6 @@
 import { useEffect, useState, type KeyboardEvent } from "react";
 import { ArrowLeft, Bell, Check, Download, FileText, RotateCcw, Upload } from "lucide-react";
+import { BrandMark } from "@/components/ui/BrandMark";
 import type { NotificationPermissionState } from "@/services/dewdropService";
 import { useAppStore, type SettingsSection } from "@/stores/useAppStore";
 import type { BackupPreview } from "@/types/backup";
@@ -907,16 +908,21 @@ export function SettingsPanel() {
           <div
             role="tabpanel"
             aria-label="About Dewdrop"
-            className="dewdrop-surface space-y-1.5 p-3 text-[12px]"
+            className="dewdrop-surface space-y-2 p-3.5 text-[12px]"
           >
-            <div className="flex items-center justify-between">
-              <span className="font-semibold text-[var(--text-primary)]">Dewdrop</span>
-              <span className="tabular-nums text-[var(--text-secondary)]">v0.1.0</span>
+            <div className="flex items-center gap-2.5">
+              <BrandMark variant="gradient" size={32} />
+              <div className="min-w-0 flex-1">
+                <div className="flex items-center justify-between">
+                  <span className="font-semibold text-[var(--text-primary)]">Dewdrop</span>
+                  <span className="tabular-nums text-[var(--text-secondary)]">v0.1.0</span>
+                </div>
+                <p className="text-[11px] text-[var(--text-muted)]">
+                  A little clarity for your day.
+                </p>
+              </div>
             </div>
-            <p className="text-[11.5px] text-[var(--text-muted)]">
-              A little clarity for your day — local-first, offline-first, and zero telemetry.
-            </p>
-            <div className="space-y-0.5 pt-1 text-[11.5px] text-[var(--text-secondary)]">
+            <div className="space-y-0.5 border-t border-[var(--border-subtle)] pt-2 text-[11.5px] text-[var(--text-secondary)]">
               <p>Repository: github.com/MohitXCode/Dewdrop</p>
               <p>License: MIT · Copyright (c) 2026 MohitXCode</p>
               <p className="text-[11px] text-[var(--text-muted)]">

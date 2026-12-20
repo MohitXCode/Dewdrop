@@ -13,7 +13,6 @@ import {
   Check,
   CheckCircle2,
   ChevronDown,
-  Droplet,
   Layers,
   Pencil,
   Pin,
@@ -22,6 +21,7 @@ import {
   Trash2,
   X,
 } from "lucide-react";
+import { BrandMark } from "@/components/ui/BrandMark";
 import { IconButton } from "@/components/ui/IconButton";
 import { appStore, useAppStore, type SmartViewId } from "@/stores/useAppStore";
 import { formatLocalIsoDate } from "@/utils/dates";
@@ -193,7 +193,7 @@ export function TitleBar() {
           className="pointer-events-none flex h-6 w-6 shrink-0 items-center justify-center rounded-[var(--radius-sm)] bg-[var(--accent-soft)] text-[var(--accent-primary)]"
           aria-hidden="true"
         >
-          <Droplet className="h-3.5 w-3.5" strokeWidth={2.2} />
+          <BrandMark variant="flat" size={14} />
         </span>
 
         {editingListId === activeListId && !isDropdownOpen ? (

@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="./public/dewdrop-mark.svg" alt="Dewdrop logo" width="84" height="84" />
+  <img src="./assets/brand/logo.svg" alt="Dewdrop logo" width="88" height="88" />
 </p>
 
 <h1 align="center">Dewdrop</h1>
@@ -13,17 +13,23 @@
     <img src="https://github.com/MohitXCode/Dewdrop/actions/workflows/ci.yml/badge.svg" alt="CI status" />
   </a>
   <a href="./LICENSE">
-    <img src="https://img.shields.io/badge/license-MIT-0284c7" alt="MIT License" />
+    <img src="https://img.shields.io/badge/license-MIT-467A6B" alt="MIT License" />
   </a>
   <img src="https://img.shields.io/badge/platform-Windows%2010%20%7C%2011-334155" alt="Platform: Windows 10 and 11" />
-  <img src="https://img.shields.io/badge/status-in%20development-475569" alt="Status: In Development" />
+  <img src="https://img.shields.io/badge/status-feature%20freeze%20(0.1.0)-475569" alt="Status: Feature Freeze (0.1.0)" />
 </p>
 
 ---
 
 Dewdrop is a lightweight, local-first desktop to-do widget built with Tauri v2, Rust, React, and SQLite. It stays out of your way in a calm, frameless translucent window so you can capture and finish everyday tasks without breaking focus.
 
-> **Status:** Dewdrop (`0.1.0`) is currently in active initial development. Pre-built release installers are not published yet; you can build and run the desktop app from source today.
+<p align="center">
+  <img src="./docs/assets/preview-light.png" alt="Dewdrop light theme" width="290" />
+  &nbsp;&nbsp;&nbsp;&nbsp;
+  <img src="./docs/assets/preview-dark.png" alt="Dewdrop dark theme" width="290" />
+</p>
+
+> **Status:** Dewdrop (`0.1.0`) is in pre-release feature freeze. Pre-built release installers are not published yet; you can build and run the desktop app from source today.
 
 ## Features
 
@@ -85,6 +91,7 @@ Browse the full documentation index at [docs/README.md](./docs/README.md):
 - [Getting Started](./docs/getting-started.md)
 - [Architecture](./docs/architecture.md)
 - [Design System](./docs/design-system.md)
+- [Brand Guidelines](./docs/brand-guidelines.md)
 - [Data Storage](./docs/data-storage.md)
 - [Testing](./docs/testing.md)
 - [Release Process](./docs/release-process.md)
