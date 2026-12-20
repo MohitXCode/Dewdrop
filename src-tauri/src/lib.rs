@@ -429,7 +429,9 @@ pub fn run() {
             }
 
             let scheduler = services::reminder_scheduler::ReminderScheduler::new();
-            scheduler.start(app.handle().clone(), db_path);
+            if let Err(err) = scheduler.start(app.handle().clone(), db_path) {
+                eprintln!("{err}");
+            }
             app.manage(scheduler);
 
             app.manage(db);

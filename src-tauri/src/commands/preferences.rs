@@ -40,7 +40,8 @@ pub fn send_test_notification(app: AppHandle, db: State<'_, Database>) -> AppRes
     } else {
         "You have a scheduled task reminder."
     };
-    show_native_notification(&app, "Dewdrop Reminder", body, prefs.reminder_sound_enabled);
+    show_native_notification(&app, "Dewdrop Reminder", body, prefs.reminder_sound_enabled)
+        .map_err(AppError::Window)?;
     Ok(())
 }
 
