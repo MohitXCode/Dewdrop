@@ -1,16 +1,30 @@
-import { useState, type FormEvent, type KeyboardEvent } from "react";
-import { ArrowDown, ArrowUp, Check, Pencil, Trash2 } from "lucide-react";
+import { memo, useState, type DragEvent, type FormEvent, type KeyboardEvent } from "react";
+import { Check, GripVertical, Trash2 } from "lucide-react";
 import { IconButton } from "@/components/ui/IconButton";
 import { useAppStore } from "@/stores/useAppStore";
 import type { Task } from "@/types/task";
 
 interface TaskItemProps {
   task: Task;
-  isFirst: boolean;
-  isLast: boolean;
+  animateEntry: boolean;
+  isDragging: boolean;
+  isDropTarget: boolean;
+  onDragStartTask: (id: string, event: DragEvent<HTMLLIElement>) => void;
+  onDragOverTask: (id: string, event: DragEvent<HTMLLIElement>) => void;
+  onDropTask: (id: string, event: DragEvent<HTMLLIElement>) => void;
+  onDragEndTask: () => void;
 }
 
-export function TaskItem({ task, isFirst, isLast }: TaskItemProps) {
+export const TaskItem = memo(function TaskItem({
+  task,
+  animateEntry,
+  isDragging,
+  isDropTarget,
+  onDragStartTask,
+  onDragOverTask,
+  onDropTask,
+  onDragEndTask,
+}: TaskItemProps) {
   const [isEditing, setIsEditing] = useState(false);
   const [draftTitle, setDraftTitle] = useState(task.title);
 
@@ -49,8 +63,44 @@ export function TaskItem({ task, isFirst, isLast }: TaskItemProps) {
     }
   };
 
+  const handleRowKeyDown = (event: KeyboardEvent<HTMLLIElement>) => {
+    if (isEditing || !event.altKey) {
+      return;
+    }
+    if (event.key === "ArrowUp") {
+      event.preventDefault();
+      void moveTask(task.id, "up");
+    } else if (event.key === "ArrowDown") {
+      event.preventDefault();
+      void moveTask(task.id, "down");
+    }
+  };
+
   return (
-    <li className="group flex items-center gap-2 rounded-[var(--radius-md)] px-2.5 py-2 transition-colors hover:bg-[var(--surface-hover)]">
+    <li
+      draggable={!isEditing}
+      onDragStart={(event) => onDragStartTask(task.id, event)}
+      onDragOver={(event) => onDragOverTask(task.id, event)}
+      onDrop={(event) => onDropTask(task.id, event)}
+      onDragEnd={onDragEndTask}
+      onKeyDown={handleRowKeyDown}
+      tabIndex={0}
+      aria-keyshortcuts="Alt+ArrowUp Alt+ArrowDown"
+      aria-label={`Task: ${task.title}${task.completed ? ", completed" : ""}`}
+      className={`dewdrop-row dewdrop-focus group relative flex items-start gap-2.5 py-1.5 pr-2 pl-3 ${
+        animateEntry ? "dewdrop-task-enter" : ""
+      } ${isDragging ? "opacity-45" : "opacity-100"} ${
+        isDropTarget ? "ring-1 ring-[var(--accent-primary)] bg-[var(--accent-soft)]" : ""
+      }`}
+    >
+      <span
+        aria-hidden="true"
+        title="Drag to reorder (or Alt+Up / Alt+Down)"
+        className="absolute top-2 left-0 flex h-4 w-3 cursor-grab items-center justify-center text-[var(--text-muted)] opacity-0 transition-opacity duration-[var(--motion-hover)] group-focus-within:opacity-75 group-hover:opacity-75 active:cursor-grabbing"
+      >
+        <GripVertical className="h-3 w-3" />
+      </span>
+
       <button
         type="button"
         role="checkbox"
@@ -59,13 +109,19 @@ export function TaskItem({ task, isFirst, isLast }: TaskItemProps) {
           task.completed ? `Mark "${task.title}" as incomplete` : `Complete "${task.title}"`
         }
         onClick={() => void toggleTask(task.id)}
-        className={`dewdrop-focus flex h-4.5 w-4.5 shrink-0 items-center justify-center rounded-full border transition-colors ${
+        className={`dewdrop-focus mt-0.5 flex h-[18px] w-[18px] shrink-0 items-center justify-center rounded-full border transition-all duration-[var(--motion-standard)] ${
           task.completed
-            ? "border-[var(--accent-primary)] bg-[var(--accent-primary)] text-[var(--accent-contrast)]"
-            : "border-[var(--border-strong)] bg-transparent hover:border-[var(--accent-primary)]"
+            ? "scale-100 border-[var(--accent-primary)] bg-[var(--accent-primary)] text-[var(--accent-contrast)]"
+            : "border-[var(--border-strong)] bg-transparent hover:border-[var(--accent-primary)] active:scale-90"
         }`}
       >
-        {task.completed && <Check className="h-3 w-3" strokeWidth={3} aria-hidden="true" />}
+        <Check
+          className={`h-3 w-3 transition-transform duration-[var(--motion-standard)] ${
+            task.completed ? "scale-100 opacity-100" : "scale-50 opacity-0"
+          }`}
+          strokeWidth={2.75}
+          aria-hidden="true"
+        />
       </button>
 
       {isEditing ? (
@@ -79,49 +135,32 @@ export function TaskItem({ task, isFirst, isLast }: TaskItemProps) {
             onChange={(event) => setDraftTitle(event.target.value)}
             onBlur={() => void commitEdit()}
             onKeyDown={handleEditKeyDown}
-            className="w-full rounded bg-[var(--surface-elevated)] px-1.5 py-0.5 text-sm text-[var(--text-primary)] outline-none ring-1 ring-[var(--accent-primary)]"
+            className="w-full rounded-[var(--radius-sm)] bg-[var(--surface-elevated)] px-2 py-0.5 text-[13.5px] leading-[1.45] text-[var(--text-primary)] outline-none ring-1 ring-[var(--accent-primary)]"
           />
         </form>
       ) : (
         <span
           onDoubleClick={startEditing}
-          className={`min-w-0 flex-1 break-words text-sm leading-snug ${
-            task.completed ? "text-[var(--text-muted)] line-through" : "text-[var(--text-primary)]"
+          title="Double-click to edit"
+          className={`min-w-0 flex-1 cursor-text break-words [overflow-wrap:anywhere] text-[13.5px] leading-[1.45] transition-colors duration-[var(--motion-standard)] ${
+            task.completed
+              ? "text-[var(--text-completed)] line-through"
+              : "text-[var(--text-primary)]"
           }`}
         >
           {task.title}
         </span>
       )}
 
-      <div className="flex shrink-0 items-center gap-0.5 opacity-0 transition-opacity group-focus-within:opacity-100 group-hover:opacity-100">
-        <IconButton
-          label={`Move "${task.title}" up`}
-          disabled={isFirst}
-          onClick={() => void moveTask(task.id, "up")}
-        >
-          <ArrowUp className="h-3.5 w-3.5" aria-hidden="true" />
-        </IconButton>
-
-        <IconButton
-          label={`Move "${task.title}" down`}
-          disabled={isLast}
-          onClick={() => void moveTask(task.id, "down")}
-        >
-          <ArrowDown className="h-3.5 w-3.5" aria-hidden="true" />
-        </IconButton>
-
-        <IconButton label={`Edit "${task.title}"`} onClick={startEditing}>
-          <Pencil className="h-3.5 w-3.5" aria-hidden="true" />
-        </IconButton>
-
+      <div className="flex shrink-0 items-center opacity-0 transition-opacity duration-[var(--motion-hover)] group-focus-within:opacity-100 group-hover:opacity-100">
         <IconButton
           label={`Delete "${task.title}"`}
           onClick={() => void removeTask(task.id)}
-          className="hover:bg-[var(--danger-soft)] hover:text-[var(--danger-text)]"
+          className="h-6 w-6 hover:bg-[var(--danger-soft)] hover:text-[var(--danger-text)]"
         >
           <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
         </IconButton>
       </div>
     </li>
   );
-}
+});

@@ -26,6 +26,16 @@ pub fn delete_task(db: State<'_, Database>, id: String) -> AppResult<()> {
 }
 
 #[tauri::command]
+pub fn restore_task(db: State<'_, Database>, task: Task) -> AppResult<Vec<Task>> {
+    task_service::restore_task(&db, task)
+}
+
+#[tauri::command]
+pub fn clear_completed_tasks(db: State<'_, Database>) -> AppResult<Vec<Task>> {
+    task_service::clear_completed_tasks(&db)
+}
+
+#[tauri::command]
 pub fn reorder_tasks(db: State<'_, Database>, ordered_ids: Vec<String>) -> AppResult<Vec<Task>> {
     task_service::reorder_tasks(&db, ordered_ids)
 }

@@ -42,6 +42,18 @@ function createMemoryAdapter(): DewdropAdapter {
     async deleteTask(id) {
       tasks = tasks.filter((item) => item.id !== id);
     },
+    async restoreTask(task) {
+      const next = [...tasks];
+      next.splice(Math.min(task.position, next.length), 0, task);
+      tasks = next.map((item, position) => ({ ...item, position }));
+      return [...tasks];
+    },
+    async clearCompletedTasks() {
+      tasks = tasks
+        .filter((item) => !item.completed)
+        .map((item, position) => ({ ...item, position }));
+      return [...tasks];
+    },
     async reorderTasks(orderedIds) {
       const byId = new Map(tasks.map((item) => [item.id, item]));
       tasks = orderedIds.map((id, position) => {
@@ -66,7 +78,7 @@ function createMemoryAdapter(): DewdropAdapter {
 }
 
 describe("useAppStore", () => {
-  it("loads, creates, toggles, reorders, and deletes tasks", async () => {
+  it("loads, creates, toggles, reorders, restores, and clears completed tasks", async () => {
     const store = createAppStore(createMemoryAdapter());
     await store.getState().initialize();
 
@@ -84,7 +96,16 @@ describe("useAppStore", () => {
     await store.getState().moveTask(firstId, "down");
     expect(store.getState().tasks.map((t) => t.title)).toEqual(["Second", "First"]);
 
-    await store.getState().removeTask(firstId);
+    const secondId = store.getState().tasks[0]?.id ?? "";
+    await store.getState().removeTask(secondId);
+    expect(store.getState().lastDeletedTask?.title).toBe("Second");
+    expect(store.getState().tasks.map((t) => t.title)).toEqual(["First"]);
+
+    await store.getState().undoDelete();
+    expect(store.getState().lastDeletedTask).toBeNull();
+    expect(store.getState().tasks.map((t) => t.title)).toEqual(["Second", "First"]);
+
+    await store.getState().clearCompleted();
     expect(store.getState().tasks.map((t) => t.title)).toEqual(["Second"]);
   });
 
@@ -95,5 +116,26 @@ describe("useAppStore", () => {
     const result = await store.getState().addTask("   ");
     expect(result).toBe(false);
     expect(store.getState().tasks).toHaveLength(0);
+  });
+
+  it("updates appearance and behavior preferences", async () => {
+    const store = createAppStore(createMemoryAdapter());
+    await store.getState().initialize();
+
+    await store.getState().updatePreferences({
+      theme: "dark",
+      accentColor: "sky",
+      listTitle: "Focus",
+      launchAtStartup: true,
+      showCompleted: false,
+    });
+
+    const { preferences } = store.getState();
+    expect(preferences.theme).toBe("dark");
+    expect(preferences.accentColor).toBe("sky");
+    expect(preferences.listTitle).toBe("Focus");
+    expect(preferences.launchAtStartup).toBe(true);
+    expect(preferences.showCompleted).toBe(false);
+    expect(document.documentElement.dataset.accent).toBe("sky");
   });
 });

@@ -12,6 +12,8 @@ export interface DewdropAdapter {
   createTask(input: CreateTaskInput): Promise<Task>;
   updateTask(input: UpdateTaskInput): Promise<Task>;
   deleteTask(id: string): Promise<void>;
+  restoreTask(task: Task): Promise<Task[]>;
+  clearCompletedTasks(): Promise<Task[]>;
   reorderTasks(orderedIds: string[]): Promise<Task[]>;
   getPreferences(): Promise<AppPreferences>;
   updatePreferences(input: UpdatePreferencesInput): Promise<AppPreferences>;
@@ -45,7 +47,7 @@ function createLocalPreviewAdapter(): DewdropAdapter {
       const raw = window.localStorage.getItem(STORAGE_PREFS_KEY);
       return raw
         ? { ...DEFAULT_PREFERENCES, ...(JSON.parse(raw) as Partial<AppPreferences>) }
-        : DEFAULT_PREFERENCES;
+        : { ...DEFAULT_PREFERENCES };
     } catch {
       return { ...DEFAULT_PREFERENCES };
     }
@@ -103,6 +105,22 @@ function createLocalPreviewAdapter(): DewdropAdapter {
       const tasks = readTasks().filter((item) => item.id !== id);
       writeTasks(tasks);
     },
+    async restoreTask(task) {
+      const tasks = readTasks();
+      const insertAt = Math.max(0, Math.min(task.position, tasks.length));
+      const nextTasks = [...tasks];
+      nextTasks.splice(insertAt, 0, { ...task, updatedAt: Date.now() });
+      const reindexed = nextTasks.map((item, idx) => ({ ...item, position: idx }));
+      writeTasks(reindexed);
+      return reindexed;
+    },
+    async clearCompletedTasks() {
+      const remaining = readTasks()
+        .filter((item) => !item.completed)
+        .map((item, idx) => ({ ...item, position: idx }));
+      writeTasks(remaining);
+      return remaining;
+    },
     async reorderTasks(orderedIds) {
       const tasks = readTasks();
       const byId = new Map(tasks.map((item) => [item.id, item]));
@@ -121,10 +139,16 @@ function createLocalPreviewAdapter(): DewdropAdapter {
       return readPrefs();
     },
     async updatePreferences(input) {
+      const current = readPrefs();
+      const nextTitle = input.listTitle !== undefined ? input.listTitle.trim() : current.listTitle;
+      if (!nextTitle) {
+        throw new Error("List title cannot be empty");
+      }
       const next: AppPreferences = {
-        ...readPrefs(),
+        ...current,
         ...input,
-        opacity: Math.min(1, Math.max(0.45, input.opacity ?? readPrefs().opacity)),
+        listTitle: nextTitle,
+        opacity: Math.min(1, Math.max(0.45, input.opacity ?? current.opacity)),
       };
       window.localStorage.setItem(STORAGE_PREFS_KEY, JSON.stringify(next));
       return next;
@@ -145,6 +169,8 @@ const tauriAdapter: DewdropAdapter = {
   deleteTask: async (id) => {
     await invoke("delete_task", { id });
   },
+  restoreTask: (task) => invoke<Task[]>("restore_task", { task }),
+  clearCompletedTasks: () => invoke<Task[]>("clear_completed_tasks"),
   reorderTasks: (orderedIds) => invoke<Task[]>("reorder_tasks", { orderedIds }),
   getPreferences: () => invoke<AppPreferences>("get_preferences"),
   updatePreferences: (input) => invoke<AppPreferences>("update_preferences", { input }),
