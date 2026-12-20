@@ -9,11 +9,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
-- Initial Tauri v2 desktop application shell with frameless translucent widget window and system tray integration.
-- Native Windows Acrylic/Blur backdrop support (`EffectsBuilder`) with CSS translucency fallback.
-- SQLite-backed task persistence (`list`, `create`, `update`, `delete`, `restore`, `clear_completed`, `reorder`) with embedded schema migrations.
-- Local preferences storage for editable list title, theme mode (`system`, `light`, `dark`), accent color presets (`sage`, `sky`, `sand`, `slate`), background opacity, always-on-top state, opt-in launch at startup (`tauri-plugin-autostart`), window position/size memory toggles, and completed task display rules.
-- React + TypeScript widget interface (`320 x 420` default) with drag-and-drop and keyboard (`Alt+Up`/`Alt+Down`) reordering, undo delete toast, clear completed action, subtle CSS animations, and reduced-motion/high-contrast support.
-- Vitest, React Testing Library, and Rust unit/integration test suites.
-- Single-instance enforcement (`tauri-plugin-single-instance`), disconnected-monitor window recovery, and debounced window bounds persistence.
-- GitHub Actions CI, build, and draft release workflows, plus repository documentation under `docs/`.
+- Initial Tauri v2 desktop application shell with frameless translucent widget window, native Windows Acrylic/Blur backdrop, and system tray integration.
+- Configurable global keyboard shortcut (`Ctrl+Shift+Space` default) via `tauri-plugin-global-shortcut` with conflict detection and composer focus.
+- Multiple task lists (`lists` table in migration `002_lists_priorities_due_dates.sql`) with compact header dropdown switcher, list creation/renaming/deletion, per-list counts, and moving tasks between lists.
+- Optional task priorities (`none`, `low`, `medium`, `high`) with accessible color/text badges and optional priority sorting.
+- Optional local due dates (`YYYY-MM-DD`) with quick presets (`Today`, `Tomorrow`, `This weekend`, `Next week`), custom date picker, and overdue/relative labels.
+- Keyboard-accessible and right-click task context menu (`Edit`, `Priority`, `Due date`, `Move to list`, `Duplicate`, `Delete`).
+- Local JSON (`schemaVersion: 1`) and Markdown backup export, plus validated JSON import with preview, `merge` / `replace` modes, automatic recovery backups, and transactional rollback.
+- Single-instance enforcement (`tauri-plugin-single-instance`), disconnected-monitor window recovery, debounced window bounds persistence, and opt-in launch at startup (`tauri-plugin-autostart`).
+- Vitest, React Testing Library, and Rust unit/integration test suites covering migrations, backups, lists, priorities, and due dates.

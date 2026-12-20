@@ -25,15 +25,13 @@ Remaining for the first MVP release:
 
 ## Next
 
-- Global hotkey to summon or hide the widget
+- Global shortcut customization presets and multi-list drag-and-drop
 - Dedicated Code of Conduct private reporting channel
 
 ## Future
 
-- Multiple task lists
-- Due dates and lightweight reminders
+- Reminders and notification scheduling
 - Recurring tasks
-- JSON/Markdown import, export, and local backup/restore
 - macOS and Linux packaged releases
 
 ## Under Consideration

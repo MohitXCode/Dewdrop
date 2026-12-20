@@ -8,44 +8,46 @@ When running as a desktop application, Dewdrop opens `dewdrop.db` inside Tauri's
 
 - **Windows:** `%APPDATA%\app.dewdrop.desktop\dewdrop.db`
 
-SQLite runs with `PRAGMA foreign_keys = ON`, `PRAGMA journal_mode = WAL`, and `PRAGMA synchronous = NORMAL`.
+Automatic pre-replace recovery backups are written to `%APPDATA%\app.dewdrop.desktop\backups\dewdrop-recovery-<timestamp>.json`.
 
-> In browser-only preview mode (`pnpm dev` outside Tauri), data is stored in `window.localStorage` under `dewdrop.preview.tasks` and `dewdrop.preview.preferences`.
+SQLite runs with `PRAGMA foreign_keys = ON`, `PRAGMA journal_mode = WAL`, `PRAGMA synchronous = NORMAL`, and `PRAGMA busy_timeout = 5000`.
 
-## Current Schema (Migration `001_initial_schema.sql`)
+> In browser-only preview mode (`pnpm dev` outside Tauri), data is stored in `window.localStorage` under `dewdrop.preview.*` keys.
+
+## Current Schema (Migrations `001` & `002`)
+
+### `lists`
+
+| Column       | Type      | Constraints            | Description                    |
+| ------------ | --------- | ---------------------- | ------------------------------ |
+| `id`         | `TEXT`    | `PRIMARY KEY NOT NULL` | UUID v4 or `'default'`         |
+| `name`       | `TEXT`    | `NOT NULL`             | Trimmed list name (1–40 chars) |
+| `position`   | `INTEGER` | `NOT NULL`             | Zero-based display order       |
+| `created_at` | `INTEGER` | `NOT NULL`             | Unix timestamp in milliseconds |
+| `updated_at` | `INTEGER` | `NOT NULL`             | Unix timestamp in milliseconds |
 
 ### `tasks`
 
-| Column       | Type      | Constraints            | Description                      |
-| ------------ | --------- | ---------------------- | -------------------------------- |
-| `id`         | `TEXT`    | `PRIMARY KEY NOT NULL` | UUID v4 string                   |
-| `title`      | `TEXT`    | `NOT NULL`             | Trimmed task title (1–280 chars) |
-| `completed`  | `INTEGER` | `NOT NULL DEFAULT 0`   | Boolean flag (`0` or `1`)        |
-| `position`   | `INTEGER` | `NOT NULL`             | Zero-based display order         |
-| `created_at` | `INTEGER` | `NOT NULL`             | Unix timestamp in milliseconds   |
-| `updated_at` | `INTEGER` | `NOT NULL`             | Unix timestamp in milliseconds   |
+| Column       | Type      | Constraints                                                         | Description                            |
+| ------------ | --------- | ------------------------------------------------------------------- | -------------------------------------- |
+| `id`         | `TEXT`    | `PRIMARY KEY NOT NULL`                                              | UUID v4 string                         |
+| `list_id`    | `TEXT`    | `NOT NULL DEFAULT 'default' REFERENCES lists(id) ON DELETE CASCADE` | Owning list ID                         |
+| `title`      | `TEXT`    | `NOT NULL`                                                          | Normalized task title (1–280 chars)    |
+| `completed`  | `INTEGER` | `NOT NULL DEFAULT 0`                                                | Boolean flag (`0` or `1`)              |
+| `priority`   | `TEXT`    | `NOT NULL DEFAULT 'none'` (`none`, `low`, `medium`, `high`)         | Optional priority                      |
+| `due_date`   | `TEXT`    | `NULL`                                                              | Optional local ISO date (`YYYY-MM-DD`) |
+| `position`   | `INTEGER` | `NOT NULL`                                                          | Per-list zero-based display order      |
+| `created_at` | `INTEGER` | `NOT NULL`                                                          | Unix timestamp in milliseconds         |
+| `updated_at` | `INTEGER` | `NOT NULL`                                                          | Unix timestamp in milliseconds         |
 
-Indexed by `idx_tasks_position (position ASC, created_at ASC)`.
+Indexed by `idx_tasks_list_position (list_id, position ASC, created_at ASC)`.
 
-### `preferences`
+### `preferences` & `schema_migrations`
 
-| Column       | Type      | Constraints            | Description                                  |
-| ------------ | --------- | ---------------------- | -------------------------------------------- |
-| `key`        | `TEXT`    | `PRIMARY KEY NOT NULL` | Preference namespace key (`app_preferences`) |
-| `value`      | `TEXT`    | `NOT NULL`             | JSON-serialized `AppPreferences` object      |
-| `updated_at` | `INTEGER` | `NOT NULL`             | Unix timestamp in milliseconds               |
+- `preferences`: stores `app_preferences` JSON (`theme`, `accentColor`, `opacity`, `alwaysOnTop`, `launchAtStartup`, `rememberPosition`, `rememberSize`, `showCompleted`, `moveCompletedToBottom`, `sortByPriority`, `selectedListId`, `globalShortcutEnabled`, `globalShortcut`, window bounds).
+- `schema_migrations`: tracks applied migration versions (`version`, `name`, `applied_at`).
 
-### `schema_migrations`
+## Migration & Backup Strategy
 
-Tracks applied migration versions (`version`, `name`, `applied_at`).
-
-## Migration Strategy
-
-- Migrations are stored as numbered SQL files in `src-tauri/migrations/` and embedded into the binary at compile time (`include_str!`).
-- On startup, `Database::initialize` checks `schema_migrations` and executes any pending migrations inside individual transactions.
-- **Immutability rule:** Never modify an already-released migration file. Add a new sequential migration instead.
-
-## Data Deletion & Compatibility
-
-- **Implemented:** Deleting a task immediately deletes its row from `tasks`. Deleting the `dewdrop.db` file (while Dewdrop is closed) resets all tasks and preferences cleanly.
-- **Planned (not yet implemented):** Built-in JSON/CSV export, automated local snapshots, and restore workflows.
+- Forward-only SQL migrations in `src-tauri/migrations/` run inside individual transactions on startup; failed migrations roll back without partial schema changes.
+- **Backup & Restore:** Users can export complete versioned JSON backups (`schemaVersion: 1`) or Markdown checklists, preview backups before importing, choose `merge` or `replace` (with explicit confirmation and automatic recovery backup creation), and restore safely inside a SQLite transaction. Imported files never automatically enable OS-level `launchAtStartup` or overwrite local global shortcut settings.

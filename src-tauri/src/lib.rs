@@ -11,14 +11,18 @@ use tauri::menu::{Menu, MenuItem};
 use tauri::tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent};
 use tauri::window::{Effect, EffectState, EffectsBuilder};
 use tauri::{
-    AppHandle, Manager, PhysicalPosition, PhysicalSize, Position, Size, WebviewWindow, WindowEvent,
+    AppHandle, Emitter, Manager, PhysicalPosition, PhysicalSize, Position, Size, WebviewWindow,
+    WindowEvent,
 };
 #[cfg(target_os = "macos")]
 use tauri_plugin_autostart::MacosLauncher;
+#[cfg(any(target_os = "macos", windows, target_os = "linux"))]
+use tauri_plugin_global_shortcut::{GlobalShortcutExt, Shortcut, ShortcutState};
 
 use crate::database::Database;
+use crate::models::error::{AppError, AppResult};
 use crate::models::preferences::{
-    UpdatePreferencesInput, DEFAULT_WINDOW_HEIGHT, DEFAULT_WINDOW_WIDTH,
+    AppPreferences, UpdatePreferencesInput, DEFAULT_WINDOW_HEIGHT, DEFAULT_WINDOW_WIDTH,
 };
 use crate::services::preferences_service;
 
@@ -182,11 +186,14 @@ fn is_rect_visible_on_monitors(
     })
 }
 
-fn reveal_main_window(app: &AppHandle) {
+fn reveal_main_window(app: &AppHandle, focus_composer: bool) {
     if let Some(window) = app.get_webview_window("main") {
         let _ = window.unminimize();
         let _ = window.show();
         let _ = window.set_focus();
+        if focus_composer {
+            let _ = app.emit("dewdrop://focus-composer", ());
+        }
     }
 }
 
@@ -196,9 +203,78 @@ fn toggle_main_window(app: &AppHandle) {
         if is_visible {
             let _ = window.hide();
         } else {
-            reveal_main_window(app);
+            reveal_main_window(app, true);
         }
     }
+}
+
+fn handle_global_shortcut_trigger(app: &AppHandle) {
+    if let Some(window) = app.get_webview_window("main") {
+        let is_visible = window.is_visible().unwrap_or(false);
+        let is_focused = window.is_focused().unwrap_or(false);
+        if is_visible && is_focused {
+            let _ = window.hide();
+        } else {
+            reveal_main_window(app, true);
+        }
+    }
+}
+
+pub fn validate_shortcut_syntax(raw: &str) -> AppResult<()> {
+    let trimmed = raw.trim();
+    if trimmed.is_empty() {
+        return Err(AppError::Validation(
+            "Global shortcut cannot be empty".into(),
+        ));
+    }
+    #[cfg(any(target_os = "macos", windows, target_os = "linux"))]
+    {
+        let parsed: Shortcut = trimmed.parse().map_err(|err| {
+            AppError::Validation(format!("Invalid shortcut \"{trimmed}\": {err}"))
+        })?;
+        if parsed.mods.is_empty() {
+            return Err(AppError::Validation(
+                "Global shortcut must include a modifier key (Ctrl, Alt, or Shift)".into(),
+            ));
+        }
+    }
+    Ok(())
+}
+
+pub fn sync_global_shortcut(app: &AppHandle, prefs: &AppPreferences) -> AppResult<()> {
+    #[cfg(any(target_os = "macos", windows, target_os = "linux"))]
+    {
+        let manager = app.global_shortcut();
+        let _ = manager.unregister_all();
+
+        if !prefs.global_shortcut_enabled {
+            return Ok(());
+        }
+
+        validate_shortcut_syntax(&prefs.global_shortcut)?;
+        let shortcut: Shortcut = prefs.global_shortcut.parse().map_err(|err| {
+            AppError::Validation(format!(
+                "Invalid shortcut \"{}\": {err}",
+                prefs.global_shortcut
+            ))
+        })?;
+
+        manager
+            .on_shortcut(shortcut, |app_handle, _shortcut, event| {
+                if event.state() == ShortcutState::Pressed {
+                    handle_global_shortcut_trigger(app_handle);
+                }
+            })
+            .map_err(|err| {
+                AppError::Validation(format!(
+                    "Could not register shortcut \"{}\" (it may be in use by another app): {err}",
+                    prefs.global_shortcut
+                ))
+            })?;
+    }
+    #[cfg(not(any(target_os = "macos", windows, target_os = "linux")))]
+    let _ = (app, prefs);
+    Ok(())
 }
 
 fn setup_tray(app: &AppHandle) -> tauri::Result<()> {
@@ -309,13 +385,14 @@ fn handle_window_event(window: &tauri::Window, event: &WindowEvent) {
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
-    let mut builder = tauri::Builder::default();
+    let mut builder = tauri::Builder::default().plugin(tauri_plugin_dialog::init());
 
     #[cfg(any(target_os = "macos", windows, target_os = "linux"))]
     {
         builder = builder.plugin(tauri_plugin_single_instance::init(|app, _args, _cwd| {
-            reveal_main_window(app);
+            reveal_main_window(app, true);
         }));
+        builder = builder.plugin(tauri_plugin_global_shortcut::Builder::new().build());
     }
 
     #[cfg(target_os = "macos")]
@@ -345,12 +422,24 @@ pub fn run() {
                 restore_window_state(&window, &db);
             }
 
+            if let Ok(prefs) = preferences_service::get_preferences(&db) {
+                let _ = sync_global_shortcut(app.handle(), &prefs);
+            }
+
             app.manage(db);
             setup_tray(app.handle())?;
             Ok(())
         })
         .on_window_event(handle_window_event)
         .invoke_handler(tauri::generate_handler![
+            commands::backup::export_backup_json,
+            commands::backup::export_backup_markdown,
+            commands::backup::pick_and_preview_backup,
+            commands::backup::import_backup_file,
+            commands::lists::list_lists,
+            commands::lists::create_list,
+            commands::lists::rename_list,
+            commands::lists::delete_list,
             commands::tasks::list_tasks,
             commands::tasks::create_task,
             commands::tasks::update_task,
@@ -358,6 +447,7 @@ pub fn run() {
             commands::tasks::restore_task,
             commands::tasks::clear_completed_tasks,
             commands::tasks::reorder_tasks,
+            commands::tasks::move_task_to_list,
             commands::preferences::get_preferences,
             commands::preferences::update_preferences,
             commands::window::hide_window,
@@ -393,5 +483,13 @@ mod tests {
             },
         ];
         assert!(is_rect_visible_on_monitors(2200, 300, 320, 420, &dual));
+    }
+
+    #[test]
+    fn validates_shortcut_syntax_and_requires_modifier() {
+        assert!(validate_shortcut_syntax("Ctrl+Shift+Space").is_ok());
+        assert!(validate_shortcut_syntax("").is_err());
+        assert!(validate_shortcut_syntax("Space").is_err());
+        assert!(validate_shortcut_syntax("NotAKey+Ctrl").is_err());
     }
 }

@@ -5,8 +5,9 @@ use rusqlite::{params, OptionalExtension};
 use crate::database::Database;
 use crate::models::error::{AppError, AppResult};
 use crate::models::preferences::{
-    AppPreferences, UpdatePreferencesInput, DEFAULT_LIST_TITLE, MAX_LIST_TITLE_CHARS, MAX_OPACITY,
-    MIN_OPACITY, MIN_WINDOW_HEIGHT, MIN_WINDOW_WIDTH,
+    AppPreferences, UpdatePreferencesInput, DEFAULT_GLOBAL_SHORTCUT, DEFAULT_LIST_ID,
+    DEFAULT_LIST_TITLE, MAX_LIST_TITLE_CHARS, MAX_OPACITY, MIN_OPACITY, MIN_WINDOW_HEIGHT,
+    MIN_WINDOW_WIDTH,
 };
 
 const PREFERENCES_KEY: &str = "app_preferences";
@@ -43,6 +44,20 @@ fn sanitize_preferences(mut prefs: AppPreferences) -> AppPreferences {
         prefs.list_title = DEFAULT_LIST_TITLE.to_string();
     } else {
         prefs.list_title = trimmed_title.chars().take(MAX_LIST_TITLE_CHARS).collect();
+    }
+
+    let trimmed_shortcut = prefs.global_shortcut.trim();
+    if trimmed_shortcut.is_empty() {
+        prefs.global_shortcut = DEFAULT_GLOBAL_SHORTCUT.to_string();
+    } else {
+        prefs.global_shortcut = trimmed_shortcut.to_string();
+    }
+
+    let trimmed_selected = prefs.selected_list_id.trim();
+    if trimmed_selected.is_empty() {
+        prefs.selected_list_id = DEFAULT_LIST_ID.to_string();
+    } else {
+        prefs.selected_list_id = trimmed_selected.to_string();
     }
 
     prefs.window_width = prefs.window_width.max(MIN_WINDOW_WIDTH);
@@ -106,6 +121,27 @@ pub fn update_preferences(
     }
     if let Some(move_completed_to_bottom) = input.move_completed_to_bottom {
         current.move_completed_to_bottom = move_completed_to_bottom;
+    }
+    if let Some(sort_by_priority) = input.sort_by_priority {
+        current.sort_by_priority = sort_by_priority;
+    }
+    if let Some(selected_list_id) = input.selected_list_id {
+        let trimmed = selected_list_id.trim();
+        if !trimmed.is_empty() {
+            current.selected_list_id = trimmed.to_string();
+        }
+    }
+    if let Some(global_shortcut_enabled) = input.global_shortcut_enabled {
+        current.global_shortcut_enabled = global_shortcut_enabled;
+    }
+    if let Some(global_shortcut) = input.global_shortcut {
+        let trimmed = global_shortcut.trim();
+        if trimmed.is_empty() {
+            return Err(AppError::Validation(
+                "Global shortcut cannot be empty".into(),
+            ));
+        }
+        current.global_shortcut = trimmed.to_string();
     }
     if let Some(list_title) = input.list_title {
         current.list_title = validate_list_title(&list_title)?;

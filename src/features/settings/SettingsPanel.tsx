@@ -1,6 +1,30 @@
-import { ArrowLeft, Check } from "lucide-react";
+import { useState, type KeyboardEvent } from "react";
+import { ArrowLeft, Check, Download, FileText, RotateCcw, Upload } from "lucide-react";
 import { useAppStore } from "@/stores/useAppStore";
+import type { BackupPreview } from "@/types/backup";
 import type { AccentColor, ThemeMode } from "@/types/preferences";
+
+function formatKeyCombo(event: KeyboardEvent<HTMLInputElement>): string | null {
+  const modifiers: string[] = [];
+  if (event.ctrlKey) modifiers.push("Ctrl");
+  if (event.altKey) modifiers.push("Alt");
+  if (event.shiftKey) modifiers.push("Shift");
+  if (event.metaKey) modifiers.push("Super");
+
+  if (modifiers.length === 0) {
+    return null;
+  }
+
+  const ignored = new Set(["Control", "Alt", "Shift", "Meta"]);
+  if (ignored.has(event.key)) {
+    return null;
+  }
+
+  const keyName =
+    event.key === " " ? "Space" : event.key.length === 1 ? event.key.toUpperCase() : event.key;
+
+  return [...modifiers, keyName].join("+");
+}
 
 const THEME_OPTIONS: { value: ThemeMode; label: string }[] = [
   { value: "system", label: "System" },
@@ -37,10 +61,34 @@ function SettingToggle({ label, checked, onChange }: SettingToggleProps) {
 
 export function SettingsPanel() {
   const preferences = useAppStore((state) => state.preferences);
+  const error = useAppStore((state) => state.error);
   const updatePreferences = useAppStore((state) => state.updatePreferences);
   const toggleSettings = useAppStore((state) => state.toggleSettings);
+  const exportBackupJson = useAppStore((state) => state.exportBackupJson);
+  const exportBackupMarkdown = useAppStore((state) => state.exportBackupMarkdown);
+  const pickAndPreviewBackup = useAppStore((state) => state.pickAndPreviewBackup);
+  const importBackup = useAppStore((state) => state.importBackup);
+
+  const [isCapturingShortcut, setIsCapturingShortcut] = useState(false);
+  const [backupPreview, setBackupPreview] = useState<BackupPreview | null>(null);
+  const [confirmReplace, setConfirmReplace] = useState(false);
+  const [backupStatus, setBackupStatus] = useState<string | null>(null);
 
   const opacityPercent = Math.round(preferences.opacity * 100);
+
+  const handleShortcutKeyDown = (event: KeyboardEvent<HTMLInputElement>) => {
+    event.preventDefault();
+    if (event.key === "Escape") {
+      setIsCapturingShortcut(false);
+      return;
+    }
+    const combo = formatKeyCombo(event);
+    if (!combo) {
+      return;
+    }
+    setIsCapturingShortcut(false);
+    void updatePreferences({ globalShortcut: combo, globalShortcutEnabled: true });
+  };
 
   return (
     <section
@@ -165,6 +213,41 @@ export function SettingsPanel() {
             checked={preferences.rememberSize}
             onChange={(checked) => void updatePreferences({ rememberSize: checked })}
           />
+          <div className="border-t border-[var(--border-subtle)] pt-2">
+            <SettingToggle
+              label="Global summon shortcut"
+              checked={preferences.globalShortcutEnabled}
+              onChange={(checked) => void updatePreferences({ globalShortcutEnabled: checked })}
+            />
+            {preferences.globalShortcutEnabled && (
+              <div className="mt-1.5 flex items-center gap-1.5">
+                <input
+                  aria-label="Global keyboard shortcut"
+                  type="text"
+                  readOnly
+                  value={isCapturingShortcut ? "Press shortcut..." : preferences.globalShortcut}
+                  onFocus={() => setIsCapturingShortcut(true)}
+                  onBlur={() => setIsCapturingShortcut(false)}
+                  onKeyDown={handleShortcutKeyDown}
+                  className="dewdrop-focus min-w-0 flex-1 cursor-pointer rounded-[var(--radius-sm)] border border-[var(--border-subtle)] bg-[var(--surface-hover)] px-2.5 py-1 font-mono text-[11.5px] text-[var(--text-primary)]"
+                />
+                <button
+                  type="button"
+                  aria-label="Reset global shortcut"
+                  title="Reset to Ctrl+Shift+Space"
+                  onClick={() => void updatePreferences({ globalShortcut: "Ctrl+Shift+Space" })}
+                  className="dewdrop-focus inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-[var(--radius-sm)] text-[var(--text-muted)] hover:bg-[var(--surface-hover)] hover:text-[var(--text-primary)]"
+                >
+                  <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
+                </button>
+              </div>
+            )}
+            {error && (
+              <p role="alert" className="mt-1 text-[11px] text-[var(--danger-text)]">
+                {error}
+              </p>
+            )}
+          </div>
         </div>
       </div>
 
@@ -184,6 +267,120 @@ export function SettingsPanel() {
             checked={preferences.moveCompletedToBottom}
             onChange={(checked) => void updatePreferences({ moveCompletedToBottom: checked })}
           />
+          <SettingToggle
+            label="Sort tasks by priority"
+            checked={preferences.sortByPriority}
+            onChange={(checked) => void updatePreferences({ sortByPriority: checked })}
+          />
+        </div>
+      </div>
+
+      {/* Backup & Restore */}
+      <div className="space-y-2">
+        <h3 className="text-[11px] font-semibold uppercase tracking-wider text-[var(--text-muted)]">
+          Backup &amp; Restore
+        </h3>
+        <div className="dewdrop-surface space-y-2 p-3">
+          <div className="grid grid-cols-2 gap-1.5">
+            <button
+              type="button"
+              onClick={async () => {
+                setBackupStatus(null);
+                const savedPath = await exportBackupJson();
+                if (savedPath) setBackupStatus("Saved JSON backup.");
+              }}
+              className="dewdrop-focus inline-flex items-center justify-center gap-1.5 rounded-[var(--radius-sm)] bg-[var(--surface-hover)] px-2 py-1.5 text-[11.5px] font-medium text-[var(--text-primary)] hover:bg-[var(--accent-soft)]"
+            >
+              <Download className="h-3.5 w-3.5" aria-hidden="true" />
+              Export JSON
+            </button>
+            <button
+              type="button"
+              onClick={async () => {
+                setBackupStatus(null);
+                const savedPath = await exportBackupMarkdown();
+                if (savedPath) setBackupStatus("Saved Markdown export.");
+              }}
+              className="dewdrop-focus inline-flex items-center justify-center gap-1.5 rounded-[var(--radius-sm)] bg-[var(--surface-hover)] px-2 py-1.5 text-[11.5px] font-medium text-[var(--text-primary)] hover:bg-[var(--accent-soft)]"
+            >
+              <FileText className="h-3.5 w-3.5" aria-hidden="true" />
+              Markdown
+            </button>
+          </div>
+
+          <button
+            type="button"
+            onClick={async () => {
+              setBackupStatus(null);
+              setConfirmReplace(false);
+              const preview = await pickAndPreviewBackup();
+              if (preview) setBackupPreview(preview);
+            }}
+            className="dewdrop-focus flex w-full items-center justify-center gap-1.5 rounded-[var(--radius-sm)] border border-[var(--border-subtle)] px-2 py-1.5 text-[11.5px] font-medium text-[var(--text-primary)] hover:bg-[var(--surface-hover)]"
+          >
+            <Upload className="h-3.5 w-3.5" aria-hidden="true" />
+            Import Backup...
+          </button>
+
+          {backupPreview && (
+            <div className="space-y-2 rounded-[var(--radius-sm)] border border-[var(--border-subtle)] bg-[var(--surface-hover)] p-2.5 text-[11.5px]">
+              <p className="font-medium text-[var(--text-primary)]">
+                Preview: {backupPreview.listCount} list(s), {backupPreview.taskCount} task(s)
+              </p>
+              <div className="flex items-center gap-1.5">
+                <button
+                  type="button"
+                  onClick={async () => {
+                    const msg = await importBackup(backupPreview.filePath, "merge");
+                    setBackupPreview(null);
+                    setConfirmReplace(false);
+                    if (msg) setBackupStatus(msg);
+                  }}
+                  className="dewdrop-focus flex-1 rounded bg-[var(--accent-primary)] px-2 py-1 text-[11px] font-medium text-[var(--accent-contrast)]"
+                >
+                  Merge
+                </button>
+                {confirmReplace ? (
+                  <button
+                    type="button"
+                    onClick={async () => {
+                      const msg = await importBackup(backupPreview.filePath, "replace");
+                      setBackupPreview(null);
+                      setConfirmReplace(false);
+                      if (msg) setBackupStatus(msg);
+                    }}
+                    className="dewdrop-focus flex-1 rounded bg-[var(--danger-soft)] px-2 py-1 text-[11px] font-semibold text-[var(--danger-text)]"
+                  >
+                    Confirm Replace
+                  </button>
+                ) : (
+                  <button
+                    type="button"
+                    onClick={() => setConfirmReplace(true)}
+                    className="dewdrop-focus flex-1 rounded border border-[var(--border-strong)] px-2 py-1 text-[11px] font-medium text-[var(--text-primary)]"
+                  >
+                    Replace
+                  </button>
+                )}
+                <button
+                  type="button"
+                  onClick={() => {
+                    setBackupPreview(null);
+                    setConfirmReplace(false);
+                  }}
+                  className="dewdrop-focus rounded px-2 py-1 text-[11px] text-[var(--text-muted)]"
+                >
+                  Cancel
+                </button>
+              </div>
+            </div>
+          )}
+
+          {backupStatus && (
+            <p role="status" className="text-[11px] text-[var(--accent-primary)]">
+              {backupStatus}
+            </p>
+          )}
         </div>
       </div>
 

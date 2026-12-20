@@ -9,6 +9,7 @@ describe("Dewdrop widget workflow", () => {
   beforeEach(() => {
     window.localStorage.clear();
     appStore.setState({
+      lists: [{ id: "default", name: "Today", position: 0, createdAt: 1, updatedAt: 1 }],
       tasks: [],
       preferences: { ...DEFAULT_PREFERENCES },
       isLoading: true,
@@ -85,6 +86,18 @@ describe("Dewdrop widget workflow", () => {
     await user.clear(editInput);
     await user.type(editInput, "Merge pull request{enter}");
     expect(await screen.findByText("Merge pull request")).toBeInTheDocument();
+
+    // Open task context menu to set High priority and Today due date
+    await user.click(screen.getByRole("button", { name: 'Task actions for "Merge pull request"' }));
+    expect(
+      screen.getByRole("menu", { name: "Actions for Merge pull request" }),
+    ).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "High" }));
+    expect(screen.getByLabelText("High priority")).toBeInTheDocument();
+
+    await user.click(screen.getByRole("button", { name: 'Task actions for "Merge pull request"' }));
+    await user.click(screen.getByRole("button", { name: "Today" }));
+    expect(screen.getByText("Today", { selector: "span" })).toBeInTheDocument();
 
     // Delete and undo deletion
     await user.click(screen.getByRole("button", { name: 'Delete "Merge pull request"' }));

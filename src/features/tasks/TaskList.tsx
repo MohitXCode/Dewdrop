@@ -4,24 +4,39 @@ import { TaskItem } from "@/features/tasks/TaskItem";
 import { useAppStore } from "@/stores/useAppStore";
 import type { Task } from "@/types/task";
 
+const PRIORITY_WEIGHT: Record<Task["priority"], number> = {
+  high: 3,
+  medium: 2,
+  low: 1,
+  none: 0,
+};
+
 function buildDisplayTasks(
   tasks: Task[],
   showCompleted: boolean,
   moveCompletedToBottom: boolean,
+  sortByPriority: boolean,
 ): Task[] {
   const filtered = showCompleted ? tasks : tasks.filter((task) => !task.completed);
+  const sortGroup = (items: Task[]): Task[] => {
+    if (!sortByPriority) return items;
+    return [...items].sort((a, b) => PRIORITY_WEIGHT[b.priority] - PRIORITY_WEIGHT[a.priority]);
+  };
+
   if (!moveCompletedToBottom || !showCompleted) {
-    return filtered;
+    return sortGroup(filtered);
   }
-  const active = filtered.filter((task) => !task.completed);
-  const completed = filtered.filter((task) => task.completed);
+  const active = sortGroup(filtered.filter((task) => !task.completed));
+  const completed = sortGroup(filtered.filter((task) => task.completed));
   return [...active, ...completed];
 }
 
 export function TaskList() {
   const tasks = useAppStore((state) => state.tasks);
+  const selectedListId = useAppStore((state) => state.preferences.selectedListId);
   const showCompleted = useAppStore((state) => state.preferences.showCompleted);
   const moveCompletedToBottom = useAppStore((state) => state.preferences.moveCompletedToBottom);
+  const sortByPriority = useAppStore((state) => state.preferences.sortByPriority);
   const isLoading = useAppStore((state) => state.isLoading);
   const error = useAppStore((state) => state.error);
   const lastDeletedTask = useAppStore((state) => state.lastDeletedTask);
@@ -37,15 +52,20 @@ export function TaskList() {
   const tasksRef = useRef(tasks);
   const visibleTasksRef = useRef<Task[]>([]);
 
+  const listTasks = useMemo(
+    () => tasks.filter((task) => task.listId === selectedListId),
+    [tasks, selectedListId],
+  );
+
   const visibleTasks = useMemo(
-    () => buildDisplayTasks(tasks, showCompleted, moveCompletedToBottom),
-    [tasks, showCompleted, moveCompletedToBottom],
+    () => buildDisplayTasks(listTasks, showCompleted, moveCompletedToBottom, sortByPriority),
+    [listTasks, showCompleted, moveCompletedToBottom, sortByPriority],
   );
 
   useEffect(() => {
-    tasksRef.current = tasks;
+    tasksRef.current = listTasks;
     visibleTasksRef.current = visibleTasks;
-  }, [tasks, visibleTasks]);
+  }, [listTasks, visibleTasks]);
 
   useEffect(() => {
     if (!lastDeletedTask) {
@@ -58,8 +78,8 @@ export function TaskList() {
   }, [lastDeletedTask, dismissUndo]);
 
   const completedCount = useMemo(
-    () => tasks.reduce((count, task) => (task.completed ? count + 1 : count), 0),
-    [tasks],
+    () => listTasks.reduce((count, task) => (task.completed ? count + 1 : count), 0),
+    [listTasks],
   );
 
   const handleDragStart = useCallback((id: string, event: DragEvent<HTMLLIElement>) => {
