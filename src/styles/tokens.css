@@ -1,0 +1,74 @@
+:root {
+  --dewdrop-opacity: 0.92;
+  --font-sans:
+    "Segoe UI Variable Text", "Segoe UI", system-ui, -apple-system, BlinkMacSystemFont, sans-serif;
+
+  /* Light theme semantic tokens */
+  --surface-canvas-rgb: 248, 250, 252;
+  --surface-elevated: rgba(255, 255, 255, 0.72);
+  --surface-hover: rgba(15, 23, 42, 0.045);
+  --surface-active: rgba(14, 165, 233, 0.12);
+  --border-subtle: rgba(15, 23, 42, 0.09);
+  --border-strong: rgba(15, 23, 42, 0.18);
+
+  --text-primary: #0f172a;
+  --text-secondary: #475569;
+  --text-muted: #64748b;
+
+  --accent-primary: #0284c7;
+  --accent-primary-hover: #0369a1;
+  --accent-soft: rgba(2, 132, 199, 0.14);
+  --accent-contrast: #ffffff;
+
+  --danger-text: #b91c1c;
+  --danger-soft: rgba(220, 38, 38, 0.1);
+
+  --shadow-widget: 0 18px 40px -12px rgba(15, 23, 42, 0.22), 0 0 0 1px var(--border-subtle);
+  --radius-widget: 18px;
+  --radius-md: 10px;
+  --radius-sm: 7px;
+
+  --motion-fast: 140ms;
+  --motion-ease: cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+
+:root[data-theme="dark"] {
+  --surface-canvas-rgb: 15, 23, 42;
+  --surface-elevated: rgba(30, 41, 59, 0.72);
+  --surface-hover: rgba(248, 250, 252, 0.06);
+  --surface-active: rgba(56, 189, 248, 0.16);
+  --border-subtle: rgba(248, 250, 252, 0.1);
+  --border-strong: rgba(248, 250, 252, 0.22);
+
+  --text-primary: #f1f5f9;
+  --text-secondary: #cbd5e1;
+  --text-muted: #94a3b8;
+
+  --accent-primary: #38bdf8;
+  --accent-primary-hover: #7dd3fc;
+  --accent-soft: rgba(56, 189, 248, 0.18);
+  --accent-contrast: #082f49;
+
+  --danger-text: #fca5a5;
+  --danger-soft: rgba(239, 68, 68, 0.18);
+
+  --shadow-widget: 0 22px 48px -14px rgba(2, 6, 23, 0.65), 0 0 0 1px var(--border-subtle);
+}
+
+@media (prefers-contrast: more) {
+  :root {
+    --border-subtle: rgba(15, 23, 42, 0.4);
+    --border-strong: rgba(15, 23, 42, 0.75);
+  }
+
+  :root[data-theme="dark"] {
+    --border-subtle: rgba(248, 250, 252, 0.45);
+    --border-strong: rgba(248, 250, 252, 0.8);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :root {
+    --motion-fast: 0ms;
+  }
+}

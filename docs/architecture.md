@@ -1,0 +1,65 @@
+# Architecture
+
+Dewdrop uses a two-layer local-first desktop architecture: a lightweight React + TypeScript UI running inside a Tauri v2 WebView, backed by a Rust core that owns all SQLite persistence and native window integration.
+
+## High-Level Overview
+
+```mermaid
+flowchart LR
+    UI["React UI (TypeScript + Tailwind)"] --> Store["Zustand Store (useAppStore)"]
+    Store --> Adapter["DewdropAdapter (dewdropService.ts)"]
+    Adapter -->|Tauri IPC invoke| Commands["Tauri Commands (commands/)"]
+    Adapter -->|Browser dev fallback| LocalStorage["window.localStorage"]
+    Commands --> Services["Rust Services (services/)"]
+    Services --> DB["SQLite Database (database/mod.rs)"]
+    DB --> File[("dewdrop.db")]
+    Commands --> Window["Tauri Window & Tray API"]
+```
+
+## Frontend Architecture
+
+The frontend lives in `src/` and is intentionally thin:
+
+- **Components (`src/components/`, `src/features/`):** Presentational and feature components built with semantic HTML and centralized CSS tokens.
+- **State (`src/stores/useAppStore.ts`):** A single Zustand store holds `tasks`, `preferences`, `isLoading`, `error`, and `isSettingsOpen`. Components subscribe to minimal slices.
+- **Service boundary (`src/services/dewdropService.ts`):** Abstracts Tauri `invoke` calls behind `DewdropAdapter`. When running outside Tauri (e.g., `pnpm dev` in a browser or Vitest), it switches automatically to a `localStorage` adapter so UI workflows remain testable without the native shell.
+
+## Rust Backend Architecture
+
+The backend lives in `src-tauri/src/` and follows a strict separation of concerns:
+
+- **`commands/`:** Thin `#[tauri::command]` entry points (`tasks.rs`, `preferences.rs`, `window.rs`) that delegate to services and synchronize native window state.
+- **`services/`:** Pure business logic and validation (`task_service.rs`, `preferences_service.rs`). Services accept `&Database` directly, enabling fast in-memory SQLite unit testing without launching a Tauri runtime.
+- **`models/`:** Serializable structs (`Task`, `AppPreferences`) using `camelCase` JSON keys and a structured `AppError` enum powered by `thiserror`.
+- **`database/mod.rs`:** Thread-safe `Mutex<Connection>` wrapper around `rusqlite` with WAL mode, foreign keys enabled, and embedded SQL migrations.
+- **`lib.rs`:** Application bootstrap, database initialization in `app_data_dir`, window position/size restoration, system tray integration, and window move/resize persistence.
+
+## IPC Data Flow
+
+```mermaid
+sequenceDiagram
+    participant U as User
+    participant R as React Component
+    participant S as Zustand Store
+    participant T as Tauri Command
+    participant D as SQLite (rusqlite)
+
+    U->>R: Submit new task
+    R->>S: addTask(title)
+    S->>T: invoke("create_task", { input })
+    T->>D: Validate title & INSERT INTO tasks
+    D-->>T: Persisted Task row
+    T-->>S: Serialized Task JSON
+    S-->>R: Update state & render item
+```
+
+## Error Handling
+
+- Rust services return `AppResult<T>` (`Result<T, AppError>`). `AppError` implements `serde::Serialize` so structured error messages cross the Tauri IPC boundary cleanly.
+- The frontend store captures rejected promises in `state.error` and displays a dismissible alert banner in `TaskList`.
+
+## Security Boundaries
+
+- **No frontend SQL access:** The WebView cannot execute arbitrary SQL. It can only invoke strongly typed Rust commands that validate inputs and run parameterized queries.
+- **Strict CSP:** `tauri.conf.json` restricts script and connection sources to `'self'`, blocking remote scripts and unintended outbound traffic.
+- **Least-privilege capabilities:** `src-tauri/capabilities/default.json` grants only the window permissions required for dragging, hiding, showing, and pinning the main widget window.

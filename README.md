@@ -1,0 +1,107 @@
+<p align="center">
+  <img src="./public/dewdrop-mark.svg" alt="Dewdrop logo" width="84" height="84" />
+</p>
+
+<h1 align="center">Dewdrop</h1>
+
+<p align="center">
+  A little clarity for your day.
+</p>
+
+<p align="center">
+  <a href="https://github.com/MohitXCode/Dewdrop/actions/workflows/ci.yml">
+    <img src="https://github.com/MohitXCode/Dewdrop/actions/workflows/ci.yml/badge.svg" alt="CI status" />
+  </a>
+  <a href="./LICENSE">
+    <img src="https://img.shields.io/badge/license-MIT-0284c7" alt="MIT License" />
+  </a>
+  <img src="https://img.shields.io/badge/platform-Windows%2010%20%7C%2011-334155" alt="Platform: Windows 10 and 11" />
+  <img src="https://img.shields.io/badge/status-in%20development-475569" alt="Status: In Development" />
+</p>
+
+---
+
+Dewdrop is a lightweight, local-first desktop to-do widget built with Tauri v2, Rust, React, and SQLite. It stays out of your way in a calm, frameless translucent window so you can capture and finish everyday tasks without breaking focus.
+
+> **Status:** Dewdrop (`0.1.0`) is currently in active initial development. Pre-built release installers are not published yet; you can build and run the desktop app from source today.
+
+## Features
+
+Implemented in the current foundation:
+
+- **Focused task management:** Create, complete, inline-edit, reorder, and delete tasks.
+- **Local SQLite persistence:** Tasks and preferences are saved locally in SQLite with automatic schema migrations.
+- **Frameless desktop widget:** Drag from the header bar, resize freely, and optionally pin above other windows.
+- **Translucent appearance:** Adjustable background opacity (`45%`–`100%`) with light, dark, and system themes.
+- **Window & tray integration:** Remembers window position and dimensions across restarts, with system tray show/hide and quit controls.
+- **Keyboard-friendly UI:** `Ctrl+N` to focus task entry, `Ctrl+,` to open settings, `Enter` to save, and `Escape` to cancel.
+
+## Installation
+
+Pre-built Windows installers (`.exe` NSIS and `.msi`) will be distributed through [GitHub Releases](https://github.com/MohitXCode/Dewdrop/releases) once `v0.1.0` is released.
+
+Until the first release is published, build from source following [Development Setup](#development-setup) and [docs/installation.md](./docs/installation.md).
+
+## Platform Support
+
+| Platform            | Status                     |
+| ------------------- | -------------------------- |
+| Windows 10 (64-bit) | Primary supported platform |
+| Windows 11 (64-bit) | Primary supported platform |
+| macOS               | Planned                    |
+| Linux               | Planned                    |
+
+## Development Setup
+
+Prerequisites: **Node.js 22+**, **pnpm 10+**, **Rust 1.92+**, **MSVC C++ Build Tools**, and **WebView2** on Windows. See [docs/development.md](./docs/development.md) for full instructions.
+
+```bash
+git clone https://github.com/MohitXCode/Dewdrop.git
+cd Dewdrop
+pnpm install
+pnpm tauri dev
+```
+
+Useful workspace commands:
+
+```bash
+pnpm check          # Format check, ESLint, TypeScript, Vitest, and Rust tests
+pnpm tauri build    # Build production desktop binary and Windows installers
+```
+
+## Technology Stack
+
+- **Desktop & Backend:** Tauri v2, Rust, `rusqlite` (bundled SQLite), `thiserror`, `serde`
+- **Frontend:** React 19, TypeScript (strict mode), Vite, Tailwind CSS v4, Zustand, Lucide React
+- **Testing & Quality:** Vitest, React Testing Library, `cargo test`, ESLint, Prettier, `rustfmt`, `clippy`
+
+## Documentation
+
+Browse the full documentation index at [docs/README.md](./docs/README.md):
+
+- [Getting Started](./docs/getting-started.md)
+- [Architecture](./docs/architecture.md)
+- [Design System](./docs/design-system.md)
+- [Data Storage](./docs/data-storage.md)
+- [Testing](./docs/testing.md)
+- [Release Process](./docs/release-process.md)
+
+## Roadmap
+
+See [docs/roadmap.md](./docs/roadmap.md) for MVP items, upcoming enhancements, and future cross-platform milestones.
+
+## Contributing
+
+Contributions are welcome. Read [CONTRIBUTING.md](./CONTRIBUTING.md) and our [Code of Conduct](./CODE_OF_CONDUCT.md) before opening a pull request.
+
+## Privacy
+
+Dewdrop is offline-first by design. Your tasks and settings never leave your device, and the desktop app sends no telemetry or background network requests. Read [PRIVACY.md](./PRIVACY.md) for details.
+
+## Security
+
+Please report security vulnerabilities privately rather than using public issues. See [SECURITY.md](./SECURITY.md).
+
+## License
+
+Licensed under the [MIT License](./LICENSE). Copyright (c) 2026 MohitxCode.

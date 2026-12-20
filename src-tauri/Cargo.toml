@@ -1,0 +1,30 @@
+[package]
+name = "dewdrop"
+version = "0.1.0"
+description = "A little clarity for your day — lightweight local-first desktop to-do widget."
+license = "MIT"
+repository = "https://github.com/MohitXCode/Dewdrop"
+edition = "2021"
+rust-version = "1.92"
+
+[lib]
+name = "dewdrop_lib"
+crate-type = ["staticlib", "cdylib", "rlib"]
+
+[build-dependencies]
+tauri-build = { version = "2", features = [] }
+
+[dependencies]
+rusqlite = { version = "0.44", default-features = false, features = ["bundled", "cache"] }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+tauri = { version = "2", features = ["tray-icon"] }
+thiserror = "2"
+uuid = { version = "1", features = ["v4"] }
+
+[profile.release]
+panic = "abort"
+codegen-units = 1
+lto = true
+opt-level = "s"
+strip = true

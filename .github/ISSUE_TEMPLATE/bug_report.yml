@@ -1,0 +1,66 @@
+name: Bug Report
+description: Report a defect or unexpected behavior in Dewdrop.
+title: "[Bug]: "
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thank you for reporting an issue. Please remove any sensitive or personal information (such as screenshots of private tasks or local file paths containing your username) before submitting.
+  - type: input
+    id: version
+    attributes:
+      label: Dewdrop Version
+      placeholder: "e.g. 0.1.0"
+    validations:
+      required: true
+  - type: dropdown
+    id: os
+    attributes:
+      label: Operating System
+      options:
+        - Windows 11
+        - Windows 10
+        - Other
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to Reproduce
+      description: Clear steps to trigger the problem.
+      placeholder: |
+        1. Open Dewdrop
+        2. ...
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: Expected Behavior
+    validations:
+      required: true
+  - type: textarea
+    id: actual
+    attributes:
+      label: Actual Behavior
+    validations:
+      required: true
+  - type: textarea
+    id: logs
+    attributes:
+      label: Relevant Logs or Screenshots
+      description: Paste relevant console output or attach screenshots (redact private content).
+      render: text
+  - type: textarea
+    id: context
+    attributes:
+      label: Additional Context
+      description: Display scaling, multi-monitor setup, or theme settings if relevant.
+  - type: checkboxes
+    id: privacy_check
+    attributes:
+      label: Privacy Check
+      options:
+        - label: I have removed any sensitive or personal information from this report.
+          required: true
