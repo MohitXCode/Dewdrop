@@ -8,14 +8,24 @@ import {
 } from "react";
 import { Check, ChevronDown, Droplet, Pencil, Pin, Plus, Settings, Trash2, X } from "lucide-react";
 import { IconButton } from "@/components/ui/IconButton";
-import { useAppStore } from "@/stores/useAppStore";
+import { appStore, useAppStore } from "@/stores/useAppStore";
 
 export function TitleBar() {
   const lists = useAppStore((state) => state.lists);
-  const tasks = useAppStore((state) => state.tasks);
   const selectedListId = useAppStore((state) => state.preferences.selectedListId);
   const alwaysOnTop = useAppStore((state) => state.preferences.alwaysOnTop);
   const isSettingsOpen = useAppStore((state) => state.isSettingsOpen);
+
+  const activeList = lists.find((l) => l.id === selectedListId) ?? lists[0];
+  const activeListName = activeList?.name ?? "Today";
+  const activeListId = activeList?.id ?? "default";
+
+  const openCount = useAppStore((state) =>
+    state.tasks.reduce(
+      (count, task) => (task.listId === activeListId && !task.completed ? count + 1 : count),
+      0,
+    ),
+  );
 
   const selectList = useAppStore((state) => state.selectList);
   const createList = useAppStore((state) => state.createList);
@@ -25,15 +35,6 @@ export function TitleBar() {
   const toggleSettings = useAppStore((state) => state.toggleSettings);
   const hideWindow = useAppStore((state) => state.hideWindow);
   const startWindowDrag = useAppStore((state) => state.startWindowDrag);
-
-  const activeList = lists.find((l) => l.id === selectedListId) ?? lists[0];
-  const activeListName = activeList?.name ?? "Today";
-  const activeListId = activeList?.id ?? "default";
-
-  const openCount = tasks.reduce(
-    (count, task) => (task.listId === activeListId && !task.completed ? count + 1 : count),
-    0,
-  );
 
   const [isDropdownOpen, setIsDropdownOpen] = useState(false);
   const [editingListId, setEditingListId] = useState<string | null>(null);
@@ -181,10 +182,9 @@ export function TitleBar() {
           >
             <div className="dewdrop-scroll max-h-48 space-y-0.5 overflow-y-auto">
               {lists.map((list) => {
-                const listOpenCount = tasks.reduce(
-                  (c, t) => (t.listId === list.id && !t.completed ? c + 1 : c),
-                  0,
-                );
+                const listOpenCount = appStore
+                  .getState()
+                  .tasks.reduce((c, t) => (t.listId === list.id && !t.completed ? c + 1 : c), 0);
                 const isSelected = list.id === activeListId;
                 const isConfirmingDelete = confirmDeleteId === list.id;
 
