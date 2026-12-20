@@ -68,8 +68,10 @@ test.describe("Navigation, pages, and internal links", () => {
       expect(res.status(), `Asset/link ${url} should return 200`).toBe(200);
     }
 
-    // Verify GitHub links have safe external attributes
-    const ghLinks = page.locator('a[href*="github.com/MohitXCode/Dewdrop"]');
+    // Verify non-download GitHub links have safe external attributes
+    const ghLinks = page.locator(
+      'a[href*="github.com/MohitXCode/Dewdrop"]:not([href*="/releases/download/"])',
+    );
     const ghCount = await ghLinks.count();
     expect(ghCount).toBeGreaterThan(3);
     for (let i = 0; i < ghCount; i++) {
@@ -85,10 +87,23 @@ test.describe("Navigation, pages, and internal links", () => {
     await page.reload();
     expect(await page.evaluate(() => document.documentElement.dataset.theme)).toBe(toggledTheme);
 
+    // Verify primary Download CTA on homepage
+    const heroDownload = page.locator(".hero-actions a.btn-primary");
+    await expect(heroDownload).toHaveText("Download for Windows");
+    await expect(heroDownload).toHaveAttribute(
+      "href",
+      "https://github.com/MohitXCode/Dewdrop/releases/download/v0.1.0/Dewdrop_0.1.0_x64-setup.exe",
+    );
+
     // Navigate to Installation and Privacy pages
     await page.locator('header .desktop-nav a[href$="installation/"]').click();
     await expect(page).toHaveURL(/\/Dewdrop\/installation\/$/);
     await expect(page.locator("h1")).toContainText("Getting Dewdrop on Windows");
+    await expect(
+      page.locator('.release-actions a[href$="Dewdrop_0.1.0_x64-setup.exe"]'),
+    ).toBeVisible();
+    await expect(page.locator('a[href$="Dewdrop_0.1.0_x64_en-US.msi"]')).toBeVisible();
+    await expect(page.locator('a[href$="checksums.txt"]')).toBeVisible();
 
     await page.locator('footer a[href$="privacy/"]').click();
     await expect(page).toHaveURL(/\/Dewdrop\/privacy\/$/);

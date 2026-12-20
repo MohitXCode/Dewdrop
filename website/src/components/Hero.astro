@@ -28,10 +28,26 @@ const primaryLabel = SITE.releaseDownloadUrl ? "Download for Windows" : "View on
           {primaryLabel}
         </a>
         <a class="btn btn-secondary" href="#demo">Try the demo</a>
+        {
+          SITE.releaseDownloadUrl && (
+            <a
+              class="btn btn-secondary"
+              href={SITE.repoUrl}
+              target="_blank"
+              rel="noopener noreferrer"
+            >
+              View on GitHub
+            </a>
+          )
+        }
       </div>
 
       <p class="hero-meta">
-        Windows 10 &amp; 11 · Local SQLite storage · MIT License
+        {
+          SITE.releaseDownloadUrl
+            ? `v${SITE.version} Beta · Windows 10/11 · x64 · ${SITE.releaseExeSize}`
+            : "Windows 10 & 11 · Local SQLite storage · MIT License"
+        }
       </p>
     </div>
 

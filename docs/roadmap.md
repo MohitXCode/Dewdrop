@@ -2,7 +2,7 @@
 
 Dewdrop evolves conservatively so the widget remains small, fast, and uncluttered. Items below describe planned capabilities without fixed delivery dates.
 
-## MVP (In Progress)
+## MVP (`v0.1.0` Public Beta — Released 2026-12-20)
 
 Implemented in the current codebase:
 
@@ -20,11 +20,7 @@ Implemented in the current codebase:
 - `Ctrl+F` cross-list search/filtering and derived Smart Views (`All Tasks`, `Today`, `Upcoming`, `Overdue`, `Completed`)
 - System tray show/hide and quit menu
 - Keyboard shortcuts (`Ctrl+Shift+Space`, `Ctrl+N`, `Ctrl+F`, `Ctrl+,`, `Alt+Up`/`Alt+Down`, `Enter`, `Escape`)
-- Windows MSI and NSIS installer generation
-
-Remaining for the first MVP release:
-
-- Tag and publish the initial signed/checksum-verified `v0.1.0` GitHub Release
+- Windows MSI and NSIS installer generation (`v0.1.0` unsigned public beta with SHA-256 checksums)
 
 ## Next
 
