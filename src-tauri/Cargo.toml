@@ -1,6 +1,6 @@
 [package]
 name = "dewdrop"
-version = "0.1.1"
+version = "0.1.2"
 description = "A little clarity for your day — lightweight local-first desktop to-do widget."
 license = "MIT"
 repository = "https://github.com/MohitXCode/Dewdrop"
