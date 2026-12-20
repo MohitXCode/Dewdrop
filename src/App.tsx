@@ -21,10 +21,11 @@ export function App() {
       return;
     }
     const media = window.matchMedia("(prefers-color-scheme: dark)");
-    const handleChange = () => applyVisualPreferences("system", preferences.opacity);
+    const handleChange = () =>
+      applyVisualPreferences("system", preferences.opacity, preferences.accentColor);
     media.addEventListener("change", handleChange);
     return () => media.removeEventListener("change", handleChange);
-  }, [preferences.theme, preferences.opacity]);
+  }, [preferences.theme, preferences.opacity, preferences.accentColor]);
 
   useEffect(() => {
     const handleKeyDown = (event: KeyboardEvent) => {
