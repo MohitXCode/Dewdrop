@@ -213,8 +213,7 @@ function createLocalPreviewAdapter(): DewdropAdapter {
             ? input.dueDate
             : existing.dueDate,
         reminderAt: nextReminderAt,
-        reminderFiredAt:
-          nextReminderAt !== existing.reminderAt ? null : existing.reminderFiredAt,
+        reminderFiredAt: nextReminderAt !== existing.reminderAt ? null : existing.reminderFiredAt,
         recurrenceRule: nextRecurrence,
         recurrenceSeriesId: input.clearRecurrenceRule
           ? null

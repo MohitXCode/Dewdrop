@@ -34,7 +34,10 @@ const SMART_VIEW_META: { id: SmartViewId; label: string }[] = [
   { id: "smart:completed", label: "Completed" },
 ];
 
-function getSmartViewCount(tasks: ReturnType<typeof appStore.getState>["tasks"], view: SmartViewId) {
+function getSmartViewCount(
+  tasks: ReturnType<typeof appStore.getState>["tasks"],
+  view: SmartViewId,
+) {
   const todayIso = formatLocalIsoDate(new Date());
   switch (view) {
     case "smart:all":
@@ -59,7 +62,9 @@ function renderSmartViewIcon(view: SmartViewId) {
     case "smart:upcoming":
       return <CalendarClock className="h-3 w-3 shrink-0 opacity-75" aria-hidden="true" />;
     case "smart:overdue":
-      return <AlertCircle className="h-3 w-3 shrink-0 text-[var(--priority-high)]" aria-hidden="true" />;
+      return (
+        <AlertCircle className="h-3 w-3 shrink-0 text-[var(--priority-high)]" aria-hidden="true" />
+      );
     case "smart:completed":
       return <CheckCircle2 className="h-3 w-3 shrink-0 opacity-75" aria-hidden="true" />;
   }
@@ -211,7 +216,11 @@ export function TitleBar() {
                   beginEditTitle(activeListId, activeListName);
                 }
               }}
-              title={activeSmartMeta ? `Smart view: ${activeSmartMeta.label}` : "Double-click to rename list"}
+              title={
+                activeSmartMeta
+                  ? `Smart view: ${activeSmartMeta.label}`
+                  : "Double-click to rename list"
+              }
               className="truncate text-[14px] font-semibold tracking-tight text-[var(--text-primary)]"
             >
               {headerTitle}

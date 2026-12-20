@@ -86,28 +86,25 @@ export function parseSmartTaskInput(
   };
 
   // 1. Recurrence patterns
-  stripMatch(
-    /\b(?:every\s+(\d+)\s+(days?|weeks?|months?|years?))\b/i,
-    (m) => {
-      const interval = Math.max(1, Math.min(365, Number(m[1])));
-      const unit = (m[2] ?? "").toLowerCase();
-      const kind = unit.startsWith("week")
-        ? "weekly"
-        : unit.startsWith("month")
-          ? "monthly"
-          : unit.startsWith("year")
-            ? "yearly"
-            : "daily";
-      recurrenceRule = {
-        kind,
-        interval,
-        weekdays: [],
-        endDate: null,
-        maxOccurrences: null,
-        completedCount: 0,
-      };
-    },
-  );
+  stripMatch(/\b(?:every\s+(\d+)\s+(days?|weeks?|months?|years?))\b/i, (m) => {
+    const interval = Math.max(1, Math.min(365, Number(m[1])));
+    const unit = (m[2] ?? "").toLowerCase();
+    const kind = unit.startsWith("week")
+      ? "weekly"
+      : unit.startsWith("month")
+        ? "monthly"
+        : unit.startsWith("year")
+          ? "yearly"
+          : "daily";
+    recurrenceRule = {
+      kind,
+      interval,
+      weekdays: [],
+      endDate: null,
+      maxOccurrences: null,
+      completedCount: 0,
+    };
+  });
 
   if (!recurrenceRule) {
     stripMatch(/\b(every\s+weekdays?|weekdays)\b/i, () => {

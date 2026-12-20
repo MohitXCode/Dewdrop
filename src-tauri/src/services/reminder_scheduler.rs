@@ -75,8 +75,9 @@ impl ReminderScheduler {
                     match wait_ms {
                         Some(ms) => {
                             let duration = Duration::from_millis(ms.max(250));
-                            let (guard, _) =
-                                cvar.wait_timeout(dirty, duration).unwrap_or_else(|e| e.into_inner());
+                            let (guard, _) = cvar
+                                .wait_timeout(dirty, duration)
+                                .unwrap_or_else(|e| e.into_inner());
                             dirty = guard;
                             *dirty = false;
                         }
@@ -104,7 +105,8 @@ fn parse_hhmm_minutes(raw: &str) -> Option<u32> {
 }
 
 pub fn is_in_quiet_hours(local_minutes: u32, start_hhmm: &str, end_hhmm: &str) -> bool {
-    let (Some(start), Some(end)) = (parse_hhmm_minutes(start_hhmm), parse_hhmm_minutes(end_hhmm)) else {
+    let (Some(start), Some(end)) = (parse_hhmm_minutes(start_hhmm), parse_hhmm_minutes(end_hhmm))
+    else {
         return false;
     };
     if start == end {
@@ -131,8 +133,12 @@ pub fn evaluate_due_reminders(
         };
     }
 
-    let in_quiet =
-        prefs.quiet_hours_enabled && is_in_quiet_hours(local_minutes, &prefs.quiet_hours_start, &prefs.quiet_hours_end);
+    let in_quiet = prefs.quiet_hours_enabled
+        && is_in_quiet_hours(
+            local_minutes,
+            &prefs.quiet_hours_start,
+            &prefs.quiet_hours_end,
+        );
 
     let mut to_notify = Vec::new();
     let mut to_mark_silent = Vec::new();
@@ -244,7 +250,12 @@ fn process_pending_reminders(app: &AppHandle, db: &Database) -> Option<u64> {
                     )
                     .unwrap_or(0);
                 if updated == 1 {
-                    show_native_notification(app, "Dewdrop Reminder", body, prefs.reminder_sound_enabled);
+                    show_native_notification(
+                        app,
+                        "Dewdrop Reminder",
+                        body,
+                        prefs.reminder_sound_enabled,
+                    );
                 }
             }
         }
@@ -301,7 +312,10 @@ mod tests {
 
         prefs.missed_reminder_behavior = MissedReminderBehavior::NotifyOnce;
         let plan_notify = evaluate_due_reminders(1_300_000, 11 * 60, &pending, &prefs);
-        assert_eq!(plan_notify.to_notify, vec![("t1".into(), "Missed meeting".into())]);
+        assert_eq!(
+            plan_notify.to_notify,
+            vec![("t1".into(), "Missed meeting".into())]
+        );
     }
 
     #[test]

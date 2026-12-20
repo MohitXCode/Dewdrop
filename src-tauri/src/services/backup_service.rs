@@ -250,7 +250,11 @@ pub fn import_backup_from_str_with_options(
 
             for task in &payload.tasks {
                 let completed_int: i64 = if task.completed { 1 } else { 0 };
-                let reminder_at = if activate_reminders { task.reminder_at } else { None };
+                let reminder_at = if activate_reminders {
+                    task.reminder_at
+                } else {
+                    None
+                };
                 let recurrence_json = task
                     .recurrence_rule
                     .as_ref()
@@ -320,7 +324,11 @@ pub fn import_backup_from_str_with_options(
                         |row| row.get(0),
                     )?;
                     let completed_int: i64 = if task.completed { 1 } else { 0 };
-                    let reminder_at = if activate_reminders { task.reminder_at } else { None };
+                    let reminder_at = if activate_reminders {
+                        task.reminder_at
+                    } else {
+                        None
+                    };
                     let recurrence_json = task
                         .recurrence_rule
                         .as_ref()

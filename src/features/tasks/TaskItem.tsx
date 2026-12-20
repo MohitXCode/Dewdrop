@@ -216,7 +216,9 @@ export const TaskItem = memo(function TaskItem({
                   <span
                     title="Scheduled reminder"
                     className={`inline-flex items-center gap-1 text-[11px] ${
-                      !task.completed && task.reminderFiredAt == null && task.reminderAt <= Date.now()
+                      !task.completed &&
+                      task.reminderFiredAt == null &&
+                      task.reminderAt <= Date.now()
                         ? "font-medium text-[var(--priority-medium)]"
                         : "text-[var(--text-muted)]"
                     }`}

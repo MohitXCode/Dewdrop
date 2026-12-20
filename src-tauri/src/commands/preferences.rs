@@ -29,7 +29,10 @@ pub fn get_notification_permission_state(app: AppHandle) -> String {
 pub fn send_test_notification(app: AppHandle, db: State<'_, Database>) -> AppResult<()> {
     let prefs = preferences_service::get_preferences(&db)?;
     let state = app.notification().permission_state();
-    if matches!(state, Ok(PermissionState::Prompt | PermissionState::PromptWithRationale)) {
+    if matches!(
+        state,
+        Ok(PermissionState::Prompt | PermissionState::PromptWithRationale)
+    ) {
         let _ = app.notification().request_permission();
     }
     let body = if prefs.show_task_title_in_notifications {

@@ -7,9 +7,7 @@ use uuid::Uuid;
 use crate::database::Database;
 use crate::models::error::{AppError, AppResult};
 use crate::models::preferences::DEFAULT_LIST_ID;
-use crate::models::task::{
-    CreateTaskInput, RecurrenceRule, Task, TaskPriority, UpdateTaskInput,
-};
+use crate::models::task::{CreateTaskInput, RecurrenceRule, Task, TaskPriority, UpdateTaskInput};
 use crate::services::recurrence_service::{
     format_iso_date, next_occurrence_date, parse_iso_date, shift_reminder_to_date,
     validate_recurrence_rule,

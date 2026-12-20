@@ -15,21 +15,10 @@ import type { RecurrenceRule, Task, TaskPriority, UpdateTaskInput } from "@/type
 import { applyVisualPreferences } from "@/utils/theme";
 
 export type SmartViewId =
-  | "smart:all"
-  | "smart:today"
-  | "smart:upcoming"
-  | "smart:overdue"
-  | "smart:completed";
+  "smart:all" | "smart:today" | "smart:upcoming" | "smart:overdue" | "smart:completed";
 
 export type SearchFilter =
-  | "all"
-  | "active"
-  | "completed"
-  | "overdue"
-  | "today"
-  | "upcoming"
-  | "high"
-  | "recurring";
+  "all" | "active" | "completed" | "overdue" | "today" | "upcoming" | "high" | "recurring";
 
 export interface AddTaskOptions {
   listId?: string;

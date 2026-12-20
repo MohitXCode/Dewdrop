@@ -183,7 +183,10 @@ export function formatRecurrenceLabel(rule: RecurrenceRule): string {
     case "weekly": {
       const days =
         rule.weekdays.length > 0
-          ? ` (${rule.weekdays.map((d) => WEEKDAY_SHORT[d] ?? "").filter(Boolean).join(", ")})`
+          ? ` (${rule.weekdays
+              .map((d) => WEEKDAY_SHORT[d] ?? "")
+              .filter(Boolean)
+              .join(", ")})`
           : "";
       return interval === 1 ? `Weekly${days}` : `Every ${interval}w${days}`;
     }
@@ -194,7 +197,10 @@ export function formatRecurrenceLabel(rule: RecurrenceRule): string {
     case "custom": {
       const days =
         rule.weekdays.length > 0
-          ? ` (${rule.weekdays.map((d) => WEEKDAY_SHORT[d] ?? "").filter(Boolean).join(", ")})`
+          ? ` (${rule.weekdays
+              .map((d) => WEEKDAY_SHORT[d] ?? "")
+              .filter(Boolean)
+              .join(", ")})`
           : "";
       return `Every ${interval}d${days}`;
     }

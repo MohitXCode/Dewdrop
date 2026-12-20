@@ -170,7 +170,10 @@ mod tests {
             max_occurrences: None,
             completed_count: 0,
         };
-        assert_eq!(next_occurrence_date(d(2026, 12, 20), &daily), Some(d(2026, 12, 22)));
+        assert_eq!(
+            next_occurrence_date(d(2026, 12, 20), &daily),
+            Some(d(2026, 12, 22))
+        );
 
         let weekdays = RecurrenceRule {
             kind: RecurrenceKind::Weekdays,

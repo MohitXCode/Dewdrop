@@ -114,12 +114,7 @@ export function TaskList() {
 
   const visibleTasks = useMemo(
     () =>
-      buildDisplayTasks(
-        listTasks,
-        effectiveShowCompleted,
-        moveCompletedToBottom,
-        sortByPriority,
-      ),
+      buildDisplayTasks(listTasks, effectiveShowCompleted, moveCompletedToBottom, sortByPriority),
     [listTasks, effectiveShowCompleted, moveCompletedToBottom, sortByPriority],
   );
 

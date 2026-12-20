@@ -1,12 +1,6 @@
 export type TaskPriority = "none" | "low" | "medium" | "high";
 
-export type RecurrenceKind =
-  | "daily"
-  | "weekdays"
-  | "weekly"
-  | "monthly"
-  | "yearly"
-  | "custom";
+export type RecurrenceKind = "daily" | "weekdays" | "weekly" | "monthly" | "yearly" | "custom";
 
 export interface RecurrenceRule {
   kind: RecurrenceKind;
