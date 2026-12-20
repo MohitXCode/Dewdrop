@@ -114,11 +114,14 @@ jobs:
           Write-Output "Start Menu shortcut verified: $($shortcut.FullName)"
 
           $appProc = Start-Process -FilePath $appBin -PassThru
-          Start-Sleep -Seconds 5
-          if ($appProc.HasExited) { throw "Dewdrop exited prematurely with code $($appProc.ExitCode)" }
-
           $dbPath = Join-Path $env:APPDATA "app.dewdrop.desktop\dewdrop.db"
-          if (-not (Test-Path $dbPath)) { throw "SQLite database was not initialized at $dbPath" }
+          for ($i = 0; $i -lt 20; $i++) {
+            if (Test-Path $dbPath) { break }
+            if ($appProc.HasExited) { throw "Dewdrop exited prematurely with code $($appProc.ExitCode)" }
+            Start-Sleep -Seconds 1
+          }
+          if ($appProc.HasExited) { throw "Dewdrop exited prematurely with code $($appProc.ExitCode)" }
+          if (-not (Test-Path $dbPath)) { throw "SQLite database was not initialized at $dbPath within 20s" }
           Write-Output "Database initialized at $dbPath ($((Get-Item $dbPath).Length) bytes)"
 
           Stop-Process -Id $appProc.Id -Force
@@ -215,11 +218,14 @@ jobs:
           Write-Output "Start Menu shortcut verified: $($shortcut.FullName)"
 
           $appProc = Start-Process -FilePath $appBin -PassThru
-          Start-Sleep -Seconds 5
-          if ($appProc.HasExited) { throw "Dewdrop exited prematurely with code $($appProc.ExitCode)" }
-
           $dbPath = Join-Path $env:APPDATA "app.dewdrop.desktop\dewdrop.db"
-          if (-not (Test-Path $dbPath)) { throw "SQLite database was not initialized at $dbPath" }
+          for ($i = 0; $i -lt 20; $i++) {
+            if (Test-Path $dbPath) { break }
+            if ($appProc.HasExited) { throw "Dewdrop exited prematurely with code $($appProc.ExitCode)" }
+            Start-Sleep -Seconds 1
+          }
+          if ($appProc.HasExited) { throw "Dewdrop exited prematurely with code $($appProc.ExitCode)" }
+          if (-not (Test-Path $dbPath)) { throw "SQLite database was not initialized at $dbPath within 20s" }
           Write-Output "Database initialized at $dbPath ($((Get-Item $dbPath).Length) bytes)"
 
           Stop-Process -Id $appProc.Id -Force
