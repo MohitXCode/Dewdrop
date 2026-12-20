@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.1.1] - 2026-12-21
+
+Maintenance pre-release focused on high-DPI window sizing, Light-mode and custom accent contrast, and global shortcut conflict reporting.
+
 ### Fixed
 
 - Restore window dimensions in logical pixels (`LogicalSize`) with automatic scale-factor conversion from `v0.1.0` physical bounds, launch-monitor scale fallback when `rememberPosition` is disabled, and mixed-DPI / disconnected-monitor support.

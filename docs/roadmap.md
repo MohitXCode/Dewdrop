@@ -2,6 +2,13 @@
 
 Dewdrop evolves conservatively so the widget remains small, fast, and uncluttered. Items below describe planned maintenance and candidate directions without fixed delivery dates.
 
+## Released — `v0.1.1` Stability & Accessibility Update (2026-12-21)
+
+- DPI-aware logical window sizing (`LogicalSize`) with `v0.1.0` physical-to-logical migration, launch-monitor scale fallback when `rememberPosition` is disabled, and mixed-DPI / disconnected-monitor recovery
+- Improved Light-mode text/accent contrast (`#467A6B` Evergreen accent) and custom accent foreground contrast (`>= 4.5:1` with `#000000` fallback across grayscale and RGB edge cases)
+- Non-blocking startup global-shortcut conflict banner and live registration status, retry, and disable controls in **Settings → General**
+- Automated Windows NSIS and MSI `v0.1.0 → v0.1.1` upgrade smoke tests verifying database and preference preservation
+
 ## Released — `v0.1.0` Public Beta (2026-12-20)
 
 - Frameless translucent desktop widget (`320 × 420` default, `280 × 340` minimum) with native Windows Acrylic/Blur backdrop and CSS translucency fallback
@@ -11,16 +18,12 @@ Dewdrop evolves conservatively so the widget remains small, fast, and uncluttere
 - Eight curated themes, Light/Dark/System modes, custom HEX accent picker, density/font/corner-radius controls, and JSON/Markdown backup & restore
 - Global shortcut (`Ctrl+Shift+Space`), single-instance focus, opt-in launch at startup, and Windows NSIS (`.exe`) and MSI (`.msi`) installers
 
-## `v0.1.1` Maintenance Priorities
+## Ongoing Maintenance Priorities
 
-### Confirmed bugs
-
-- None reported yet following the `v0.1.0` Public Beta launch; incoming issues will be triaged here.
-
-### Reliability improvements
+### Reliability & verification
 
 - Interactive GUI verification of NSIS/MSI installers, SmartScreen UX, and live notification click-through on clean Windows 10/11 sandboxes
-- Multi-monitor DPI scaling (`100%`–`200%`) and disconnected-display window recovery edge cases
+- Hardware multi-monitor DPI scaling (`100%`–`200%`) validation
 - Long-running idle memory and WebView2 footprint monitoring
 
 ### Accessibility improvements
@@ -30,7 +33,7 @@ Dewdrop evolves conservatively so the widget remains small, fast, and uncluttere
 
 ### Community requests
 
-- Triaged from [GitHub Discussions](https://github.com/MohitXCode/Dewdrop/discussions) and [GitHub Issues](https://github.com/MohitXCode/Dewdrop/issues) after `v0.1.0` beta feedback.
+- Triaged from [GitHub Discussions](https://github.com/MohitXCode/Dewdrop/discussions) and [GitHub Issues](https://github.com/MohitXCode/Dewdrop/issues) after public beta feedback.
 
 ## Future feature candidates
 
