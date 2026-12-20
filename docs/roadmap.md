@@ -14,9 +14,12 @@ Implemented in the current codebase:
 - Adjustable background opacity and curated accent color presets
 - Light, dark, and system appearance modes
 - Always-on-top pin toggle, launch at startup (opt-in), and configurable window position/size persistence
-- Task visibility preferences (`showCompleted`, `moveCompletedToBottom`)
+- Task visibility, priority sorting, and smart date parsing preferences
+- Local task reminders and Windows notifications (while running or minimized to tray) with quiet hours and privacy mode
+- Recurring tasks (`daily`, `weekdays`, `weekly`, `monthly`, `yearly`, `custom`) with transactional next-occurrence generation
+- `Ctrl+F` cross-list search/filtering and derived Smart Views (`All Tasks`, `Today`, `Upcoming`, `Overdue`, `Completed`)
 - System tray show/hide and quit menu
-- Keyboard shortcuts (`Ctrl+N`, `Ctrl+,`, `Alt+Up`/`Alt+Down`, `Enter`, `Escape`)
+- Keyboard shortcuts (`Ctrl+Shift+Space`, `Ctrl+N`, `Ctrl+F`, `Ctrl+,`, `Alt+Up`/`Alt+Down`, `Enter`, `Escape`)
 - Windows MSI and NSIS installer generation
 
 Remaining for the first MVP release:
@@ -30,9 +33,8 @@ Remaining for the first MVP release:
 
 ## Future
 
-- Reminders and notification scheduling
-- Recurring tasks
 - macOS and Linux packaged releases
+- Background OS task scheduler integration when Dewdrop is fully exited
 
 ## Under Consideration
 

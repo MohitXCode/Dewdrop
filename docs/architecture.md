@@ -58,8 +58,14 @@ sequenceDiagram
 - Rust services return `AppResult<T>` (`Result<T, AppError>`). `AppError` implements `serde::Serialize` so structured error messages cross the Tauri IPC boundary cleanly.
 - The frontend store captures rejected promises in `state.error` and displays a dismissible alert banner in `TaskList`.
 
+## Scheduling & Reminders Architecture
+
+- **Centralized Rust Scheduler (`reminder_scheduler.rs`):** A single background thread (`dewdrop-reminder-scheduler`) uses a `Condvar` to sleep until the next pending `reminder_at` (capped at 60 seconds for sleep/resume and DST resilience) and wakes immediately on task or preference mutations.
+- **Delivery Scope:** Native Windows toast notifications (`tauri-plugin-notification`) are delivered while Dewdrop is open or minimized to the system tray. Dewdrop does not register a background OS service when fully exited; missed reminders are reconciled on next launch according to `missedReminderBehavior`.
+- **Recurrence (`recurrence_service.rs`):** Completing a recurring task transactionally preserves the completed row and generates the next occurrence once (with month-end and Feb 29 leap-year clamping).
+
 ## Security Boundaries
 
 - **No frontend SQL access:** The WebView cannot execute arbitrary SQL. It can only invoke strongly typed Rust commands that validate inputs and run parameterized queries.
 - **Strict CSP:** `tauri.conf.json` restricts script and connection sources to `'self'`, blocking remote scripts and unintended outbound traffic.
-- **Least-privilege capabilities:** `src-tauri/capabilities/default.json` grants only the window permissions required for dragging, hiding, showing, and pinning the main widget window.
+- **Least-privilege capabilities:** `src-tauri/capabilities/default.json` grants only the window and notification permissions required for dragging, hiding, showing, pinning, and notifying from the main widget window.

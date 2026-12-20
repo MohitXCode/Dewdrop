@@ -14,7 +14,7 @@ SQLite runs with `PRAGMA foreign_keys = ON`, `PRAGMA journal_mode = WAL`, `PRAGM
 
 > In browser-only preview mode (`pnpm dev` outside Tauri), data is stored in `window.localStorage` under `dewdrop.preview.*` keys.
 
-## Current Schema (Migrations `001` & `002`)
+## Current Schema (Migrations `001`, `002` & `003`)
 
 ### `lists`
 
@@ -28,19 +28,23 @@ SQLite runs with `PRAGMA foreign_keys = ON`, `PRAGMA journal_mode = WAL`, `PRAGM
 
 ### `tasks`
 
-| Column       | Type      | Constraints                                                         | Description                            |
-| ------------ | --------- | ------------------------------------------------------------------- | -------------------------------------- |
-| `id`         | `TEXT`    | `PRIMARY KEY NOT NULL`                                              | UUID v4 string                         |
-| `list_id`    | `TEXT`    | `NOT NULL DEFAULT 'default' REFERENCES lists(id) ON DELETE CASCADE` | Owning list ID                         |
-| `title`      | `TEXT`    | `NOT NULL`                                                          | Normalized task title (1–280 chars)    |
-| `completed`  | `INTEGER` | `NOT NULL DEFAULT 0`                                                | Boolean flag (`0` or `1`)              |
-| `priority`   | `TEXT`    | `NOT NULL DEFAULT 'none'` (`none`, `low`, `medium`, `high`)         | Optional priority                      |
-| `due_date`   | `TEXT`    | `NULL`                                                              | Optional local ISO date (`YYYY-MM-DD`) |
-| `position`   | `INTEGER` | `NOT NULL`                                                          | Per-list zero-based display order      |
-| `created_at` | `INTEGER` | `NOT NULL`                                                          | Unix timestamp in milliseconds         |
-| `updated_at` | `INTEGER` | `NOT NULL`                                                          | Unix timestamp in milliseconds         |
+| Column                 | Type      | Constraints                                                         | Description                            |
+| ---------------------- | --------- | ------------------------------------------------------------------- | -------------------------------------- |
+| `id`                   | `TEXT`    | `PRIMARY KEY NOT NULL`                                              | UUID v4 string                         |
+| `list_id`              | `TEXT`    | `NOT NULL DEFAULT 'default' REFERENCES lists(id) ON DELETE CASCADE` | Owning list ID                         |
+| `title`                | `TEXT`    | `NOT NULL`                                                          | Normalized task title (1–280 chars)    |
+| `completed`            | `INTEGER` | `NOT NULL DEFAULT 0`                                                | Boolean flag (`0` or `1`)              |
+| `priority`             | `TEXT`    | `NOT NULL DEFAULT 'none'` (`none`, `low`, `medium`, `high`)         | Optional priority                      |
+| `due_date`             | `TEXT`    | `NULL`                                                              | Optional local ISO date (`YYYY-MM-DD`) |
+| `reminder_at`          | `INTEGER` | `NULL`                                                              | Optional UTC epoch ms reminder time    |
+| `reminder_fired_at`    | `INTEGER` | `NULL`                                                              | UTC epoch ms when reminder fired       |
+| `recurrence_rule`      | `TEXT`    | `NULL`                                                              | Optional JSON `RecurrenceRule`         |
+| `recurrence_series_id` | `TEXT`    | `NULL`                                                              | Stable ID linking recurring instances  |
+| `position`             | `INTEGER` | `NOT NULL`                                                          | Per-list zero-based display order      |
+| `created_at`           | `INTEGER` | `NOT NULL`                                                          | Unix timestamp in milliseconds         |
+| `updated_at`           | `INTEGER` | `NOT NULL`                                                          | Unix timestamp in milliseconds         |
 
-Indexed by `idx_tasks_list_position (list_id, position ASC, created_at ASC)`.
+Indexed by `idx_tasks_list_position (list_id, position ASC, created_at ASC)`, partial index `idx_tasks_reminder_pending`, and partial index `idx_tasks_recurrence_series`.
 
 ### `preferences` & `schema_migrations`
 
@@ -50,4 +54,4 @@ Indexed by `idx_tasks_list_position (list_id, position ASC, created_at ASC)`.
 ## Migration & Backup Strategy
 
 - Forward-only SQL migrations in `src-tauri/migrations/` run inside individual transactions on startup; failed migrations roll back without partial schema changes.
-- **Backup & Restore:** Users can export complete versioned JSON backups (`schemaVersion: 1`) or Markdown checklists, preview backups before importing, choose `merge` or `replace` (with explicit confirmation and automatic recovery backup creation), and restore safely inside a SQLite transaction. Imported files never automatically enable OS-level `launchAtStartup` or overwrite local global shortcut settings.
+- **Backup & Restore:** Users can export complete versioned JSON backups (`schemaVersion: 1`, backward-compatible with Phase 5 backups) or Markdown checklists, preview backups before importing, choose `merge` or `replace` (with explicit confirmation and automatic recovery backup creation), and restore safely inside a SQLite transaction. Imported files never automatically enable OS-level `launchAtStartup`, overwrite local global shortcut settings, or activate stored reminders without explicit user opt-in.

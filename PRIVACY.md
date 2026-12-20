@@ -6,10 +6,16 @@ Dewdrop is designed to keep your tasks and preferences strictly on your own devi
 
 Dewdrop stores the following information locally in a SQLite database (`dewdrop.db`) inside your operating system's application data directory:
 
-- Task titles, completion state, display order, and creation/update timestamps.
-- Application preferences, including theme selection, background opacity, always-on-top setting, and window position and dimensions.
+- Task titles, completion state, display order, priorities, due dates, reminder timestamps, recurrence rules, and creation/update timestamps.
+- Application preferences, including theme selection, background opacity, always-on-top setting, reminder preferences, and window position and dimensions.
 
 When running the web-only development preview outside the desktop shell, data is stored in your browser's `localStorage` under `dewdrop.preview.*` keys.
+
+## Notifications and Reminders
+
+- **Local scheduling only:** Reminders are evaluated locally by the Rust backend while Dewdrop is running or minimized to the system tray. No push notification servers are used.
+- **Notification privacy:** You can disable **Show task titles in notifications** in Settings to hide task text from Windows toast previews.
+- **Imported backups:** Importing a JSON backup never activates stored reminders automatically unless you explicitly opt in during import.
 
 ## Data Sharing and Network Requests
 
