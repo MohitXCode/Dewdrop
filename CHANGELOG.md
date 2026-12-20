@@ -22,6 +22,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Local natural-language quick task entry (`smartParse.ts`) with removable preview chips and an opt-out preference.
 - Lightweight `Ctrl+F` cross-list search and filter bar, plus derived Smart Views (`All Tasks`, `Today`, `Upcoming`, `Overdue`, `Completed`) in the header dropdown.
 - Eight curated theme presets (`Dewdrop`, `Midnight`, `Lavender`, `Ocean`, `Forest`, `Rose`, `Sand`, `Graphite`) with Light/Dark/System support, background material selector (`Frosted`, `Glass`, `Solid`), corner radius presets (`Sharp`, `Rounded`, `Pill`), custom HEX accent picker with WCAG contrast derivation, typography presets (`System`, `Segoe UI`, `Segoe UI Variable`, `Inter`, `Monospace`), font size scaling, task density (`Compact`, `Comfortable`, `Spacious`), reduce-motion toggle, widget behavior locks (`lockPosition`, `lockSize`, `autoFocusComposer`, `showTaskCount`), and a tabbed Settings navigation.
+- Brand identity refresh (`assets/brand/`): approved Dewdrop Check gradient mark, flat small-size mark, monochrome variants, wordmarks, `1280x640` social preview, multi-resolution Windows `.ico`/Tauri icons, in-app header/About/empty-state integration, and `docs/brand-guidelines.md`.
 - Vitest, React Testing Library, and Rust unit/integration test suites covering migrations, backups, lists, priorities, due dates, reminders, recurrence, smart parsing, search, smart views, and theme utilities.
 
 ### Fixed
