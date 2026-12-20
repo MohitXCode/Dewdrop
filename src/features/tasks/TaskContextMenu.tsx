@@ -141,7 +141,7 @@ export function TaskContextMenu({ task, anchorX, anchorY, onEdit, onClose }: Tas
       role="menu"
       aria-label={`Actions for ${task.title}`}
       style={{ left: position.left, top: position.top }}
-      className="dewdrop-panel-enter fixed z-40 w-56 rounded-[var(--radius-md)] border border-[var(--border-subtle)] bg-[var(--surface-toast)] p-2 text-xs text-[var(--text-toast)] shadow-xl backdrop-blur-md"
+      className="dewdrop-panel-enter dewdrop-scroll fixed z-40 max-h-[calc(100vh-16px)] w-56 overflow-y-auto rounded-[var(--radius-md)] border border-[var(--border-subtle)] bg-[var(--surface-toast)] p-2 text-xs text-[var(--text-toast)] shadow-xl backdrop-blur-md"
     >
       {section === "reminder" && (
         <div className="space-y-1.5">
@@ -320,7 +320,9 @@ export function TaskContextMenu({ task, anchorX, anchorY, onEdit, onClose }: Tas
                       aria-pressed={selected}
                       onClick={() => toggleWeekday(day.iso)}
                       className={`dewdrop-focus rounded py-1 text-[10px] font-medium ${
-                        selected ? "bg-white/25 text-white" : "bg-white/5 opacity-75 hover:bg-white/12"
+                        selected
+                          ? "bg-white/25 text-white"
+                          : "bg-white/5 opacity-75 hover:bg-white/12"
                       }`}
                     >
                       {day.short}
@@ -511,9 +513,7 @@ export function TaskContextMenu({ task, anchorX, anchorY, onEdit, onClose }: Tas
               <span className="inline-flex min-w-0 items-center gap-2 truncate">
                 <Repeat className="h-3.5 w-3.5 shrink-0 opacity-80" aria-hidden="true" />
                 <span className="truncate">
-                  {task.recurrenceRule
-                    ? formatRecurrenceLabel(task.recurrenceRule)
-                    : "Repeat"}
+                  {task.recurrenceRule ? formatRecurrenceLabel(task.recurrenceRule) : "Repeat"}
                 </span>
               </span>
               <ChevronRight className="h-3.5 w-3.5 shrink-0 opacity-60" aria-hidden="true" />
