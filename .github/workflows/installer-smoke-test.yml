@@ -1,0 +1,234 @@
+name: Installer Smoke Test
+
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - "src/**"
+      - "src-tauri/**"
+      - "package.json"
+      - "pnpm-lock.yaml"
+      - ".github/workflows/installer-smoke-test.yml"
+  push:
+    branches: [main]
+    paths:
+      - "src/**"
+      - "src-tauri/**"
+      - "package.json"
+      - "pnpm-lock.yaml"
+      - ".github/workflows/installer-smoke-test.yml"
+  workflow_dispatch:
+    inputs:
+      release_tag:
+        description: "Optional GitHub Release tag (including draft) to smoke-test instead of building"
+        type: string
+        required: false
+        default: ""
+
+permissions:
+  contents: read
+
+concurrency:
+  group: installer-smoke-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  smoke-test-nsis:
+    name: NSIS Installer Smoke Test (Windows)
+    runs-on: windows-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v7
+
+      - name: Setup pnpm
+        if: inputs.release_tag == ''
+        uses: pnpm/action-setup@v6
+
+      - name: Setup Node.js
+        if: inputs.release_tag == ''
+        uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: "pnpm"
+
+      - name: Setup Rust toolchain
+        if: inputs.release_tag == ''
+        uses: dtolnay/rust-toolchain@stable
+
+      - name: Cache Cargo dependencies
+        if: inputs.release_tag == ''
+        uses: swatinem/rust-cache@v2
+        with:
+          workspaces: src-tauri
+
+      - name: Install dependencies
+        if: inputs.release_tag == ''
+        run: pnpm install --frozen-lockfile
+
+      - name: Build NSIS installer
+        if: inputs.release_tag == ''
+        run: pnpm tauri build --bundles nsis
+
+      - name: Stage NSIS installer and verify SHA-256
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          New-Item -ItemType Directory -Force -Path smoke-assets | Out-Null
+          $tag = "${{ inputs.release_tag }}"
+          if ($tag) {
+            gh release download $tag -R "${{ github.repository }}" -D smoke-assets -p "*setup.exe" -p "checksums.txt"
+            $exe = Get-ChildItem smoke-assets\*setup.exe | Select-Object -First 1
+            if (-not $exe) { throw "NSIS installer not found in release $tag" }
+            $expected = (Select-String -Path smoke-assets\checksums.txt -Pattern ([regex]::Escape($exe.Name)) | Select-Object -First 1).Line.Split()[0]
+            $actual = (Get-FileHash $exe.FullName -Algorithm SHA256).Hash.ToLowerInvariant()
+            if ($actual -ne $expected) { throw "SHA-256 mismatch: expected $expected, got $actual" }
+            Write-Output "Verified release NSIS SHA-256: $actual"
+          } else {
+            $exe = Get-ChildItem src-tauri\target\release\bundle\nsis\*setup.exe | Select-Object -First 1
+            if (-not $exe) { throw "Built NSIS installer not found" }
+            Copy-Item $exe.FullName smoke-assets\
+            $hash = (Get-FileHash "smoke-assets\$($exe.Name)" -Algorithm SHA256).Hash.ToLowerInvariant()
+            Write-Output "Built NSIS SHA-256: $hash"
+          }
+
+      - name: Run NSIS silent install, launch, DB, and uninstall smoke test
+        shell: pwsh
+        run: |
+          $exe = Get-ChildItem smoke-assets\*setup.exe | Select-Object -First 1
+          $installProc = Start-Process -FilePath $exe.FullName -ArgumentList "/S" -Wait -PassThru
+          if ($installProc.ExitCode -ne 0) { throw "NSIS install failed with exit code $($installProc.ExitCode)" }
+
+          $installDir = Join-Path $env:LOCALAPPDATA "Dewdrop"
+          $appBin = Join-Path $installDir "dewdrop.exe"
+          if (-not (Test-Path $appBin)) { throw "Installed binary missing at $appBin" }
+
+          $ver = (Get-Item $appBin).VersionInfo
+          Write-Output "Metadata: ProductName=$($ver.ProductName) | ProductVersion=$($ver.ProductVersion) | CompanyName=$($ver.CompanyName)"
+          if ($ver.ProductName -ne "Dewdrop") { throw "Unexpected ProductName: $($ver.ProductName)" }
+          if ($ver.ProductVersion -ne "0.1.0") { throw "Unexpected ProductVersion: $($ver.ProductVersion)" }
+          if ($ver.CompanyName -ne "MohitXCode") { throw "Unexpected CompanyName: $($ver.CompanyName)" }
+
+          $shortcut = Get-ChildItem "$env:APPDATA\Microsoft\Windows\Start Menu\Programs" -Recurse -Filter "Dewdrop.lnk" -ErrorAction SilentlyContinue | Select-Object -First 1
+          if (-not $shortcut) { throw "Start Menu shortcut Dewdrop.lnk not found" }
+          Write-Output "Start Menu shortcut verified: $($shortcut.FullName)"
+
+          $appProc = Start-Process -FilePath $appBin -PassThru
+          Start-Sleep -Seconds 5
+          if ($appProc.HasExited) { throw "Dewdrop exited prematurely with code $($appProc.ExitCode)" }
+
+          $dbPath = Join-Path $env:APPDATA "app.dewdrop.desktop\dewdrop.db"
+          if (-not (Test-Path $dbPath)) { throw "SQLite database was not initialized at $dbPath" }
+          Write-Output "Database initialized at $dbPath ($((Get-Item $dbPath).Length) bytes)"
+
+          Stop-Process -Id $appProc.Id -Force
+          Start-Sleep -Seconds 2
+
+          $uninstaller = Join-Path $installDir "uninstall.exe"
+          if (-not (Test-Path $uninstaller)) { throw "NSIS uninstaller missing at $uninstaller" }
+          $uninstProc = Start-Process -FilePath $uninstaller -ArgumentList "/S", "_?=$installDir" -Wait -PassThru
+          if ($uninstProc.ExitCode -ne 0) { throw "NSIS uninstall failed with exit code $($uninstProc.ExitCode)" }
+
+          if (Test-Path $appBin) { throw "Installed binary still exists after uninstall: $appBin" }
+          $shortcutAfter = Get-ChildItem "$env:APPDATA\Microsoft\Windows\Start Menu\Programs" -Recurse -Filter "Dewdrop.lnk" -ErrorAction SilentlyContinue
+          if ($shortcutAfter) { throw "Start Menu shortcut still exists after uninstall" }
+          Write-Output "NSIS smoke test passed cleanly."
+
+  smoke-test-msi:
+    name: MSI Installer Smoke Test (Windows)
+    runs-on: windows-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v7
+
+      - name: Setup pnpm
+        if: inputs.release_tag == ''
+        uses: pnpm/action-setup@v6
+
+      - name: Setup Node.js
+        if: inputs.release_tag == ''
+        uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: "pnpm"
+
+      - name: Setup Rust toolchain
+        if: inputs.release_tag == ''
+        uses: dtolnay/rust-toolchain@stable
+
+      - name: Cache Cargo dependencies
+        if: inputs.release_tag == ''
+        uses: swatinem/rust-cache@v2
+        with:
+          workspaces: src-tauri
+
+      - name: Install dependencies
+        if: inputs.release_tag == ''
+        run: pnpm install --frozen-lockfile
+
+      - name: Build MSI installer
+        if: inputs.release_tag == ''
+        run: pnpm tauri build --bundles msi
+
+      - name: Stage MSI installer and verify SHA-256
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          New-Item -ItemType Directory -Force -Path smoke-assets | Out-Null
+          $tag = "${{ inputs.release_tag }}"
+          if ($tag) {
+            gh release download $tag -R "${{ github.repository }}" -D smoke-assets -p "*.msi" -p "checksums.txt"
+            $msi = Get-ChildItem smoke-assets\*.msi | Select-Object -First 1
+            if (-not $msi) { throw "MSI installer not found in release $tag" }
+            $expected = (Select-String -Path smoke-assets\checksums.txt -Pattern ([regex]::Escape($msi.Name)) | Select-Object -First 1).Line.Split()[0]
+            $actual = (Get-FileHash $msi.FullName -Algorithm SHA256).Hash.ToLowerInvariant()
+            if ($actual -ne $expected) { throw "SHA-256 mismatch: expected $expected, got $actual" }
+            Write-Output "Verified release MSI SHA-256: $actual"
+          } else {
+            $msi = Get-ChildItem src-tauri\target\release\bundle\msi\*.msi | Select-Object -First 1
+            if (-not $msi) { throw "Built MSI installer not found" }
+            Copy-Item $msi.FullName smoke-assets\
+            $hash = (Get-FileHash "smoke-assets\$($msi.Name)" -Algorithm SHA256).Hash.ToLowerInvariant()
+            Write-Output "Built MSI SHA-256: $hash"
+          }
+
+      - name: Run MSI silent install, launch, DB, and uninstall smoke test
+        shell: pwsh
+        run: |
+          $msi = Get-ChildItem smoke-assets\*.msi | Select-Object -First 1
+          $installProc = Start-Process -FilePath "msiexec.exe" -ArgumentList "/i", "`"$($msi.FullName)`"", "/qn", "/norestart" -Wait -PassThru
+          if ($installProc.ExitCode -ne 0) { throw "MSI install failed with exit code $($installProc.ExitCode)" }
+
+          $installDir = Join-Path $env:ProgramFiles "Dewdrop"
+          $appBin = Join-Path $installDir "dewdrop.exe"
+          if (-not (Test-Path $appBin)) { throw "Installed binary missing at $appBin" }
+
+          $ver = (Get-Item $appBin).VersionInfo
+          Write-Output "Metadata: ProductName=$($ver.ProductName) | ProductVersion=$($ver.ProductVersion) | CompanyName=$($ver.CompanyName)"
+          if ($ver.ProductName -ne "Dewdrop") { throw "Unexpected ProductName: $($ver.ProductName)" }
+          if ($ver.ProductVersion -ne "0.1.0") { throw "Unexpected ProductVersion: $($ver.ProductVersion)" }
+          if ($ver.CompanyName -ne "MohitXCode") { throw "Unexpected CompanyName: $($ver.CompanyName)" }
+
+          $shortcut = Get-ChildItem "$env:ProgramData\Microsoft\Windows\Start Menu\Programs", "$env:APPDATA\Microsoft\Windows\Start Menu\Programs" -Recurse -Filter "Dewdrop.lnk" -ErrorAction SilentlyContinue | Select-Object -First 1
+          if (-not $shortcut) { throw "Start Menu shortcut Dewdrop.lnk not found" }
+          Write-Output "Start Menu shortcut verified: $($shortcut.FullName)"
+
+          $appProc = Start-Process -FilePath $appBin -PassThru
+          Start-Sleep -Seconds 5
+          if ($appProc.HasExited) { throw "Dewdrop exited prematurely with code $($appProc.ExitCode)" }
+
+          $dbPath = Join-Path $env:APPDATA "app.dewdrop.desktop\dewdrop.db"
+          if (-not (Test-Path $dbPath)) { throw "SQLite database was not initialized at $dbPath" }
+          Write-Output "Database initialized at $dbPath ($((Get-Item $dbPath).Length) bytes)"
+
+          Stop-Process -Id $appProc.Id -Force
+          Start-Sleep -Seconds 2
+
+          $uninstProc = Start-Process -FilePath "msiexec.exe" -ArgumentList "/x", "`"$($msi.FullName)`"", "/qn", "/norestart" -Wait -PassThru
+          if ($uninstProc.ExitCode -ne 0) { throw "MSI uninstall failed with exit code $($uninstProc.ExitCode)" }
+
+          if (Test-Path $appBin) { throw "Installed binary still exists after uninstall: $appBin" }
+          $shortcutAfter = Get-ChildItem "$env:ProgramData\Microsoft\Windows\Start Menu\Programs", "$env:APPDATA\Microsoft\Windows\Start Menu\Programs" -Recurse -Filter "Dewdrop.lnk" -ErrorAction SilentlyContinue
+          if ($shortcutAfter) { throw "Start Menu shortcut still exists after uninstall" }
+          Write-Output "MSI smoke test passed cleanly."

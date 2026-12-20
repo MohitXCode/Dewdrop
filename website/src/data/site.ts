@@ -10,7 +10,11 @@ export const SITE = {
   securityUrl: "https://github.com/MohitXCode/Dewdrop/blob/main/SECURITY.md",
   licenseUrl: "https://github.com/MohitXCode/Dewdrop/blob/main/LICENSE",
   docsUrl: "https://github.com/MohitXCode/Dewdrop/tree/main/docs",
-  // Set to verified GitHub Release asset URLs only after v0.1.0 is published.
+  // Keep download links null until v0.1.0 is published; expected release asset URLs:
+  // - EXE: https://github.com/MohitXCode/Dewdrop/releases/download/v0.1.0/Dewdrop_0.1.0_x64-setup.exe
+  // - MSI: https://github.com/MohitXCode/Dewdrop/releases/download/v0.1.0/Dewdrop_0.1.0_x64_en-US.msi
+  // - Notes: https://github.com/MohitXCode/Dewdrop/releases/tag/v0.1.0
+  // - Checksums: https://github.com/MohitXCode/Dewdrop/releases/download/v0.1.0/checksums.txt
   releaseDownloadUrl: null as string | null,
   releaseExeUrl: null as string | null,
   releaseMsiUrl: null as string | null,
