@@ -4,6 +4,15 @@ import { IconButton } from "@/components/ui/IconButton";
 import { useAppStore } from "@/stores/useAppStore";
 import type { Task } from "@/types/task";
 
+const PRIORITY_BADGE: Record<
+  Exclude<Task["priority"], "none">,
+  { label: string; shortLabel: string; colorVar: string }
+> = {
+  low: { label: "Low priority", shortLabel: "Low", colorVar: "var(--priority-low)" },
+  medium: { label: "Medium priority", shortLabel: "Med", colorVar: "var(--priority-medium)" },
+  high: { label: "High priority", shortLabel: "High", colorVar: "var(--priority-high)" },
+};
+
 interface TaskItemProps {
   task: Task;
   animateEntry: boolean;
@@ -139,17 +148,36 @@ export const TaskItem = memo(function TaskItem({
           />
         </form>
       ) : (
-        <span
-          onDoubleClick={startEditing}
-          title="Double-click to edit"
-          className={`min-w-0 flex-1 cursor-text break-words [overflow-wrap:anywhere] text-[13.5px] leading-[1.45] transition-colors duration-[var(--motion-standard)] ${
-            task.completed
-              ? "text-[var(--text-completed)] line-through"
-              : "text-[var(--text-primary)]"
-          }`}
-        >
-          {task.title}
-        </span>
+        <div className="min-w-0 flex-1">
+          <div className="flex items-start gap-1.5">
+            <span
+              onDoubleClick={startEditing}
+              title="Double-click to edit"
+              className={`min-w-0 flex-1 cursor-text break-words [overflow-wrap:anywhere] text-[13.5px] leading-[1.45] transition-colors duration-[var(--motion-standard)] ${
+                task.completed
+                  ? "text-[var(--text-completed)] line-through"
+                  : "text-[var(--text-primary)]"
+              }`}
+            >
+              {task.title}
+            </span>
+
+            {task.priority !== "none" && (
+              <span
+                aria-label={PRIORITY_BADGE[task.priority].label}
+                title={PRIORITY_BADGE[task.priority].label}
+                className="mt-0.5 inline-flex shrink-0 items-center gap-1 rounded-full bg-[var(--surface-hover)] px-1.5 py-0.5 text-[10px] font-medium text-[var(--text-secondary)]"
+              >
+                <span
+                  aria-hidden="true"
+                  style={{ backgroundColor: PRIORITY_BADGE[task.priority].colorVar }}
+                  className="h-1.5 w-1.5 rounded-full"
+                />
+                {PRIORITY_BADGE[task.priority].shortLabel}
+              </span>
+            )}
+          </div>
+        </div>
       )}
 
       <div className="flex shrink-0 items-center opacity-0 transition-opacity duration-[var(--motion-hover)] group-focus-within:opacity-100 group-hover:opacity-100">

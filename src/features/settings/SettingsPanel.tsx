@@ -259,6 +259,11 @@ export function SettingsPanel() {
             checked={preferences.moveCompletedToBottom}
             onChange={(checked) => void updatePreferences({ moveCompletedToBottom: checked })}
           />
+          <SettingToggle
+            label="Sort tasks by priority"
+            checked={preferences.sortByPriority}
+            onChange={(checked) => void updatePreferences({ sortByPriority: checked })}
+          />
         </div>
       </div>
 

@@ -41,6 +41,10 @@
   --danger-text: #b42318;
   --danger-soft: rgba(180, 35, 24, 0.1);
 
+  --priority-low: #4b7f9e;
+  --priority-medium: #9a7b4f;
+  --priority-high: #c2594e;
+
   --shadow-widget: 0 14px 36px -12px rgba(15, 23, 42, 0.16), 0 0 0 1px var(--border-subtle);
 }
 
@@ -89,6 +93,10 @@
 
   --danger-text: #f97066;
   --danger-soft: rgba(249, 112, 102, 0.16);
+
+  --priority-low: #8dbdd9;
+  --priority-medium: #d6b484;
+  --priority-high: #e88a80;
 
   --shadow-widget: 0 18px 42px -12px rgba(0, 0, 0, 0.5), 0 0 0 1px var(--border-subtle);
 }
