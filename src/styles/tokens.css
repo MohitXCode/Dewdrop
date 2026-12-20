@@ -32,22 +32,22 @@
   --border-strong: rgba(32, 33, 36, 0.2);
 
   --text-primary: #202124;
-  --text-secondary: #5c6066;
-  --text-muted: #74777d;
-  --text-completed: #787d84;
+  --text-secondary: #52575e;
+  --text-muted: #5c626b;
+  --text-completed: #5e646d;
 
-  /* Default Dewdrop Sage accent (light) */
-  --accent-primary: #638b80;
-  --accent-primary-hover: #52766c;
-  --accent-soft: rgba(99, 139, 128, 0.14);
+  /* Default Dewdrop Evergreen/Sage accent (light, WCAG AA >= 4.5:1 on white) */
+  --accent-primary: #467a6b;
+  --accent-primary-hover: #376256;
+  --accent-soft: rgba(70, 122, 107, 0.14);
   --accent-contrast: #ffffff;
 
   --danger-text: #b42318;
   --danger-soft: rgba(180, 35, 24, 0.1);
 
-  --priority-low: #4b7f9e;
-  --priority-medium: #9a7b4f;
-  --priority-high: #c2594e;
+  --priority-low: #396b8a;
+  --priority-medium: #856129;
+  --priority-high: #b24336;
 
   --shadow-widget: 0 14px 36px -12px rgba(15, 23, 42, 0.16), 0 0 0 1px var(--border-subtle);
 }

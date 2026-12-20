@@ -49,6 +49,15 @@ export interface AppPreferences {
   windowY: number | null;
   windowWidth: number;
   windowHeight: number;
+  windowBoundsVersion?: number;
+}
+
+export interface GlobalShortcutStatus {
+  enabled: boolean;
+  shortcut: string;
+  registered: boolean;
+  conflict: boolean;
+  error: string | null;
 }
 
 export interface UpdatePreferencesInput {
@@ -92,6 +101,7 @@ export interface UpdatePreferencesInput {
   windowY?: number;
   windowWidth?: number;
   windowHeight?: number;
+  windowBoundsVersion?: number;
 }
 
 export const DEFAULT_PREFERENCES: AppPreferences = {

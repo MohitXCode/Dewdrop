@@ -9,6 +9,7 @@ import type { TaskListModel } from "@/types/list";
 import {
   DEFAULT_PREFERENCES,
   type AppPreferences,
+  type GlobalShortcutStatus,
   type UpdatePreferencesInput,
 } from "@/types/preferences";
 import type { RecurrenceRule, Task, TaskPriority, UpdateTaskInput } from "@/types/task";
@@ -34,6 +35,7 @@ export interface AppState {
   lists: TaskListModel[];
   tasks: Task[];
   preferences: AppPreferences;
+  shortcutStatus: GlobalShortcutStatus | null;
   isLoading: boolean;
   error: string | null;
   isSettingsOpen: boolean;
@@ -71,6 +73,7 @@ export interface AppState {
   moveTask: (id: string, direction: "up" | "down") => Promise<void>;
   reorderTaskIds: (orderedIds: string[]) => Promise<void>;
   updatePreferences: (input: UpdatePreferencesInput) => Promise<void>;
+  retryGlobalShortcut: () => Promise<void>;
   resetAppearance: () => Promise<void>;
   setSettingsSection: (section: SettingsSection) => void;
   getNotificationPermissionState: () => Promise<NotificationPermissionState>;
@@ -100,6 +103,7 @@ export function createAppStore(adapter: DewdropAdapter = getDewdropAdapter()) {
     lists: [],
     tasks: [],
     preferences: { ...DEFAULT_PREFERENCES },
+    shortcutStatus: null,
     isLoading: true,
     error: null,
     isSettingsOpen: false,
@@ -113,10 +117,11 @@ export function createAppStore(adapter: DewdropAdapter = getDewdropAdapter()) {
     async initialize() {
       set({ isLoading: true, error: null });
       try {
-        const [lists, tasks, preferences] = await Promise.all([
+        const [lists, tasks, preferences, shortcutStatus] = await Promise.all([
           adapter.listLists(),
           adapter.listTasks(),
           adapter.getPreferences(),
+          adapter.getGlobalShortcutStatus().catch(() => null),
         ]);
         const validSelected = lists.some((l) => l.id === preferences.selectedListId)
           ? preferences.selectedListId
@@ -126,7 +131,7 @@ export function createAppStore(adapter: DewdropAdapter = getDewdropAdapter()) {
             ? preferences
             : { ...preferences, selectedListId: validSelected };
         applyVisualPreferences(normalizedPrefs);
-        set({ lists, tasks, preferences: normalizedPrefs, isLoading: false });
+        set({ lists, tasks, preferences: normalizedPrefs, shortcutStatus, isLoading: false });
       } catch (error) {
         set({ isLoading: false, error: getErrorMessage(error) });
       }
@@ -400,7 +405,21 @@ export function createAppStore(adapter: DewdropAdapter = getDewdropAdapter()) {
       try {
         const updated = await adapter.updatePreferences(input);
         applyVisualPreferences(updated);
-        set({ preferences: updated, error: null });
+        const shortcutChanged =
+          input.globalShortcut !== undefined || input.globalShortcutEnabled !== undefined;
+        const shortcutStatus = shortcutChanged
+          ? await adapter.getGlobalShortcutStatus().catch(() => get().shortcutStatus)
+          : get().shortcutStatus;
+        set({ preferences: updated, shortcutStatus, error: null });
+      } catch (error) {
+        set({ error: getErrorMessage(error) });
+      }
+    },
+
+    async retryGlobalShortcut() {
+      try {
+        const shortcutStatus = await adapter.retryGlobalShortcut();
+        set({ shortcutStatus, error: null });
       } catch (error) {
         set({ error: getErrorMessage(error) });
       }

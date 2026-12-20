@@ -103,10 +103,11 @@ jobs:
           $appBin = Join-Path $installDir "dewdrop.exe"
           if (-not (Test-Path $appBin)) { throw "Installed binary missing at $appBin" }
 
+          $expectedVersion = if ("${{ inputs.release_tag }}") { "${{ inputs.release_tag }}".TrimStart("v") } else { (Get-Content package.json -Raw | ConvertFrom-Json).version }
           $ver = (Get-Item $appBin).VersionInfo
           Write-Output "Metadata: ProductName=$($ver.ProductName) | ProductVersion=$($ver.ProductVersion) | CompanyName=$($ver.CompanyName)"
           if ($ver.ProductName -ne "Dewdrop") { throw "Unexpected ProductName: $($ver.ProductName)" }
-          if ($ver.ProductVersion -ne "0.1.0") { throw "Unexpected ProductVersion: $($ver.ProductVersion)" }
+          if ($ver.ProductVersion -ne $expectedVersion) { throw "Unexpected ProductVersion: $($ver.ProductVersion) (expected $expectedVersion)" }
           if ($ver.CompanyName -ne "MohitXCode") { throw "Unexpected CompanyName: $($ver.CompanyName)" }
 
           $shortcut = Get-ChildItem "$env:APPDATA\Microsoft\Windows\Start Menu\Programs" -Recurse -Filter "Dewdrop.lnk" -ErrorAction SilentlyContinue | Select-Object -First 1
@@ -207,10 +208,11 @@ jobs:
           $appBin = Join-Path $installDir "dewdrop.exe"
           if (-not (Test-Path $appBin)) { throw "Installed binary missing at $appBin" }
 
+          $expectedVersion = if ("${{ inputs.release_tag }}") { "${{ inputs.release_tag }}".TrimStart("v") } else { (Get-Content package.json -Raw | ConvertFrom-Json).version }
           $ver = (Get-Item $appBin).VersionInfo
           Write-Output "Metadata: ProductName=$($ver.ProductName) | ProductVersion=$($ver.ProductVersion) | CompanyName=$($ver.CompanyName)"
           if ($ver.ProductName -ne "Dewdrop") { throw "Unexpected ProductName: $($ver.ProductName)" }
-          if ($ver.ProductVersion -ne "0.1.0") { throw "Unexpected ProductVersion: $($ver.ProductVersion)" }
+          if ($ver.ProductVersion -ne $expectedVersion) { throw "Unexpected ProductVersion: $($ver.ProductVersion) (expected $expectedVersion)" }
           if ($ver.CompanyName -ne "MohitXCode") { throw "Unexpected CompanyName: $($ver.CompanyName)" }
 
           $shortcut = Get-ChildItem "$env:ProgramData\Microsoft\Windows\Start Menu\Programs", "$env:APPDATA\Microsoft\Windows\Start Menu\Programs" -Recurse -Filter "Dewdrop.lnk" -ErrorAction SilentlyContinue | Select-Object -First 1
@@ -238,3 +240,267 @@ jobs:
           $shortcutAfter = Get-ChildItem "$env:ProgramData\Microsoft\Windows\Start Menu\Programs", "$env:APPDATA\Microsoft\Windows\Start Menu\Programs" -Recurse -Filter "Dewdrop.lnk" -ErrorAction SilentlyContinue
           if ($shortcutAfter) { throw "Start Menu shortcut still exists after uninstall" }
           Write-Output "MSI smoke test passed cleanly."
+
+  upgrade-test-nsis:
+    name: NSIS Upgrade Test (v0.1.0 -> current)
+    runs-on: windows-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v7
+
+      - name: Setup pnpm
+        if: inputs.release_tag == ''
+        uses: pnpm/action-setup@v6
+
+      - name: Setup Node.js
+        if: inputs.release_tag == ''
+        uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: "pnpm"
+
+      - name: Setup Rust toolchain
+        if: inputs.release_tag == ''
+        uses: dtolnay/rust-toolchain@stable
+
+      - name: Cache Cargo dependencies
+        if: inputs.release_tag == ''
+        uses: swatinem/rust-cache@v2
+        with:
+          workspaces: src-tauri
+
+      - name: Install dependencies
+        if: inputs.release_tag == ''
+        run: pnpm install --frozen-lockfile
+
+      - name: Build candidate NSIS installer
+        if: inputs.release_tag == ''
+        run: pnpm tauri build --bundles nsis
+
+      - name: Stage v0.1.0 and candidate NSIS installers
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          New-Item -ItemType Directory -Force -Path upgrade-assets/old, upgrade-assets/new | Out-Null
+          gh release download v0.1.0 -R "${{ github.repository }}" -D upgrade-assets/old -p "*setup.exe" -p "checksums.txt"
+          $oldExe = Get-ChildItem upgrade-assets/old/*setup.exe | Select-Object -First 1
+          $expectedOld = (Select-String -Path upgrade-assets/old/checksums.txt -Pattern ([regex]::Escape($oldExe.Name)) | Select-Object -First 1).Line.Split()[0]
+          $actualOld = (Get-FileHash $oldExe.FullName -Algorithm SHA256).Hash.ToLowerInvariant()
+          if ($actualOld -ne $expectedOld) { throw "v0.1.0 NSIS checksum mismatch" }
+
+          $tag = "${{ inputs.release_tag }}"
+          if ($tag) {
+            gh release download $tag -R "${{ github.repository }}" -D upgrade-assets/new -p "*setup.exe" -p "checksums.txt"
+            $newExe = Get-ChildItem upgrade-assets/new/*setup.exe | Select-Object -First 1
+            $expectedNew = (Select-String -Path upgrade-assets/new/checksums.txt -Pattern ([regex]::Escape($newExe.Name)) | Select-Object -First 1).Line.Split()[0]
+            $actualNew = (Get-FileHash $newExe.FullName -Algorithm SHA256).Hash.ToLowerInvariant()
+            if ($actualNew -ne $expectedNew) { throw "Candidate NSIS checksum mismatch" }
+          } else {
+            $newExe = Get-ChildItem src-tauri/target/release/bundle/nsis/*setup.exe | Select-Object -First 1
+            Copy-Item $newExe.FullName upgrade-assets/new/
+          }
+
+      - name: Install v0.1.0, seed user data, upgrade, and verify preservation
+        shell: pwsh
+        run: |
+          $oldExe = Get-ChildItem upgrade-assets/old/*setup.exe | Select-Object -First 1
+          $newExe = Get-ChildItem upgrade-assets/new/*setup.exe | Select-Object -First 1
+          $expectedVersion = if ("${{ inputs.release_tag }}") { "${{ inputs.release_tag }}".TrimStart("v") } else { (Get-Content package.json -Raw | ConvertFrom-Json).version }
+
+          $p1 = Start-Process -FilePath $oldExe.FullName -ArgumentList "/S" -Wait -PassThru
+          if ($p1.ExitCode -ne 0) { throw "v0.1.0 NSIS install failed: $($p1.ExitCode)" }
+
+          $installDir = Join-Path $env:LOCALAPPDATA "Dewdrop"
+          $appBin = Join-Path $installDir "dewdrop.exe"
+          $dbPath = Join-Path $env:APPDATA "app.dewdrop.desktop\dewdrop.db"
+
+          $appOld = Start-Process -FilePath $appBin -WorkingDirectory $installDir -PassThru
+          for ($i = 0; $i -lt 45; $i++) { if (Test-Path $dbPath) { break }; Start-Sleep -Seconds 1 }
+          if (-not (Test-Path $dbPath)) { throw "v0.1.0 did not initialize DB" }
+          Start-Sleep -Seconds 3
+          Stop-Process -Id $appOld.Id -Force
+          Start-Sleep -Seconds 2
+
+          # Seed isolated v0.1.0 user data (lists, tasks, priorities, due dates, reminders, recurrence, prefs)
+          python -c @"
+          import json, sqlite3, time
+          db = sqlite3.connect(r'$dbPath')
+          now = int(time.time() * 1000)
+          db.execute("INSERT INTO lists (id, name, position, created_at, updated_at) VALUES ('work', 'Work', 1, ?, ?)", (now, now))
+          db.execute("INSERT INTO tasks (id, list_id, title, completed, priority, due_date, reminder_at, recurrence_rule, position, created_at, updated_at) VALUES ('t-active', 'work', 'Upgrade survival active', 0, 'high', '2026-12-31', ?, '{\"frequency\":\"daily\",\"interval\":1}', 0, ?, ?)", (now + 3600000, now, now))
+          db.execute("INSERT INTO tasks (id, list_id, title, completed, priority, due_date, position, created_at, updated_at) VALUES ('t-done', 'default', 'Upgrade survival completed', 1, 'low', '2026-12-25', 0, ?, ?)", (now, now))
+          row = db.execute("SELECT value FROM preferences WHERE key='app_preferences'").fetchone()
+          prefs = json.loads(row[0]) if row else {}
+          prefs.update({"theme": "dark", "themePreset": "midnight", "customAccentColor": "#467A6B", "windowWidth": 360, "windowHeight": 500, "globalShortcut": "Ctrl+Alt+D"})
+          db.execute("INSERT OR REPLACE INTO preferences (key, value, updated_at) VALUES ('app_preferences', ?, ?)", (json.dumps(prefs), now))
+          db.commit()
+          db.close()
+          "@
+          if ($LASTEXITCODE -ne 0) { throw "Failed to seed v0.1.0 DB" }
+
+          # Upgrade directly over v0.1.0 without uninstalling
+          $p2 = Start-Process -FilePath $newExe.FullName -ArgumentList "/S" -Wait -PassThru
+          if ($p2.ExitCode -ne 0) { throw "Candidate NSIS upgrade failed: $($p2.ExitCode)" }
+
+          $ver = (Get-Item $appBin).VersionInfo
+          if ($ver.ProductVersion -ne $expectedVersion) { throw "Expected version $expectedVersion after upgrade, got $($ver.ProductVersion)" }
+          if (Test-Path (Join-Path $env:ProgramFiles "Dewdrop\dewdrop.exe")) { throw "Unexpected duplicate installation in ProgramFiles" }
+
+          $appNew = Start-Process -FilePath $appBin -WorkingDirectory $installDir -PassThru
+          Start-Sleep -Seconds 5
+          if ($appNew.HasExited) { throw "Upgraded Dewdrop exited prematurely: $($appNew.ExitCode)" }
+          Stop-Process -Id $appNew.Id -Force
+          Start-Sleep -Seconds 2
+
+          python -c @"
+          import json, sqlite3
+          db = sqlite3.connect(r'$dbPath')
+          lists = dict(db.execute("SELECT id, name FROM lists").fetchall())
+          assert lists.get('work') == 'Work', f'Missing work list: {lists}'
+          t1 = db.execute("SELECT title, completed, priority, due_date, reminder_at, recurrence_rule FROM tasks WHERE id='t-active'").fetchone()
+          assert t1 == ('Upgrade survival active', 0, 'high', '2026-12-31', t1[4], '{"frequency":"daily","interval":1}'), f'Active task altered: {t1}'
+          t2 = db.execute("SELECT title, completed, priority FROM tasks WHERE id='t-done'").fetchone()
+          assert t2 == ('Upgrade survival completed', 1, 'low'), f'Completed task altered: {t2}'
+          prefs = json.loads(db.execute("SELECT value FROM preferences WHERE key='app_preferences'").fetchone()[0])
+          assert prefs['theme'] == 'dark' and prefs['themePreset'] == 'midnight' and prefs['customAccentColor'] == '#467A6B', f'Theme prefs lost: {prefs}'
+          assert prefs['globalShortcut'] == 'Ctrl+Alt+D', f'Shortcut pref lost: {prefs}'
+          print('NSIS upgrade data verification passed!')
+          "@
+          if ($LASTEXITCODE -ne 0) { throw "Upgraded DB verification failed" }
+
+          $uninstaller = Join-Path $installDir "uninstall.exe"
+          $pu = Start-Process -FilePath $uninstaller -ArgumentList "/S", "_?=$installDir" -Wait -PassThru
+          if ($pu.ExitCode -ne 0) { throw "NSIS uninstall failed: $($pu.ExitCode)" }
+          if (Test-Path $appBin) { throw "Binary remained after uninstall" }
+
+  upgrade-test-msi:
+    name: MSI Upgrade Test (v0.1.0 -> current)
+    runs-on: windows-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v7
+
+      - name: Setup pnpm
+        if: inputs.release_tag == ''
+        uses: pnpm/action-setup@v6
+
+      - name: Setup Node.js
+        if: inputs.release_tag == ''
+        uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: "pnpm"
+
+      - name: Setup Rust toolchain
+        if: inputs.release_tag == ''
+        uses: dtolnay/rust-toolchain@stable
+
+      - name: Cache Cargo dependencies
+        if: inputs.release_tag == ''
+        uses: swatinem/rust-cache@v2
+        with:
+          workspaces: src-tauri
+
+      - name: Install dependencies
+        if: inputs.release_tag == ''
+        run: pnpm install --frozen-lockfile
+
+      - name: Build candidate MSI installer
+        if: inputs.release_tag == ''
+        run: pnpm tauri build --bundles msi
+
+      - name: Stage v0.1.0 and candidate MSI installers
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          New-Item -ItemType Directory -Force -Path upgrade-assets/old, upgrade-assets/new | Out-Null
+          gh release download v0.1.0 -R "${{ github.repository }}" -D upgrade-assets/old -p "*.msi" -p "checksums.txt"
+          $oldMsi = Get-ChildItem upgrade-assets/old/*.msi | Select-Object -First 1
+          $expectedOld = (Select-String -Path upgrade-assets/old/checksums.txt -Pattern ([regex]::Escape($oldMsi.Name)) | Select-Object -First 1).Line.Split()[0]
+          $actualOld = (Get-FileHash $oldMsi.FullName -Algorithm SHA256).Hash.ToLowerInvariant()
+          if ($actualOld -ne $expectedOld) { throw "v0.1.0 MSI checksum mismatch" }
+
+          $tag = "${{ inputs.release_tag }}"
+          if ($tag) {
+            gh release download $tag -R "${{ github.repository }}" -D upgrade-assets/new -p "*.msi" -p "checksums.txt"
+            $newMsi = Get-ChildItem upgrade-assets/new/*.msi | Select-Object -First 1
+            $expectedNew = (Select-String -Path upgrade-assets/new/checksums.txt -Pattern ([regex]::Escape($newMsi.Name)) | Select-Object -First 1).Line.Split()[0]
+            $actualNew = (Get-FileHash $newMsi.FullName -Algorithm SHA256).Hash.ToLowerInvariant()
+            if ($actualNew -ne $expectedNew) { throw "Candidate MSI checksum mismatch" }
+          } else {
+            $newMsi = Get-ChildItem src-tauri/target/release/bundle/msi/*.msi | Select-Object -First 1
+            Copy-Item $newMsi.FullName upgrade-assets/new/
+          }
+
+      - name: Install v0.1.0, seed user data, upgrade, and verify preservation
+        shell: pwsh
+        run: |
+          $oldMsi = Get-ChildItem upgrade-assets/old/*.msi | Select-Object -First 1
+          $newMsi = Get-ChildItem upgrade-assets/new/*.msi | Select-Object -First 1
+          $expectedVersion = if ("${{ inputs.release_tag }}") { "${{ inputs.release_tag }}".TrimStart("v") } else { (Get-Content package.json -Raw | ConvertFrom-Json).version }
+
+          $p1 = Start-Process -FilePath "msiexec.exe" -ArgumentList "/i", "`"$($oldMsi.FullName)`"", "/qn", "/norestart" -Wait -PassThru
+          if ($p1.ExitCode -ne 0) { throw "v0.1.0 MSI install failed: $($p1.ExitCode)" }
+
+          $installDir = Join-Path $env:ProgramFiles "Dewdrop"
+          $appBin = Join-Path $installDir "dewdrop.exe"
+          $dbPath = Join-Path $env:APPDATA "app.dewdrop.desktop\dewdrop.db"
+
+          $appOld = Start-Process -FilePath $appBin -WorkingDirectory $installDir -PassThru
+          for ($i = 0; $i -lt 45; $i++) { if (Test-Path $dbPath) { break }; Start-Sleep -Seconds 1 }
+          if (-not (Test-Path $dbPath)) { throw "v0.1.0 did not initialize DB" }
+          Start-Sleep -Seconds 3
+          Stop-Process -Id $appOld.Id -Force
+          Start-Sleep -Seconds 2
+
+          python -c @"
+          import json, sqlite3, time
+          db = sqlite3.connect(r'$dbPath')
+          now = int(time.time() * 1000)
+          db.execute("INSERT INTO lists (id, name, position, created_at, updated_at) VALUES ('work', 'Work', 1, ?, ?)", (now, now))
+          db.execute("INSERT INTO tasks (id, list_id, title, completed, priority, due_date, reminder_at, recurrence_rule, position, created_at, updated_at) VALUES ('t-active', 'work', 'Upgrade survival active', 0, 'high', '2026-12-31', ?, '{\"frequency\":\"daily\",\"interval\":1}', 0, ?, ?)", (now + 3600000, now, now))
+          db.execute("INSERT INTO tasks (id, list_id, title, completed, priority, due_date, position, created_at, updated_at) VALUES ('t-done', 'default', 'Upgrade survival completed', 1, 'low', '2026-12-25', 0, ?, ?)", (now, now))
+          row = db.execute("SELECT value FROM preferences WHERE key='app_preferences'").fetchone()
+          prefs = json.loads(row[0]) if row else {}
+          prefs.update({"theme": "dark", "themePreset": "midnight", "customAccentColor": "#467A6B", "windowWidth": 360, "windowHeight": 500, "globalShortcut": "Ctrl+Alt+D"})
+          db.execute("INSERT OR REPLACE INTO preferences (key, value, updated_at) VALUES ('app_preferences', ?, ?)", (json.dumps(prefs), now))
+          db.commit()
+          db.close()
+          "@
+          if ($LASTEXITCODE -ne 0) { throw "Failed to seed v0.1.0 DB" }
+
+          # Upgrade directly over v0.1.0 without uninstalling
+          $p2 = Start-Process -FilePath "msiexec.exe" -ArgumentList "/i", "`"$($newMsi.FullName)`"", "/qn", "/norestart" -Wait -PassThru
+          if ($p2.ExitCode -ne 0) { throw "Candidate MSI upgrade failed: $($p2.ExitCode)" }
+
+          $ver = (Get-Item $appBin).VersionInfo
+          if ($ver.ProductVersion -ne $expectedVersion) { throw "Expected version $expectedVersion after upgrade, got $($ver.ProductVersion)" }
+          if (Test-Path (Join-Path $env:LOCALAPPDATA "Dewdrop\dewdrop.exe")) { throw "Unexpected duplicate installation in LOCALAPPDATA" }
+
+          $appNew = Start-Process -FilePath $appBin -WorkingDirectory $installDir -PassThru
+          Start-Sleep -Seconds 5
+          if ($appNew.HasExited) { throw "Upgraded Dewdrop exited prematurely: $($appNew.ExitCode)" }
+          Stop-Process -Id $appNew.Id -Force
+          Start-Sleep -Seconds 2
+
+          python -c @"
+          import json, sqlite3
+          db = sqlite3.connect(r'$dbPath')
+          lists = dict(db.execute("SELECT id, name FROM lists").fetchall())
+          assert lists.get('work') == 'Work', f'Missing work list: {lists}'
+          t1 = db.execute("SELECT title, completed, priority, due_date, reminder_at, recurrence_rule FROM tasks WHERE id='t-active'").fetchone()
+          assert t1 == ('Upgrade survival active', 0, 'high', '2026-12-31', t1[4], '{"frequency":"daily","interval":1}'), f'Active task altered: {t1}'
+          t2 = db.execute("SELECT title, completed, priority FROM tasks WHERE id='t-done'").fetchone()
+          assert t2 == ('Upgrade survival completed', 1, 'low'), f'Completed task altered: {t2}'
+          prefs = json.loads(db.execute("SELECT value FROM preferences WHERE key='app_preferences'").fetchone()[0])
+          assert prefs['theme'] == 'dark' and prefs['themePreset'] == 'midnight' and prefs['customAccentColor'] == '#467A6B', f'Theme prefs lost: {prefs}'
+          assert prefs['globalShortcut'] == 'Ctrl+Alt+D', f'Shortcut pref lost: {prefs}'
+          print('MSI upgrade data verification passed!')
+          "@
+          if ($LASTEXITCODE -ne 0) { throw "Upgraded DB verification failed" }
+
+          $pu = Start-Process -FilePath "msiexec.exe" -ArgumentList "/x", "`"$($newMsi.FullName)`"", "/qn", "/norestart" -Wait -PassThru
+          if ($pu.ExitCode -ne 0) { throw "MSI uninstall failed: $($pu.ExitCode)" }
+          if (Test-Path $appBin) { throw "Binary remained after uninstall" }

@@ -5,6 +5,7 @@ import type { CreateListInput, RenameListInput, TaskListModel } from "@/types/li
 import {
   DEFAULT_PREFERENCES,
   type AppPreferences,
+  type GlobalShortcutStatus,
   type UpdatePreferencesInput,
 } from "@/types/preferences";
 import type { CreateTaskInput, Task, UpdateTaskInput, UpdateTaskOutcome } from "@/types/task";
@@ -27,6 +28,8 @@ export interface DewdropAdapter {
   moveTaskToList(taskId: string, targetListId: string): Promise<Task[]>;
   getPreferences(): Promise<AppPreferences>;
   updatePreferences(input: UpdatePreferencesInput): Promise<AppPreferences>;
+  getGlobalShortcutStatus(): Promise<GlobalShortcutStatus>;
+  retryGlobalShortcut(): Promise<GlobalShortcutStatus>;
   getNotificationPermissionState(): Promise<NotificationPermissionState>;
   sendTestNotification(): Promise<void>;
   hideWindow(): Promise<void>;
@@ -313,6 +316,26 @@ function createLocalPreviewAdapter(): DewdropAdapter {
     async getNotificationPermissionState() {
       return "granted";
     },
+    async getGlobalShortcutStatus() {
+      const prefs = readPrefs();
+      return {
+        enabled: prefs.globalShortcutEnabled,
+        shortcut: prefs.globalShortcut,
+        registered: prefs.globalShortcutEnabled,
+        conflict: false,
+        error: null,
+      };
+    },
+    async retryGlobalShortcut() {
+      const prefs = readPrefs();
+      return {
+        enabled: prefs.globalShortcutEnabled,
+        shortcut: prefs.globalShortcut,
+        registered: prefs.globalShortcutEnabled,
+        conflict: false,
+        error: null,
+      };
+    },
     async sendTestNotification() {},
     async hideWindow() {},
     async startWindowDrag() {},
@@ -355,6 +378,8 @@ const tauriAdapter: DewdropAdapter = {
     invoke<Task[]>("move_task_to_list", { taskId, targetListId }),
   getPreferences: () => invoke<AppPreferences>("get_preferences"),
   updatePreferences: (input) => invoke<AppPreferences>("update_preferences", { input }),
+  getGlobalShortcutStatus: () => invoke<GlobalShortcutStatus>("get_global_shortcut_status"),
+  retryGlobalShortcut: () => invoke<GlobalShortcutStatus>("retry_global_shortcut"),
   getNotificationPermissionState: () =>
     invoke<NotificationPermissionState>("get_notification_permission_state"),
   sendTestNotification: async () => {

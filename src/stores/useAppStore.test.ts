@@ -121,6 +121,24 @@ function createMemoryAdapter(): DewdropAdapter {
     async getNotificationPermissionState() {
       return "granted";
     },
+    async getGlobalShortcutStatus() {
+      return {
+        enabled: prefs.globalShortcutEnabled,
+        shortcut: prefs.globalShortcut,
+        registered: prefs.globalShortcutEnabled,
+        conflict: false,
+        error: null,
+      };
+    },
+    async retryGlobalShortcut() {
+      return {
+        enabled: prefs.globalShortcutEnabled,
+        shortcut: prefs.globalShortcut,
+        registered: prefs.globalShortcutEnabled,
+        conflict: false,
+        error: null,
+      };
+    },
     async sendTestNotification() {},
     async hideWindow() {},
     async startWindowDrag() {},
@@ -238,5 +256,39 @@ describe("useAppStore", () => {
     await store.getState().updatePreferences({ globalShortcut: "Ctrl+Alt+K" });
     expect(store.getState().error).toContain("Could not register shortcut");
     expect(store.getState().preferences.globalShortcut).toBe("Ctrl+Shift+Space");
+  });
+
+  it("retains startup shortcut conflict warning and clears on retry or disable", async () => {
+    const adapter = createMemoryAdapter();
+    let conflicted = true;
+    adapter.getGlobalShortcutStatus = async () => ({
+      enabled: true,
+      shortcut: "Ctrl+Shift+Space",
+      registered: !conflicted,
+      conflict: conflicted,
+      error: conflicted
+        ? "This shortcut is already in use. Choose another shortcut in Settings."
+        : null,
+    });
+    adapter.retryGlobalShortcut = async () => {
+      conflicted = false;
+      return {
+        enabled: true,
+        shortcut: "Ctrl+Shift+Space",
+        registered: true,
+        conflict: false,
+        error: null,
+      };
+    };
+
+    const store = createAppStore(adapter);
+    await store.getState().initialize();
+    expect(store.getState().shortcutStatus?.conflict).toBe(true);
+    expect(store.getState().shortcutStatus?.registered).toBe(false);
+    expect(store.getState().preferences.globalShortcut).toBe("Ctrl+Shift+Space");
+
+    await store.getState().retryGlobalShortcut();
+    expect(store.getState().shortcutStatus?.registered).toBe(true);
+    expect(store.getState().shortcutStatus?.error).toBeNull();
   });
 });
