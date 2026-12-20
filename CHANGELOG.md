@@ -21,7 +21,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Recurring tasks (`daily`, `weekdays`, `weekly`, `monthly`, `yearly`, `custom` intervals, selected weekdays, optional end date and max occurrences) with leap-year/month-end clamping, transactional next-occurrence generation, and single vs. future-occurrence deletion.
 - Local natural-language quick task entry (`smartParse.ts`) with removable preview chips and an opt-out preference.
 - Lightweight `Ctrl+F` cross-list search and filter bar, plus derived Smart Views (`All Tasks`, `Today`, `Upcoming`, `Overdue`, `Completed`) in the header dropdown.
-- Vitest, React Testing Library, and Rust unit/integration test suites covering migrations, backups, lists, priorities, due dates, reminders, recurrence, smart parsing, search, and smart views.
+- Eight curated theme presets (`Dewdrop`, `Midnight`, `Lavender`, `Ocean`, `Forest`, `Rose`, `Sand`, `Graphite`) with Light/Dark/System support, background material selector (`Frosted`, `Glass`, `Solid`), corner radius presets (`Sharp`, `Rounded`, `Pill`), custom HEX accent picker with WCAG contrast derivation, typography presets (`System`, `Segoe UI`, `Segoe UI Variable`, `Inter`, `Monospace`), font size scaling, task density (`Compact`, `Comfortable`, `Spacious`), reduce-motion toggle, widget behavior locks (`lockPosition`, `lockSize`, `autoFocusComposer`, `showTaskCount`), and a tabbed Settings navigation.
+- Vitest, React Testing Library, and Rust unit/integration test suites covering migrations, backups, lists, priorities, due dates, reminders, recurrence, smart parsing, search, smart views, and theme utilities.
 
 ### Fixed
 
