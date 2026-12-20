@@ -1,0 +1,19 @@
+name: Documentation Improvement
+description: Suggest a correction, clarification, or missing guide in docs/, README.md, or the website.
+title: "[Docs]: "
+labels: ["documentation"]
+body:
+  - type: input
+    id: location
+    attributes:
+      label: Document or Page
+      placeholder: "docs/installation.md or https://mohitxcode.github.io/Dewdrop/installation/"
+    validations:
+      required: true
+  - type: textarea
+    id: description
+    attributes:
+      label: Suggested Improvement
+      description: Explain what is unclear, outdated, or missing.
+    validations:
+      required: true
