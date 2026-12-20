@@ -36,6 +36,29 @@ function relativeLuminance({ r, g, b }: { r: number; g: number; b: number }): nu
   return 0.2126 * (linear[0] ?? 0) + 0.7152 * (linear[1] ?? 0) + 0.0722 * (linear[2] ?? 0);
 }
 
+function contrastBetween(l1: number, l2: number): number {
+  return (Math.max(l1, l2) + 0.05) / (Math.min(l1, l2) + 0.05);
+}
+
+function pickAccessibleContrast(primaryLum: number, hoverLum: number): string {
+  const candidates = [
+    { hex: "#FFFFFF", lum: 1.0 },
+    { hex: "#16181D", lum: relativeLuminance({ r: 0x16, g: 0x18, b: 0x1d }) },
+    { hex: "#000000", lum: 0.0 },
+  ];
+
+  for (const c of candidates) {
+    if (contrastBetween(primaryLum, c.lum) >= 4.5 && contrastBetween(hoverLum, c.lum) >= 4.5) {
+      return c.hex;
+    }
+  }
+
+  // Fallback to the highest-contrast extreme (#FFFFFF or #000000) on primary.
+  const whitePrimary = contrastBetween(primaryLum, 1.0);
+  const blackPrimary = contrastBetween(primaryLum, 0.0);
+  return whitePrimary >= blackPrimary ? "#FFFFFF" : "#000000";
+}
+
 export function deriveCustomAccentTokens(
   hex: string,
   resolvedTheme: "light" | "dark",
@@ -61,20 +84,35 @@ export function deriveCustomAccentTokens(
     .map((n) => n.toString(16).padStart(2, "0"))
     .join("")
     .toUpperCase()}`;
-  const hoverRgb =
+  const primaryLum = relativeLuminance({ r, g, b });
+
+  let hoverRgb =
     resolvedTheme === "dark"
       ? { r: Math.min(255, r + 20), g: Math.min(255, g + 20), b: Math.min(255, b + 20) }
       : { r: Math.max(0, r - 22), g: Math.max(0, g - 22), b: Math.max(0, b - 22) };
+  let hoverLum = relativeLuminance(hoverRgb);
+  let contrast = pickAccessibleContrast(primaryLum, hoverLum);
+
+  // If hover crossed the 4.5:1 boundary away from contrast, shift hover in the opposite direction.
+  const contrastLum =
+    contrast === "#FFFFFF"
+      ? 1.0
+      : contrast === "#000000"
+        ? 0.0
+        : relativeLuminance({ r: 0x16, g: 0x18, b: 0x1d });
+  if (contrastBetween(hoverLum, contrastLum) < 4.5) {
+    hoverRgb =
+      contrast === "#FFFFFF"
+        ? { r: Math.max(0, r - 24), g: Math.max(0, g - 24), b: Math.max(0, b - 24) }
+        : { r: Math.min(255, r + 24), g: Math.min(255, g + 24), b: Math.min(255, b + 24) };
+    hoverLum = relativeLuminance(hoverRgb);
+    contrast = pickAccessibleContrast(primaryLum, hoverLum);
+  }
+
   const hover = `#${[hoverRgb.r, hoverRgb.g, hoverRgb.b]
     .map((n) => n.toString(16).padStart(2, "0"))
     .join("")
     .toUpperCase()}`;
-
-  const adjustedLum = relativeLuminance({ r, g, b });
-  const darkTextLum = relativeLuminance({ r: 0x16, g: 0x18, b: 0x1d });
-  const contrastWithDark = (adjustedLum + 0.05) / (darkTextLum + 0.05);
-  const contrastWithWhite = (1.0 + 0.05) / (adjustedLum + 0.05);
-  const contrast = contrastWithDark >= contrastWithWhite ? "#16181D" : "#FFFFFF";
   const soft = `rgba(${r}, ${g}, ${b}, ${resolvedTheme === "dark" ? 0.18 : 0.14})`;
 
   return { primary, hover, soft, contrast };

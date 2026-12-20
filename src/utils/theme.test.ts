@@ -80,4 +80,49 @@ describe("theme utilities", () => {
       }
     }
   });
+
+  it("guarantees >= 4.5:1 contrast across edge-case mid-grays, all 256 grayscales, and sampled RGB", () => {
+    const edgeCases = [
+      "#7A7A7A",
+      "#777777",
+      "#808080",
+      "#747474",
+      "#797979",
+      "#FFFFFF",
+      "#000000",
+      "#638B80",
+      "#467A6B",
+      "#3B66B0",
+      "#7658A6",
+      "#25788F",
+      "#3F7A54",
+      "#A84E68",
+      "#8C6B3F",
+      "#4C525C",
+    ];
+    for (let i = 0; i < 256; i++) {
+      const hex = i.toString(16).padStart(2, "0").toUpperCase();
+      edgeCases.push(`#${hex}${hex}${hex}`);
+    }
+    const steps = [0, 51, 102, 153, 204, 255];
+    for (const r of steps) {
+      for (const g of steps) {
+        for (const b of steps) {
+          const hex = `#${[r, g, b].map((v) => v.toString(16).padStart(2, "0")).join("")}`;
+          edgeCases.push(hex);
+        }
+      }
+    }
+
+    for (const hex of edgeCases) {
+      for (const mode of ["light", "dark"] as const) {
+        const tokens = deriveCustomAccentTokens(hex, mode);
+        expect(tokens).not.toBeNull();
+        if (tokens) {
+          expect(contrastRatio(tokens.contrast, tokens.primary)).toBeGreaterThanOrEqual(4.5);
+          expect(contrastRatio(tokens.contrast, tokens.hover)).toBeGreaterThanOrEqual(4.5);
+        }
+      }
+    }
+  });
 });
