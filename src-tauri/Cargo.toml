@@ -22,6 +22,10 @@ tauri = { version = "2", features = ["tray-icon"] }
 thiserror = "2"
 uuid = { version = "1", features = ["v4"] }
 
+[target.'cfg(any(target_os = "macos", windows, target_os = "linux"))'.dependencies]
+tauri-plugin-autostart = "2.7"
+tauri-plugin-single-instance = "2.5"
+
 [profile.release]
 panic = "abort"
 codegen-units = 1

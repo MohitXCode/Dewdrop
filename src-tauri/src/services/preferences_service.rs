@@ -5,8 +5,8 @@ use rusqlite::{params, OptionalExtension};
 use crate::database::Database;
 use crate::models::error::{AppError, AppResult};
 use crate::models::preferences::{
-    AppPreferences, UpdatePreferencesInput, MAX_OPACITY, MIN_OPACITY, MIN_WINDOW_HEIGHT,
-    MIN_WINDOW_WIDTH,
+    AppPreferences, UpdatePreferencesInput, DEFAULT_LIST_TITLE, MAX_LIST_TITLE_CHARS, MAX_OPACITY,
+    MIN_OPACITY, MIN_WINDOW_HEIGHT, MIN_WINDOW_WIDTH,
 };
 
 const PREFERENCES_KEY: &str = "app_preferences";
@@ -18,11 +18,31 @@ fn now_unix_millis() -> AppResult<i64> {
     Ok(duration.as_millis() as i64)
 }
 
+fn validate_list_title(raw: &str) -> AppResult<String> {
+    let trimmed = raw.trim();
+    if trimmed.is_empty() {
+        return Err(AppError::Validation("List title cannot be empty".into()));
+    }
+    if trimmed.chars().count() > MAX_LIST_TITLE_CHARS {
+        return Err(AppError::Validation(format!(
+            "List title cannot exceed {MAX_LIST_TITLE_CHARS} characters"
+        )));
+    }
+    Ok(trimmed.to_string())
+}
+
 fn sanitize_preferences(mut prefs: AppPreferences) -> AppPreferences {
     if !prefs.opacity.is_finite() {
         prefs.opacity = AppPreferences::default().opacity;
     } else {
         prefs.opacity = prefs.opacity.clamp(MIN_OPACITY, MAX_OPACITY);
+    }
+
+    let trimmed_title = prefs.list_title.trim();
+    if trimmed_title.is_empty() {
+        prefs.list_title = DEFAULT_LIST_TITLE.to_string();
+    } else {
+        prefs.list_title = trimmed_title.chars().take(MAX_LIST_TITLE_CHARS).collect();
     }
 
     prefs.window_width = prefs.window_width.max(MIN_WINDOW_WIDTH);
@@ -58,6 +78,9 @@ pub fn update_preferences(
     if let Some(theme) = input.theme {
         current.theme = theme;
     }
+    if let Some(accent_color) = input.accent_color {
+        current.accent_color = accent_color;
+    }
     if let Some(opacity) = input.opacity {
         if !opacity.is_finite() {
             return Err(AppError::Validation(
@@ -68,6 +91,24 @@ pub fn update_preferences(
     }
     if let Some(always_on_top) = input.always_on_top {
         current.always_on_top = always_on_top;
+    }
+    if let Some(launch_at_startup) = input.launch_at_startup {
+        current.launch_at_startup = launch_at_startup;
+    }
+    if let Some(remember_position) = input.remember_position {
+        current.remember_position = remember_position;
+    }
+    if let Some(remember_size) = input.remember_size {
+        current.remember_size = remember_size;
+    }
+    if let Some(show_completed) = input.show_completed {
+        current.show_completed = show_completed;
+    }
+    if let Some(move_completed_to_bottom) = input.move_completed_to_bottom {
+        current.move_completed_to_bottom = move_completed_to_bottom;
+    }
+    if let Some(list_title) = input.list_title {
+        current.list_title = validate_list_title(&list_title)?;
     }
     if let Some(x) = input.window_x {
         current.window_x = Some(x);
@@ -102,7 +143,7 @@ pub fn update_preferences(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::models::preferences::ThemeMode;
+    use crate::models::preferences::{AccentColor, ThemeMode};
 
     #[test]
     fn returns_defaults_and_persists_sanitized_updates() {
@@ -114,8 +155,12 @@ mod tests {
             &db,
             UpdatePreferencesInput {
                 theme: Some(ThemeMode::Dark),
+                accent_color: Some(AccentColor::Sky),
                 opacity: Some(0.1),
                 always_on_top: Some(true),
+                launch_at_startup: Some(true),
+                show_completed: Some(false),
+                list_title: Some("  Focus Queue  ".into()),
                 window_width: Some(120),
                 ..Default::default()
             },
@@ -123,11 +168,80 @@ mod tests {
         .expect("update preferences");
 
         assert_eq!(updated.theme, ThemeMode::Dark);
+        assert_eq!(updated.accent_color, AccentColor::Sky);
         assert_eq!(updated.opacity, MIN_OPACITY);
         assert!(updated.always_on_top);
+        assert!(updated.launch_at_startup);
+        assert!(!updated.show_completed);
+        assert_eq!(updated.list_title, "Focus Queue");
         assert_eq!(updated.window_width, MIN_WINDOW_WIDTH);
 
         let reloaded = get_preferences(&db).expect("reload");
         assert_eq!(reloaded, updated);
+    }
+
+    #[test]
+    fn deserializes_legacy_preferences_payload_with_defaults() {
+        let db = Database::open_in_memory().expect("in-memory DB");
+        let legacy_json = r#"{"theme":"dark","opacity":0.9,"alwaysOnTop":true,"windowX":10,"windowY":20,"windowWidth":380,"windowHeight":540}"#;
+        {
+            let conn = db.lock().expect("lock");
+            conn.execute(
+                "INSERT INTO preferences (key, value, updated_at) VALUES (?1, ?2, 1)",
+                params![PREFERENCES_KEY, legacy_json],
+            )
+            .expect("insert legacy prefs");
+        }
+
+        let loaded = get_preferences(&db).expect("load legacy prefs");
+        assert_eq!(loaded.theme, ThemeMode::Dark);
+        assert_eq!(loaded.accent_color, AccentColor::Sage);
+        assert_eq!(loaded.list_title, "Today");
+        assert!(!loaded.launch_at_startup);
+        assert!(loaded.remember_position);
+        assert!(loaded.remember_size);
+        assert!(loaded.show_completed);
+        assert!(loaded.move_completed_to_bottom);
+    }
+
+    #[test]
+    fn rejects_empty_list_title() {
+        let db = Database::open_in_memory().expect("in-memory DB");
+        let err = update_preferences(
+            &db,
+            UpdatePreferencesInput {
+                list_title: Some("   ".into()),
+                ..Default::default()
+            },
+        )
+        .expect_err("empty title should fail");
+        assert!(matches!(err, AppError::Validation(_)));
+    }
+
+    #[test]
+    fn surfaces_serialization_error_without_wiping_corrupt_preferences_row() {
+        let db = Database::open_in_memory().expect("in-memory DB");
+        {
+            let conn = db.lock().expect("lock");
+            conn.execute(
+                "INSERT INTO preferences (key, value, updated_at) VALUES (?1, ?2, 1)",
+                params![PREFERENCES_KEY, "{not valid json"],
+            )
+            .expect("insert corrupt prefs");
+        }
+
+        let err = get_preferences(&db).expect_err("corrupt json should error");
+        assert!(matches!(err, AppError::Serialization(_)));
+
+        // Corrupt row remains intact rather than being silently overwritten.
+        let conn = db.lock().expect("lock");
+        let raw: String = conn
+            .query_row(
+                "SELECT value FROM preferences WHERE key = ?1",
+                [PREFERENCES_KEY],
+                |row| row.get(0),
+            )
+            .expect("row still exists");
+        assert_eq!(raw, "{not valid json");
     }
 }

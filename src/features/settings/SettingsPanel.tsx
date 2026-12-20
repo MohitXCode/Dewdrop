@@ -1,11 +1,39 @@
+import { ArrowLeft, Check } from "lucide-react";
 import { useAppStore } from "@/stores/useAppStore";
-import type { ThemeMode } from "@/types/preferences";
+import type { AccentColor, ThemeMode } from "@/types/preferences";
 
 const THEME_OPTIONS: { value: ThemeMode; label: string }[] = [
   { value: "system", label: "System" },
   { value: "light", label: "Light" },
   { value: "dark", label: "Dark" },
 ];
+
+const ACCENT_OPTIONS: { value: AccentColor; label: string; swatch: string }[] = [
+  { value: "sage", label: "Sage", swatch: "#638B80" },
+  { value: "sky", label: "Sky", swatch: "#4B7F9E" },
+  { value: "sand", label: "Sand", swatch: "#8C704B" },
+  { value: "slate", label: "Slate", swatch: "#596370" },
+];
+
+interface SettingToggleProps {
+  label: string;
+  checked: boolean;
+  onChange: (checked: boolean) => void;
+}
+
+function SettingToggle({ label, checked, onChange }: SettingToggleProps) {
+  return (
+    <label className="flex cursor-pointer items-center justify-between gap-3 py-1">
+      <span className="text-[12.5px] text-[var(--text-primary)]">{label}</span>
+      <input
+        type="checkbox"
+        checked={checked}
+        onChange={(event) => onChange(event.target.checked)}
+        className="dewdrop-focus h-4 w-4 rounded accent-[var(--accent-primary)]"
+      />
+    </label>
+  );
+}
 
 export function SettingsPanel() {
   const preferences = useAppStore((state) => state.preferences);
@@ -17,41 +45,68 @@ export function SettingsPanel() {
   return (
     <section
       aria-label="Widget settings"
-      className="dewdrop-scroll flex flex-1 flex-col justify-between gap-4 overflow-y-auto px-4 py-3.5"
+      className="dewdrop-panel-enter dewdrop-scroll flex min-h-0 flex-1 flex-col gap-3.5 overflow-y-auto px-4 pt-1 pb-4"
     >
-      <div className="space-y-4">
-        <div className="flex items-center justify-between">
-          <h2 className="text-sm font-semibold text-[var(--text-primary)]">Preferences</h2>
-          <button
-            type="button"
-            onClick={toggleSettings}
-            className="dewdrop-focus rounded-md px-2 py-1 text-xs font-medium text-[var(--accent-primary)] hover:bg-[var(--accent-soft)]"
-          >
-            Done
-          </button>
-        </div>
+      <div className="flex items-center justify-between border-b border-[var(--border-subtle)] pb-2">
+        <button
+          type="button"
+          onClick={toggleSettings}
+          className="dewdrop-focus inline-flex items-center gap-1.5 rounded-[var(--radius-sm)] px-1.5 py-1 text-[12.5px] font-medium text-[var(--text-secondary)] transition-colors duration-[var(--motion-hover)] hover:bg-[var(--surface-hover)] hover:text-[var(--text-primary)]"
+        >
+          <ArrowLeft className="h-3.5 w-3.5" aria-hidden="true" />
+          Back
+        </button>
+        <h2 className="text-[13px] font-semibold text-[var(--text-primary)]">Settings</h2>
+        <span className="w-10" aria-hidden="true" />
+      </div>
 
+      {/* Appearance */}
+      <div className="space-y-2.5">
+        <h3 className="text-[11px] font-semibold uppercase tracking-wider text-[var(--text-muted)]">
+          Appearance
+        </h3>
         <div className="dewdrop-surface space-y-3 p-3">
-          <div>
-            <span className="mb-1.5 block text-xs font-medium text-[var(--text-secondary)]">
-              Appearance
-            </span>
-            <div className="grid grid-cols-3 gap-1.5" role="group" aria-label="Theme mode">
-              {THEME_OPTIONS.map((option) => {
-                const selected = preferences.theme === option.value;
+          <div className="grid grid-cols-3 gap-1" role="group" aria-label="Theme mode">
+            {THEME_OPTIONS.map((option) => {
+              const selected = preferences.theme === option.value;
+              return (
+                <button
+                  key={option.value}
+                  type="button"
+                  aria-pressed={selected}
+                  onClick={() => void updatePreferences({ theme: option.value })}
+                  className={`dewdrop-focus rounded-[var(--radius-sm)] px-2 py-1.5 text-[12px] font-medium transition-colors duration-[var(--motion-hover)] ${
+                    selected
+                      ? "bg-[var(--accent-primary)] text-[var(--accent-contrast)]"
+                      : "text-[var(--text-secondary)] hover:bg-[var(--surface-hover)] hover:text-[var(--text-primary)]"
+                  }`}
+                >
+                  {option.label}
+                </button>
+              );
+            })}
+          </div>
+
+          <div className="flex items-center justify-between gap-2">
+            <span className="text-[12.5px] text-[var(--text-primary)]">Accent color</span>
+            <div className="flex items-center gap-1.5" role="group" aria-label="Accent color">
+              {ACCENT_OPTIONS.map((option) => {
+                const selected = preferences.accentColor === option.value;
                 return (
                   <button
                     key={option.value}
                     type="button"
+                    aria-label={`${option.label} accent`}
                     aria-pressed={selected}
-                    onClick={() => void updatePreferences({ theme: option.value })}
-                    className={`dewdrop-focus rounded-[var(--radius-sm)] px-2.5 py-1.5 text-xs font-medium transition-colors ${
+                    onClick={() => void updatePreferences({ accentColor: option.value })}
+                    style={{ backgroundColor: option.swatch }}
+                    className={`dewdrop-focus flex h-5 w-5 items-center justify-center rounded-full text-white transition-transform duration-[var(--motion-hover)] ${
                       selected
-                        ? "bg-[var(--accent-primary)] text-[var(--accent-contrast)]"
-                        : "bg-[var(--surface-hover)] text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
+                        ? "scale-105 ring-2 ring-[var(--border-strong)] ring-offset-1 ring-offset-transparent"
+                        : ""
                     }`}
                   >
-                    {option.label}
+                    {selected && <Check className="h-3 w-3" strokeWidth={3} aria-hidden="true" />}
                   </button>
                 );
               })}
@@ -59,11 +114,13 @@ export function SettingsPanel() {
           </div>
 
           <div>
-            <div className="mb-1 flex items-center justify-between text-xs">
-              <label htmlFor="opacity-slider" className="font-medium text-[var(--text-secondary)]">
+            <div className="mb-1 flex items-center justify-between text-[12.5px]">
+              <label htmlFor="opacity-slider" className="text-[var(--text-primary)]">
                 Background opacity
               </label>
-              <span className="tabular-nums text-[var(--text-muted)]">{opacityPercent}%</span>
+              <span className="tabular-nums text-[12px] text-[var(--text-muted)]">
+                {opacityPercent}%
+              </span>
             </div>
             <input
               id="opacity-slider"
@@ -76,43 +133,87 @@ export function SettingsPanel() {
                 const next = Number(event.target.value) / 100;
                 void updatePreferences({ opacity: next });
               }}
-              className="w-full accent-[var(--accent-primary)]"
+              className="dewdrop-focus w-full accent-[var(--accent-primary)]"
             />
-          </div>
-
-          <label className="flex cursor-pointer items-center justify-between gap-3 pt-1">
-            <span className="text-xs font-medium text-[var(--text-secondary)]">
-              Keep window always on top
-            </span>
-            <input
-              type="checkbox"
-              checked={preferences.alwaysOnTop}
-              onChange={(event) => void updatePreferences({ alwaysOnTop: event.target.checked })}
-              className="h-4 w-4 accent-[var(--accent-primary)]"
-            />
-          </label>
-        </div>
-
-        <div className="dewdrop-surface space-y-1.5 p-3 text-xs text-[var(--text-muted)]">
-          <p className="font-medium text-[var(--text-secondary)]">Keyboard shortcuts</p>
-          <div className="flex justify-between">
-            <span>Focus new task input</span>
-            <kbd className="rounded bg-[var(--surface-hover)] px-1.5 py-0.5 font-mono text-[11px]">
-              Ctrl+N
-            </kbd>
-          </div>
-          <div className="flex justify-between">
-            <span>Toggle settings</span>
-            <kbd className="rounded bg-[var(--surface-hover)] px-1.5 py-0.5 font-mono text-[11px]">
-              Ctrl+,
-            </kbd>
           </div>
         </div>
       </div>
 
-      <p className="text-center text-[11px] text-[var(--text-muted)]">
-        Stored locally on this device. No cloud sync or telemetry.
-      </p>
+      {/* Behavior */}
+      <div className="space-y-2">
+        <h3 className="text-[11px] font-semibold uppercase tracking-wider text-[var(--text-muted)]">
+          Behavior
+        </h3>
+        <div className="dewdrop-surface space-y-1 p-3">
+          <SettingToggle
+            label="Always on top"
+            checked={preferences.alwaysOnTop}
+            onChange={(checked) => void updatePreferences({ alwaysOnTop: checked })}
+          />
+          <SettingToggle
+            label="Launch at startup"
+            checked={preferences.launchAtStartup}
+            onChange={(checked) => void updatePreferences({ launchAtStartup: checked })}
+          />
+          <SettingToggle
+            label="Remember window position"
+            checked={preferences.rememberPosition}
+            onChange={(checked) => void updatePreferences({ rememberPosition: checked })}
+          />
+          <SettingToggle
+            label="Remember window size"
+            checked={preferences.rememberSize}
+            onChange={(checked) => void updatePreferences({ rememberSize: checked })}
+          />
+        </div>
+      </div>
+
+      {/* Tasks */}
+      <div className="space-y-2">
+        <h3 className="text-[11px] font-semibold uppercase tracking-wider text-[var(--text-muted)]">
+          Tasks
+        </h3>
+        <div className="dewdrop-surface space-y-1 p-3">
+          <SettingToggle
+            label="Show completed tasks"
+            checked={preferences.showCompleted}
+            onChange={(checked) => void updatePreferences({ showCompleted: checked })}
+          />
+          <SettingToggle
+            label="Move completed tasks to bottom"
+            checked={preferences.moveCompletedToBottom}
+            onChange={(checked) => void updatePreferences({ moveCompletedToBottom: checked })}
+          />
+        </div>
+      </div>
+
+      {/* About */}
+      <div className="space-y-2">
+        <h3 className="text-[11px] font-semibold uppercase tracking-wider text-[var(--text-muted)]">
+          About
+        </h3>
+        <div className="dewdrop-surface space-y-1.5 p-3 text-[12px] text-[var(--text-secondary)]">
+          <div className="flex items-center justify-between">
+            <span className="font-medium text-[var(--text-primary)]">Dewdrop</span>
+            <span className="tabular-nums text-[var(--text-muted)]">v0.1.0</span>
+          </div>
+          <div className="flex items-center justify-between">
+            <span>Repository</span>
+            <a
+              href="https://github.com/MohitXCode/Dewdrop"
+              target="_blank"
+              rel="noreferrer"
+              className="dewdrop-focus rounded text-[var(--accent-primary)] hover:underline"
+            >
+              MohitXCode/Dewdrop
+            </a>
+          </div>
+          <div className="flex items-center justify-between">
+            <span>License</span>
+            <span className="text-[var(--text-muted)]">MIT</span>
+          </div>
+        </div>
+      </div>
     </section>
   );
 }
