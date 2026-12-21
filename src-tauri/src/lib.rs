@@ -28,6 +28,7 @@ use crate::models::preferences::{
 use crate::services::preferences_service;
 
 const DB_FILENAME: &str = "dewdrop.db";
+pub const PRODUCTION_IDENTIFIER: &str = "app.dewdrop.desktop";
 const TRAY_MENU_QUICK_CAPTURE: &str = "quick_capture";
 const TRAY_MENU_TOGGLE: &str = "toggle_window";
 const TRAY_MENU_QUIT: &str = "quit_app";
@@ -878,6 +879,32 @@ pub fn sync_quick_capture_shortcut(app: &AppHandle, prefs: &AppPreferences) -> A
     )
 }
 
+pub fn is_production_identifier(identifier: &str) -> bool {
+    identifier == PRODUCTION_IDENTIFIER
+}
+
+pub fn validate_db_path_for_identifier(
+    identifier: &str,
+    db_path: &std::path::Path,
+) -> AppResult<()> {
+    if is_production_identifier(identifier) {
+        return Ok(());
+    }
+    let touches_prod = db_path.components().any(|component| {
+        component
+            .as_os_str()
+            .to_str()
+            .is_some_and(|s| s.eq_ignore_ascii_case(PRODUCTION_IDENTIFIER))
+    });
+    if touches_prod {
+        return Err(AppError::Validation(format!(
+            "Refusing to open production database path ({}) from non-production build ({identifier})",
+            db_path.display()
+        )));
+    }
+    Ok(())
+}
+
 fn setup_tray(app: &AppHandle) -> tauri::Result<()> {
     let quick_capture_item = MenuItem::with_id(
         app,
@@ -896,9 +923,18 @@ fn setup_tray(app: &AppHandle) -> tauri::Result<()> {
     let quit_item = MenuItem::with_id(app, TRAY_MENU_QUIT, "Quit", true, None::<&str>)?;
     let menu = Menu::with_items(app, &[&quick_capture_item, &toggle_item, &quit_item])?;
 
+    let identifier = app.config().identifier.as_str();
+    let tooltip = if is_production_identifier(identifier) {
+        "Dewdrop"
+    } else if identifier.ends_with(".qa") {
+        "Dewdrop (QA)"
+    } else {
+        "Dewdrop (Dev)"
+    };
+
     let mut builder = TrayIconBuilder::new()
         .menu(&menu)
-        .tooltip("Dewdrop")
+        .tooltip(tooltip)
         .show_menu_on_left_click(false)
         .on_menu_event(|app, event| match event.id.as_ref() {
             TRAY_MENU_QUICK_CAPTURE => {
@@ -1046,8 +1082,11 @@ pub fn run() {
 
     builder
         .setup(|app| {
+            let identifier = app.config().identifier.clone();
             let app_data_dir = app.path().app_data_dir()?;
             let db_path = app_data_dir.join(DB_FILENAME);
+            validate_db_path_for_identifier(&identifier, &db_path)
+                .map_err(|err| std::io::Error::other(err.to_string()))?;
             let db =
                 Database::open(&db_path).map_err(|err| std::io::Error::other(err.to_string()))?;
 
@@ -1317,5 +1356,23 @@ mod tests {
             normalize_shortcut_key("Ctrl + Shift + A"),
             normalize_shortcut_key("ctrl+shift+a")
         );
+    }
+
+    #[test]
+    fn blocks_non_production_builds_from_opening_production_db_path() {
+        let prod_path =
+            std::path::Path::new(r"C:\Users\Test\AppData\Roaming\app.dewdrop.desktop\dewdrop.db");
+        let dev_path = std::path::Path::new(
+            r"C:\Users\Test\AppData\Roaming\app.dewdrop.desktop.dev\dewdrop.db",
+        );
+        let qa_path = std::path::Path::new(
+            r"C:\Users\Test\AppData\Roaming\app.dewdrop.desktop.qa\dewdrop.db",
+        );
+
+        assert!(validate_db_path_for_identifier("app.dewdrop.desktop", prod_path).is_ok());
+        assert!(validate_db_path_for_identifier("app.dewdrop.desktop.dev", dev_path).is_ok());
+        assert!(validate_db_path_for_identifier("app.dewdrop.desktop.qa", qa_path).is_ok());
+        assert!(validate_db_path_for_identifier("app.dewdrop.desktop.dev", prod_path).is_err());
+        assert!(validate_db_path_for_identifier("app.dewdrop.desktop.qa", prod_path).is_err());
     }
 }

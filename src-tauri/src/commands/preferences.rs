@@ -109,6 +109,11 @@ pub fn update_preferences(
 
     #[cfg(any(target_os = "macos", windows, target_os = "linux"))]
     if let Some(enable_autostart) = input.launch_at_startup {
+        if enable_autostart && !crate::is_production_identifier(&app.config().identifier) {
+            return Err(AppError::Validation(
+                "Launch at startup is disabled in Dev and QA builds to protect your system startup settings.".into(),
+            ));
+        }
         let autostart = app.autolaunch();
         let result = if enable_autostart {
             autostart.enable()

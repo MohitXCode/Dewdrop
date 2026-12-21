@@ -1,0 +1,27 @@
+{
+  "productName": "Dewdrop QA",
+  "identifier": "app.dewdrop.desktop.qa",
+  "app": {
+    "windows": [
+      {
+        "label": "main",
+        "title": "Dewdrop (QA)",
+        "width": 320,
+        "height": 420,
+        "minWidth": 280,
+        "minHeight": 340,
+        "decorations": false,
+        "transparent": true,
+        "dragDropEnabled": false,
+        "resizable": true,
+        "alwaysOnTop": false,
+        "skipTaskbar": false,
+        "center": true,
+        "shadow": true
+      }
+    ]
+  },
+  "bundle": {
+    "active": false
+  }
+}
