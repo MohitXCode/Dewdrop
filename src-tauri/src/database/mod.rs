@@ -52,6 +52,11 @@ const MIGRATIONS: &[Migration] = &[
         name: "008_task_completion_events",
         sql: include_str!("../../migrations/008_task_completion_events.sql"),
     },
+    Migration {
+        version: 9,
+        name: "009_desktop_widgets",
+        sql: include_str!("../../migrations/009_desktop_widgets.sql"),
+    },
 ];
 
 pub struct Database {

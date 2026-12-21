@@ -31,6 +31,9 @@ const DB_FILENAME: &str = "dewdrop.db";
 pub const PRODUCTION_IDENTIFIER: &str = "app.dewdrop.desktop";
 const TRAY_MENU_QUICK_CAPTURE: &str = "quick_capture";
 const TRAY_MENU_INSIGHTS: &str = "open_insights";
+const TRAY_MENU_WIDGETS_SHOW_ALL: &str = "widgets_show_all";
+const TRAY_MENU_WIDGETS_HIDE_ALL: &str = "widgets_hide_all";
+const TRAY_MENU_WIDGETS_NEW: &str = "widgets_new";
 pub const INSIGHTS_LABEL: &str = "insights";
 pub const INSIGHTS_DEFAULT_WIDTH: f64 = 900.0;
 pub const INSIGHTS_DEFAULT_HEIGHT: f64 = 680.0;
@@ -1078,6 +1081,22 @@ fn setup_tray(app: &AppHandle) -> tauri::Result<()> {
         true,
         None::<&str>,
     )?;
+    let widgets_show_all_item = MenuItem::with_id(
+        app,
+        TRAY_MENU_WIDGETS_SHOW_ALL,
+        "Show all widgets",
+        true,
+        None::<&str>,
+    )?;
+    let widgets_hide_all_item = MenuItem::with_id(
+        app,
+        TRAY_MENU_WIDGETS_HIDE_ALL,
+        "Hide all widgets",
+        true,
+        None::<&str>,
+    )?;
+    let widgets_new_item =
+        MenuItem::with_id(app, TRAY_MENU_WIDGETS_NEW, "New widget", true, None::<&str>)?;
     let quick_capture_item = MenuItem::with_id(
         app,
         TRAY_MENU_QUICK_CAPTURE,
@@ -1103,6 +1122,9 @@ fn setup_tray(app: &AppHandle) -> tauri::Result<()> {
             &tracking_open_item,
             &tracking_toggle_item,
             &tracking_stop_item,
+            &widgets_show_all_item,
+            &widgets_hide_all_item,
+            &widgets_new_item,
             &insights_item,
             &quick_capture_item,
             &toggle_item,
@@ -1212,6 +1234,58 @@ fn setup_tray(app: &AppHandle) -> tauri::Result<()> {
                     services::time_tracking_service::emit_stopwatch_snapshot(app, &updated);
                 }
             }
+            TRAY_MENU_WIDGETS_SHOW_ALL => {
+                let db = app.state::<Database>();
+                if let Ok(widgets) = services::widget_service::list_widgets(&db) {
+                    for w in widgets {
+                        if let Ok(updated) = services::widget_service::update_widget(
+                            &db,
+                            models::widget::UpdateWidgetInput {
+                                id: w.id,
+                                visible: Some(true),
+                                ..Default::default()
+                            },
+                        ) {
+                            let _ = open_widget_window(app, &updated);
+                        }
+                    }
+                    let _ = app.emit("dewdrop://widgets-changed", ());
+                }
+            }
+            TRAY_MENU_WIDGETS_HIDE_ALL => {
+                let db = app.state::<Database>();
+                if let Ok(widgets) = services::widget_service::list_widgets(&db) {
+                    for w in widgets {
+                        let _ = services::widget_service::update_widget(
+                            &db,
+                            models::widget::UpdateWidgetInput {
+                                id: w.id,
+                                visible: Some(false),
+                                ..Default::default()
+                            },
+                        );
+                        if let Some(win) = app.get_webview_window(&w.window_label) {
+                            let _ = win.hide();
+                        }
+                    }
+                    let _ = app.emit("dewdrop://widgets-changed", ());
+                }
+            }
+            TRAY_MENU_WIDGETS_NEW => {
+                let db = app.state::<Database>();
+                if let Ok(widget) = services::widget_service::create_widget(
+                    &db,
+                    models::widget::CreateWidgetInput {
+                        name: "New Widget".into(),
+                        visible: Some(true),
+                        restore_on_startup: Some(true),
+                        ..Default::default()
+                    },
+                ) {
+                    let _ = open_widget_window(app, &widget);
+                    let _ = app.emit("dewdrop://widgets-changed", ());
+                }
+            }
             TRAY_MENU_INSIGHTS => {
                 let _ = open_insights_window(app);
             }
@@ -1238,6 +1312,60 @@ fn setup_tray(app: &AppHandle) -> tauri::Result<()> {
     }
 
     builder.build(app)?;
+    Ok(())
+}
+
+pub fn open_widget_window(
+    app: &AppHandle,
+    widget: &models::widget::DesktopWidget,
+) -> AppResult<()> {
+    if let Some(existing) = app.get_webview_window(&widget.window_label) {
+        let _ = existing.show();
+        let _ = existing.unminimize();
+        let _ = existing.set_focus();
+        return Ok(());
+    }
+    let url = format!("index.html?view=widget&widgetId={}", widget.id);
+    let mut builder = tauri::WebviewWindowBuilder::new(
+        app,
+        &widget.window_label,
+        tauri::WebviewUrl::App(url.into()),
+    )
+    .title(&widget.name)
+    .inner_size(
+        f64::from(widget.logical_width),
+        f64::from(widget.logical_height),
+    )
+    .min_inner_size(
+        f64::from(models::widget::MIN_WIDGET_WIDTH),
+        f64::from(models::widget::MIN_WIDGET_HEIGHT),
+    )
+    .decorations(false)
+    .transparent(true)
+    .disable_drag_drop_handler()
+    .resizable(true)
+    .always_on_top(widget.always_on_top)
+    .shadow(true);
+
+    if let (Some(x), Some(y)) = (widget.pos_x, widget.pos_y) {
+        if x > MIN_VALID_WINDOW_COORD && y > MIN_VALID_WINDOW_COORD {
+            builder = builder.position(f64::from(x), f64::from(y));
+        } else {
+            builder = builder.center();
+        }
+    } else {
+        builder = builder.center();
+    }
+
+    let window = builder
+        .build()
+        .map_err(|err| AppError::Window(format!("Failed to open widget window: {err}")))?;
+    if let Some(db) = app.try_state::<Database>() {
+        if let Ok(prefs) = preferences_service::get_preferences(&db) {
+            apply_native_backdrop(&window, prefs.background_material);
+        }
+    }
+    let _ = window.set_focus();
     Ok(())
 }
 
@@ -1332,7 +1460,50 @@ fn restore_window_state(window: &WebviewWindow, db: &Database) {
 }
 
 fn handle_window_event(window: &tauri::Window, event: &WindowEvent) {
-    if window.label() != "main" {
+    let label = window.label().to_string();
+    if label.starts_with("widget-") {
+        match event {
+            WindowEvent::Moved(pos)
+                if pos.x > MIN_VALID_WINDOW_COORD && pos.y > MIN_VALID_WINDOW_COORD =>
+            {
+                if let Some(db) = window.app_handle().try_state::<Database>() {
+                    if let Ok(Some(w)) = services::widget_service::get_widget(&db, &label) {
+                        let _ = services::widget_service::update_widget(
+                            &db,
+                            models::widget::UpdateWidgetInput {
+                                id: w.id,
+                                pos_x: Some(pos.x),
+                                pos_y: Some(pos.y),
+                                ..Default::default()
+                            },
+                        );
+                    }
+                }
+            }
+            WindowEvent::Resized(size) if size.width > 0 && size.height > 0 => {
+                let scale = window.scale_factor().unwrap_or(1.0);
+                let logical_w = physical_to_logical(size.width, scale, MIN_WINDOW_WIDTH);
+                let logical_h = physical_to_logical(size.height, scale, MIN_WINDOW_HEIGHT);
+                if let Some(db) = window.app_handle().try_state::<Database>() {
+                    if let Ok(Some(w)) = services::widget_service::get_widget(&db, &label) {
+                        let _ = services::widget_service::update_widget(
+                            &db,
+                            models::widget::UpdateWidgetInput {
+                                id: w.id,
+                                logical_width: Some(logical_w),
+                                logical_height: Some(logical_h),
+                                ..Default::default()
+                            },
+                        );
+                    }
+                }
+            }
+            _ => {}
+        }
+        return;
+    }
+
+    if label != "main" {
         return;
     }
 
@@ -1441,6 +1612,19 @@ pub fn run() {
             app.manage(services::timer_coordinator::TimerCoordinator::new());
 
             app.manage(db);
+            if let Some(db_state) = app.handle().try_state::<Database>() {
+                let _ = services::widget_service::ensure_default_widget(&db_state);
+                if let Ok(widgets) = services::widget_service::list_widgets(&db_state) {
+                    for w in widgets {
+                        if w.window_label != models::widget::MAIN_WIDGET_LABEL
+                            && w.restore_on_startup
+                            && w.visible
+                        {
+                            let _ = open_widget_window(app.handle(), &w);
+                        }
+                    }
+                }
+            }
             setup_tray(app.handle())?;
             if let Some(sw) = app
                 .handle()
@@ -1471,6 +1655,18 @@ pub fn run() {
             commands::insights::get_insights_report,
             commands::insights::export_insights_csv,
             commands::insights::open_insights_window,
+            commands::widgets::list_widgets,
+            commands::widgets::get_widget,
+            commands::widgets::create_widget,
+            commands::widgets::update_widget,
+            commands::widgets::duplicate_widget,
+            commands::widgets::delete_widget,
+            commands::widgets::show_widget,
+            commands::widgets::hide_widget,
+            commands::widgets::show_all_widgets,
+            commands::widgets::hide_all_widgets,
+            commands::widgets::reset_widget_position,
+            commands::widgets::bring_all_widgets_into_view,
             commands::time_tracking::get_stopwatch_state,
             commands::time_tracking::start_stopwatch,
             commands::time_tracking::pause_stopwatch,
