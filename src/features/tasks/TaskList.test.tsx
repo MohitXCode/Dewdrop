@@ -9,9 +9,18 @@ describe("TaskList", () => {
     appStore.setState({
       tasks: [],
       subtasks: [],
+      tags: [],
+      taskTags: [],
       preferences: { ...DEFAULT_PREFERENCES },
       isLoading: false,
       error: null,
+      isSearchOpen: false,
+      searchQuery: "",
+      searchFilter: "all",
+      searchTagIds: [],
+      searchTagMatchMode: "any",
+      searchUntaggedOnly: false,
+      searchHasSubtasksOnly: false,
       lastDeletedTask: null,
       lastDeletedSubtask: null,
       addingSubtaskForTaskId: null,
@@ -202,5 +211,62 @@ describe("TaskList", () => {
     expect(screen.getByText("Launch website")).toBeInTheDocument();
     expect(screen.queryByText("Reply to emails")).not.toBeInTheDocument();
     expect(screen.getByLabelText("Subtask: Publish site")).toBeInTheDocument();
+  });
+
+  it("renders tag chips with +N overflow and filters by Any/All tags and untagged", () => {
+    const baseTask = {
+      listId: "default",
+      completed: false,
+      priority: "none" as const,
+      dueDate: null,
+      reminderAt: null,
+      reminderFiredAt: null,
+      recurrenceRule: null,
+      recurrenceSeriesId: null,
+      position: 0,
+      createdAt: 1,
+      updatedAt: 1,
+    };
+    appStore.setState({
+      tasks: [
+        { ...baseTask, id: "t1", title: "Ship feature" },
+        { ...baseTask, id: "t2", title: "Buy milk", position: 1 },
+        { ...baseTask, id: "t3", title: "Design spec", position: 2 },
+      ],
+      tags: [
+        { id: "g1", name: "work", color: "ocean", usageCount: 2, createdAt: 1, updatedAt: 1 },
+        { id: "g2", name: "design", color: "lavender", usageCount: 2, createdAt: 1, updatedAt: 1 },
+        { id: "g3", name: "urgent", color: "coral", usageCount: 1, createdAt: 1, updatedAt: 1 },
+      ],
+      taskTags: [
+        { taskId: "t1", tagId: "g1" },
+        { taskId: "t1", tagId: "g2" },
+        { taskId: "t1", tagId: "g3" },
+        { taskId: "t3", tagId: "g1" },
+      ],
+    });
+
+    const { rerender } = render(<TaskList />);
+    expect(screen.getByText("+1")).toBeInTheDocument();
+
+    // Filter match ALL (#work + #design)
+    appStore.setState({
+      isSearchOpen: true,
+      searchTagIds: ["g1", "g2"],
+      searchTagMatchMode: "all",
+    });
+    rerender(<TaskList />);
+    expect(screen.getByText("Ship feature")).toBeInTheDocument();
+    expect(screen.queryByText("Design spec")).not.toBeInTheDocument();
+    expect(screen.queryByText("Buy milk")).not.toBeInTheDocument();
+
+    // Filter untagged
+    appStore.setState({
+      searchTagIds: [],
+      searchUntaggedOnly: true,
+    });
+    rerender(<TaskList />);
+    expect(screen.getByText("Buy milk")).toBeInTheDocument();
+    expect(screen.queryByText("Ship feature")).not.toBeInTheDocument();
   });
 });

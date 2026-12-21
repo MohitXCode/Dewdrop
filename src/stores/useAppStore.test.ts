@@ -183,6 +183,36 @@ function createMemoryAdapter(): DewdropAdapter {
     async reorderSubtasks() {
       return [];
     },
+    async listTags() {
+      return [];
+    },
+    async listTaskTags() {
+      return [];
+    },
+    async createTag(input) {
+      return {
+        id: "tag-1",
+        name: input.name,
+        color: input.color ?? "sage",
+        usageCount: 0,
+        createdAt: 1,
+        updatedAt: 1,
+      };
+    },
+    async updateTag(input) {
+      return {
+        id: input.id,
+        name: input.name ?? "Tag",
+        color: input.color ?? "sage",
+        usageCount: 0,
+        createdAt: 1,
+        updatedAt: 2,
+      };
+    },
+    async deleteTag() {},
+    async setTaskTags() {
+      return [];
+    },
     async getGlobalShortcutStatus() {
       return {
         enabled: prefs.globalShortcutEnabled,
