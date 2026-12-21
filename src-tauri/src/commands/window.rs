@@ -1,4 +1,4 @@
-use tauri::WebviewWindow;
+use tauri::{AppHandle, WebviewWindow};
 
 use crate::models::error::{AppError, AppResult};
 
@@ -7,4 +7,19 @@ pub fn hide_window(window: WebviewWindow) -> AppResult<()> {
     window
         .hide()
         .map_err(|err| AppError::Window(err.to_string()))
+}
+
+#[tauri::command]
+pub fn open_quick_capture(app: AppHandle) -> AppResult<()> {
+    crate::show_quick_capture(&app)
+}
+
+#[tauri::command]
+pub fn hide_quick_capture(app: AppHandle, restore_focus: Option<bool>) -> AppResult<()> {
+    crate::hide_quick_capture(&app, restore_focus.unwrap_or(true))
+}
+
+#[tauri::command]
+pub fn set_quick_capture_height(app: AppHandle, height: f64) -> AppResult<()> {
+    crate::set_quick_capture_height(&app, height)
 }

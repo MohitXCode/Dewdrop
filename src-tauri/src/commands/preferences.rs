@@ -10,7 +10,10 @@ use crate::models::error::{AppError, AppResult};
 use crate::models::preferences::{AppPreferences, GlobalShortcutStatus, UpdatePreferencesInput};
 use crate::services::preferences_service;
 use crate::services::reminder_scheduler::{show_native_notification, ReminderScheduler};
-use crate::{apply_native_backdrop, sync_global_shortcut};
+use crate::{
+    apply_native_backdrop, emit_data_changed, sync_global_shortcut, sync_quick_capture_shortcut,
+    RegisteredShortcuts,
+};
 
 #[tauri::command]
 pub fn get_preferences(db: State<'_, Database>) -> AppResult<AppPreferences> {
@@ -19,26 +22,50 @@ pub fn get_preferences(db: State<'_, Database>) -> AppResult<AppPreferences> {
 
 #[tauri::command]
 pub fn get_global_shortcut_status(
-    status: State<'_, Mutex<GlobalShortcutStatus>>,
+    status: State<'_, Mutex<RegisteredShortcuts>>,
 ) -> AppResult<GlobalShortcutStatus> {
     let guard = status
         .lock()
         .map_err(|_| AppError::Window("Failed to read shortcut status".into()))?;
-    Ok(guard.clone())
+    Ok(guard.main_status.clone())
 }
 
 #[tauri::command]
 pub fn retry_global_shortcut(
     app: AppHandle,
     db: State<'_, Database>,
-    status: State<'_, Mutex<GlobalShortcutStatus>>,
+    status: State<'_, Mutex<RegisteredShortcuts>>,
 ) -> AppResult<GlobalShortcutStatus> {
     let prefs = preferences_service::get_preferences(&db)?;
     let _ = sync_global_shortcut(&app, &prefs);
     let guard = status
         .lock()
         .map_err(|_| AppError::Window("Failed to read shortcut status".into()))?;
-    Ok(guard.clone())
+    Ok(guard.main_status.clone())
+}
+
+#[tauri::command]
+pub fn get_quick_capture_shortcut_status(
+    status: State<'_, Mutex<RegisteredShortcuts>>,
+) -> AppResult<GlobalShortcutStatus> {
+    let guard = status
+        .lock()
+        .map_err(|_| AppError::Window("Failed to read shortcut status".into()))?;
+    Ok(guard.quick_capture_status.clone())
+}
+
+#[tauri::command]
+pub fn retry_quick_capture_shortcut(
+    app: AppHandle,
+    db: State<'_, Database>,
+    status: State<'_, Mutex<RegisteredShortcuts>>,
+) -> AppResult<GlobalShortcutStatus> {
+    let prefs = preferences_service::get_preferences(&db)?;
+    let _ = sync_quick_capture_shortcut(&app, &prefs);
+    let guard = status
+        .lock()
+        .map_err(|_| AppError::Window("Failed to read shortcut status".into()))?;
+    Ok(guard.quick_capture_status.clone())
 }
 
 #[tauri::command]
@@ -94,18 +121,34 @@ pub fn update_preferences(
 
     let shortcut_changed =
         input.global_shortcut_enabled.is_some() || input.global_shortcut.is_some();
+    let qc_shortcut_changed =
+        input.quick_capture_enabled.is_some() || input.quick_capture_shortcut.is_some();
 
     let updated = preferences_service::update_preferences(&db, input)?;
 
     if shortcut_changed {
         if let Err(err) = sync_global_shortcut(&app, &updated) {
-            // Restore previous shortcut registration and persisted preference on conflict/error.
             let _ = sync_global_shortcut(&app, &previous);
             let _ = preferences_service::update_preferences(
                 &db,
                 UpdatePreferencesInput {
                     global_shortcut_enabled: Some(previous.global_shortcut_enabled),
                     global_shortcut: Some(previous.global_shortcut),
+                    ..Default::default()
+                },
+            );
+            return Err(err);
+        }
+    }
+
+    if qc_shortcut_changed {
+        if let Err(err) = sync_quick_capture_shortcut(&app, &updated) {
+            let _ = sync_quick_capture_shortcut(&app, &previous);
+            let _ = preferences_service::update_preferences(
+                &db,
+                UpdatePreferencesInput {
+                    quick_capture_enabled: Some(previous.quick_capture_enabled),
+                    quick_capture_shortcut: Some(previous.quick_capture_shortcut),
                     ..Default::default()
                 },
             );
@@ -124,5 +167,6 @@ pub fn update_preferences(
     }
 
     scheduler.notify();
+    emit_data_changed(&app, "preferences");
     Ok(updated)
 }

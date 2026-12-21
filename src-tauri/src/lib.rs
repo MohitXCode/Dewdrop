@@ -28,11 +28,119 @@ use crate::models::preferences::{
 use crate::services::preferences_service;
 
 const DB_FILENAME: &str = "dewdrop.db";
+const TRAY_MENU_QUICK_CAPTURE: &str = "quick_capture";
 const TRAY_MENU_TOGGLE: &str = "toggle_window";
 const TRAY_MENU_QUIT: &str = "quit_app";
+pub const QUICK_CAPTURE_LABEL: &str = "quick-capture";
+pub const QUICK_CAPTURE_DEFAULT_WIDTH: u32 = 560;
+pub const QUICK_CAPTURE_MIN_WIDTH: u32 = 360;
+pub const QUICK_CAPTURE_DEFAULT_HEIGHT: u32 = 168;
+pub const QUICK_CAPTURE_MIN_HEIGHT: u32 = 104;
+pub const QUICK_CAPTURE_MAX_HEIGHT: u32 = 460;
 const MIN_VALID_WINDOW_COORD: i32 = -10_000;
 const MIN_VISIBLE_WINDOW_PX: i32 = 48;
 const WINDOW_SAVE_DEBOUNCE_MS: u64 = 400;
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum ShortcutKind {
+    Main,
+    QuickCapture,
+}
+
+#[derive(Debug, Default)]
+pub struct PreviousForegroundWindow {
+    #[cfg(windows)]
+    hwnd: Mutex<Option<isize>>,
+}
+
+impl PreviousForegroundWindow {
+    #[cfg(windows)]
+    pub fn capture(&self) {
+        #[link(name = "user32")]
+        extern "system" {
+            fn GetForegroundWindow() -> isize;
+            fn GetWindowThreadProcessId(hwnd: isize, process_id: *mut u32) -> u32;
+        }
+        // SAFETY: Win32 read-only calls querying foreground window and its owning PID.
+        let hwnd = unsafe { GetForegroundWindow() };
+        if hwnd == 0 {
+            return;
+        }
+        let mut pid: u32 = 0;
+        unsafe {
+            GetWindowThreadProcessId(hwnd, &mut pid);
+        }
+        if pid != std::process::id() {
+            if let Ok(mut guard) = self.hwnd.lock() {
+                *guard = Some(hwnd);
+            }
+        }
+    }
+
+    #[cfg(not(windows))]
+    pub fn capture(&self) {}
+
+    #[cfg(windows)]
+    pub fn restore(&self) {
+        #[link(name = "user32")]
+        extern "system" {
+            fn IsWindow(hwnd: isize) -> i32;
+            fn SetForegroundWindow(hwnd: isize) -> i32;
+        }
+        let saved = match self.hwnd.lock() {
+            Ok(mut guard) => guard.take(),
+            Err(_) => None,
+        };
+        if let Some(hwnd) = saved {
+            // SAFETY: Verify HWND is still valid before politely requesting foreground activation.
+            unsafe {
+                if IsWindow(hwnd) != 0 {
+                    let _ = SetForegroundWindow(hwnd);
+                }
+            }
+        }
+    }
+
+    #[cfg(not(windows))]
+    pub fn restore(&self) {}
+}
+
+pub struct RegisteredShortcuts {
+    pub main_registered: Option<String>,
+    pub quick_capture_registered: Option<String>,
+    pub main_status: GlobalShortcutStatus,
+    pub quick_capture_status: GlobalShortcutStatus,
+}
+
+impl Default for RegisteredShortcuts {
+    fn default() -> Self {
+        Self {
+            main_registered: None,
+            quick_capture_registered: None,
+            main_status: GlobalShortcutStatus {
+                enabled: false,
+                shortcut: String::new(),
+                registered: false,
+                conflict: false,
+                error: None,
+            },
+            quick_capture_status: GlobalShortcutStatus {
+                enabled: false,
+                shortcut: String::new(),
+                registered: false,
+                conflict: false,
+                error: None,
+            },
+        }
+    }
+}
+
+pub fn emit_data_changed(app: &AppHandle, scope: &str) {
+    let _ = app.emit(
+        "dewdrop://data-changed",
+        serde_json::json!({ "scope": scope }),
+    );
+}
 
 #[derive(Debug, Default)]
 struct PendingBounds {
@@ -386,27 +494,226 @@ pub fn classify_shortcut_error(raw_err: &str) -> (bool, String) {
     }
 }
 
-pub fn set_shortcut_status(app: &AppHandle, status: GlobalShortcutStatus) {
-    if let Some(state) = app.try_state::<Mutex<GlobalShortcutStatus>>() {
-        if let Ok(mut guard) = state.lock() {
-            *guard = status.clone();
-        }
-    }
-    let _ = app.emit("dewdrop://shortcut-status", status);
+pub(crate) fn resolve_quick_capture_position(
+    logical_width: u32,
+    logical_height: u32,
+    cursor: Option<(i32, i32)>,
+    monitors: &[MonitorRect],
+    fallback_scale: f64,
+) -> (u32, u32, i32, i32) {
+    let monitor = cursor
+        .and_then(|(cx, cy)| find_monitor_for_point(cx, cy, monitors))
+        .or_else(|| monitors.first().copied())
+        .unwrap_or(MonitorRect {
+            x: 0,
+            y: 0,
+            width: 1920,
+            height: 1080,
+            scale_factor: fallback_scale,
+        });
+
+    let scale = if monitor.scale_factor.is_finite() && monitor.scale_factor > 0.25 {
+        monitor.scale_factor
+    } else {
+        1.0
+    };
+    let mon_logical_w = physical_to_logical(monitor.width.max(1) as u32, scale, 320);
+    let clamped_logical_w = logical_width
+        .min(
+            mon_logical_w
+                .saturating_sub(24)
+                .max(QUICK_CAPTURE_MIN_WIDTH),
+        )
+        .max(QUICK_CAPTURE_MIN_WIDTH)
+        .min(mon_logical_w.max(320));
+    let phys_w = logical_to_physical(clamped_logical_w, scale);
+    let phys_h = logical_to_physical(logical_height, scale);
+
+    let x = monitor.x + ((monitor.width - i32::try_from(phys_w).unwrap_or(0)) / 2).max(0);
+    // Position comfortably in the upper third (Spotlight/Raycast feel) and clamp within monitor.
+    let ideal_y = monitor.y + (monitor.height / 4);
+    let max_y = monitor.y.saturating_add(
+        monitor
+            .height
+            .saturating_sub(i32::try_from(phys_h).unwrap_or(0))
+            .saturating_sub(24),
+    );
+    let y = ideal_y.min(max_y.max(monitor.y));
+
+    (clamped_logical_w, logical_height, x, y)
 }
 
-pub fn sync_global_shortcut(app: &AppHandle, prefs: &AppPreferences) -> AppResult<()> {
+pub fn show_quick_capture(app: &AppHandle) -> AppResult<()> {
+    if let Some(prev) = app.try_state::<PreviousForegroundWindow>() {
+        prev.capture();
+    }
+
+    let monitors: Vec<MonitorRect> = app
+        .available_monitors()
+        .unwrap_or_default()
+        .into_iter()
+        .map(|m| MonitorRect {
+            x: m.position().x,
+            y: m.position().y,
+            width: i32::try_from(m.size().width).unwrap_or(i32::MAX),
+            height: i32::try_from(m.size().height).unwrap_or(i32::MAX),
+            scale_factor: m.scale_factor(),
+        })
+        .collect();
+    let cursor = app
+        .cursor_position()
+        .ok()
+        .map(|p| (p.x.round() as i32, p.y.round() as i32));
+    let fallback_scale = app
+        .primary_monitor()
+        .ok()
+        .flatten()
+        .map(|m| m.scale_factor())
+        .unwrap_or(1.0);
+
+    let (logical_w, logical_h, phys_x, phys_y) = resolve_quick_capture_position(
+        QUICK_CAPTURE_DEFAULT_WIDTH,
+        QUICK_CAPTURE_DEFAULT_HEIGHT,
+        cursor,
+        &monitors,
+        fallback_scale,
+    );
+
+    let window = if let Some(existing) = app.get_webview_window(QUICK_CAPTURE_LABEL) {
+        existing
+    } else {
+        tauri::WebviewWindowBuilder::new(
+            app,
+            QUICK_CAPTURE_LABEL,
+            tauri::WebviewUrl::App("index.html?view=quick-capture".into()),
+        )
+        .title("Dewdrop Quick Capture")
+        .inner_size(f64::from(logical_w), f64::from(logical_h))
+        .decorations(false)
+        .transparent(true)
+        .resizable(false)
+        .always_on_top(true)
+        .skip_taskbar(true)
+        .shadow(false)
+        .visible(false)
+        .build()
+        .map_err(|err| AppError::Window(err.to_string()))?
+    };
+
+    let _ = window.set_size(Size::Logical(LogicalSize::new(
+        f64::from(logical_w),
+        f64::from(logical_h),
+    )));
+    let _ = window.set_position(Position::Physical(PhysicalPosition::new(phys_x, phys_y)));
+    let _ = window.set_always_on_top(true);
+    let _ = window.show();
+    let _ = window.set_focus();
+    let _ = app.emit_to(QUICK_CAPTURE_LABEL, "dewdrop://quick-capture-open", ());
+    Ok(())
+}
+
+pub fn hide_quick_capture(app: &AppHandle, restore_focus: bool) -> AppResult<()> {
+    if let Some(window) = app.get_webview_window(QUICK_CAPTURE_LABEL) {
+        window
+            .hide()
+            .map_err(|err| AppError::Window(err.to_string()))?;
+    }
+    if restore_focus {
+        if let Some(prev) = app.try_state::<PreviousForegroundWindow>() {
+            prev.restore();
+        }
+    }
+    Ok(())
+}
+
+pub fn set_quick_capture_height(app: &AppHandle, height: f64) -> AppResult<()> {
+    let clamped = height
+        .clamp(
+            f64::from(QUICK_CAPTURE_MIN_HEIGHT),
+            f64::from(QUICK_CAPTURE_MAX_HEIGHT),
+        )
+        .round();
+    if let Some(window) = app.get_webview_window(QUICK_CAPTURE_LABEL) {
+        let scale = window.scale_factor().unwrap_or(1.0);
+        let current_logical_w = window
+            .inner_size()
+            .ok()
+            .map(|s| physical_to_logical(s.width, scale, QUICK_CAPTURE_MIN_WIDTH))
+            .unwrap_or(QUICK_CAPTURE_DEFAULT_WIDTH);
+        window
+            .set_size(Size::Logical(LogicalSize::new(
+                f64::from(current_logical_w),
+                clamped,
+            )))
+            .map_err(|err| AppError::Window(err.to_string()))?;
+    }
+    Ok(())
+}
+
+pub fn set_shortcut_status(app: &AppHandle, kind: ShortcutKind, status: GlobalShortcutStatus) {
+    if let Some(state) = app.try_state::<Mutex<RegisteredShortcuts>>() {
+        if let Ok(mut guard) = state.lock() {
+            match kind {
+                ShortcutKind::Main => guard.main_status = status.clone(),
+                ShortcutKind::QuickCapture => guard.quick_capture_status = status.clone(),
+            }
+        }
+    }
+    let event_name = match kind {
+        ShortcutKind::Main => "dewdrop://shortcut-status",
+        ShortcutKind::QuickCapture => "dewdrop://quick-capture-shortcut-status",
+    };
+    let _ = app.emit(event_name, status);
+}
+
+fn normalize_shortcut_key(raw: &str) -> String {
+    raw.trim().to_ascii_lowercase().replace(' ', "")
+}
+
+fn sync_single_shortcut(
+    app: &AppHandle,
+    kind: ShortcutKind,
+    enabled: bool,
+    shortcut_str: &str,
+) -> AppResult<()> {
     #[cfg(any(target_os = "macos", windows, target_os = "linux"))]
     {
         let manager = app.global_shortcut();
-        let _ = manager.unregister_all();
+        let (prev_registered, other_registered) = {
+            let state = app.state::<Mutex<RegisteredShortcuts>>();
+            let guard = state
+                .lock()
+                .map_err(|_| AppError::Window("Failed to lock shortcut state".into()))?;
+            match kind {
+                ShortcutKind::Main => (
+                    guard.main_registered.clone(),
+                    guard.quick_capture_registered.clone(),
+                ),
+                ShortcutKind::QuickCapture => (
+                    guard.quick_capture_registered.clone(),
+                    guard.main_registered.clone(),
+                ),
+            }
+        };
 
-        if !prefs.global_shortcut_enabled {
+        if !enabled {
+            if let Some(prev) = prev_registered {
+                if let Ok(parsed_prev) = prev.parse::<Shortcut>() {
+                    let _ = manager.unregister(parsed_prev);
+                }
+            }
+            if let Ok(mut guard) = app.state::<Mutex<RegisteredShortcuts>>().lock() {
+                match kind {
+                    ShortcutKind::Main => guard.main_registered = None,
+                    ShortcutKind::QuickCapture => guard.quick_capture_registered = None,
+                }
+            }
             set_shortcut_status(
                 app,
+                kind,
                 GlobalShortcutStatus {
                     enabled: false,
-                    shortcut: prefs.global_shortcut.clone(),
+                    shortcut: shortcut_str.to_string(),
                     registered: false,
                     conflict: false,
                     error: None,
@@ -415,12 +722,13 @@ pub fn sync_global_shortcut(app: &AppHandle, prefs: &AppPreferences) -> AppResul
             return Ok(());
         }
 
-        if let Err(err) = validate_shortcut_syntax(&prefs.global_shortcut) {
+        if let Err(err) = validate_shortcut_syntax(shortcut_str) {
             set_shortcut_status(
                 app,
+                kind,
                 GlobalShortcutStatus {
                     enabled: true,
-                    shortcut: prefs.global_shortcut.clone(),
+                    shortcut: shortcut_str.to_string(),
                     registered: false,
                     conflict: false,
                     error: Some(err.to_string()),
@@ -429,15 +737,35 @@ pub fn sync_global_shortcut(app: &AppHandle, prefs: &AppPreferences) -> AppResul
             return Err(err);
         }
 
-        let shortcut: Shortcut = match prefs.global_shortcut.parse() {
-            Ok(s) => s,
-            Err(err) => {
-                let msg = format!("Invalid shortcut \"{}\": {err}", prefs.global_shortcut);
+        if let Some(ref other) = other_registered {
+            if normalize_shortcut_key(other) == normalize_shortcut_key(shortcut_str) {
+                let msg =
+                    "This shortcut is already assigned to the other Dewdrop action.".to_string();
                 set_shortcut_status(
                     app,
+                    kind,
                     GlobalShortcutStatus {
                         enabled: true,
-                        shortcut: prefs.global_shortcut.clone(),
+                        shortcut: shortcut_str.to_string(),
+                        registered: false,
+                        conflict: true,
+                        error: Some(msg.clone()),
+                    },
+                );
+                return Err(AppError::Validation(msg));
+            }
+        }
+
+        let new_shortcut: Shortcut = match shortcut_str.parse() {
+            Ok(s) => s,
+            Err(err) => {
+                let msg = format!("Invalid shortcut \"{shortcut_str}\": {err}");
+                set_shortcut_status(
+                    app,
+                    kind,
+                    GlobalShortcutStatus {
+                        enabled: true,
+                        shortcut: shortcut_str.to_string(),
                         registered: false,
                         conflict: false,
                         error: Some(msg.clone()),
@@ -447,17 +775,57 @@ pub fn sync_global_shortcut(app: &AppHandle, prefs: &AppPreferences) -> AppResul
             }
         };
 
-        if let Err(err) = manager.on_shortcut(shortcut, |app_handle, _shortcut, event| {
-            if event.state() == ShortcutState::Pressed {
-                handle_global_shortcut_trigger(app_handle);
+        // Unregister only this kind's previous shortcut so the other shortcut remains untouched.
+        if let Some(ref prev) = prev_registered {
+            if let Ok(parsed_prev) = prev.parse::<Shortcut>() {
+                let _ = manager.unregister(parsed_prev);
             }
-        }) {
+        }
+
+        let reg_result = match kind {
+            ShortcutKind::Main => manager.on_shortcut(new_shortcut, |app_handle, _s, event| {
+                if event.state() == ShortcutState::Pressed {
+                    handle_global_shortcut_trigger(app_handle);
+                }
+            }),
+            ShortcutKind::QuickCapture => {
+                manager.on_shortcut(new_shortcut, |app_handle, _s, event| {
+                    if event.state() == ShortcutState::Pressed {
+                        let _ = show_quick_capture(app_handle);
+                    }
+                })
+            }
+        };
+
+        if let Err(err) = reg_result {
+            // Restore previous registration for this kind if one existed.
+            if let Some(ref prev) = prev_registered {
+                if let Ok(parsed_prev) = prev.parse::<Shortcut>() {
+                    let _ = match kind {
+                        ShortcutKind::Main => {
+                            manager.on_shortcut(parsed_prev, |app_handle, _s, event| {
+                                if event.state() == ShortcutState::Pressed {
+                                    handle_global_shortcut_trigger(app_handle);
+                                }
+                            })
+                        }
+                        ShortcutKind::QuickCapture => {
+                            manager.on_shortcut(parsed_prev, |app_handle, _s, event| {
+                                if event.state() == ShortcutState::Pressed {
+                                    let _ = show_quick_capture(app_handle);
+                                }
+                            })
+                        }
+                    };
+                }
+            }
             let (conflict, message) = classify_shortcut_error(&err.to_string());
             set_shortcut_status(
                 app,
+                kind,
                 GlobalShortcutStatus {
                     enabled: true,
-                    shortcut: prefs.global_shortcut.clone(),
+                    shortcut: shortcut_str.to_string(),
                     registered: false,
                     conflict,
                     error: Some(message.clone()),
@@ -466,11 +834,21 @@ pub fn sync_global_shortcut(app: &AppHandle, prefs: &AppPreferences) -> AppResul
             return Err(AppError::Validation(message));
         }
 
+        if let Ok(mut guard) = app.state::<Mutex<RegisteredShortcuts>>().lock() {
+            match kind {
+                ShortcutKind::Main => guard.main_registered = Some(shortcut_str.to_string()),
+                ShortcutKind::QuickCapture => {
+                    guard.quick_capture_registered = Some(shortcut_str.to_string())
+                }
+            }
+        }
+
         set_shortcut_status(
             app,
+            kind,
             GlobalShortcutStatus {
                 enabled: true,
-                shortcut: prefs.global_shortcut.clone(),
+                shortcut: shortcut_str.to_string(),
                 registered: true,
                 conflict: false,
                 error: None,
@@ -478,11 +856,36 @@ pub fn sync_global_shortcut(app: &AppHandle, prefs: &AppPreferences) -> AppResul
         );
     }
     #[cfg(not(any(target_os = "macos", windows, target_os = "linux")))]
-    let _ = (app, prefs);
+    let _ = (app, kind, enabled, shortcut_str);
     Ok(())
 }
 
+pub fn sync_global_shortcut(app: &AppHandle, prefs: &AppPreferences) -> AppResult<()> {
+    sync_single_shortcut(
+        app,
+        ShortcutKind::Main,
+        prefs.global_shortcut_enabled,
+        &prefs.global_shortcut,
+    )
+}
+
+pub fn sync_quick_capture_shortcut(app: &AppHandle, prefs: &AppPreferences) -> AppResult<()> {
+    sync_single_shortcut(
+        app,
+        ShortcutKind::QuickCapture,
+        prefs.quick_capture_enabled,
+        &prefs.quick_capture_shortcut,
+    )
+}
+
 fn setup_tray(app: &AppHandle) -> tauri::Result<()> {
+    let quick_capture_item = MenuItem::with_id(
+        app,
+        TRAY_MENU_QUICK_CAPTURE,
+        "Quick Add Task",
+        true,
+        None::<&str>,
+    )?;
     let toggle_item = MenuItem::with_id(
         app,
         TRAY_MENU_TOGGLE,
@@ -491,13 +894,16 @@ fn setup_tray(app: &AppHandle) -> tauri::Result<()> {
         None::<&str>,
     )?;
     let quit_item = MenuItem::with_id(app, TRAY_MENU_QUIT, "Quit", true, None::<&str>)?;
-    let menu = Menu::with_items(app, &[&toggle_item, &quit_item])?;
+    let menu = Menu::with_items(app, &[&quick_capture_item, &toggle_item, &quit_item])?;
 
     let mut builder = TrayIconBuilder::new()
         .menu(&menu)
         .tooltip("Dewdrop")
         .show_menu_on_left_click(false)
         .on_menu_event(|app, event| match event.id.as_ref() {
+            TRAY_MENU_QUICK_CAPTURE => {
+                let _ = show_quick_capture(app);
+            }
             TRAY_MENU_TOGGLE => toggle_main_window(app),
             TRAY_MENU_QUIT => app.exit(0),
             _ => {}
@@ -646,13 +1052,8 @@ pub fn run() {
                 Database::open(&db_path).map_err(|err| std::io::Error::other(err.to_string()))?;
 
             app.manage(Arc::new(WindowBoundsDebouncer::new()));
-            app.manage(Mutex::new(GlobalShortcutStatus {
-                enabled: false,
-                shortcut: String::new(),
-                registered: false,
-                conflict: false,
-                error: None,
-            }));
+            app.manage(PreviousForegroundWindow::default());
+            app.manage(Mutex::new(RegisteredShortcuts::default()));
 
             if let Some(window) = app.get_webview_window("main") {
                 restore_window_state(&window, &db);
@@ -660,6 +1061,7 @@ pub fn run() {
 
             if let Ok(prefs) = preferences_service::get_preferences(&db) {
                 let _ = sync_global_shortcut(app.handle(), &prefs);
+                let _ = sync_quick_capture_shortcut(app.handle(), &prefs);
             }
 
             let scheduler = services::reminder_scheduler::ReminderScheduler::new();
@@ -708,9 +1110,14 @@ pub fn run() {
             commands::preferences::update_preferences,
             commands::preferences::get_global_shortcut_status,
             commands::preferences::retry_global_shortcut,
+            commands::preferences::get_quick_capture_shortcut_status,
+            commands::preferences::retry_quick_capture_shortcut,
             commands::preferences::get_notification_permission_state,
             commands::preferences::send_test_notification,
             commands::window::hide_window,
+            commands::window::open_quick_capture,
+            commands::window::hide_quick_capture,
+            commands::window::set_quick_capture_height,
         ])
         .run(tauri::generate_context!())
         .expect("error while running Dewdrop");
@@ -857,5 +1264,58 @@ mod tests {
         let (other_conflict, other_msg) = classify_shortcut_error("permission denied");
         assert!(!other_conflict);
         assert!(other_msg.contains("permission denied"));
+    }
+
+    #[test]
+    fn positions_quick_capture_across_mixed_dpi_negative_coords_and_small_displays() {
+        let monitors = [
+            MonitorRect {
+                x: 0,
+                y: 0,
+                width: 2880,
+                height: 1800,
+                scale_factor: 1.5,
+            },
+            MonitorRect {
+                x: -1920,
+                y: 0,
+                width: 1920,
+                height: 1080,
+                scale_factor: 1.0,
+            },
+        ];
+
+        // Primary 150% monitor: 560 logical = 840 physical -> x = (2880 - 840)/2 = 1020
+        let (w1, h1, x1, y1) =
+            resolve_quick_capture_position(560, 168, Some((500, 500)), &monitors, 1.5);
+        assert_eq!((w1, h1), (560, 168));
+        assert_eq!(x1, 1020);
+        assert_eq!(y1, 450);
+
+        // Negative-coordinate secondary monitor: cursor at (-400, 200) -> x = -1920 + (1920-560)/2 = -1240
+        let (w2, _h2, x2, y2) =
+            resolve_quick_capture_position(560, 168, Some((-400, 200)), &monitors, 1.5);
+        assert_eq!(w2, 560);
+        assert_eq!(x2, -1240);
+        assert_eq!(y2, 270);
+
+        // Small display clamps width cleanly inside monitor bounds
+        let small = [MonitorRect {
+            x: 0,
+            y: 0,
+            width: 480,
+            height: 600,
+            scale_factor: 1.0,
+        }];
+        let (ws, _hs, xs, ys) = resolve_quick_capture_position(560, 168, None, &small, 1.0);
+        assert!(ws <= 480);
+        assert!(xs >= 0);
+        assert!(ys >= 0);
+
+        // Normalized shortcut duplicate comparison ignores case and whitespace
+        assert_eq!(
+            normalize_shortcut_key("Ctrl + Shift + A"),
+            normalize_shortcut_key("ctrl+shift+a")
+        );
     }
 }
