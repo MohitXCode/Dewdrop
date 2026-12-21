@@ -10,7 +10,6 @@ use crate::services::reminder_scheduler::ReminderScheduler;
 
 #[tauri::command]
 pub fn export_backup_json(app: AppHandle, db: State<'_, Database>) -> AppResult<Option<String>> {
-    let json = backup_service::export_json(&db, &app.package_info().version.to_string())?;
     let path = app
         .dialog()
         .file()
@@ -24,7 +23,12 @@ pub fn export_backup_json(app: AppHandle, db: State<'_, Database>) -> AppResult<
     let resolved = file_path
         .into_path()
         .map_err(|err| AppError::Io(std::io::Error::other(err.to_string())))?;
-    std::fs::write(&resolved, json)?;
+    let json = backup_service::export_json(&db, &app.package_info().version.to_string())?;
+    crate::commands::insights::write_file_atomically(&resolved, |writer| {
+        use std::io::Write;
+        writer.write_all(json.as_bytes())?;
+        Ok(())
+    })?;
     Ok(Some(resolved.to_string_lossy().to_string()))
 }
 

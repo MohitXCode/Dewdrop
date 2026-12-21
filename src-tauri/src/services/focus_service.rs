@@ -1086,6 +1086,25 @@ pub fn list_focus_sessions(db: &Database, limit: Option<u32>) -> AppResult<Vec<F
     Ok(out)
 }
 
+/// Returns every focus session without truncation for complete JSON backups.
+pub fn list_all_focus_sessions_conn(conn: &rusqlite::Connection) -> AppResult<Vec<FocusSession>> {
+    let mut stmt = conn.prepare(
+        "
+        SELECT id, task_id, task_title_snapshot, session_type,
+               planned_duration_ms, actual_focused_ms, paused_duration_ms,
+               cycle_position, status, started_at, ended_at, last_state_change_at, updated_at
+        FROM focus_sessions
+        ORDER BY started_at ASC, id ASC
+        ",
+    )?;
+    let rows = stmt.query_map([], map_session_row)?;
+    let mut out = Vec::new();
+    for row in rows {
+        out.push(row?);
+    }
+    Ok(out)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
