@@ -10,6 +10,7 @@ import {
   ListPlus,
   Pencil,
   Repeat,
+  Timer,
   Trash2,
 } from "lucide-react";
 import { TagPicker } from "@/features/tags/TagPicker";
@@ -61,6 +62,7 @@ export function TaskContextMenu({ task, anchorX, anchorY, onEdit, onClose }: Tas
   const duplicateTask = useAppStore((state) => state.duplicateTask);
   const moveTaskToList = useAppStore((state) => state.moveTaskToList);
   const startAddingSubtask = useAppStore((state) => state.startAddingSubtask);
+  const startFocus = useAppStore((state) => state.startFocus);
   const removeTask = useAppStore((state) => state.removeTask);
   const removeFutureOccurrences = useAppStore((state) => state.removeFutureOccurrences);
 
@@ -536,6 +538,22 @@ export function TaskContextMenu({ task, anchorX, anchorY, onEdit, onClose }: Tas
 
           {/* Reminder & Repeat triggers */}
           <div className="mt-1.5 space-y-0.5 border-t border-white/10 pt-1.5">
+            <button
+              type="button"
+              role="menuitem"
+              onClick={() => {
+                void startFocus({
+                  taskId: task.id,
+                  taskTitle: task.title,
+                  sessionType: "focus",
+                });
+                onClose();
+              }}
+              className="dewdrop-focus flex w-full items-center gap-2 rounded-[var(--radius-sm)] px-2 py-1.5 text-left hover:bg-white/10"
+            >
+              <Timer className="h-3.5 w-3.5 shrink-0 opacity-80" aria-hidden="true" />
+              <span>Start Focus</span>
+            </button>
             <button
               type="button"
               role="menuitem"

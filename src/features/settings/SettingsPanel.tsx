@@ -39,6 +39,7 @@ const SETTINGS_TABS: { id: SettingsSection; label: string }[] = [
   { id: "general", label: "General" },
   { id: "tasks", label: "Tasks" },
   { id: "reminders", label: "Reminders" },
+  { id: "focus", label: "Focus" },
   { id: "data", label: "Data" },
   { id: "about", label: "About" },
 ];
@@ -133,6 +134,7 @@ export function SettingsPanel() {
   const lists = useAppStore((state) => state.lists);
   const updatePreferences = useAppStore((state) => state.updatePreferences);
   const resetAppearance = useAppStore((state) => state.resetAppearance);
+  const resetFocusPreferences = useAppStore((state) => state.resetFocusPreferences);
   const toggleSettings = useAppStore((state) => state.toggleSettings);
   const exportBackupJson = useAppStore((state) => state.exportBackupJson);
   const exportBackupMarkdown = useAppStore((state) => state.exportBackupMarkdown);
@@ -988,6 +990,119 @@ export function SettingsPanel() {
                 Test notification
               </button>
             </div>
+          </div>
+        )}
+
+        {settingsSection === "focus" && (
+          <div
+            role="tabpanel"
+            aria-label="Focus settings"
+            className="dewdrop-surface space-y-2.5 p-3"
+          >
+            <div className="grid grid-cols-2 gap-2">
+              <label className="space-y-1 text-[11.5px] text-[var(--text-secondary)]">
+                <span>Focus (min)</span>
+                <input
+                  aria-label="Focus duration minutes"
+                  type="number"
+                  min={1}
+                  max={180}
+                  value={preferences.focusDurationMinutes}
+                  onChange={(e) => {
+                    const v = Number.parseInt(e.target.value, 10);
+                    if (Number.isFinite(v) && v >= 1 && v <= 180) {
+                      void updatePreferences({ focusDurationMinutes: v });
+                    }
+                  }}
+                  className="dewdrop-focus w-full rounded-[var(--radius-sm)] border border-[var(--border-subtle)] bg-[var(--surface-hover)] px-2 py-1 text-[12px] text-[var(--text-primary)] tabular-nums"
+                />
+              </label>
+              <label className="space-y-1 text-[11.5px] text-[var(--text-secondary)]">
+                <span>Short break (min)</span>
+                <input
+                  aria-label="Short break duration minutes"
+                  type="number"
+                  min={1}
+                  max={60}
+                  value={preferences.shortBreakMinutes}
+                  onChange={(e) => {
+                    const v = Number.parseInt(e.target.value, 10);
+                    if (Number.isFinite(v) && v >= 1 && v <= 60) {
+                      void updatePreferences({ shortBreakMinutes: v });
+                    }
+                  }}
+                  className="dewdrop-focus w-full rounded-[var(--radius-sm)] border border-[var(--border-subtle)] bg-[var(--surface-hover)] px-2 py-1 text-[12px] text-[var(--text-primary)] tabular-nums"
+                />
+              </label>
+              <label className="space-y-1 text-[11.5px] text-[var(--text-secondary)]">
+                <span>Long break (min)</span>
+                <input
+                  aria-label="Long break duration minutes"
+                  type="number"
+                  min={1}
+                  max={90}
+                  value={preferences.longBreakMinutes}
+                  onChange={(e) => {
+                    const v = Number.parseInt(e.target.value, 10);
+                    if (Number.isFinite(v) && v >= 1 && v <= 90) {
+                      void updatePreferences({ longBreakMinutes: v });
+                    }
+                  }}
+                  className="dewdrop-focus w-full rounded-[var(--radius-sm)] border border-[var(--border-subtle)] bg-[var(--surface-hover)] px-2 py-1 text-[12px] text-[var(--text-primary)] tabular-nums"
+                />
+              </label>
+              <label className="space-y-1 text-[11.5px] text-[var(--text-secondary)]">
+                <span>Sessions / long break</span>
+                <input
+                  aria-label="Sessions before long break"
+                  type="number"
+                  min={1}
+                  max={12}
+                  value={preferences.sessionsBeforeLongBreak}
+                  onChange={(e) => {
+                    const v = Number.parseInt(e.target.value, 10);
+                    if (Number.isFinite(v) && v >= 1 && v <= 12) {
+                      void updatePreferences({ sessionsBeforeLongBreak: v });
+                    }
+                  }}
+                  className="dewdrop-focus w-full rounded-[var(--radius-sm)] border border-[var(--border-subtle)] bg-[var(--surface-hover)] px-2 py-1 text-[12px] text-[var(--text-primary)] tabular-nums"
+                />
+              </label>
+            </div>
+
+            <div className="space-y-1 border-t border-[var(--border-subtle)] pt-2">
+              <SettingToggle
+                label="Auto-start breaks"
+                checked={preferences.focusAutoStartBreaks}
+                onChange={(checked) => void updatePreferences({ focusAutoStartBreaks: checked })}
+              />
+              <SettingToggle
+                label="Auto-start next focus session"
+                checked={preferences.focusAutoStartNext}
+                onChange={(checked) => void updatePreferences({ focusAutoStartNext: checked })}
+              />
+              <SettingToggle
+                label="Completion notifications"
+                checked={preferences.focusNotificationsEnabled}
+                onChange={(checked) =>
+                  void updatePreferences({ focusNotificationsEnabled: checked })
+                }
+              />
+              <SettingToggle
+                label="Completion sound"
+                checked={preferences.focusSoundEnabled}
+                onChange={(checked) => void updatePreferences({ focusSoundEnabled: checked })}
+              />
+            </div>
+
+            <button
+              type="button"
+              onClick={() => void resetFocusPreferences()}
+              className="dewdrop-focus flex w-full items-center justify-center gap-1.5 rounded-[var(--radius-sm)] border border-[var(--border-subtle)] px-3 py-1.5 text-[11.5px] font-medium text-[var(--text-secondary)] hover:bg-[var(--surface-hover)] hover:text-[var(--text-primary)]"
+            >
+              <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
+              Reset focus preferences to defaults
+            </button>
           </div>
         )}
 

@@ -5,6 +5,11 @@ import {
   type NotificationPermissionState,
 } from "@/services/dewdropService";
 import type { BackupPreview, ImportMode } from "@/types/backup";
+import {
+  DEFAULT_FOCUS_SNAPSHOT,
+  type FocusTimerSnapshot,
+  type StartFocusInput,
+} from "@/types/focus";
 import type { TaskListModel } from "@/types/list";
 import {
   DEFAULT_PREFERENCES,
@@ -32,7 +37,8 @@ export interface AddTaskOptions {
   tagNames?: string[];
 }
 
-export type SettingsSection = "appearance" | "general" | "tasks" | "reminders" | "data" | "about";
+export type SettingsSection =
+  "appearance" | "general" | "tasks" | "reminders" | "focus" | "data" | "about";
 
 export interface AppState {
   lists: TaskListModel[];
@@ -46,6 +52,8 @@ export interface AppState {
   isLoading: boolean;
   error: string | null;
   isSettingsOpen: boolean;
+  isFocusOpen: boolean;
+  focusState: FocusTimerSnapshot;
   settingsSection: SettingsSection;
   activeSmartView: SmartViewId | null;
   isSearchOpen: boolean;
@@ -118,6 +126,16 @@ export interface AppState {
   getNotificationPermissionState: () => Promise<NotificationPermissionState>;
   sendTestNotification: () => Promise<void>;
   toggleSettings: () => void;
+  openFocus: () => void;
+  closeFocus: () => void;
+  startFocus: (input?: StartFocusInput) => Promise<void>;
+  pauseFocus: () => Promise<void>;
+  resumeFocus: () => Promise<void>;
+  restartFocus: () => Promise<void>;
+  skipFocus: () => Promise<void>;
+  endFocus: () => Promise<void>;
+  refreshFocusState: () => Promise<void>;
+  resetFocusPreferences: () => Promise<void>;
   hideWindow: () => Promise<void>;
   startWindowDrag: () => Promise<void>;
   exportBackupJson: () => Promise<string | null>;
@@ -150,6 +168,8 @@ export function createAppStore(adapter: DewdropAdapter = getDewdropAdapter()) {
     isLoading: true,
     error: null,
     isSettingsOpen: false,
+    isFocusOpen: false,
+    focusState: { ...DEFAULT_FOCUS_SNAPSHOT },
     settingsSection: "appearance",
     activeSmartView: null,
     isSearchOpen: false,
@@ -177,6 +197,7 @@ export function createAppStore(adapter: DewdropAdapter = getDewdropAdapter()) {
           preferences,
           shortcutStatus,
           quickCaptureShortcutStatus,
+          focusState,
         ] = await Promise.all([
           adapter.listLists(),
           adapter.listTasks(),
@@ -186,6 +207,7 @@ export function createAppStore(adapter: DewdropAdapter = getDewdropAdapter()) {
           adapter.getPreferences(),
           adapter.getGlobalShortcutStatus().catch(() => null),
           adapter.getQuickCaptureShortcutStatus().catch(() => null),
+          adapter.getFocusState().catch(() => ({ ...DEFAULT_FOCUS_SNAPSHOT })),
         ]);
         const validSelected = lists.some((l) => l.id === preferences.selectedListId)
           ? preferences.selectedListId
@@ -204,6 +226,7 @@ export function createAppStore(adapter: DewdropAdapter = getDewdropAdapter()) {
           preferences: normalizedPrefs,
           shortcutStatus,
           quickCaptureShortcutStatus,
+          focusState,
           isLoading: false,
         });
       } catch (error) {
@@ -898,7 +921,92 @@ export function createAppStore(adapter: DewdropAdapter = getDewdropAdapter()) {
     },
 
     toggleSettings() {
-      set((state) => ({ isSettingsOpen: !state.isSettingsOpen }));
+      set((state) => ({ isSettingsOpen: !state.isSettingsOpen, isFocusOpen: false }));
+    },
+
+    openFocus() {
+      set({ isFocusOpen: true, isSettingsOpen: false });
+      void get().refreshFocusState();
+    },
+
+    closeFocus() {
+      set({ isFocusOpen: false });
+    },
+
+    async refreshFocusState() {
+      try {
+        const focusState = await adapter.getFocusState();
+        set({ focusState });
+      } catch {
+        // Keep last known snapshot on transient IPC failure.
+      }
+    },
+
+    async startFocus(input?: StartFocusInput) {
+      try {
+        const focusState = await adapter.startFocus(input);
+        set({ focusState, isFocusOpen: true, isSettingsOpen: false, error: null });
+      } catch (error) {
+        set({ error: getErrorMessage(error) });
+      }
+    },
+
+    async pauseFocus() {
+      try {
+        const focusState = await adapter.pauseFocus();
+        set({ focusState, error: null });
+      } catch (error) {
+        set({ error: getErrorMessage(error) });
+      }
+    },
+
+    async resumeFocus() {
+      try {
+        const focusState = await adapter.resumeFocus();
+        set({ focusState, error: null });
+      } catch (error) {
+        set({ error: getErrorMessage(error) });
+      }
+    },
+
+    async restartFocus() {
+      try {
+        const focusState = await adapter.restartFocus();
+        set({ focusState, error: null });
+      } catch (error) {
+        set({ error: getErrorMessage(error) });
+      }
+    },
+
+    async skipFocus() {
+      try {
+        const focusState = await adapter.skipFocus();
+        set({ focusState, error: null });
+      } catch (error) {
+        set({ error: getErrorMessage(error) });
+      }
+    },
+
+    async endFocus() {
+      try {
+        const focusState = await adapter.endFocus();
+        set({ focusState, error: null });
+      } catch (error) {
+        set({ error: getErrorMessage(error) });
+      }
+    },
+
+    async resetFocusPreferences() {
+      await get().updatePreferences({
+        focusDurationMinutes: DEFAULT_PREFERENCES.focusDurationMinutes,
+        shortBreakMinutes: DEFAULT_PREFERENCES.shortBreakMinutes,
+        longBreakMinutes: DEFAULT_PREFERENCES.longBreakMinutes,
+        sessionsBeforeLongBreak: DEFAULT_PREFERENCES.sessionsBeforeLongBreak,
+        focusAutoStartBreaks: DEFAULT_PREFERENCES.focusAutoStartBreaks,
+        focusAutoStartNext: DEFAULT_PREFERENCES.focusAutoStartNext,
+        focusNotificationsEnabled: DEFAULT_PREFERENCES.focusNotificationsEnabled,
+        focusSoundEnabled: DEFAULT_PREFERENCES.focusSoundEnabled,
+      });
     },
 
     async hideWindow() {

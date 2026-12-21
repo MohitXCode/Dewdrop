@@ -1,6 +1,11 @@
 import { invoke } from "@tauri-apps/api/core";
 import { getCurrentWindow } from "@tauri-apps/api/window";
 import type { BackupPreview, ImportMode, ImportSummary } from "@/types/backup";
+import {
+  DEFAULT_FOCUS_SNAPSHOT,
+  type FocusTimerSnapshot,
+  type StartFocusInput,
+} from "@/types/focus";
 import type { CreateListInput, RenameListInput, TaskListModel } from "@/types/list";
 import {
   DEFAULT_PREFERENCES,
@@ -74,6 +79,13 @@ export interface DewdropAdapter {
     mode: ImportMode,
     activateReminders?: boolean,
   ): Promise<ImportSummary>;
+  getFocusState(): Promise<FocusTimerSnapshot>;
+  startFocus(input?: StartFocusInput): Promise<FocusTimerSnapshot>;
+  pauseFocus(): Promise<FocusTimerSnapshot>;
+  resumeFocus(): Promise<FocusTimerSnapshot>;
+  restartFocus(): Promise<FocusTimerSnapshot>;
+  skipFocus(): Promise<FocusTimerSnapshot>;
+  endFocus(): Promise<FocusTimerSnapshot>;
 }
 
 const STORAGE_LISTS_KEY = "dewdrop.preview.lists";
@@ -759,6 +771,54 @@ function createLocalPreviewAdapter(): DewdropAdapter {
         recoveryBackupPath: null,
       };
     },
+    async getFocusState() {
+      const prefs = readPrefs();
+      const planned = prefs.focusDurationMinutes * 60_000;
+      return {
+        ...DEFAULT_FOCUS_SNAPSHOT,
+        plannedDurationMs: planned,
+        remainingMs: planned,
+        sessionsBeforeLongBreak: prefs.sessionsBeforeLongBreak,
+        serverTimeMs: Date.now(),
+      };
+    },
+    async startFocus(input) {
+      const prefs = readPrefs();
+      const type = input?.sessionType ?? "focus";
+      const mins =
+        type === "shortBreak"
+          ? prefs.shortBreakMinutes
+          : type === "longBreak"
+            ? prefs.longBreakMinutes
+            : prefs.focusDurationMinutes;
+      return {
+        ...DEFAULT_FOCUS_SNAPSHOT,
+        activeSessionId: crypto.randomUUID(),
+        taskId: input?.taskId ?? null,
+        taskTitle: input?.taskTitle ?? null,
+        sessionType: type,
+        status: "running",
+        plannedDurationMs: mins * 60_000,
+        remainingMs: mins * 60_000,
+        sessionsBeforeLongBreak: prefs.sessionsBeforeLongBreak,
+        serverTimeMs: Date.now(),
+      };
+    },
+    async pauseFocus() {
+      return { ...DEFAULT_FOCUS_SNAPSHOT, status: "paused", serverTimeMs: Date.now() };
+    },
+    async resumeFocus() {
+      return { ...DEFAULT_FOCUS_SNAPSHOT, status: "running", serverTimeMs: Date.now() };
+    },
+    async restartFocus() {
+      return { ...DEFAULT_FOCUS_SNAPSHOT, status: "running", serverTimeMs: Date.now() };
+    },
+    async skipFocus() {
+      return { ...DEFAULT_FOCUS_SNAPSHOT, sessionType: "shortBreak", serverTimeMs: Date.now() };
+    },
+    async endFocus() {
+      return { ...DEFAULT_FOCUS_SNAPSHOT, status: "idle", serverTimeMs: Date.now() };
+    },
   };
 }
 
@@ -826,6 +886,13 @@ const tauriAdapter: DewdropAdapter = {
   pickAndPreviewBackup: () => invoke<BackupPreview | null>("pick_and_preview_backup"),
   importBackupFile: (filePath, mode, activateReminders = false) =>
     invoke<ImportSummary>("import_backup_file", { filePath, mode, activateReminders }),
+  getFocusState: () => invoke<FocusTimerSnapshot>("get_focus_state"),
+  startFocus: (input) => invoke<FocusTimerSnapshot>("start_focus", { input }),
+  pauseFocus: () => invoke<FocusTimerSnapshot>("pause_focus"),
+  resumeFocus: () => invoke<FocusTimerSnapshot>("resume_focus"),
+  restartFocus: () => invoke<FocusTimerSnapshot>("restart_focus"),
+  skipFocus: () => invoke<FocusTimerSnapshot>("skip_focus"),
+  endFocus: () => invoke<FocusTimerSnapshot>("end_focus"),
 };
 
 export function getDewdropAdapter(): DewdropAdapter {
