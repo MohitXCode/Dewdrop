@@ -384,6 +384,12 @@ pub(crate) fn update_task_with_auto_flag(
                         true,
                         task.updated_at,
                     )?;
+                    crate::services::tag_service::clone_task_tags_tx(
+                        &tx,
+                        &task.id,
+                        &next_id,
+                        task.updated_at,
+                    )?;
 
                     next_occurrence = Some(Task {
                         id: next_id,
@@ -452,10 +458,20 @@ pub fn restore_task(db: &Database, task: Task) -> AppResult<Vec<Task>> {
     restore_task_with_subtasks(db, task, Vec::new())
 }
 
+#[cfg(test)]
 pub fn restore_task_with_subtasks(
     db: &Database,
     task: Task,
     subtasks: Vec<crate::models::subtask::Subtask>,
+) -> AppResult<Vec<Task>> {
+    restore_task_full(db, task, subtasks, Vec::new())
+}
+
+pub fn restore_task_full(
+    db: &Database,
+    task: Task,
+    subtasks: Vec<crate::models::subtask::Subtask>,
+    tag_ids: Vec<String>,
 ) -> AppResult<Vec<Task>> {
     let title = validate_title(&task.title)?;
     let due_date = match task.due_date {
@@ -523,6 +539,10 @@ pub fn restore_task_with_subtasks(
             sub.task_id = task.id.clone();
         }
         crate::services::subtask_service::restore_subtasks_tx(&tx, &owned, now)?;
+    }
+
+    if !tag_ids.is_empty() {
+        crate::services::tag_service::restore_task_tags_tx(&tx, &task.id, &tag_ids, now)?;
     }
 
     tx.commit()?;
