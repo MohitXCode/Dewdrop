@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.2.0] - 2026-12-21
+
+**Dewdrop v0.2.0 — The Productivity Update** (Public Beta).
+
 ### Added
 
 - Environment isolation for desktop development and QA builds (`src-tauri/tauri.dev.conf.json` using `app.dewdrop.desktop.dev`, `src-tauri/tauri.qa.conf.json` using `app.dewdrop.desktop.qa`), `pnpm dev:app` / `pnpm qa:dev` / `pnpm qa:build` / `pnpm qa:launch` scripts, distinct tray tooltips, runtime guards preventing non-production builds from opening `app.dewdrop.desktop\dewdrop.db`, and disabled Windows autostart registration for Dev/QA builds.

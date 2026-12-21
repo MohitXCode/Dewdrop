@@ -35,6 +35,9 @@ Dewdrop is a lightweight, local-first desktop to-do widget built with Tauri v2, 
 
 Implemented in the current foundation:
 
+- **Subtasks & automatic progress tracking:** Break tasks into one-level checklists with expandable/collapsible state, a subtle progress bar (`completed/total`), inline creation/editing, reordering, undo deletion, recurring-task cloning, and optional parent auto-completion.
+- **Tags & advanced filtering:** Reusable color-coded tags (`#work`, `#personal`, etc.) with inline `#hashtag` parsing, autocomplete, clickable tag chips, overflow toggle, **Settings → Tasks → Tags** manager, and `Any`/`All` + `Untagged` + `Has subtasks` filters inside `Ctrl+F` search.
+- **Global Quick Capture (`Ctrl+Shift+A`):** Lightweight floating command bar that opens lazily over any app, parses dates/reminders/recurrence/tags locally, lets you pick destination list and priority, preserves unsaved drafts in memory, syncs live with the main widget, and restores focus to the previous app.
 - **Focused task management:** Create (with continuous input focus and optional local smart date/time/recurrence parsing), complete, inline-edit, drag-and-drop or keyboard reorder, delete with undo, duplicate, and clear completed tasks.
 - **Multiple task lists & Smart Views:** Compact header dropdown to manage user lists alongside derived Smart Views (`All Tasks`, `Today`, `Upcoming`, `Overdue`, `Completed`).
 - **Priorities, due dates & recurring tasks:** Optional priorities (`Low`, `Medium`, `High`), local due dates, and flexible recurrence (`Daily`, `Weekdays`, `Weekly`, `Monthly`, `Yearly`, `Custom` intervals/weekdays with end date or occurrence limits).

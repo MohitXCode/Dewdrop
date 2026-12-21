@@ -2,6 +2,13 @@
 
 Dewdrop evolves conservatively so the widget remains small, fast, and uncluttered. Items below describe planned maintenance and candidate directions without fixed delivery dates.
 
+## Preparing — `v0.2.0` The Productivity Update (Public Beta)
+
+- **Subtasks and automatic progress tracking** (`004_subtasks.sql`) with one-level checklists, progress bars, reordering, undo deletion, recurring cloning, and `auto_completed` parent state tracking
+- **Tags and advanced filtering** (`005_tags.sql`) with 8 semantic colors, Unicode `#hashtag` parsing, autocomplete, **Settings → Tasks → Tags** manager, `Any`/`All` + `Untagged` + `Has subtasks` filters, and atomic transactional task+tag creation
+- **Global Quick Capture** (`Ctrl+Shift+A`, independent from `Ctrl+Shift+Space`) as a lazily spawned frameless floating command bar with live cross-window sync, draft preservation, focus restoration, and narrowly scoped capabilities
+- **Development and QA isolation** (`app.dewdrop.desktop.dev`, `app.dewdrop.desktop.qa`) with debug/non-production runtime guards blocking access to the production database and autostart settings
+
 ## Released — `v0.1.2` Installer & Branding Fixes (2026-12-21)
 
 - Embedded Dewdrop's multi-resolution `icon.ico` (`16×16` through `256×256`) into the Windows NSIS setup EXE (`installerIcon`) and uninstaller (`uninstallerIcon`)
