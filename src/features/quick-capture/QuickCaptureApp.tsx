@@ -192,18 +192,20 @@ export function QuickCaptureApp() {
     };
   }, [loadData, focusInput]);
 
-  // Keep transparent frameless window tightly sized to the floating card.
+  // Keep transparent frameless window tightly sized to the floating card (including padding & borders).
   useEffect(() => {
     if (!isTauriRuntime() || !cardRef.current || typeof ResizeObserver === "undefined") {
       return;
     }
-    const observer = new ResizeObserver((entries) => {
-      const entry = entries[0];
-      if (!entry) return;
-      const height = Math.ceil(entry.contentRect.height) + 28;
+    const syncHeight = () => {
+      const el = cardRef.current;
+      if (!el) return;
+      const height = Math.ceil(el.getBoundingClientRect().height) + 28;
       void adapter.setQuickCaptureHeight(height);
-    });
+    };
+    const observer = new ResizeObserver(syncHeight);
     observer.observe(cardRef.current);
+    syncHeight();
     return () => observer.disconnect();
   }, [adapter]);
 
@@ -482,7 +484,7 @@ export function QuickCaptureApp() {
 
   return (
     <div
-      className="flex min-h-screen w-full items-start justify-center bg-transparent p-3"
+      className="flex min-h-screen w-full items-start justify-center overflow-hidden bg-transparent p-3"
       role="dialog"
       aria-modal="true"
       aria-label="Quick capture task"

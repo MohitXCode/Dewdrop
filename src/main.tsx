@@ -3,6 +3,10 @@ import { createRoot } from "react-dom/client";
 import "@/styles/global.css";
 
 const isQuickCapture = window.location.search.includes("view=quick-capture");
+if (isQuickCapture) {
+  document.documentElement.style.overflow = "hidden";
+  document.body.style.overflow = "hidden";
+}
 const App = lazy(() => import("@/App"));
 const QuickCaptureApp = lazy(() => import("@/features/quick-capture/QuickCaptureApp"));
 
