@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- **Pomodoro Focus Mode** (`006_focus_sessions.sql`) with authoritative Rust `FocusEngine` (monotonic `Instant` timing, restart recovery with backward-clock clamping, single active timer invariant, and `Condvar` completion worker with native Windows notifications and independent sound toggle).
+- Focus Mode UI (`FocusModeView` circular SVG progress ring, `tabular-nums` countdown, cycle progress dots, end-session confirmation, `CompactFocusBar` when returning to tasks, `Timer` header toggle, **Start Focus** task context menu action, and **Settings → Focus** controls).
+- System tray Focus status and `Start`/`Pause`/`Resume`/`End Focus Session` controls, plus backward-compatible `focusSessions` JSON backup export/restore (`task_id` set to `NULL` on task deletion while preserving `task_title_snapshot`).
+
 ## [0.2.0] - 2026-12-21
 
 **Dewdrop v0.2.0 — The Productivity Update** (Public Beta).
