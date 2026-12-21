@@ -17,9 +17,11 @@ Dewdrop includes an optional, distraction-free Pomodoro Focus Mode backed by Rus
 
 ## Architecture & Accuracy
 
-- **Authoritative Rust state:** `FocusEngine` (`src-tauri/src/services/focus_service.rs`) owns session state, cycle progression, and completion notifications. The React UI interpolates display ticks smoothly between Rust snapshots without writing to SQLite every second or polling IPC.
-- **Monotonic timing:** Active in-process countdowns anchor to `std::time::Instant`, so wall-clock adjustments cannot jump or invert the timer.
-- **Restart recovery:** Active sessions are persisted in `focus_sessions` (`006_focus_sessions.sql`). On restart, elapsed time is computed safely with backward-clock clamping (`>= 0`).
+- **Authoritative Rust state:** `FocusEngine` (`src-tauri/src/services/focus_service.rs`) owns session state, cycle progression, and completion notifications. The React UI derives display countdowns from a shared monotonic anchor (`focusStateReceivedAt = performance.now()`) stored in `useAppStore`, so switching views or remounting components never resets the timer. No per-second IPC polling or SQLite writes occur.
+- **Monotonic timing & clock safety:** Active in-process countdowns anchor to `std::time::Instant`, so wall-clock adjustments cannot jump or invert the timer. Out-of-order `dewdrop://focus-state` push events for the same active session are ignored.
+- **Single active timer & replacement safety:** A partial unique index (`idx_focus_sessions_single_active`) enforces at most one `running` or `paused` row in SQLite. Starting focus on the already active task reopens its timer; switching to a different task asks for confirmation before atomically preserving the replaced session's elapsed focus time and paused duration.
+- **Retry & recovery:** Background completion ticks distinguish idle state from DB errors and retry with bounded exponential backoff (up to 5s). Auto-start never overwrites a newer manually started session. On restart, elapsed time is clamped (`>= 0`) and cycle progress is reconstructed from genuinely completed focus sessions (ignoring cancelled/skipped sessions and breaks).
+- **Backup safety:** Importing a JSON backup normalizes any `running`/`paused` rows so the single-active-session unique index is never violated.
 - **Task safety:** Focus Mode never auto-completes a task when a timer finishes. Deleting a task sets `task_id` to `NULL` while preserving `task_title_snapshot` for future history.
 - **Tray integration:** The system tray shows live timer status (`Focus · 24:15` / `Paused` / `Idle`) with `Start` / `Pause` / `Resume` and `End Focus Session` actions.
 - **Limitations:** Reminders and timer notifications run while Dewdrop is open or minimized to the system tray. If Dewdrop is fully exited, the active session is recovered on next launch.
