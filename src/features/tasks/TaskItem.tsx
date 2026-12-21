@@ -17,11 +17,13 @@ import {
   Trash2,
 } from "lucide-react";
 import { IconButton } from "@/components/ui/IconButton";
+import { TagChip } from "@/features/tags/TagChip";
 import { SubtaskList } from "@/features/tasks/SubtaskList";
 import { TaskContextMenu } from "@/features/tasks/TaskContextMenu";
 import { TaskProgress } from "@/features/tasks/TaskProgress";
 import { appStore } from "@/stores/useAppStore";
 import type { Subtask } from "@/types/subtask";
+import type { Tag } from "@/types/tag";
 import type { Task } from "@/types/task";
 import { formatDueDateLabel, formatRecurrenceLabel, formatReminderLabel } from "@/utils/dates";
 
@@ -37,6 +39,8 @@ const PRIORITY_BADGE: Record<
 interface TaskItemProps {
   task: Task;
   subtasks: Subtask[];
+  taskTags: Tag[];
+  showTags: boolean;
   isExpanded: boolean;
   showSubtaskProgress: boolean;
   isAddingSubtask: boolean;
@@ -54,6 +58,8 @@ interface TaskItemProps {
 export const TaskItem = memo(function TaskItem({
   task,
   subtasks,
+  taskTags,
+  showTags,
   isExpanded,
   showSubtaskProgress,
   isAddingSubtask,
@@ -70,6 +76,7 @@ export const TaskItem = memo(function TaskItem({
   const [isEditing, setIsEditing] = useState(false);
   const [draftTitle, setDraftTitle] = useState(task.title);
   const [menuAnchor, setMenuAnchor] = useState<{ x: number; y: number } | null>(null);
+  const [showAllTags, setShowAllTags] = useState(false);
 
   const startEditing = () => {
     setDraftTitle(task.title);
@@ -237,7 +244,8 @@ export const TaskItem = memo(function TaskItem({
             {(task.priority !== "none" ||
               Boolean(task.dueDate) ||
               task.reminderAt != null ||
-              task.recurrenceRule != null) && (
+              task.recurrenceRule != null ||
+              (showTags && taskTags.length > 0)) && (
               <div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1">
                 {task.priority !== "none" && (
                   <span
@@ -296,6 +304,30 @@ export const TaskItem = memo(function TaskItem({
                     <Repeat className="h-2.5 w-2.5" aria-hidden="true" />
                     {formatRecurrenceLabel(task.recurrenceRule)}
                   </span>
+                )}
+
+                {showTags &&
+                  taskTags.length > 0 &&
+                  (showAllTags ? taskTags : taskTags.slice(0, 2)).map((tag) => (
+                    <TagChip
+                      key={tag.id}
+                      name={tag.name}
+                      color={tag.color}
+                      onClick={() => appStore.getState().clickTagFilter(tag.id)}
+                    />
+                  ))}
+                {showTags && taskTags.length > 2 && !showAllTags && (
+                  <button
+                    type="button"
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      setShowAllTags(true);
+                    }}
+                    aria-label={`Show ${taskTags.length - 2} more tags`}
+                    className="dewdrop-focus rounded-full bg-[var(--surface-hover)] px-1.5 py-[1px] text-[10px] font-medium text-[var(--text-muted)] hover:text-[var(--text-primary)]"
+                  >
+                    +{taskTags.length - 2}
+                  </button>
                 )}
               </div>
             )}

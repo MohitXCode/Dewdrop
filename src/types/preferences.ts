@@ -45,6 +45,8 @@ export interface AppPreferences {
   missedReminderBehavior: MissedReminderBehavior;
   showTaskTitleInNotifications: boolean;
   smartParsingEnabled: boolean;
+  smartHashtagsEnabled: boolean;
+  showTagsOnTasks: boolean;
   autoCompleteParentOnSubtasks: boolean;
   showSubtaskProgress: boolean;
   expandedTaskIds: string[];
@@ -100,6 +102,8 @@ export interface UpdatePreferencesInput {
   missedReminderBehavior?: MissedReminderBehavior;
   showTaskTitleInNotifications?: boolean;
   smartParsingEnabled?: boolean;
+  smartHashtagsEnabled?: boolean;
+  showTagsOnTasks?: boolean;
   autoCompleteParentOnSubtasks?: boolean;
   showSubtaskProgress?: boolean;
   expandedTaskIds?: string[];
@@ -146,6 +150,8 @@ export const DEFAULT_PREFERENCES: AppPreferences = {
   missedReminderBehavior: "notifyOnce",
   showTaskTitleInNotifications: true,
   smartParsingEnabled: true,
+  smartHashtagsEnabled: true,
+  showTagsOnTasks: true,
   autoCompleteParentOnSubtasks: false,
   showSubtaskProgress: true,
   expandedTaskIds: [],
