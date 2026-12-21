@@ -7,16 +7,20 @@ import { SettingsPanel } from "@/features/settings/SettingsPanel";
 import { SearchBar } from "@/features/tasks/SearchBar";
 import { TaskComposer } from "@/features/tasks/TaskComposer";
 import { TaskList } from "@/features/tasks/TaskList";
+import { CompactTrackingBar } from "@/features/time-tracking/CompactTrackingBar";
+import { TimeHistoryPanel } from "@/features/time-tracking/TimeHistoryPanel";
 import { isTauriRuntime } from "@/services/dewdropService";
 import { appStore, useAppStore } from "@/stores/useAppStore";
 import type { FocusTimerSnapshot } from "@/types/focus";
 import type { GlobalShortcutStatus } from "@/types/preferences";
+import type { ActiveStopwatchSnapshot } from "@/types/timeTracking";
 import { applyVisualPreferences } from "@/utils/theme";
 
 export function App() {
   const initialize = useAppStore((state) => state.initialize);
   const isSettingsOpen = useAppStore((state) => state.isSettingsOpen);
   const isFocusOpen = useAppStore((state) => state.isFocusOpen);
+  const timeHistoryTaskId = useAppStore((state) => state.timeHistoryTaskId);
   const toggleSettings = useAppStore((state) => state.toggleSettings);
   const preferences = useAppStore((state) => state.preferences);
   const shortcutStatus = useAppStore((state) => state.shortcutStatus);
@@ -98,6 +102,18 @@ export function App() {
         if (!cancelled) appStore.getState().receiveFocusEvent(event.payload);
       }),
     );
+    track(
+      listen<ActiveStopwatchSnapshot>("dewdrop://stopwatch-state", (event) => {
+        if (!cancelled) appStore.getState().receiveStopwatchEvent(event.payload);
+      }),
+    );
+    track(
+      listen<{ taskId: string }>("dewdrop://open-time-history", (event) => {
+        if (!cancelled && event.payload.taskId) {
+          void appStore.getState().openTimeHistory(event.payload.taskId);
+        }
+      }),
+    );
     return () => {
       cancelled = true;
       for (const unlisten of unlisteners) {
@@ -119,6 +135,8 @@ export function App() {
         <SettingsPanel />
       ) : isFocusOpen ? (
         <FocusModeView />
+      ) : timeHistoryTaskId ? (
+        <TimeHistoryPanel />
       ) : (
         <>
           {showShortcutWarning && (
@@ -155,6 +173,7 @@ export function App() {
             </div>
           )}
           <CompactFocusBar />
+          <CompactTrackingBar />
           <SearchBar />
           <TaskComposer />
           <TaskList />

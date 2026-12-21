@@ -11,6 +11,7 @@ import {
   Calendar,
   Check,
   ChevronRight,
+  Clock,
   GripVertical,
   MoreHorizontal,
   Repeat,
@@ -21,11 +22,12 @@ import { TagChip } from "@/features/tags/TagChip";
 import { SubtaskList } from "@/features/tasks/SubtaskList";
 import { TaskContextMenu } from "@/features/tasks/TaskContextMenu";
 import { TaskProgress } from "@/features/tasks/TaskProgress";
-import { appStore } from "@/stores/useAppStore";
+import { appStore, useAppStore } from "@/stores/useAppStore";
 import type { Subtask } from "@/types/subtask";
 import type { Tag } from "@/types/tag";
 import type { Task } from "@/types/task";
 import { formatDueDateLabel, formatRecurrenceLabel, formatReminderLabel } from "@/utils/dates";
+import { formatDurationCompact } from "@/utils/duration";
 
 const PRIORITY_BADGE: Record<
   Exclude<Task["priority"], "none">,
@@ -77,6 +79,8 @@ export const TaskItem = memo(function TaskItem({
   const [draftTitle, setDraftTitle] = useState(task.title);
   const [menuAnchor, setMenuAnchor] = useState<{ x: number; y: number } | null>(null);
   const [showAllTags, setShowAllTags] = useState(false);
+  const trackedMs = useAppStore((s) => s.taskTimeTotals[task.id]?.totalMs ?? 0);
+  const showTrackedTime = useAppStore((s) => s.preferences.showTrackedTimeOnTasks);
 
   const startEditing = () => {
     setDraftTitle(task.title);
@@ -245,6 +249,7 @@ export const TaskItem = memo(function TaskItem({
               Boolean(task.dueDate) ||
               task.reminderAt != null ||
               task.recurrenceRule != null ||
+              (showTrackedTime && trackedMs > 0) ||
               (showTags && taskTags.length > 0)) && (
               <div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1">
                 {task.priority !== "none" && (
@@ -304,6 +309,18 @@ export const TaskItem = memo(function TaskItem({
                     <Repeat className="h-2.5 w-2.5" aria-hidden="true" />
                     {formatRecurrenceLabel(task.recurrenceRule)}
                   </span>
+                )}
+
+                {showTrackedTime && trackedMs > 0 && (
+                  <button
+                    type="button"
+                    title="View time history"
+                    onClick={() => void appStore.getState().openTimeHistory(task.id)}
+                    className="dewdrop-focus inline-flex items-center gap-1 rounded px-1 text-[length:var(--font-size-meta)] text-[var(--text-muted)] tabular-nums hover:bg-[var(--surface-hover)] hover:text-[var(--text-primary)]"
+                  >
+                    <Clock className="h-2.5 w-2.5" aria-hidden="true" />
+                    {formatDurationCompact(trackedMs)}
+                  </button>
                 )}
 
                 {showTags &&

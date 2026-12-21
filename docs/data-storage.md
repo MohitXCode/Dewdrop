@@ -14,7 +14,31 @@ SQLite runs with `PRAGMA foreign_keys = ON`, `PRAGMA journal_mode = WAL`, `PRAGM
 
 > In browser-only preview mode (`pnpm dev` outside Tauri), data is stored in `window.localStorage` under `dewdrop.preview.*` keys.
 
-## Current Schema (Migrations `001`–`005`)
+## Current Schema (Migrations `001`–`007`)
+
+### `time_entries` (`007_time_tracking.sql`)
+
+| Column                 | Type      | Constraints                                                   | Description                               |
+| ---------------------- | --------- | ------------------------------------------------------------- | ----------------------------------------- |
+| `id`                   | `TEXT`    | `PRIMARY KEY NOT NULL`                                        | UUID v4 string                            |
+| `task_id`              | `TEXT`    | `NULL REFERENCES tasks(id) ON DELETE SET NULL`                | Optional task link (survives task delete) |
+| `task_title_snapshot`  | `TEXT`    | `NULL`                                                        | Preserved task title for history          |
+| `source`               | `TEXT`    | `NOT NULL CHECK (source IN ('stopwatch', 'manual'))`          | Entry origin (Pomodoro stays separate)    |
+| `started_at`           | `INTEGER` | `NOT NULL`                                                    | Start Unix timestamp in ms                |
+| `ended_at`             | `INTEGER` | `NULL`                                                        | End Unix timestamp in ms                  |
+| `duration_ms`          | `INTEGER` | `NOT NULL DEFAULT 0 CHECK (duration_ms >= 0)`                 | Recorded productive duration in ms        |
+| `paused_duration_ms`   | `INTEGER` | `NOT NULL DEFAULT 0 CHECK (paused_duration_ms >= 0)`          | Accumulated paused time in ms             |
+| `status`               | `TEXT`    | `NOT NULL CHECK (status IN ('running','paused','completed'))` | Active or completed state                 |
+| `notes`                | `TEXT`    | `NULL`                                                        | Optional notes (<= 500 chars)             |
+| `last_state_change_at` | `INTEGER` | `NOT NULL`                                                    | Last persisted state transition timestamp |
+| `created_at`           | `INTEGER` | `NOT NULL`                                                    | Creation Unix timestamp in ms             |
+| `updated_at`           | `INTEGER` | `NOT NULL`                                                    | Modification Unix timestamp in ms         |
+
+Partial unique index `idx_time_entries_single_active` allows at most one `running`/`paused` stopwatch row. `tasks.estimated_duration_ms` stores optional nullable time estimates.
+
+### `focus_sessions` (`006_focus_sessions.sql`)
+
+Stores authoritative Pomodoro focus and break sessions (`session_type`, `planned_duration_ms`, `actual_focused_ms`, `paused_duration_ms`, `cycle_position`, `status`). Partial unique index `idx_focus_sessions_single_active` allows at most one `running`/`paused` session. Focus sessions are never copied into `time_entries`.
 
 ### `tags` & `task_tags` (`005_tags.sql`)
 

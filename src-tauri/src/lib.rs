@@ -33,6 +33,10 @@ const TRAY_MENU_QUICK_CAPTURE: &str = "quick_capture";
 const TRAY_MENU_FOCUS_STATUS: &str = "focus_status";
 const TRAY_MENU_FOCUS_TOGGLE: &str = "focus_toggle";
 const TRAY_MENU_FOCUS_END: &str = "focus_end";
+const TRAY_MENU_TRACKING_STATUS: &str = "tracking_status";
+const TRAY_MENU_TRACKING_OPEN: &str = "tracking_open";
+const TRAY_MENU_TRACKING_TOGGLE: &str = "tracking_toggle";
+const TRAY_MENU_TRACKING_STOP: &str = "tracking_stop";
 const TRAY_MENU_TOGGLE: &str = "toggle_window";
 const TRAY_MENU_QUIT: &str = "quit_app";
 
@@ -40,6 +44,13 @@ struct TrayFocusItems {
     status: MenuItem<tauri::Wry>,
     toggle: MenuItem<tauri::Wry>,
     end: MenuItem<tauri::Wry>,
+}
+
+struct TrayTrackingItems {
+    status: MenuItem<tauri::Wry>,
+    open: MenuItem<tauri::Wry>,
+    toggle: MenuItem<tauri::Wry>,
+    stop: MenuItem<tauri::Wry>,
 }
 
 pub fn update_tray_focus_label(app: &AppHandle, snapshot: &models::focus::FocusTimerSnapshot) {
@@ -78,6 +89,44 @@ pub fn update_tray_focus_label(app: &AppHandle, snapshot: &models::focus::FocusT
         "Start Focus"
     });
     let _ = items.end.set_enabled(is_running || is_paused);
+}
+
+pub fn update_tray_stopwatch_label(
+    app: &AppHandle,
+    snapshot: &models::time_tracking::ActiveStopwatchSnapshot,
+) {
+    let Some(items) = app.try_state::<TrayTrackingItems>() else {
+        return;
+    };
+    let is_running = snapshot.status == "running";
+    let is_paused = snapshot.status == "paused";
+    let is_active = is_running || is_paused;
+
+    if !is_active {
+        let _ = items.status.set_text("Tracking: Idle");
+        let _ = items.open.set_enabled(false);
+        let _ = items.toggle.set_enabled(false);
+        let _ = items.toggle.set_text("Pause Tracking");
+        let _ = items.stop.set_enabled(false);
+        return;
+    }
+
+    let total_secs = (snapshot.elapsed_ms / 1000).max(0);
+    let mins = total_secs / 60;
+    let secs = total_secs % 60;
+    let suffix = if is_paused { " (Paused)" } else { "" };
+    let name = snapshot.task_title.as_deref().unwrap_or("Task");
+    let _ = items
+        .status
+        .set_text(format!("Tracking{suffix}: {name} · {mins:02}:{secs:02}"));
+    let _ = items.open.set_enabled(snapshot.task_id.is_some());
+    let _ = items.toggle.set_enabled(true);
+    let _ = items.toggle.set_text(if is_running {
+        "Pause Tracking"
+    } else {
+        "Resume Tracking"
+    });
+    let _ = items.stop.set_enabled(true);
 }
 pub const QUICK_CAPTURE_LABEL: &str = "quick-capture";
 pub const QUICK_CAPTURE_DEFAULT_WIDTH: u32 = 560;
@@ -988,6 +1037,34 @@ fn setup_tray(app: &AppHandle) -> tauri::Result<()> {
         false,
         None::<&str>,
     )?;
+    let tracking_status_item = MenuItem::with_id(
+        app,
+        TRAY_MENU_TRACKING_STATUS,
+        "Tracking: Idle",
+        false,
+        None::<&str>,
+    )?;
+    let tracking_open_item = MenuItem::with_id(
+        app,
+        TRAY_MENU_TRACKING_OPEN,
+        "Open Tracked Task",
+        false,
+        None::<&str>,
+    )?;
+    let tracking_toggle_item = MenuItem::with_id(
+        app,
+        TRAY_MENU_TRACKING_TOGGLE,
+        "Pause Tracking",
+        false,
+        None::<&str>,
+    )?;
+    let tracking_stop_item = MenuItem::with_id(
+        app,
+        TRAY_MENU_TRACKING_STOP,
+        "Stop & Save Tracking",
+        false,
+        None::<&str>,
+    )?;
     let quick_capture_item = MenuItem::with_id(
         app,
         TRAY_MENU_QUICK_CAPTURE,
@@ -1009,6 +1086,10 @@ fn setup_tray(app: &AppHandle) -> tauri::Result<()> {
             &focus_status_item,
             &focus_toggle_item,
             &focus_end_item,
+            &tracking_status_item,
+            &tracking_open_item,
+            &tracking_toggle_item,
+            &tracking_stop_item,
             &quick_capture_item,
             &toggle_item,
             &quit_item,
@@ -1018,6 +1099,12 @@ fn setup_tray(app: &AppHandle) -> tauri::Result<()> {
         status: focus_status_item,
         toggle: focus_toggle_item,
         end: focus_end_item,
+    });
+    app.manage(TrayTrackingItems {
+        status: tracking_status_item,
+        open: tracking_open_item,
+        toggle: tracking_toggle_item,
+        stop: tracking_stop_item,
     });
 
     let identifier = app.config().identifier.as_str();
@@ -1037,14 +1124,34 @@ fn setup_tray(app: &AppHandle) -> tauri::Result<()> {
             TRAY_MENU_FOCUS_TOGGLE => {
                 let db = app.state::<Database>();
                 let engine = app.state::<services::focus_service::FocusEngine>();
+                let sw_engine = app.state::<services::time_tracking_service::TimeTrackingEngine>();
+                let coordinator = app.state::<services::timer_coordinator::TimerCoordinator>();
                 if let Ok(snap) = engine.get_snapshot(&db) {
-                    let next = match snap.status {
-                        models::focus::FocusSessionStatus::Running => engine.pause_session(&db),
-                        models::focus::FocusSessionStatus::Paused => engine.resume_session(&db),
-                        _ => engine.start_session(&db, models::focus::StartFocusInput::default()),
-                    };
-                    if let Ok(updated) = next {
-                        services::focus_service::emit_focus_snapshot(app, &updated);
+                    match snap.status {
+                        models::focus::FocusSessionStatus::Running => {
+                            if let Ok(updated) = engine.pause_session(&db) {
+                                services::focus_service::emit_focus_snapshot(app, &updated);
+                            }
+                        }
+                        models::focus::FocusSessionStatus::Paused => {
+                            if let Ok(updated) = engine.resume_session(&db) {
+                                services::focus_service::emit_focus_snapshot(app, &updated);
+                            }
+                        }
+                        _ => {
+                            if let Ok((focus_snap, stopped_sw)) = coordinator.start_focus_atomic(
+                                &db,
+                                &engine,
+                                &sw_engine,
+                                models::focus::StartFocusInput::default(),
+                            ) {
+                                services::timer_coordinator::TimerCoordinator::emit_both(
+                                    app,
+                                    Some(&focus_snap),
+                                    stopped_sw.as_ref(),
+                                );
+                            }
+                        }
                     }
                 }
             }
@@ -1053,6 +1160,42 @@ fn setup_tray(app: &AppHandle) -> tauri::Result<()> {
                 let engine = app.state::<services::focus_service::FocusEngine>();
                 if let Ok(updated) = engine.end_session(&db) {
                     services::focus_service::emit_focus_snapshot(app, &updated);
+                }
+            }
+            TRAY_MENU_TRACKING_OPEN => {
+                let db = app.state::<Database>();
+                let sw_engine = app.state::<services::time_tracking_service::TimeTrackingEngine>();
+                if let Ok(snap) = sw_engine.get_snapshot(&db) {
+                    if let Some(tid) = snap.task_id {
+                        reveal_main_window(app, false);
+                        let _ = app.emit(
+                            "dewdrop://open-time-history",
+                            serde_json::json!({ "taskId": tid }),
+                        );
+                    }
+                }
+            }
+            TRAY_MENU_TRACKING_TOGGLE => {
+                let db = app.state::<Database>();
+                let sw_engine = app.state::<services::time_tracking_service::TimeTrackingEngine>();
+                if let Ok(snap) = sw_engine.get_snapshot(&db) {
+                    let next = if snap.status == "running" {
+                        sw_engine.pause_stopwatch(&db)
+                    } else if snap.status == "paused" {
+                        sw_engine.resume_stopwatch(&db)
+                    } else {
+                        return;
+                    };
+                    if let Ok(updated) = next {
+                        services::time_tracking_service::emit_stopwatch_snapshot(app, &updated);
+                    }
+                }
+            }
+            TRAY_MENU_TRACKING_STOP => {
+                let db = app.state::<Database>();
+                let sw_engine = app.state::<services::time_tracking_service::TimeTrackingEngine>();
+                if let Ok(updated) = sw_engine.stop_stopwatch(&db) {
+                    services::time_tracking_service::emit_stopwatch_snapshot(app, &updated);
                 }
             }
             TRAY_MENU_QUICK_CAPTURE => {
@@ -1165,6 +1308,18 @@ fn handle_window_event(window: &tauri::Window, event: &WindowEvent) {
             debouncer.record_resize(window.app_handle(), logical_w, logical_h);
         }
         WindowEvent::Destroyed => {
+            if let Some(db) = window.app_handle().try_state::<Database>() {
+                if let Some(sw) = window
+                    .app_handle()
+                    .try_state::<services::time_tracking_service::TimeTrackingEngine>(
+                ) {
+                    if let Ok(dur) =
+                        std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH)
+                    {
+                        let _ = sw.checkpoint_running(&db, dur.as_millis() as i64);
+                    }
+                }
+            }
             window.app_handle().exit(0);
         }
         _ => {}
@@ -1228,13 +1383,33 @@ pub fn run() {
             app.manage(scheduler);
 
             let focus_engine = services::focus_service::FocusEngine::new();
-            if let Err(err) = focus_engine.start_worker(app.handle().clone(), db_path) {
+            if let Err(err) = focus_engine.start_worker(app.handle().clone(), db_path.clone()) {
                 eprintln!("{err}");
             }
             app.manage(focus_engine);
 
+            let time_engine = services::time_tracking_service::TimeTrackingEngine::new();
+            if let Err(err) = time_engine.recover_on_startup(&db) {
+                eprintln!("Dewdrop time tracking recovery warning: {err}");
+            }
+            if let Err(err) = time_engine.start_checkpoint_worker(db_path) {
+                eprintln!("{err}");
+            }
+            app.manage(time_engine);
+            app.manage(services::timer_coordinator::TimerCoordinator::new());
+
             app.manage(db);
             setup_tray(app.handle())?;
+            if let Some(sw) = app
+                .handle()
+                .try_state::<services::time_tracking_service::TimeTrackingEngine>()
+            {
+                if let Some(db_state) = app.handle().try_state::<Database>() {
+                    if let Ok(snap) = sw.get_snapshot(&db_state) {
+                        update_tray_stopwatch_label(app.handle(), &snap);
+                    }
+                }
+            }
             Ok(())
         })
         .on_window_event(handle_window_event)
@@ -1251,6 +1426,18 @@ pub fn run() {
             commands::focus::skip_focus,
             commands::focus::end_focus,
             commands::focus::list_focus_sessions,
+            commands::time_tracking::get_stopwatch_state,
+            commands::time_tracking::start_stopwatch,
+            commands::time_tracking::pause_stopwatch,
+            commands::time_tracking::resume_stopwatch,
+            commands::time_tracking::stop_stopwatch,
+            commands::time_tracking::list_task_time_totals,
+            commands::time_tracking::get_task_time_history,
+            commands::time_tracking::add_manual_time_entry,
+            commands::time_tracking::update_time_entry,
+            commands::time_tracking::delete_time_entry,
+            commands::time_tracking::restore_time_entry,
+            commands::time_tracking::set_task_estimate,
             commands::lists::list_lists,
             commands::lists::create_list,
             commands::lists::rename_list,

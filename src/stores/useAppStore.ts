@@ -20,6 +20,15 @@ import {
 import type { Subtask } from "@/types/subtask";
 import type { Tag, TagColor, TaskTagLink } from "@/types/tag";
 import type { RecurrenceRule, Task, TaskPriority, UpdateTaskInput } from "@/types/task";
+import {
+  DEFAULT_STOPWATCH_SNAPSHOT,
+  type ActiveStopwatchSnapshot,
+  type AddManualTimeInput,
+  type TaskTimeHistory,
+  type TaskTimeTotal,
+  type TimeEntry,
+  type UpdateTimeEntryInput,
+} from "@/types/timeTracking";
 import { applyVisualPreferences } from "@/utils/theme";
 
 export type SmartViewId =
@@ -38,7 +47,7 @@ export interface AddTaskOptions {
 }
 
 export type SettingsSection =
-  "appearance" | "general" | "tasks" | "reminders" | "focus" | "data" | "about";
+  "appearance" | "general" | "tasks" | "reminders" | "focus" | "time" | "data" | "about";
 
 export interface AppState {
   lists: TaskListModel[];
@@ -57,6 +66,13 @@ export interface AppState {
   focusStateReceivedAt: number;
   pendingFocusReplacement: StartFocusInput | null;
   isFocusCommandInFlight: boolean;
+  stopwatchState: ActiveStopwatchSnapshot;
+  stopwatchReceivedAt: number;
+  taskTimeTotals: Record<string, TaskTimeTotal>;
+  timeHistoryTaskId: string | null;
+  timeHistory: TaskTimeHistory | null;
+  pendingStopwatchSwitch: { taskId: string; taskTitle: string | null } | null;
+  lastDeletedTimeEntry: TimeEntry | null;
   settingsSection: SettingsSection;
   activeSmartView: SmartViewId | null;
   isSearchOpen: boolean;
@@ -142,6 +158,23 @@ export interface AppState {
   endFocus: () => Promise<void>;
   refreshFocusState: () => Promise<void>;
   resetFocusPreferences: () => Promise<void>;
+  receiveStopwatchEvent: (snapshot: ActiveStopwatchSnapshot) => void;
+  refreshTimeTotals: () => Promise<void>;
+  startStopwatch: (taskId: string, taskTitle?: string | null) => Promise<void>;
+  confirmStopwatchSwitch: () => Promise<void>;
+  cancelStopwatchSwitch: () => void;
+  pauseStopwatch: () => Promise<void>;
+  resumeStopwatch: () => Promise<void>;
+  stopStopwatch: () => Promise<void>;
+  openTimeHistory: (taskId: string) => Promise<void>;
+  closeTimeHistory: () => void;
+  addManualTimeEntry: (input: AddManualTimeInput) => Promise<boolean>;
+  updateTimeEntry: (input: UpdateTimeEntryInput) => Promise<boolean>;
+  deleteTimeEntry: (id: string) => Promise<boolean>;
+  undoDeleteTimeEntry: () => Promise<void>;
+  dismissUndoTimeEntry: () => void;
+  setTaskEstimate: (taskId: string, estimateMs: number | null) => Promise<boolean>;
+  resetTimeTrackingPreferences: () => Promise<void>;
   hideWindow: () => Promise<void>;
   startWindowDrag: () => Promise<void>;
   exportBackupJson: () => Promise<string | null>;
@@ -179,6 +212,13 @@ export function createAppStore(adapter: DewdropAdapter = getDewdropAdapter()) {
     focusStateReceivedAt: 0,
     pendingFocusReplacement: null,
     isFocusCommandInFlight: false,
+    stopwatchState: { ...DEFAULT_STOPWATCH_SNAPSHOT },
+    stopwatchReceivedAt: 0,
+    taskTimeTotals: {},
+    timeHistoryTaskId: null,
+    timeHistory: null,
+    pendingStopwatchSwitch: null,
+    lastDeletedTimeEntry: null,
     settingsSection: "appearance",
     activeSmartView: null,
     isSearchOpen: false,
@@ -207,6 +247,8 @@ export function createAppStore(adapter: DewdropAdapter = getDewdropAdapter()) {
           shortcutStatus,
           quickCaptureShortcutStatus,
           focusState,
+          stopwatchState,
+          totalsList,
         ] = await Promise.all([
           adapter.listLists(),
           adapter.listTasks(),
@@ -217,7 +259,13 @@ export function createAppStore(adapter: DewdropAdapter = getDewdropAdapter()) {
           adapter.getGlobalShortcutStatus().catch(() => null),
           adapter.getQuickCaptureShortcutStatus().catch(() => null),
           adapter.getFocusState().catch(() => ({ ...DEFAULT_FOCUS_SNAPSHOT })),
+          adapter.getStopwatchState().catch(() => ({ ...DEFAULT_STOPWATCH_SNAPSHOT })),
+          adapter.listTaskTimeTotals().catch(() => [] as TaskTimeTotal[]),
         ]);
+        const taskTimeTotals: Record<string, TaskTimeTotal> = {};
+        for (const row of totalsList) {
+          taskTimeTotals[row.taskId] = row;
+        }
         const validSelected = lists.some((l) => l.id === preferences.selectedListId)
           ? preferences.selectedListId
           : (lists[0]?.id ?? "default");
@@ -237,6 +285,9 @@ export function createAppStore(adapter: DewdropAdapter = getDewdropAdapter()) {
           quickCaptureShortcutStatus,
           focusState,
           focusStateReceivedAt: typeof performance !== "undefined" ? performance.now() : Date.now(),
+          stopwatchState,
+          stopwatchReceivedAt: typeof performance !== "undefined" ? performance.now() : Date.now(),
+          taskTimeTotals,
           isLoading: false,
         });
       } catch (error) {
@@ -1134,6 +1185,244 @@ export function createAppStore(adapter: DewdropAdapter = getDewdropAdapter()) {
         focusNotificationsEnabled: DEFAULT_PREFERENCES.focusNotificationsEnabled,
         focusSoundEnabled: DEFAULT_PREFERENCES.focusSoundEnabled,
       });
+    },
+
+    receiveStopwatchEvent(snapshot: ActiveStopwatchSnapshot) {
+      const current = get().stopwatchState;
+      if (
+        snapshot.serverTimeMs > 0 &&
+        current.serverTimeMs > 0 &&
+        snapshot.activeEntryId === current.activeEntryId &&
+        snapshot.serverTimeMs < current.serverTimeMs
+      ) {
+        return;
+      }
+      set({
+        stopwatchState: snapshot,
+        stopwatchReceivedAt: typeof performance !== "undefined" ? performance.now() : Date.now(),
+      });
+    },
+
+    async refreshTimeTotals() {
+      try {
+        const list = await adapter.listTaskTimeTotals();
+        const taskTimeTotals: Record<string, TaskTimeTotal> = {};
+        for (const row of list) {
+          taskTimeTotals[row.taskId] = row;
+        }
+        set({ taskTimeTotals });
+      } catch {
+        // Keep last known totals on transient IPC failure.
+      }
+    },
+
+    async startStopwatch(taskId: string, taskTitle?: string | null) {
+      const sw = get().stopwatchState;
+      const focus = get().focusState;
+      const confirm = get().preferences.confirmTimerSwitch;
+      const hasOtherSw =
+        (sw.status === "running" || sw.status === "paused") && sw.taskId !== taskId;
+      const hasActiveFocus = focus.status === "running" || focus.status === "paused";
+      if ((sw.status === "running" || sw.status === "paused") && sw.taskId === taskId) {
+        return;
+      }
+      if (confirm && (hasOtherSw || hasActiveFocus)) {
+        set({ pendingStopwatchSwitch: { taskId, taskTitle: taskTitle ?? null } });
+        return;
+      }
+      try {
+        const stopwatchState = await adapter.startStopwatch({ taskId });
+        const focusState = hasActiveFocus
+          ? await adapter.getFocusState().catch(() => get().focusState)
+          : get().focusState;
+        set({
+          stopwatchState,
+          stopwatchReceivedAt: typeof performance !== "undefined" ? performance.now() : Date.now(),
+          focusState,
+          pendingStopwatchSwitch: null,
+          error: null,
+        });
+        await get().refreshTimeTotals();
+      } catch (error) {
+        set({ error: getErrorMessage(error) });
+      }
+    },
+
+    async confirmStopwatchSwitch() {
+      const pending = get().pendingStopwatchSwitch;
+      if (!pending) return;
+      try {
+        const stopwatchState = await adapter.startStopwatch({ taskId: pending.taskId });
+        const focusState = await adapter.getFocusState().catch(() => get().focusState);
+        set({
+          stopwatchState,
+          stopwatchReceivedAt: typeof performance !== "undefined" ? performance.now() : Date.now(),
+          focusState,
+          pendingStopwatchSwitch: null,
+          error: null,
+        });
+        await get().refreshTimeTotals();
+      } catch (error) {
+        set({ error: getErrorMessage(error) });
+      }
+    },
+
+    cancelStopwatchSwitch() {
+      set({ pendingStopwatchSwitch: null });
+    },
+
+    async pauseStopwatch() {
+      try {
+        const stopwatchState = await adapter.pauseStopwatch();
+        set({
+          stopwatchState,
+          stopwatchReceivedAt: typeof performance !== "undefined" ? performance.now() : Date.now(),
+          error: null,
+        });
+      } catch (error) {
+        set({ error: getErrorMessage(error) });
+      }
+    },
+
+    async resumeStopwatch() {
+      try {
+        const stopwatchState = await adapter.resumeStopwatch();
+        set({
+          stopwatchState,
+          stopwatchReceivedAt: typeof performance !== "undefined" ? performance.now() : Date.now(),
+          error: null,
+        });
+      } catch (error) {
+        set({ error: getErrorMessage(error) });
+      }
+    },
+
+    async stopStopwatch() {
+      try {
+        const stopwatchState = await adapter.stopStopwatch();
+        set({
+          stopwatchState,
+          stopwatchReceivedAt: typeof performance !== "undefined" ? performance.now() : Date.now(),
+          error: null,
+        });
+        await get().refreshTimeTotals();
+        const historyTaskId = get().timeHistoryTaskId;
+        if (historyTaskId) {
+          const timeHistory = await adapter.getTaskTimeHistory(historyTaskId).catch(() => null);
+          if (timeHistory) set({ timeHistory });
+        }
+      } catch (error) {
+        set({ error: getErrorMessage(error) });
+      }
+    },
+
+    async openTimeHistory(taskId: string) {
+      set({ timeHistoryTaskId: taskId, isSettingsOpen: false, isFocusOpen: false });
+      try {
+        const timeHistory = await adapter.getTaskTimeHistory(taskId);
+        set({ timeHistory, error: null });
+      } catch (error) {
+        set({ error: getErrorMessage(error) });
+      }
+    },
+
+    closeTimeHistory() {
+      set({ timeHistoryTaskId: null, timeHistory: null });
+    },
+
+    async addManualTimeEntry(input: AddManualTimeInput) {
+      try {
+        await adapter.addManualTimeEntry(input);
+        const timeHistory = await adapter.getTaskTimeHistory(input.taskId);
+        set({ timeHistory, error: null });
+        await get().refreshTimeTotals();
+        return true;
+      } catch (error) {
+        set({ error: getErrorMessage(error) });
+        return false;
+      }
+    },
+
+    async updateTimeEntry(input: UpdateTimeEntryInput) {
+      try {
+        await adapter.updateTimeEntry(input);
+        const tid = get().timeHistoryTaskId;
+        if (tid) {
+          const timeHistory = await adapter.getTaskTimeHistory(tid);
+          set({ timeHistory });
+        }
+        await get().refreshTimeTotals();
+        return true;
+      } catch (error) {
+        set({ error: getErrorMessage(error) });
+        return false;
+      }
+    },
+
+    async deleteTimeEntry(id: string) {
+      try {
+        const deleted = await adapter.deleteTimeEntry(id);
+        const tid = get().timeHistoryTaskId;
+        if (tid) {
+          const timeHistory = await adapter.getTaskTimeHistory(tid);
+          set({ timeHistory, lastDeletedTimeEntry: deleted, error: null });
+        } else {
+          set({ lastDeletedTimeEntry: deleted, error: null });
+        }
+        await get().refreshTimeTotals();
+        return true;
+      } catch (error) {
+        set({ error: getErrorMessage(error) });
+        return false;
+      }
+    },
+
+    async undoDeleteTimeEntry() {
+      const target = get().lastDeletedTimeEntry;
+      if (!target) return;
+      try {
+        await adapter.restoreTimeEntry(target);
+        const tid = get().timeHistoryTaskId ?? target.taskId;
+        if (tid) {
+          const timeHistory = await adapter.getTaskTimeHistory(tid);
+          set({ timeHistory, lastDeletedTimeEntry: null, error: null });
+        } else {
+          set({ lastDeletedTimeEntry: null, error: null });
+        }
+        await get().refreshTimeTotals();
+      } catch (error) {
+        set({ error: getErrorMessage(error) });
+      }
+    },
+
+    dismissUndoTimeEntry() {
+      set({ lastDeletedTimeEntry: null });
+    },
+
+    async setTaskEstimate(taskId: string, estimateMs: number | null) {
+      try {
+        await adapter.setTaskEstimate(taskId, estimateMs);
+        const tid = get().timeHistoryTaskId;
+        if (tid === taskId) {
+          const timeHistory = await adapter.getTaskTimeHistory(taskId);
+          set({ timeHistory });
+        }
+        return true;
+      } catch (error) {
+        set({ error: getErrorMessage(error) });
+        return false;
+      }
+    },
+
+    async resetTimeTrackingPreferences() {
+      await get().updatePreferences({
+        showTrackedTimeOnTasks: DEFAULT_PREFERENCES.showTrackedTimeOnTasks,
+        showTaskEstimates: DEFAULT_PREFERENCES.showTaskEstimates,
+        showEstimateProgress: DEFAULT_PREFERENCES.showEstimateProgress,
+        includeFocusInTimeTotals: DEFAULT_PREFERENCES.includeFocusInTimeTotals,
+        confirmTimerSwitch: DEFAULT_PREFERENCES.confirmTimerSwitch,
+      });
+      await get().refreshTimeTotals();
     },
 
     async hideWindow() {

@@ -3,7 +3,7 @@ import { ArrowLeft, Bell, Check, Download, FileText, RotateCcw, Upload } from "l
 import { TagManager } from "@/features/tags/TagManager";
 import { BrandMark } from "@/components/ui/BrandMark";
 import type { NotificationPermissionState } from "@/services/dewdropService";
-import { useAppStore, type SettingsSection } from "@/stores/useAppStore";
+import { appStore, useAppStore, type SettingsSection } from "@/stores/useAppStore";
 import type { BackupPreview } from "@/types/backup";
 import type {
   AccentColor,
@@ -40,6 +40,7 @@ const SETTINGS_TABS: { id: SettingsSection; label: string }[] = [
   { id: "tasks", label: "Tasks" },
   { id: "reminders", label: "Reminders" },
   { id: "focus", label: "Focus" },
+  { id: "time", label: "Time" },
   { id: "data", label: "Data" },
   { id: "about", label: "About" },
 ];
@@ -135,6 +136,7 @@ export function SettingsPanel() {
   const updatePreferences = useAppStore((state) => state.updatePreferences);
   const resetAppearance = useAppStore((state) => state.resetAppearance);
   const resetFocusPreferences = useAppStore((state) => state.resetFocusPreferences);
+  const resetTimeTrackingPreferences = useAppStore((state) => state.resetTimeTrackingPreferences);
   const toggleSettings = useAppStore((state) => state.toggleSettings);
   const exportBackupJson = useAppStore((state) => state.exportBackupJson);
   const exportBackupMarkdown = useAppStore((state) => state.exportBackupMarkdown);
@@ -1102,6 +1104,54 @@ export function SettingsPanel() {
             >
               <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
               Reset focus preferences to defaults
+            </button>
+          </div>
+        )}
+
+        {settingsSection === "time" && (
+          <div
+            role="tabpanel"
+            aria-label="Time tracking settings"
+            className="dewdrop-surface space-y-2 p-3"
+          >
+            <div className="space-y-1">
+              <SettingToggle
+                label="Show tracked time on task rows"
+                checked={preferences.showTrackedTimeOnTasks}
+                onChange={(checked) => void updatePreferences({ showTrackedTimeOnTasks: checked })}
+              />
+              <SettingToggle
+                label="Show task estimates"
+                checked={preferences.showTaskEstimates}
+                onChange={(checked) => void updatePreferences({ showTaskEstimates: checked })}
+              />
+              <SettingToggle
+                label="Show estimate progress bar"
+                checked={preferences.showEstimateProgress}
+                onChange={(checked) => void updatePreferences({ showEstimateProgress: checked })}
+              />
+              <SettingToggle
+                label="Include Pomodoro focus time in totals"
+                checked={preferences.includeFocusInTimeTotals}
+                onChange={async (checked) => {
+                  await updatePreferences({ includeFocusInTimeTotals: checked });
+                  await appStore.getState().refreshTimeTotals();
+                }}
+              />
+              <SettingToggle
+                label="Confirm before switching active timers"
+                checked={preferences.confirmTimerSwitch}
+                onChange={(checked) => void updatePreferences({ confirmTimerSwitch: checked })}
+              />
+            </div>
+
+            <button
+              type="button"
+              onClick={() => void resetTimeTrackingPreferences()}
+              className="dewdrop-focus flex w-full items-center justify-center gap-1.5 rounded-[var(--radius-sm)] border border-[var(--border-subtle)] px-3 py-1.5 text-[11.5px] font-medium text-[var(--text-secondary)] hover:bg-[var(--surface-hover)] hover:text-[var(--text-primary)]"
+            >
+              <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
+              Reset time tracking preferences
             </button>
           </div>
         )}

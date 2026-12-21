@@ -4,6 +4,8 @@ use crate::database::Database;
 use crate::models::error::AppResult;
 use crate::models::focus::{FocusSession, FocusTimerSnapshot, StartFocusInput};
 use crate::services::focus_service::{self, emit_focus_snapshot, FocusEngine};
+use crate::services::time_tracking_service::TimeTrackingEngine;
+use crate::services::timer_coordinator::TimerCoordinator;
 
 #[tauri::command]
 pub fn get_focus_state(
@@ -18,10 +20,13 @@ pub fn start_focus(
     app: AppHandle,
     db: State<'_, Database>,
     engine: State<'_, FocusEngine>,
+    sw_engine: State<'_, TimeTrackingEngine>,
+    coordinator: State<'_, TimerCoordinator>,
     input: Option<StartFocusInput>,
 ) -> AppResult<FocusTimerSnapshot> {
-    let snap = engine.start_session(&db, input.unwrap_or_default())?;
-    emit_focus_snapshot(&app, &snap);
+    let (snap, stopped_sw) =
+        coordinator.start_focus_atomic(&db, &engine, &sw_engine, input.unwrap_or_default())?;
+    TimerCoordinator::emit_both(&app, Some(&snap), stopped_sw.as_ref());
     Ok(snap)
 }
 

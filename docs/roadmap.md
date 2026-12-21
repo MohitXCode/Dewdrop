@@ -2,7 +2,12 @@
 
 Dewdrop evolves conservatively so the widget remains small, fast, and uncluttered. Items below describe planned maintenance and candidate directions without fixed delivery dates.
 
-## Preparing — `v0.2.0` The Productivity Update (Public Beta)
+## In Development — `v0.3.0` Focus & Productivity Update (Unreleased)
+
+- **Pomodoro Focus Mode** (`006_focus_sessions.sql`) with authoritative Rust `FocusEngine`, restart recovery, completed-only long-break progression, compact timer bar, tray controls, and native Windows notifications (merged via PR #25)
+- **Task Time Tracking** (`007_time_tracking.sql`) with `TimeTrackingEngine`, centralized `TimerCoordinator`, safe 2-minute restart/sleep recovery, estimates with over-estimate state, manual historical entry with date/overlap validation, undo deletion, and `Settings → Time` (PR #26)
+
+## Released — `v0.2.0` The Productivity Update (Public Beta)
 
 - **Subtasks and automatic progress tracking** (`004_subtasks.sql`) with one-level checklists, progress bars, reordering, undo deletion, recurring cloning, and `auto_completed` parent state tracking
 - **Tags and advanced filtering** (`005_tags.sql`) with 8 semantic colors, Unicode `#hashtag` parsing, autocomplete, **Settings → Tasks → Tags** manager, `Any`/`All` + `Untagged` + `Has subtasks` filters, and atomic transactional task+tag creation

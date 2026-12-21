@@ -4,6 +4,7 @@ import {
   Bell,
   Calendar,
   ChevronRight,
+  Clock,
   Copy,
   FolderInput,
   Hash,
@@ -63,6 +64,8 @@ export function TaskContextMenu({ task, anchorX, anchorY, onEdit, onClose }: Tas
   const moveTaskToList = useAppStore((state) => state.moveTaskToList);
   const startAddingSubtask = useAppStore((state) => state.startAddingSubtask);
   const startFocus = useAppStore((state) => state.startFocus);
+  const startStopwatch = useAppStore((state) => state.startStopwatch);
+  const openTimeHistory = useAppStore((state) => state.openTimeHistory);
   const removeTask = useAppStore((state) => state.removeTask);
   const removeFutureOccurrences = useAppStore((state) => state.removeFutureOccurrences);
 
@@ -116,7 +119,9 @@ export function TaskContextMenu({ task, anchorX, anchorY, onEdit, onClose }: Tas
         const nextIndex =
           currentIndex === -1 ? 0 : (currentIndex + delta + focusables.length) % focusables.length;
         event.preventDefault();
-        focusables[nextIndex]?.focus();
+        const nextEl = focusables[nextIndex];
+        nextEl?.focus();
+        nextEl?.scrollIntoView({ block: "nearest" });
       }
     };
 
@@ -553,6 +558,30 @@ export function TaskContextMenu({ task, anchorX, anchorY, onEdit, onClose }: Tas
             >
               <Timer className="h-3.5 w-3.5 shrink-0 opacity-80" aria-hidden="true" />
               <span>Start Focus</span>
+            </button>
+            <button
+              type="button"
+              role="menuitem"
+              onClick={() => {
+                void startStopwatch(task.id, task.title);
+                onClose();
+              }}
+              className="dewdrop-focus flex w-full items-center gap-2 rounded-[var(--radius-sm)] px-2 py-1.5 text-left hover:bg-white/10"
+            >
+              <Clock className="h-3.5 w-3.5 shrink-0 opacity-80" aria-hidden="true" />
+              <span>Track Time</span>
+            </button>
+            <button
+              type="button"
+              role="menuitem"
+              onClick={() => {
+                void openTimeHistory(task.id);
+                onClose();
+              }}
+              className="dewdrop-focus flex w-full items-center gap-2 rounded-[var(--radius-sm)] px-2 py-1.5 text-left hover:bg-white/10"
+            >
+              <Clock className="h-3.5 w-3.5 shrink-0 opacity-60" aria-hidden="true" />
+              <span>Time &amp; Estimate</span>
             </button>
             <button
               type="button"

@@ -36,6 +36,19 @@ Dewdrop stores preferences locally in SQLite and requires no manual configuratio
 | `missedReminderBehavior`       | `notifyOnce`, `skip`           | `"notifyOnce"`       | Behavior when a reminder was missed while exited/asleep      |
 | `showTaskTitleInNotifications` | `true` / `false`               | `true`               | Shows or hides task titles in Windows toast previews         |
 | `smartParsingEnabled`          | `true` / `false`               | `true`               | Enables local natural-language date/time/recurrence parsing  |
+| `focusDurationMinutes`         | `1–180`                        | `25`                 | Default Pomodoro focus duration (unreleased `v0.3.0`)        |
+| `shortBreakMinutes`            | `1–60`                         | `5`                  | Default Pomodoro short break duration (unreleased `v0.3.0`)  |
+| `longBreakMinutes`             | `1–90`                         | `15`                 | Default Pomodoro long break duration (unreleased `v0.3.0`)   |
+| `sessionsBeforeLongBreak`      | `1–12`                         | `4`                  | Completed focus sessions before long break (`v0.3.0`)        |
+| `focusAutoStartBreaks`         | `true` / `false`               | `false`              | Auto-start breaks after focus completion (`v0.3.0`)          |
+| `focusAutoStartNext`           | `true` / `false`               | `false`              | Auto-start next focus after break completion (`v0.3.0`)      |
+| `focusNotificationsEnabled`    | `true` / `false`               | `true`               | Native Windows notifications on phase completion (`v0.3.0`)  |
+| `focusSoundEnabled`            | `true` / `false`               | `true`               | Sound toggle for Focus Mode notifications (`v0.3.0`)         |
+| `showTrackedTimeOnTasks`       | `true` / `false`               | `true`               | Shows subtle tracked-time pill on task rows (`v0.3.0`)       |
+| `showTaskEstimates`            | `true` / `false`               | `true`               | Shows task estimate badges (`v0.3.0`)                        |
+| `showEstimateProgress`         | `true` / `false`               | `true`               | Shows estimate progress bar in time history (`v0.3.0`)       |
+| `includeFocusInTimeTotals`     | `true` / `false`               | `true`               | Includes task-linked Pomodoro focus time (`v0.3.0`)          |
+| `confirmTimerSwitch`           | `true` / `false`               | `true`               | Prompts before switching active productive timers (`v0.3.0`) |
 | `windowX`, `windowY`           | Screen coordinates (pixels)    | Centered (`null`)    | Updated when moved (if `rememberPosition` is enabled)        |
 | `windowWidth`, `windowHeight`  | Min `280 x 340` (pixels)       | `320 x 420`          | Updated when resized (if `rememberSize` is enabled)          |
 
