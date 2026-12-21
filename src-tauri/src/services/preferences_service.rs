@@ -271,6 +271,20 @@ pub fn update_preferences(
     if let Some(smart_parsing_enabled) = input.smart_parsing_enabled {
         current.smart_parsing_enabled = smart_parsing_enabled;
     }
+    if let Some(auto_complete_parent_on_subtasks) = input.auto_complete_parent_on_subtasks {
+        current.auto_complete_parent_on_subtasks = auto_complete_parent_on_subtasks;
+    }
+    if let Some(show_subtask_progress) = input.show_subtask_progress {
+        current.show_subtask_progress = show_subtask_progress;
+    }
+    if let Some(expanded_task_ids) = input.expanded_task_ids {
+        let mut seen = std::collections::HashSet::new();
+        current.expanded_task_ids = expanded_task_ids
+            .into_iter()
+            .map(|id| id.trim().to_string())
+            .filter(|id| !id.is_empty() && seen.insert(id.clone()))
+            .collect();
+    }
     if let Some(x) = input.window_x {
         current.window_x = Some(x);
     }
