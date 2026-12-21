@@ -382,6 +382,9 @@ function createMemoryAdapter(): DewdropAdapter {
         updatedAt: Date.now(),
       };
     },
+    async restoreTimeEntry(entry) {
+      return entry;
+    },
     async setTaskEstimate(_taskId, estimateMs) {
       return estimateMs;
     },

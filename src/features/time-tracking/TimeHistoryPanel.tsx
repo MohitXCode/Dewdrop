@@ -13,12 +13,21 @@ export function TimeHistoryPanel() {
   const addManualTimeEntry = useAppStore((s) => s.addManualTimeEntry);
   const updateTimeEntry = useAppStore((s) => s.updateTimeEntry);
   const deleteTimeEntry = useAppStore((s) => s.deleteTimeEntry);
+  const lastDeletedTimeEntry = useAppStore((s) => s.lastDeletedTimeEntry);
+  const undoDeleteTimeEntry = useAppStore((s) => s.undoDeleteTimeEntry);
+  const dismissUndoTimeEntry = useAppStore((s) => s.dismissUndoTimeEntry);
+  const storeError = useAppStore((s) => s.error);
   const setTaskEstimate = useAppStore((s) => s.setTaskEstimate);
 
   const [estimateDraft, setEstimateDraft] = useState("");
   const [editingEstimate, setEditingEstimate] = useState(false);
   const [manualDuration, setManualDuration] = useState("");
   const [manualNotes, setManualNotes] = useState("");
+  const [manualDate, setManualDate] = useState(() => {
+    const d = new Date();
+    return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+  });
+  const [manualStartTime, setManualStartTime] = useState("");
   const [formError, setFormError] = useState<string | null>(null);
   const [editingEntryId, setEditingEntryId] = useState<string | null>(null);
   const [editDuration, setEditDuration] = useState("");
@@ -52,6 +61,14 @@ export function TimeHistoryPanel() {
     }
   };
 
+  const setQuickDate = (offsetDays: number) => {
+    const d = new Date();
+    d.setDate(d.getDate() + offsetDays);
+    setManualDate(
+      `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`,
+    );
+  };
+
   const handleAddManual = async (e: FormEvent) => {
     e.preventDefault();
     const ms = parseDurationInput(manualDuration);
@@ -59,14 +76,38 @@ export function TimeHistoryPanel() {
       setFormError("Enter a valid duration like 30m or 1h 15m.");
       return;
     }
+    let startedAt: number | undefined;
+    if (manualDate && manualStartTime) {
+      const parsed = new Date(`${manualDate}T${manualStartTime}:00`);
+      if (Number.isNaN(parsed.getTime())) {
+        setFormError("Enter a valid date and start time.");
+        return;
+      }
+      startedAt = parsed.getTime();
+    } else if (manualDate) {
+      const d = new Date();
+      const todayIso = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+      if (manualDate !== todayIso) {
+        const parsed = new Date(`${manualDate}T12:00:00`);
+        if (Number.isNaN(parsed.getTime())) {
+          setFormError("Enter a valid date.");
+          return;
+        }
+        startedAt = parsed.getTime();
+      }
+    }
     const ok = await addManualTimeEntry({
       taskId,
       durationMs: ms,
+      startedAt,
       notes: manualNotes.trim() || undefined,
     });
     if (ok) {
       setManualDuration("");
       setManualNotes("");
+      setManualStartTime("");
+      setFormError(null);
+    } else {
       setFormError(null);
     }
   };
@@ -226,6 +267,38 @@ export function TimeHistoryPanel() {
             Log
           </button>
         </div>
+        <div className="flex flex-wrap items-center gap-1.5">
+          <input
+            type="date"
+            aria-label="Manual entry date"
+            value={manualDate}
+            onChange={(e) => setManualDate(e.target.value)}
+            className="dewdrop-focus min-w-0 flex-1 rounded-[var(--radius-sm)] border border-[var(--border-subtle)] bg-[var(--surface-input)] px-1.5 py-0.5 text-[10.5px] text-[var(--text-primary)] outline-none"
+          />
+          <input
+            type="time"
+            aria-label="Manual entry start time"
+            value={manualStartTime}
+            onChange={(e) => setManualStartTime(e.target.value)}
+            className="dewdrop-focus w-[84px] rounded-[var(--radius-sm)] border border-[var(--border-subtle)] bg-[var(--surface-input)] px-1.5 py-0.5 text-[10.5px] text-[var(--text-primary)] outline-none"
+          />
+        </div>
+        <div className="flex items-center gap-1">
+          <button
+            type="button"
+            onClick={() => setQuickDate(0)}
+            className="dewdrop-focus rounded bg-[var(--surface-hover)] px-1.5 py-0.5 text-[10px] text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
+          >
+            Today
+          </button>
+          <button
+            type="button"
+            onClick={() => setQuickDate(-1)}
+            className="dewdrop-focus rounded bg-[var(--surface-hover)] px-1.5 py-0.5 text-[10px] text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
+          >
+            Yesterday
+          </button>
+        </div>
         <input
           type="text"
           aria-label="Manual entry note"
@@ -236,10 +309,35 @@ export function TimeHistoryPanel() {
         />
       </form>
 
-      {formError && (
+      {(formError || storeError) && (
         <p role="alert" className="px-1 text-[11px] text-[var(--danger-text)]">
-          {formError}
+          {formError || storeError}
         </p>
+      )}
+
+      {lastDeletedTimeEntry && (
+        <div
+          role="status"
+          className="flex items-center justify-between gap-2 rounded-[var(--radius-sm)] border border-[var(--border-subtle)] bg-[var(--surface-toast)] px-2.5 py-1.5 text-[11px] text-[var(--text-toast)]"
+        >
+          <span>Deleted {formatDurationCompact(lastDeletedTimeEntry.durationMs)} entry.</span>
+          <div className="flex items-center gap-1.5">
+            <button
+              type="button"
+              onClick={() => void undoDeleteTimeEntry()}
+              className="dewdrop-focus rounded bg-white/15 px-2 py-0.5 font-medium hover:bg-white/25"
+            >
+              Undo
+            </button>
+            <button
+              type="button"
+              onClick={dismissUndoTimeEntry}
+              className="dewdrop-focus rounded px-1 py-0.5 opacity-75 hover:opacity-100"
+            >
+              Dismiss
+            </button>
+          </div>
+        </div>
       )}
 
       {/* History list */}

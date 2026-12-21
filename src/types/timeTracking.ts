@@ -25,6 +25,7 @@ export interface ActiveStopwatchSnapshot {
   elapsedMs: number;
   pausedDurationMs: number;
   startedAt: number | null;
+  uncertainGapMs: number | null;
   serverTimeMs: number;
 }
 
@@ -85,5 +86,6 @@ export const DEFAULT_STOPWATCH_SNAPSHOT: ActiveStopwatchSnapshot = {
   elapsedMs: 0,
   pausedDurationMs: 0,
   startedAt: null,
+  uncertainGapMs: null,
   serverTimeMs: 0,
 };

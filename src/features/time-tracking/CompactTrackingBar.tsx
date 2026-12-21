@@ -68,45 +68,56 @@ export function CompactTrackingBar() {
   const isRunning = sw.status === "running";
 
   return (
-    <div
-      role="status"
-      aria-label={`Time tracking ${isRunning ? "running" : "paused"} for ${sw.taskTitle || "task"}`}
-      className="mx-4 mt-1.5 flex items-center justify-between gap-2 rounded-[var(--radius-sm)] border border-[var(--border-subtle)] bg-[var(--accent-soft)] px-2.5 py-1 text-[11.5px] font-medium text-[var(--text-primary)]"
-    >
-      <button
-        type="button"
-        onClick={() => sw.taskId && void openTimeHistory(sw.taskId)}
-        className="dewdrop-focus flex min-w-0 flex-1 items-center gap-1.5 rounded text-left"
+    <div className="mx-4 mt-1.5 flex flex-col gap-1">
+      {sw.uncertainGapMs !== null && sw.uncertainGapMs > 0 && (
+        <div
+          role="status"
+          className="rounded-[var(--radius-sm)] border border-[var(--border-subtle)] bg-[var(--surface-hover)] px-2.5 py-1 text-[10.5px] text-[var(--text-secondary)]"
+        >
+          Recovered paused after unexpected gap (
+          {Math.max(1, Math.round(sw.uncertainGapMs / 60_000))}m unverified — not added).
+        </div>
+      )}
+      <div
+        role="status"
+        aria-label={`Time tracking ${isRunning ? "running" : "paused"} for ${sw.taskTitle || "task"}`}
+        className="flex items-center justify-between gap-2 rounded-[var(--radius-sm)] border border-[var(--border-subtle)] bg-[var(--accent-soft)] px-2.5 py-1 text-[11.5px] font-medium text-[var(--text-primary)]"
       >
-        <Clock className="h-3.5 w-3.5 shrink-0 text-[var(--accent-primary)]" aria-hidden="true" />
-        <span className="truncate">
-          {sw.taskTitle || "Task"}
-          {!isRunning ? " (Paused)" : ""}
-        </span>
-      </button>
+        <button
+          type="button"
+          onClick={() => sw.taskId && void openTimeHistory(sw.taskId)}
+          className="dewdrop-focus flex min-w-0 flex-1 items-center gap-1.5 rounded text-left"
+        >
+          <Clock className="h-3.5 w-3.5 shrink-0 text-[var(--accent-primary)]" aria-hidden="true" />
+          <span className="truncate">
+            {sw.taskTitle || "Task"}
+            {!isRunning ? " (Paused)" : ""}
+          </span>
+        </button>
 
-      <div className="flex shrink-0 items-center gap-1">
-        <span className="pr-1 font-semibold tabular-nums">{formatElapsedClock(elapsedMs)}</span>
-        <button
-          type="button"
-          onClick={() => void (isRunning ? pauseStopwatch() : resumeStopwatch())}
-          aria-label={isRunning ? "Pause stopwatch" : "Resume stopwatch"}
-          className="dewdrop-focus inline-flex h-5 w-5 items-center justify-center rounded hover:bg-[var(--surface-hover)]"
-        >
-          {isRunning ? (
-            <Pause className="h-3 w-3" aria-hidden="true" />
-          ) : (
-            <Play className="h-3 w-3" aria-hidden="true" />
-          )}
-        </button>
-        <button
-          type="button"
-          onClick={() => void stopStopwatch()}
-          aria-label="Stop and save stopwatch"
-          className="dewdrop-focus inline-flex h-5 w-5 items-center justify-center rounded text-[var(--text-muted)] hover:bg-[var(--danger-soft)] hover:text-[var(--danger-text)]"
-        >
-          <Square className="h-2.5 w-2.5" aria-hidden="true" />
-        </button>
+        <div className="flex shrink-0 items-center gap-1">
+          <span className="pr-1 font-semibold tabular-nums">{formatElapsedClock(elapsedMs)}</span>
+          <button
+            type="button"
+            onClick={() => void (isRunning ? pauseStopwatch() : resumeStopwatch())}
+            aria-label={isRunning ? "Pause stopwatch" : "Resume stopwatch"}
+            className="dewdrop-focus inline-flex h-6 w-6 items-center justify-center rounded hover:bg-[var(--surface-hover)]"
+          >
+            {isRunning ? (
+              <Pause className="h-3 w-3" aria-hidden="true" />
+            ) : (
+              <Play className="h-3 w-3" aria-hidden="true" />
+            )}
+          </button>
+          <button
+            type="button"
+            onClick={() => void stopStopwatch()}
+            aria-label="Stop and save stopwatch"
+            className="dewdrop-focus inline-flex h-6 w-6 items-center justify-center rounded text-[var(--text-muted)] hover:bg-[var(--danger-soft)] hover:text-[var(--danger-text)]"
+          >
+            <Square className="h-2.5 w-2.5" aria-hidden="true" />
+          </button>
+        </div>
       </div>
     </div>
   );

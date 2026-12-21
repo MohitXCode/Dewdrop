@@ -119,7 +119,9 @@ export function TaskContextMenu({ task, anchorX, anchorY, onEdit, onClose }: Tas
         const nextIndex =
           currentIndex === -1 ? 0 : (currentIndex + delta + focusables.length) % focusables.length;
         event.preventDefault();
-        focusables[nextIndex]?.focus();
+        const nextEl = focusables[nextIndex];
+        nextEl?.focus();
+        nextEl?.scrollIntoView({ block: "nearest" });
       }
     };
 

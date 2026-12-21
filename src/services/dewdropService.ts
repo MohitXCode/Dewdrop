@@ -106,6 +106,7 @@ export interface DewdropAdapter {
   addManualTimeEntry(input: AddManualTimeInput): Promise<TimeEntry>;
   updateTimeEntry(input: UpdateTimeEntryInput): Promise<TimeEntry>;
   deleteTimeEntry(id: string): Promise<TimeEntry>;
+  restoreTimeEntry(entry: TimeEntry): Promise<TimeEntry>;
   setTaskEstimate(taskId: string, estimateMs: number | null): Promise<number | null>;
 }
 
@@ -932,6 +933,9 @@ function createLocalPreviewAdapter(): DewdropAdapter {
         updatedAt: now,
       };
     },
+    async restoreTimeEntry(entry) {
+      return entry;
+    },
     async setTaskEstimate(_taskId, estimateMs) {
       return estimateMs;
     },
@@ -1019,6 +1023,7 @@ const tauriAdapter: DewdropAdapter = {
   addManualTimeEntry: (input) => invoke<TimeEntry>("add_manual_time_entry", { input }),
   updateTimeEntry: (input) => invoke<TimeEntry>("update_time_entry", { input }),
   deleteTimeEntry: (id) => invoke<TimeEntry>("delete_time_entry", { id }),
+  restoreTimeEntry: (entry) => invoke<TimeEntry>("restore_time_entry", { entry }),
   setTaskEstimate: (taskId, estimateMs) =>
     invoke<number | null>("set_task_estimate", { taskId, estimateMs }),
 };

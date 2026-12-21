@@ -26,6 +26,7 @@ import {
   type AddManualTimeInput,
   type TaskTimeHistory,
   type TaskTimeTotal,
+  type TimeEntry,
   type UpdateTimeEntryInput,
 } from "@/types/timeTracking";
 import { applyVisualPreferences } from "@/utils/theme";
@@ -71,6 +72,7 @@ export interface AppState {
   timeHistoryTaskId: string | null;
   timeHistory: TaskTimeHistory | null;
   pendingStopwatchSwitch: { taskId: string; taskTitle: string | null } | null;
+  lastDeletedTimeEntry: TimeEntry | null;
   settingsSection: SettingsSection;
   activeSmartView: SmartViewId | null;
   isSearchOpen: boolean;
@@ -169,6 +171,8 @@ export interface AppState {
   addManualTimeEntry: (input: AddManualTimeInput) => Promise<boolean>;
   updateTimeEntry: (input: UpdateTimeEntryInput) => Promise<boolean>;
   deleteTimeEntry: (id: string) => Promise<boolean>;
+  undoDeleteTimeEntry: () => Promise<void>;
+  dismissUndoTimeEntry: () => void;
   setTaskEstimate: (taskId: string, estimateMs: number | null) => Promise<boolean>;
   resetTimeTrackingPreferences: () => Promise<void>;
   hideWindow: () => Promise<void>;
@@ -214,6 +218,7 @@ export function createAppStore(adapter: DewdropAdapter = getDewdropAdapter()) {
     timeHistoryTaskId: null,
     timeHistory: null,
     pendingStopwatchSwitch: null,
+    lastDeletedTimeEntry: null,
     settingsSection: "appearance",
     activeSmartView: null,
     isSearchOpen: false,
@@ -1356,11 +1361,13 @@ export function createAppStore(adapter: DewdropAdapter = getDewdropAdapter()) {
 
     async deleteTimeEntry(id: string) {
       try {
-        await adapter.deleteTimeEntry(id);
+        const deleted = await adapter.deleteTimeEntry(id);
         const tid = get().timeHistoryTaskId;
         if (tid) {
           const timeHistory = await adapter.getTaskTimeHistory(tid);
-          set({ timeHistory });
+          set({ timeHistory, lastDeletedTimeEntry: deleted, error: null });
+        } else {
+          set({ lastDeletedTimeEntry: deleted, error: null });
         }
         await get().refreshTimeTotals();
         return true;
@@ -1368,6 +1375,28 @@ export function createAppStore(adapter: DewdropAdapter = getDewdropAdapter()) {
         set({ error: getErrorMessage(error) });
         return false;
       }
+    },
+
+    async undoDeleteTimeEntry() {
+      const target = get().lastDeletedTimeEntry;
+      if (!target) return;
+      try {
+        await adapter.restoreTimeEntry(target);
+        const tid = get().timeHistoryTaskId ?? target.taskId;
+        if (tid) {
+          const timeHistory = await adapter.getTaskTimeHistory(tid);
+          set({ timeHistory, lastDeletedTimeEntry: null, error: null });
+        } else {
+          set({ lastDeletedTimeEntry: null, error: null });
+        }
+        await get().refreshTimeTotals();
+      } catch (error) {
+        set({ error: getErrorMessage(error) });
+      }
+    },
+
+    dismissUndoTimeEntry() {
+      set({ lastDeletedTimeEntry: null });
     },
 
     async setTaskEstimate(taskId: string, estimateMs: number | null) {
