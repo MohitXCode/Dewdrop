@@ -415,8 +415,26 @@ pub(crate) fn update_task_with_auto_flag(
         )?;
     }
 
+    if was_completed && !task.completed {
+        crate::services::insights_service::remove_latest_completion_event(&tx, &task.id)?;
+    }
+
     let mut next_occurrence: Option<Task> = None;
     if !was_completed && task.completed {
+        let source = if auto_completed_flag {
+            "auto"
+        } else {
+            "manual"
+        };
+        crate::services::insights_service::record_completion_event(
+            &tx,
+            &task.id,
+            &task.title,
+            &task.list_id,
+            task.recurrence_series_id.as_deref(),
+            source,
+            task.updated_at,
+        )?;
         if let Some(rule) = &task.recurrence_rule {
             let series_id = task
                 .recurrence_series_id

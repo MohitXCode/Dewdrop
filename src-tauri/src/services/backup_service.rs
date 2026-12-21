@@ -8,6 +8,7 @@ use serde::{Deserialize, Serialize};
 use crate::database::Database;
 use crate::models::error::{AppError, AppResult};
 use crate::models::focus::FocusSession;
+use crate::models::insights::TaskCompletionEvent;
 use crate::models::list::TaskList;
 use crate::models::preferences::{AppPreferences, UpdatePreferencesInput};
 use crate::models::subtask::Subtask;
@@ -15,8 +16,8 @@ use crate::models::tag::{Tag, TaskTagLink};
 use crate::models::task::{Task, TaskPriority};
 use crate::models::time_tracking::TimeEntry;
 use crate::services::{
-    focus_service, list_service, preferences_service, subtask_service, tag_service, task_service,
-    time_tracking_service,
+    focus_service, insights_service, list_service, preferences_service, subtask_service,
+    tag_service, task_service, time_tracking_service,
 };
 
 pub const BACKUP_SCHEMA_VERSION: u32 = 1;
@@ -39,6 +40,8 @@ pub struct BackupPayload {
     pub focus_sessions: Vec<FocusSession>,
     #[serde(default)]
     pub time_entries: Vec<TimeEntry>,
+    #[serde(default)]
+    pub task_completion_events: Vec<TaskCompletionEvent>,
     pub preferences: Option<AppPreferences>,
 }
 
@@ -85,6 +88,7 @@ pub fn build_backup_payload(db: &Database, app_version: &str) -> AppResult<Backu
     let task_tags = tag_service::list_task_tags(db)?;
     let focus_sessions = focus_service::list_focus_sessions(db, Some(5000))?;
     let time_entries = time_tracking_service::list_all_time_entries(db, Some(5000))?;
+    let task_completion_events = insights_service::list_completion_events(db, Some(10_000))?;
     let preferences = preferences_service::get_preferences(db)?;
     Ok(BackupPayload {
         schema_version: BACKUP_SCHEMA_VERSION,
@@ -97,6 +101,7 @@ pub fn build_backup_payload(db: &Database, app_version: &str) -> AppResult<Backu
         task_tags,
         focus_sessions,
         time_entries,
+        task_completion_events,
         preferences: Some(preferences),
     })
 }
@@ -518,6 +523,38 @@ pub fn import_backup_from_str_with_options(
                         te.last_state_change_at,
                         te.created_at,
                         now
+                    ],
+                )?;
+            }
+
+            for ce in &payload.task_completion_events {
+                let task_id = ce
+                    .task_id
+                    .as_deref()
+                    .filter(|tid| valid_task_ids.contains(tid));
+                let source = if ce.source == "auto" {
+                    "auto"
+                } else {
+                    "manual"
+                };
+                tx.execute(
+                    "
+                    INSERT OR IGNORE INTO task_completion_events (
+                        id, task_id, task_title_snapshot, list_id, list_name_snapshot,
+                        recurrence_series_id, source, completed_at, created_at
+                    )
+                    VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9)
+                    ",
+                    params![
+                        ce.id,
+                        task_id,
+                        ce.task_title_snapshot,
+                        ce.list_id,
+                        ce.list_name_snapshot,
+                        ce.recurrence_series_id,
+                        source,
+                        ce.completed_at,
+                        ce.created_at
                     ],
                 )?;
             }
