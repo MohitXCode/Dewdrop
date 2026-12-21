@@ -29,7 +29,7 @@ Every AI agent working on this repository must follow these rules:
 10. **Keep docs synchronized:** Update relevant files under `docs/` and `CHANGELOG.md` (`[Unreleased]`) when behavior, architecture, or configuration changes.
 11. **Keep the repository clean:** Never commit secrets, personal paths, or local databases. Never create stray AI summary, status, or scratch Markdown files in the repository.
 12. **Verify honestly:** Run relevant checks before finishing and never claim unverified functionality works.
-13. **Never publish without authorization:** Do not push commits, tag releases, or publish artifacts unless explicitly asked.
+13. **Never merge or publish without authorization:** Follow the branch protection workflow below. Do not push commits, merge pull requests, tag releases, or publish artifacts unless explicitly asked.
 
 ## Directory Responsibilities
 
@@ -80,6 +80,21 @@ pnpm check         # Run format, lint, typecheck, JS tests, and Rust tests
 3. `cargo clippy --manifest-path src-tauri/Cargo.toml --all-targets -- -D warnings` passes when Rust code changes.
 4. `docs/` and `CHANGELOG.md` reflect any behavioral or architectural updates.
 5. Working tree contains no temporary files, unused assets, or personal configuration.
+
+## Branch Protection & Git Workflow
+
+`main` is protected by the active GitHub ruleset **`Protect main`** (ID `30091539`). Every change must follow this workflow:
+
+- **Never push directly to `main`**, never force-push `main`, and never delete `main`.
+- **Never disable or bypass branch protection** rules.
+- Always start from an updated `main` branch (`git checkout main && git pull origin main`).
+- Create a dedicated branch for every change and commit using Conventional Commits.
+- Open a pull request targeting `main`, keep the branch up to date with `main`, and resolve all review conversations before merging.
+- Wait for all required status checks to pass before merging:
+  - `Frontend Checks & Build`
+  - `Rust Checks & Tests (Windows)`
+  - `Build Windows Desktop Bundle`
+- Obtain explicit authorization before merging pull requests, tagging releases, or publishing artifacts.
 
 ## Sensitive Files
 
