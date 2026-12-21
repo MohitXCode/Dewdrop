@@ -14,7 +14,11 @@ SQLite runs with `PRAGMA foreign_keys = ON`, `PRAGMA journal_mode = WAL`, `PRAGM
 
 > In browser-only preview mode (`pnpm dev` outside Tauri), data is stored in `window.localStorage` under `dewdrop.preview.*` keys.
 
-## Current Schema (Migrations `001`–`007`)
+## Current Schema (Migrations `001`–`008`)
+
+### `task_completion_events` (`008_task_completion_events.sql`)
+
+Stores durable task completion history (`id`, `task_id` `ON DELETE SET NULL`, `task_title_snapshot`, `list_id`, `list_name_snapshot`, `recurrence_series_id`, `source` `'manual' | 'auto'`, `completed_at`, `created_at`). Reopening a task deletes its most recent event so repeated toggles do not inflate stats. Legacy completed tasks are never backfilled with invented dates.
 
 ### `time_entries` (`007_time_tracking.sql`)
 
