@@ -7,13 +7,14 @@ use serde::{Deserialize, Serialize};
 
 use crate::database::Database;
 use crate::models::error::{AppError, AppResult};
+use crate::models::focus::FocusSession;
 use crate::models::list::TaskList;
 use crate::models::preferences::{AppPreferences, UpdatePreferencesInput};
 use crate::models::subtask::Subtask;
 use crate::models::tag::{Tag, TaskTagLink};
 use crate::models::task::{Task, TaskPriority};
 use crate::services::{
-    list_service, preferences_service, subtask_service, tag_service, task_service,
+    focus_service, list_service, preferences_service, subtask_service, tag_service, task_service,
 };
 
 pub const BACKUP_SCHEMA_VERSION: u32 = 1;
@@ -32,6 +33,8 @@ pub struct BackupPayload {
     pub tags: Vec<Tag>,
     #[serde(default)]
     pub task_tags: Vec<TaskTagLink>,
+    #[serde(default)]
+    pub focus_sessions: Vec<FocusSession>,
     pub preferences: Option<AppPreferences>,
 }
 
@@ -76,6 +79,7 @@ pub fn build_backup_payload(db: &Database, app_version: &str) -> AppResult<Backu
     let subtasks = subtask_service::list_subtasks(db, None)?;
     let tags = tag_service::list_tags(db)?;
     let task_tags = tag_service::list_task_tags(db)?;
+    let focus_sessions = focus_service::list_focus_sessions(db, Some(5000))?;
     let preferences = preferences_service::get_preferences(db)?;
     Ok(BackupPayload {
         schema_version: BACKUP_SCHEMA_VERSION,
@@ -86,6 +90,7 @@ pub fn build_backup_payload(db: &Database, app_version: &str) -> AppResult<Backu
         subtasks,
         tags,
         task_tags,
+        focus_sessions,
         preferences: Some(preferences),
     })
 }
@@ -416,6 +421,44 @@ pub fn import_backup_from_str_with_options(
                 tx.execute(
                     "INSERT OR IGNORE INTO task_tags (task_id, tag_id, created_at) VALUES (?1, ?2, ?3)",
                     params![link.task_id, link.tag_id, now],
+                )?;
+            }
+
+            let valid_task_ids: HashSet<&str> =
+                payload.tasks.iter().map(|t| t.id.as_str()).collect();
+            for fs in &payload.focus_sessions {
+                let task_id = fs
+                    .task_id
+                    .as_deref()
+                    .filter(|tid| valid_task_ids.contains(tid));
+                let status = match fs.status {
+                    crate::models::focus::FocusSessionStatus::Running => "paused",
+                    other => other.as_str(),
+                };
+                tx.execute(
+                    "
+                    INSERT OR IGNORE INTO focus_sessions (
+                        id, task_id, task_title_snapshot, session_type,
+                        planned_duration_ms, actual_focused_ms, paused_duration_ms,
+                        cycle_position, status, started_at, ended_at, last_state_change_at, updated_at
+                    )
+                    VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13)
+                    ",
+                    params![
+                        fs.id,
+                        task_id,
+                        fs.task_title_snapshot,
+                        fs.session_type.as_str(),
+                        fs.planned_duration_ms,
+                        fs.actual_focused_ms,
+                        fs.paused_duration_ms,
+                        fs.cycle_position,
+                        status,
+                        fs.started_at,
+                        fs.ended_at,
+                        fs.last_state_change_at,
+                        now
+                    ],
                 )?;
             }
 
