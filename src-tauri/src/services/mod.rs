@@ -8,3 +8,4 @@ pub mod subtask_service;
 pub mod tag_service;
 pub mod task_service;
 pub mod time_tracking_service;
+pub mod timer_coordinator;

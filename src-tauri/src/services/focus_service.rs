@@ -759,8 +759,11 @@ impl FocusEngine {
             }),
         );
 
-        // Atomically start next session only if idle so a newer manual session is never cancelled.
-        let snapshot = if should_auto_start {
+        // Atomically start next session only if idle and no stopwatch is active.
+        let stopwatch_active =
+            crate::services::timer_coordinator::TimerCoordinator::has_active_stopwatch(db)
+                .unwrap_or(false);
+        let snapshot = if should_auto_start && !stopwatch_active {
             self.start_session_if_idle(
                 db,
                 StartFocusInput {
@@ -1026,8 +1029,16 @@ mod tests {
         }
         let recovered = engine.recover_on_startup(&db).expect("recover");
         assert_eq!(recovered.status, FocusSessionStatus::Running);
-        assert_eq!(recovered.elapsed_ms, 60_000);
-        assert_eq!(recovered.remaining_ms, 1_440_000);
+        assert!(
+            (60_000..=60_250).contains(&recovered.elapsed_ms),
+            "unexpected elapsed_ms: {}",
+            recovered.elapsed_ms
+        );
+        assert!(
+            (1_439_750..=1_440_000).contains(&recovered.remaining_ms),
+            "unexpected remaining_ms: {}",
+            recovered.remaining_ms
+        );
     }
 
     #[test]

@@ -15,8 +15,10 @@ use crate::models::time_tracking::{
 };
 use crate::services::preferences_service;
 
-/// Caps unmonitored offline wall-clock recovery so exiting Dewdrop for days never adds runaway time.
-pub const MAX_UNMONITORED_WALL_GAP_MS: i64 = 12 * 3_600_000;
+/// Only short unmonitored restart gaps (<= 2 min) continue automatically.
+/// Larger gaps recover in `paused` state using confirmed persisted time only.
+pub const MAX_TRUSTED_WALL_GAP_MS: i64 = 120_000;
+const FUTURE_CLOCK_TOLERANCE_MS: i64 = 60_000;
 
 fn now_unix_millis() -> AppResult<i64> {
     let duration = SystemTime::now()
@@ -81,12 +83,14 @@ struct RunningAnchor {
 #[derive(Clone, Default)]
 pub struct TimeTrackingEngine {
     anchor: Arc<Mutex<Option<RunningAnchor>>>,
+    uncertain_gap_ms: Arc<Mutex<Option<i64>>>,
 }
 
 impl TimeTrackingEngine {
     pub fn new() -> Self {
         Self {
             anchor: Arc::new(Mutex::new(None)),
+            uncertain_gap_ms: Arc::new(Mutex::new(None)),
         }
     }
 
@@ -95,18 +99,37 @@ impl TimeTrackingEngine {
         let active = load_active_entry(db)?;
         if let Some(entry) = active {
             if entry.status == TimeEntryStatus::Running {
-                let wall_delta =
-                    (now - entry.last_state_change_at).clamp(0, MAX_UNMONITORED_WALL_GAP_MS);
-                let elapsed = entry.duration_ms.saturating_add(wall_delta);
-                let mut guard = self
-                    .anchor
-                    .lock()
-                    .map_err(|err| AppError::Lock(err.to_string()))?;
-                *guard = Some(RunningAnchor {
-                    entry_id: entry.id,
-                    base_elapsed_ms: elapsed,
-                    started_instant: Instant::now(),
-                });
+                let raw_gap = now - entry.last_state_change_at;
+                if !(0..=MAX_TRUSTED_WALL_GAP_MS).contains(&raw_gap) {
+                    // Recover safely in paused state without crediting unverified offline time.
+                    let conn = db.lock()?;
+                    conn.execute(
+                        "
+                        UPDATE time_entries
+                        SET status = 'paused', last_state_change_at = ?1, updated_at = ?1
+                        WHERE id = ?2 AND status = 'running'
+                        ",
+                        params![now, entry.id],
+                    )?;
+                    drop(conn);
+                    if let Ok(mut guard) = self.anchor.lock() {
+                        *guard = None;
+                    }
+                    if let Ok(mut gap) = self.uncertain_gap_ms.lock() {
+                        *gap = Some(raw_gap.max(0));
+                    }
+                } else {
+                    let elapsed = entry.duration_ms.saturating_add(raw_gap.max(0));
+                    let mut guard = self
+                        .anchor
+                        .lock()
+                        .map_err(|err| AppError::Lock(err.to_string()))?;
+                    *guard = Some(RunningAnchor {
+                        entry_id: entry.id,
+                        base_elapsed_ms: elapsed,
+                        started_instant: Instant::now(),
+                    });
+                }
             } else {
                 let mut guard = self
                     .anchor
@@ -133,8 +156,7 @@ impl TimeTrackingEngine {
                 }
             }
         }
-        let wall_delta =
-            (now_ms - entry.last_state_change_at).clamp(0, MAX_UNMONITORED_WALL_GAP_MS);
+        let wall_delta = (now_ms - entry.last_state_change_at).clamp(0, MAX_TRUSTED_WALL_GAP_MS);
         entry
             .duration_ms
             .saturating_add(wall_delta)
@@ -143,6 +165,7 @@ impl TimeTrackingEngine {
 
     pub fn get_snapshot(&self, db: &Database) -> AppResult<ActiveStopwatchSnapshot> {
         let now = now_unix_millis()?;
+        let uncertain_gap_ms = self.uncertain_gap_ms.lock().ok().and_then(|g| *g);
         let Some(entry) = load_active_entry(db)? else {
             return Ok(ActiveStopwatchSnapshot {
                 active_entry_id: None,
@@ -152,6 +175,7 @@ impl TimeTrackingEngine {
                 elapsed_ms: 0,
                 paused_duration_ms: 0,
                 started_at: None,
+                uncertain_gap_ms: None,
                 server_time_ms: now,
             });
         };
@@ -171,6 +195,7 @@ impl TimeTrackingEngine {
             elapsed_ms,
             paused_duration_ms: paused_ms,
             started_at: Some(entry.started_at),
+            uncertain_gap_ms,
             server_time_ms: now,
         })
     }
@@ -397,12 +422,18 @@ pub fn add_manual_time_entry(db: &Database, input: AddManualTimeInput) -> AppRes
     let started_at = input
         .started_at
         .unwrap_or_else(|| now.saturating_sub(duration_ms));
+    if started_at > now + FUTURE_CLOCK_TOLERANCE_MS || ended_at > now + FUTURE_CLOCK_TOLERANCE_MS {
+        return Err(AppError::Validation(
+            "Cannot log productive time in the future.".into(),
+        ));
+    }
     let tid = input.task_id.trim();
     if tid.is_empty() {
         return Err(AppError::Validation("Task ID is required.".into()));
     }
 
     let conn = db.lock()?;
+    check_no_overlap(&conn, started_at, ended_at, None)?;
     let task_title: String = conn
         .query_row("SELECT title FROM tasks WHERE id = ?1", [tid], |row| {
             row.get(0)
@@ -472,8 +503,23 @@ pub fn update_time_entry(db: &Database, input: UpdateTimeEntryInput) -> AppResul
         Some(d) => validate_duration_ms(d)?,
         None => existing.duration_ms,
     };
-    let started_at = input.started_at.unwrap_or(existing.started_at);
-    let ended_at = started_at.saturating_add(duration_ms);
+    let (started_at, ended_at) = match input.started_at {
+        Some(s) => (s, s.saturating_add(duration_ms)),
+        None => {
+            let candidate_end = existing.started_at.saturating_add(duration_ms);
+            if candidate_end > now {
+                (now.saturating_sub(duration_ms), now)
+            } else {
+                (existing.started_at, candidate_end)
+            }
+        }
+    };
+    if started_at > now + FUTURE_CLOCK_TOLERANCE_MS || ended_at > now + FUTURE_CLOCK_TOLERANCE_MS {
+        return Err(AppError::Validation(
+            "Cannot move a time entry into the future.".into(),
+        ));
+    }
+    check_no_overlap(&conn, started_at, ended_at, Some(&input.id))?;
     let notes = if input.clear_notes.unwrap_or(false) {
         None
     } else if input.notes.is_some() {
@@ -526,6 +572,101 @@ pub fn delete_time_entry(db: &Database, id: &str) -> AppResult<TimeEntry> {
     }
     conn.execute("DELETE FROM time_entries WHERE id = ?1", [id])?;
     Ok(existing)
+}
+
+pub fn restore_time_entry(db: &Database, entry: TimeEntry) -> AppResult<TimeEntry> {
+    let now = now_unix_millis()?;
+    let conn = db.lock()?;
+    let task_exists = match entry.task_id.as_deref() {
+        Some(tid) => conn
+            .query_row(
+                "SELECT EXISTS(SELECT 1 FROM tasks WHERE id = ?1)",
+                [tid],
+                |row| row.get::<_, bool>(0),
+            )
+            .unwrap_or(false),
+        None => false,
+    };
+    let resolved_task_id = if task_exists {
+        entry.task_id.clone()
+    } else {
+        None
+    };
+    conn.execute(
+        "
+        INSERT OR IGNORE INTO time_entries (
+            id, task_id, task_title_snapshot, source, started_at, ended_at,
+            duration_ms, paused_duration_ms, status, notes, last_state_change_at,
+            created_at, updated_at
+        )
+        VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, 'completed', ?9, ?10, ?11, ?12)
+        ",
+        params![
+            entry.id,
+            resolved_task_id,
+            entry.task_title_snapshot,
+            entry.source.as_str(),
+            entry.started_at,
+            entry.ended_at,
+            entry.duration_ms.max(0),
+            entry.paused_duration_ms.max(0),
+            entry.notes,
+            entry.last_state_change_at,
+            entry.created_at,
+            now
+        ],
+    )?;
+    Ok(entry)
+}
+
+fn check_no_overlap(
+    conn: &rusqlite::Connection,
+    started_at: i64,
+    ended_at: i64,
+    exclude_id: Option<&str>,
+) -> AppResult<()> {
+    let te_conflict: Option<i64> = conn
+        .query_row(
+            "
+            SELECT duration_ms FROM time_entries
+            WHERE status = 'completed'
+              AND ended_at IS NOT NULL
+              AND id != COALESCE(?3, '')
+              AND started_at < ?2 AND ended_at > ?1
+            LIMIT 1
+            ",
+            params![started_at, ended_at, exclude_id],
+            |row| row.get(0),
+        )
+        .optional()?;
+    if let Some(dur) = te_conflict {
+        let mins = (dur / 60_000).max(1);
+        return Err(AppError::Validation(format!(
+            "Overlaps with an existing {mins}m recorded time entry."
+        )));
+    }
+    let fs_conflict: Option<i64> = conn
+        .query_row(
+            "
+            SELECT actual_focused_ms FROM focus_sessions
+            WHERE session_type = 'focus'
+              AND status IN ('completed', 'cancelled')
+              AND actual_focused_ms > 0
+              AND ended_at IS NOT NULL
+              AND started_at < ?2 AND ended_at > ?1
+            LIMIT 1
+            ",
+            params![started_at, ended_at],
+            |row| row.get(0),
+        )
+        .optional()?;
+    if let Some(dur) = fs_conflict {
+        let mins = (dur / 60_000).max(1);
+        return Err(AppError::Validation(format!(
+            "Overlaps with an existing {mins}m Pomodoro focus session."
+        )));
+    }
+    Ok(())
 }
 
 pub fn set_task_estimate(
@@ -973,8 +1114,66 @@ mod tests {
             ).expect("insert");
         }
         let rec = engine.recover_on_startup(&db).expect("recover");
-        assert_eq!(rec.status, "running");
-        assert!(rec.elapsed_ms >= 120_000 && rec.elapsed_ms < 125_000);
+        // Backward clock shift must recover safely as paused without crediting unverified time.
+        assert_eq!(rec.status, "paused");
+        assert_eq!(rec.elapsed_ms, 120_000);
+        assert!(rec.uncertain_gap_ms.is_some());
+    }
+
+    #[test]
+    fn rejects_future_and_overlapping_manual_time_entries_and_restores_deleted() {
+        let db = Database::open_in_memory().expect("db");
+        let t = task_service::create_task(
+            &db,
+            CreateTaskInput {
+                title: "Overlap test".into(),
+                ..Default::default()
+            },
+        )
+        .expect("task");
+        let now = now_unix_millis().expect("now");
+
+        // Future entry rejected
+        let fut = add_manual_time_entry(
+            &db,
+            AddManualTimeInput {
+                task_id: t.id.clone(),
+                duration_ms: 600_000,
+                started_at: Some(now + 3_600_000),
+                notes: None,
+            },
+        );
+        assert!(fut.is_err());
+
+        // Valid entry: [now - 1h, now - 30m]
+        let e1 = add_manual_time_entry(
+            &db,
+            AddManualTimeInput {
+                task_id: t.id.clone(),
+                duration_ms: 1_800_000,
+                started_at: Some(now - 3_600_000),
+                notes: Some("First block".into()),
+            },
+        )
+        .expect("e1");
+
+        // Overlapping entry rejected
+        let ov = add_manual_time_entry(
+            &db,
+            AddManualTimeInput {
+                task_id: t.id.clone(),
+                duration_ms: 1_200_000,
+                started_at: Some(now - 2_700_000),
+                notes: None,
+            },
+        );
+        assert!(ov.is_err());
+
+        // Delete & restore preserves exact record
+        let deleted = delete_time_entry(&db, &e1.id).expect("delete");
+        assert!(list_all_time_entries(&db, None).expect("empty").is_empty());
+        restore_time_entry(&db, deleted).expect("restore");
+        assert_eq!(list_all_time_entries(&db, None).expect("restored").len(), 1);
     }
 
     #[test]

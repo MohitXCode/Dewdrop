@@ -84,6 +84,7 @@ pub struct ActiveStopwatchSnapshot {
     pub elapsed_ms: i64,
     pub paused_duration_ms: i64,
     pub started_at: Option<i64>,
+    pub uncertain_gap_ms: Option<i64>,
     pub server_time_ms: i64,
 }
 

@@ -1263,6 +1263,7 @@ pub fn run() {
                 eprintln!("Dewdrop time tracking recovery warning: {err}");
             }
             app.manage(time_engine);
+            app.manage(services::timer_coordinator::TimerCoordinator::new());
 
             app.manage(db);
             setup_tray(app.handle())?;
@@ -1292,6 +1293,7 @@ pub fn run() {
             commands::time_tracking::add_manual_time_entry,
             commands::time_tracking::update_time_entry,
             commands::time_tracking::delete_time_entry,
+            commands::time_tracking::restore_time_entry,
             commands::time_tracking::set_task_estimate,
             commands::lists::list_lists,
             commands::lists::create_list,

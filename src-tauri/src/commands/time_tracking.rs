@@ -6,8 +6,9 @@ use crate::models::time_tracking::{
     ActiveStopwatchSnapshot, AddManualTimeInput, StartStopwatchInput, TaskTimeHistory,
     TaskTimeTotal, TimeEntry, UpdateTimeEntryInput,
 };
-use crate::services::focus_service::{emit_focus_snapshot, FocusEngine};
+use crate::services::focus_service::FocusEngine;
 use crate::services::time_tracking_service::{self, emit_stopwatch_snapshot, TimeTrackingEngine};
+use crate::services::timer_coordinator::TimerCoordinator;
 
 #[tauri::command]
 pub fn get_stopwatch_state(
@@ -23,18 +24,12 @@ pub fn start_stopwatch(
     db: State<'_, Database>,
     engine: State<'_, TimeTrackingEngine>,
     focus_engine: State<'_, FocusEngine>,
+    coordinator: State<'_, TimerCoordinator>,
     input: StartStopwatchInput,
 ) -> AppResult<ActiveStopwatchSnapshot> {
-    // Save/end any active Focus session first so Pomodoro and stopwatch never double-count.
-    let focus_snap = focus_engine.get_snapshot(&db)?;
-    if focus_snap.status == crate::models::focus::FocusSessionStatus::Running
-        || focus_snap.status == crate::models::focus::FocusSessionStatus::Paused
-    {
-        let ended = focus_engine.end_session(&db)?;
-        emit_focus_snapshot(&app, &ended);
-    }
-    let snap = engine.start_stopwatch(&db, input)?;
-    emit_stopwatch_snapshot(&app, &snap);
+    let (snap, ended_focus) =
+        coordinator.start_stopwatch_atomic(&db, &focus_engine, &engine, input)?;
+    TimerCoordinator::emit_both(&app, ended_focus.as_ref(), Some(&snap));
     Ok(snap)
 }
 
@@ -103,6 +98,11 @@ pub fn update_time_entry(
 #[tauri::command]
 pub fn delete_time_entry(db: State<'_, Database>, id: String) -> AppResult<TimeEntry> {
     time_tracking_service::delete_time_entry(&db, &id)
+}
+
+#[tauri::command]
+pub fn restore_time_entry(db: State<'_, Database>, entry: TimeEntry) -> AppResult<TimeEntry> {
+    time_tracking_service::restore_time_entry(&db, entry)
 }
 
 #[tauri::command]
