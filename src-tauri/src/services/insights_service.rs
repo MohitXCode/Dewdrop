@@ -312,22 +312,18 @@ pub fn remove_latest_completion_event(conn: &rusqlite::Connection, task_id: &str
     Ok(())
 }
 
-pub fn list_completion_events(
-    db: &Database,
-    limit: Option<u32>,
+pub fn list_all_completion_events_conn(
+    conn: &rusqlite::Connection,
 ) -> AppResult<Vec<TaskCompletionEvent>> {
-    let conn = db.lock()?;
-    let lim = i64::from(limit.unwrap_or(5000).clamp(1, 20_000));
     let mut stmt = conn.prepare(
         "
         SELECT id, task_id, task_title_snapshot, list_id, list_name_snapshot,
                recurrence_series_id, source, completed_at, created_at
         FROM task_completion_events
-        ORDER BY completed_at DESC
-        LIMIT ?1
+        ORDER BY completed_at ASC, id ASC
         ",
     )?;
-    let rows = stmt.query_map([lim], |row| {
+    let rows = stmt.query_map([], |row| {
         Ok(TaskCompletionEvent {
             id: row.get(0)?,
             task_id: row.get(1)?,

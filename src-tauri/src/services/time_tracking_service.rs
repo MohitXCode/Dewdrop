@@ -816,6 +816,7 @@ pub fn set_task_estimate(
     Ok(validated)
 }
 
+#[cfg(test)]
 pub fn list_all_time_entries(db: &Database, limit: Option<u32>) -> AppResult<Vec<TimeEntry>> {
     let conn = db.lock()?;
     let lim = i64::from(limit.unwrap_or(5000).clamp(1, 20_000));
@@ -830,6 +831,25 @@ pub fn list_all_time_entries(db: &Database, limit: Option<u32>) -> AppResult<Vec
         ",
     )?;
     let rows = stmt.query_map([lim], map_entry_row)?;
+    let mut out = Vec::new();
+    for row in rows {
+        out.push(row?);
+    }
+    Ok(out)
+}
+
+/// Returns every time entry without truncation for complete JSON backups.
+pub fn list_all_time_entries_conn(conn: &rusqlite::Connection) -> AppResult<Vec<TimeEntry>> {
+    let mut stmt = conn.prepare(
+        "
+        SELECT id, task_id, task_title_snapshot, source, started_at, ended_at,
+               duration_ms, paused_duration_ms, status, notes, last_state_change_at,
+               created_at, updated_at
+        FROM time_entries
+        ORDER BY started_at ASC, id ASC
+        ",
+    )?;
+    let rows = stmt.query_map([], map_entry_row)?;
     let mut out = Vec::new();
     for row in rows {
         out.push(row?);

@@ -86,10 +86,16 @@ pub fn build_backup_payload(db: &Database, app_version: &str) -> AppResult<Backu
     let subtasks = subtask_service::list_subtasks(db, None)?;
     let tags = tag_service::list_tags(db)?;
     let task_tags = tag_service::list_task_tags(db)?;
-    let focus_sessions = focus_service::list_focus_sessions(db, Some(5000))?;
-    let time_entries = time_tracking_service::list_all_time_entries(db, Some(5000))?;
-    let task_completion_events = insights_service::list_completion_events(db, Some(10_000))?;
     let preferences = preferences_service::get_preferences(db)?;
+    // Read all historical tables without arbitrary limits on a single locked connection.
+    let (focus_sessions, time_entries, task_completion_events) = {
+        let conn = db.lock()?;
+        (
+            focus_service::list_all_focus_sessions_conn(&conn)?,
+            time_tracking_service::list_all_time_entries_conn(&conn)?,
+            insights_service::list_all_completion_events_conn(&conn)?,
+        )
+    };
     Ok(BackupPayload {
         schema_version: BACKUP_SCHEMA_VERSION,
         exported_at: now_unix_millis()?,
@@ -902,5 +908,116 @@ mod tests {
         .expect("opt-in reminder import");
         let tasks_opt_in = task_service::list_tasks(&db).expect("tasks opt-in");
         assert_eq!(tasks_opt_in[1].reminder_at, Some(9999999));
+    }
+
+    #[test]
+    fn roundtrips_large_backup_without_truncating_history_and_checks_integrity() {
+        let db = Database::open_in_memory().expect("db");
+        let task = task_service::create_task(
+            &db,
+            CreateTaskInput {
+                title: "Large history task".into(),
+                priority: Some(TaskPriority::Medium),
+                ..Default::default()
+            },
+        )
+        .expect("task");
+        let tag = tag_service::create_tag(
+            &db,
+            crate::models::tag::CreateTagInput {
+                name: "DeepWork".into(),
+                color: None,
+            },
+        )
+        .expect("tag");
+        tag_service::set_task_tags(
+            &db,
+            crate::models::tag::SetTaskTagsInput {
+                task_id: task.id.clone(),
+                tag_ids: vec![tag.id.clone()],
+            },
+        )
+        .expect("link tag");
+
+        let base = 1_735_689_600_000_i64;
+        {
+            let mut conn = db.lock().expect("lock");
+            let tx = conn.transaction().expect("tx");
+            // 6,000 focus sessions (> old 5,000 limit)
+            for i in 0..6_000_i64 {
+                let ts = base + i * 1_000;
+                tx.execute(
+                    "INSERT INTO focus_sessions VALUES (?1, ?2, 'Large history task', 'focus', 1500000, 1500000, 0, 1, 'completed', ?3, ?4, ?4, ?4)",
+                    params![format!("bfs-{i:05}"), task.id, ts, ts + 1_500_000],
+                )
+                .expect("fs");
+            }
+            // 12,000 time entries (> old 5,000 limit)
+            for i in 0..12_000_i64 {
+                let ts = base + i * 1_000;
+                tx.execute(
+                    "INSERT INTO time_entries VALUES (?1, ?2, 'Large history task', 'stopwatch', ?3, ?4, 60000, 0, 'completed', NULL, ?4, ?3, ?4)",
+                    params![format!("bte-{i:05}"), task.id, ts, ts + 60_000],
+                )
+                .expect("te");
+            }
+            // 15,000 completion events (> old 10,000 limit)
+            for i in 0..15_000_i64 {
+                let ts = base + i * 1_000;
+                tx.execute(
+                    "INSERT INTO task_completion_events VALUES (?1, ?2, 'Large history task', 'default', 'Today', NULL, 'manual', ?3, ?3)",
+                    params![format!("bce-{i:05}"), task.id, ts],
+                )
+                .expect("ce");
+            }
+            tx.commit().expect("commit");
+        }
+
+        let json = export_json(&db, "0.3.0").expect("export");
+        let db2 = Database::open_in_memory().expect("db2");
+        import_backup_from_str(&db2, &json, ImportMode::Replace, None, "0.3.0").expect("restore");
+
+        let conn2 = db2.lock().expect("lock2");
+        let fs_count: i64 = conn2
+            .query_row("SELECT COUNT(*) FROM focus_sessions", [], |r| r.get(0))
+            .unwrap();
+        let fs_sum: i64 = conn2
+            .query_row(
+                "SELECT COALESCE(SUM(actual_focused_ms), 0) FROM focus_sessions",
+                [],
+                |r| r.get(0),
+            )
+            .unwrap();
+        let te_count: i64 = conn2
+            .query_row("SELECT COUNT(*) FROM time_entries", [], |r| r.get(0))
+            .unwrap();
+        let te_sum: i64 = conn2
+            .query_row(
+                "SELECT COALESCE(SUM(duration_ms), 0) FROM time_entries",
+                [],
+                |r| r.get(0),
+            )
+            .unwrap();
+        let ce_count: i64 = conn2
+            .query_row("SELECT COUNT(*) FROM task_completion_events", [], |r| {
+                r.get(0)
+            })
+            .unwrap();
+        let integrity: String = conn2
+            .query_row("PRAGMA integrity_check", [], |r| r.get(0))
+            .unwrap();
+        let fk_violations: i64 = conn2
+            .query_row("SELECT COUNT(*) FROM pragma_foreign_key_check", [], |r| {
+                r.get(0)
+            })
+            .unwrap();
+
+        assert_eq!(fs_count, 6_000);
+        assert_eq!(fs_sum, 6_000 * 1_500_000);
+        assert_eq!(te_count, 12_000);
+        assert_eq!(te_sum, 12_000 * 60_000);
+        assert_eq!(ce_count, 15_000);
+        assert_eq!(integrity, "ok");
+        assert_eq!(fk_violations, 0);
     }
 }
