@@ -157,4 +157,61 @@ describe("QuickCaptureApp", () => {
     expect(await screen.findByRole("alert")).toHaveTextContent("Enter a task title first.");
     expect(createdInputs).toHaveLength(0);
   });
+
+  it("treats saved task as successful when hiding the window fails", async () => {
+    hideSpy.mockRejectedValueOnce(new Error("Hide failed"));
+    const user = userEvent.setup();
+    render(<QuickCaptureApp />);
+
+    const input = await screen.findByLabelText("Task title");
+    await user.type(input, "Saved despite hide error");
+    await user.keyboard("{Enter}");
+
+    expect(await screen.findByRole("status")).toHaveTextContent(
+      "Task saved, but window could not hide: Hide failed",
+    );
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+    expect(input).toHaveValue("");
+    expect(createdInputs).toHaveLength(1);
+  });
+
+  it("prevents duplicate submissions on rapid double Enter and ignores failed preference updates", async () => {
+    let resolveCreate: ((task: Task) => void) | undefined;
+    mockAdapter.createTask = vi.fn().mockImplementation((input: CreateTaskInput) => {
+      createdInputs.push(input);
+      return new Promise<Task>((resolve) => {
+        resolveCreate = resolve;
+      });
+    });
+    mockAdapter.updatePreferences = vi.fn().mockRejectedValueOnce(new Error("Pref error"));
+
+    const user = userEvent.setup();
+    render(<QuickCaptureApp />);
+
+    const input = await screen.findByLabelText("Task title");
+    await user.type(input, "Double enter task");
+    await user.selectOptions(screen.getByLabelText("Destination list"), "work");
+    input.focus();
+    await user.keyboard("{Enter}{Enter}");
+
+    expect(createdInputs).toHaveLength(1);
+    resolveCreate?.({
+      id: createdInputs[0]?.id ?? "gen-id",
+      listId: "work",
+      title: "Double enter task",
+      completed: false,
+      priority: "none",
+      dueDate: null,
+      reminderAt: null,
+      reminderFiredAt: null,
+      recurrenceRule: null,
+      recurrenceSeriesId: null,
+      position: 0,
+      createdAt: 1,
+      updatedAt: 1,
+    });
+
+    await waitFor(() => expect(hideSpy).toHaveBeenCalledWith(true));
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+  });
 });

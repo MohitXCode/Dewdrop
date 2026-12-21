@@ -50,6 +50,10 @@ export function QuickCaptureApp() {
   const listSelectRef = useRef<HTMLSelectElement>(null);
   const pendingSubmissionIdRef = useRef<string | null>(null);
   const submittingRef = useRef(false);
+  const textRef = useRef("");
+  const lastLoadAtRef = useRef(0);
+  const mountedRef = useRef(true);
+  const savedFeedbackTimerRef = useRef<number | null>(null);
 
   const [prefs, setPrefs] = useState<AppPreferences>({ ...DEFAULT_PREFERENCES });
   const [lists, setLists] = useState<TaskListModel[]>([]);
@@ -65,8 +69,23 @@ export function QuickCaptureApp() {
   const [acQuery, setAcQuery] = useState<string | null>(null);
   const [acIndex, setAcIndex] = useState(0);
   const [error, setError] = useState<string | null>(null);
+  const [windowError, setWindowError] = useState<string | null>(null);
   const [savedFeedback, setSavedFeedback] = useState(false);
   const [hasRestoredDraft, setHasRestoredDraft] = useState(false);
+
+  useEffect(() => {
+    textRef.current = text;
+  }, [text]);
+
+  useEffect(() => {
+    mountedRef.current = true;
+    return () => {
+      mountedRef.current = false;
+      if (savedFeedbackTimerRef.current !== null) {
+        window.clearTimeout(savedFeedbackTimerRef.current);
+      }
+    };
+  }, []);
 
   const focusInput = useCallback(() => {
     window.requestAnimationFrame(() => {
@@ -75,12 +94,16 @@ export function QuickCaptureApp() {
   }, []);
 
   const loadData = useCallback(async () => {
+    const now = Date.now();
+    lastLoadAtRef.current = now;
     try {
       const [loadedLists, loadedTags, loadedPrefs] = await Promise.all([
         adapter.listLists(),
         adapter.listTags(),
         adapter.getPreferences(),
       ]);
+      // Discard out-of-order responses or results after unmount.
+      if (!mountedRef.current || lastLoadAtRef.current !== now) return;
       applyVisualPreferences(loadedPrefs);
       setPrefs(loadedPrefs);
       setLists(loadedLists);
@@ -126,33 +149,48 @@ export function QuickCaptureApp() {
 
   useEffect(() => {
     if (!isTauriRuntime()) return;
-    let unlistenOpen: (() => void) | undefined;
-    let unlistenData: (() => void) | undefined;
-    void listen("dewdrop://quick-capture-open", () => {
-      setError(null);
-      setSavedFeedback(false);
-      void loadData();
-      setHasRestoredDraft((prev) => prev || text.trim().length > 0);
-      focusInput();
-    }).then((fn) => {
-      unlistenOpen = fn;
-    });
-    void listen<{ scope: string }>("dewdrop://data-changed", (event) => {
-      if (
-        event.payload.scope.includes("lists") ||
-        event.payload.scope.includes("tags") ||
-        event.payload.scope.includes("preferences")
-      ) {
-        void loadData();
-      }
-    }).then((fn) => {
-      unlistenData = fn;
-    });
-    return () => {
-      unlistenOpen?.();
-      unlistenData?.();
+    let cancelled = false;
+    const unlisteners: (() => void)[] = [];
+
+    const track = (promise: Promise<() => void>) => {
+      void promise.then((unlisten) => {
+        if (cancelled) {
+          unlisten();
+        } else {
+          unlisteners.push(unlisten);
+        }
+      });
     };
-  }, [loadData, focusInput, text]);
+
+    track(
+      listen("dewdrop://quick-capture-open", () => {
+        if (cancelled) return;
+        setError(null);
+        setWindowError(null);
+        setSavedFeedback(false);
+        void loadData();
+        setHasRestoredDraft((prev) => prev || textRef.current.trim().length > 0);
+        focusInput();
+      }),
+    );
+
+    track(
+      listen<{ scope: string }>("dewdrop://data-changed", (event) => {
+        if (cancelled) return;
+        const scope = event.payload?.scope ?? "";
+        if (scope.includes("lists") || scope.includes("tags") || scope.includes("preferences")) {
+          void loadData();
+        }
+      }),
+    );
+
+    return () => {
+      cancelled = true;
+      for (const unlisten of unlisteners) {
+        unlisten();
+      }
+    };
+  }, [loadData, focusInput]);
 
   // Keep transparent frameless window tightly sized to the floating card.
   useEffect(() => {
@@ -235,6 +273,7 @@ export function QuickCaptureApp() {
     setAcIndex(0);
     setPriority("none");
     setError(null);
+    setWindowError(null);
     setHasRestoredDraft(false);
     pendingSubmissionIdRef.current = null;
   }, []);
@@ -246,19 +285,21 @@ export function QuickCaptureApp() {
     }
     if (!prefs.quickCapturePreserveDraft) {
       resetDraft();
-    } else if (text.trim().length > 0) {
+    } else if (textRef.current.trim().length > 0) {
       setHasRestoredDraft(true);
     }
     setError(null);
-    void adapter.hideQuickCapture(true);
-  }, [
-    acQuery,
-    autocompleteOptions.length,
-    prefs.quickCapturePreserveDraft,
-    resetDraft,
-    text,
-    adapter,
-  ]);
+    setWindowError(null);
+    void adapter.hideQuickCapture(true).catch((err) => {
+      if (mountedRef.current) {
+        setWindowError(
+          err instanceof Error
+            ? `Could not close window: ${err.message}`
+            : "Could not close window. Press Escape or close manually.",
+        );
+      }
+    });
+  }, [acQuery, autocompleteOptions.length, prefs.quickCapturePreserveDraft, resetDraft, adapter]);
 
   const submit = useCallback(
     async (keepOpenOverride?: boolean) => {
@@ -289,7 +330,9 @@ export function QuickCaptureApp() {
       const requestId = pendingSubmissionIdRef.current ?? crypto.randomUUID();
       pendingSubmissionIdRef.current = requestId;
       setError(null);
+      setWindowError(null);
 
+      // Step 1: Persistence (failure preserves the entire draft & idempotency ID for safe retry).
       try {
         await adapter.createTask({
           id: requestId,
@@ -301,24 +344,49 @@ export function QuickCaptureApp() {
           recurrenceRule: effectiveRecurrence,
           tagNames: activeTagNames.length > 0 ? activeTagNames : undefined,
         });
-
-        if (prefs.quickCaptureRememberLastList && targetList !== prefs.quickCaptureLastListId) {
-          void adapter.updatePreferences({ quickCaptureLastListId: targetList });
-        }
-
-        const shouldKeepOpen = keepOpenOverride ?? prefs.quickCaptureKeepOpen;
-        resetDraft();
-        if (shouldKeepOpen) {
-          setSavedFeedback(true);
-          window.setTimeout(() => setSavedFeedback(false), 900);
-          focusInput();
-        } else {
-          await adapter.hideQuickCapture(true);
-        }
       } catch (err) {
-        setError(err instanceof Error ? err.message : "Could not save task. Please retry.");
-      } finally {
         submittingRef.current = false;
+        if (mountedRef.current) {
+          setError(err instanceof Error ? err.message : "Could not save task. Please retry.");
+        }
+        return;
+      }
+
+      // Task is durably persisted: clear draft and idempotency ID immediately so retries cannot duplicate.
+      const shouldKeepOpen = keepOpenOverride ?? prefs.quickCaptureKeepOpen;
+      resetDraft();
+      submittingRef.current = false;
+
+      // Step 2: Best-effort preference update (must not show a task-save failure).
+      if (prefs.quickCaptureRememberLastList && targetList !== prefs.quickCaptureLastListId) {
+        void adapter.updatePreferences({ quickCaptureLastListId: targetList }).catch(() => {
+          // Non-fatal: task is already saved; preference will retry on next capture.
+        });
+      }
+
+      // Step 3: Window feedback / hiding (separate error channel from persistence).
+      if (shouldKeepOpen) {
+        setSavedFeedback(true);
+        if (savedFeedbackTimerRef.current !== null) {
+          window.clearTimeout(savedFeedbackTimerRef.current);
+        }
+        savedFeedbackTimerRef.current = window.setTimeout(() => {
+          if (mountedRef.current) setSavedFeedback(false);
+        }, 900);
+        focusInput();
+      } else {
+        try {
+          await adapter.hideQuickCapture(true);
+        } catch (err) {
+          if (mountedRef.current) {
+            setSavedFeedback(true);
+            setWindowError(
+              err instanceof Error
+                ? `Task saved, but window could not hide: ${err.message}`
+                : "Task saved, but window could not hide.",
+            );
+          }
+        }
       }
     },
     [
@@ -553,6 +621,16 @@ export function QuickCaptureApp() {
         {error && (
           <p role="alert" className="mt-2 pl-8 text-[11.5px] font-medium text-[var(--danger-text)]">
             {error}
+          </p>
+        )}
+
+        {/* Non-blocking window error (kept separate from task-save failures) */}
+        {windowError && (
+          <p
+            role="status"
+            className="mt-2 pl-8 text-[11.5px] font-medium text-[var(--text-secondary)]"
+          >
+            {windowError}
           </p>
         )}
 

@@ -48,43 +48,52 @@ export function App() {
     if (!isTauriRuntime()) {
       return;
     }
-    let unlistenFocus: (() => void) | undefined;
-    let unlistenShortcut: (() => void) | undefined;
-    let unlistenQcShortcut: (() => void) | undefined;
-    let unlistenDataChanged: (() => void) | undefined;
-    void listen("dewdrop://focus-composer", () => {
-      const state = appStore.getState();
-      if (state.isSettingsOpen) {
-        appStore.setState({ isSettingsOpen: false });
-      }
-      if (state.preferences.autoFocusComposer) {
-        window.setTimeout(() => {
-          document.getElementById("new-task-input")?.focus();
-        }, 20);
-      }
-    }).then((fn) => {
-      unlistenFocus = fn;
-    });
-    void listen<GlobalShortcutStatus>("dewdrop://shortcut-status", (event) => {
-      appStore.setState({ shortcutStatus: event.payload });
-    }).then((fn) => {
-      unlistenShortcut = fn;
-    });
-    void listen<GlobalShortcutStatus>("dewdrop://quick-capture-shortcut-status", (event) => {
-      appStore.setState({ quickCaptureShortcutStatus: event.payload });
-    }).then((fn) => {
-      unlistenQcShortcut = fn;
-    });
-    void listen<{ scope: string }>("dewdrop://data-changed", (event) => {
-      void appStore.getState().refreshFromExternalEvent(event.payload.scope);
-    }).then((fn) => {
-      unlistenDataChanged = fn;
-    });
+    let cancelled = false;
+    const unlisteners: (() => void)[] = [];
+    const track = (promise: Promise<() => void>) => {
+      void promise.then((unlisten) => {
+        if (cancelled) {
+          unlisten();
+        } else {
+          unlisteners.push(unlisten);
+        }
+      });
+    };
+
+    track(
+      listen("dewdrop://focus-composer", () => {
+        if (cancelled) return;
+        const state = appStore.getState();
+        if (state.isSettingsOpen) {
+          appStore.setState({ isSettingsOpen: false });
+        }
+        if (state.preferences.autoFocusComposer) {
+          window.setTimeout(() => {
+            document.getElementById("new-task-input")?.focus();
+          }, 20);
+        }
+      }),
+    );
+    track(
+      listen<GlobalShortcutStatus>("dewdrop://shortcut-status", (event) => {
+        if (!cancelled) appStore.setState({ shortcutStatus: event.payload });
+      }),
+    );
+    track(
+      listen<GlobalShortcutStatus>("dewdrop://quick-capture-shortcut-status", (event) => {
+        if (!cancelled) appStore.setState({ quickCaptureShortcutStatus: event.payload });
+      }),
+    );
+    track(
+      listen<{ scope: string }>("dewdrop://data-changed", (event) => {
+        if (!cancelled) void appStore.getState().refreshFromExternalEvent(event.payload.scope);
+      }),
+    );
     return () => {
-      unlistenFocus?.();
-      unlistenShortcut?.();
-      unlistenQcShortcut?.();
-      unlistenDataChanged?.();
+      cancelled = true;
+      for (const unlisten of unlisteners) {
+        unlisten();
+      }
     };
   }, []);
 
