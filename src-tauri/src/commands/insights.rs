@@ -1,3 +1,6 @@
+use std::fs::File;
+use std::io::BufWriter;
+
 use tauri::State;
 use tauri_plugin_dialog::DialogExt;
 
@@ -21,7 +24,6 @@ pub fn export_insights_csv(
     kind: String,
     query: InsightsQuery,
 ) -> AppResult<Option<String>> {
-    let csv = insights_service::export_insights_csv(&db, &kind, query)?;
     let default_name = match kind.as_str() {
         "task_completions" => "dewdrop-task-completions.csv",
         "time_entries" => "dewdrop-time-entries.csv",
@@ -40,7 +42,25 @@ pub fn export_insights_csv(
     let target = file_path
         .into_path()
         .map_err(|err| AppError::Validation(format!("Invalid export path: {err}")))?;
-    std::fs::write(&target, csv.as_bytes())?;
+
+    // Stream directly to disk so large exports never buffer the entire CSV in RAM.
+    let tmp_path = target.with_extension("csv.tmp");
+    let result = (|| -> AppResult<()> {
+        let file = File::create(&tmp_path)?;
+        let mut writer = BufWriter::new(file);
+        insights_service::write_insights_csv(&db, &kind, query, &mut writer)?;
+        use std::io::Write;
+        writer.flush()?;
+        Ok(())
+    })();
+    if let Err(err) = result {
+        let _ = std::fs::remove_file(&tmp_path);
+        return Err(err);
+    }
+    if target.exists() {
+        let _ = std::fs::remove_file(&target);
+    }
+    std::fs::rename(&tmp_path, &target)?;
     Ok(Some(target.to_string_lossy().to_string()))
 }
 

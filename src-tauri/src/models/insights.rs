@@ -21,9 +21,10 @@ pub struct InsightsQuery {
     pub end_ms: i64,
     pub prev_start_ms: Option<i64>,
     pub prev_end_ms: Option<i64>,
-    /// Local timezone offset in minutes from UTC (`-new Date().getTimezoneOffset()`).
+    /// Optional fixed timezone offset in minutes east of UTC (primarily for deterministic tests).
+    /// When omitted (`None`), Dewdrop uses the host OS timezone with historical DST offsets via `chrono::Local`.
     #[serde(default)]
-    pub tz_offset_minutes: i32,
+    pub tz_offset_minutes: Option<i32>,
     /// "day" | "week" | "month"
     #[serde(default = "default_group_by")]
     pub group_by: String,
