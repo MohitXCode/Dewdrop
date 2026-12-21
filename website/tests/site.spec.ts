@@ -92,10 +92,10 @@ test.describe("Navigation, pages, and internal links", () => {
     await expect(heroDownload).toHaveText("Download for Windows");
     await expect(heroDownload).toHaveAttribute(
       "href",
-      "https://github.com/MohitXCode/Dewdrop/releases/download/v0.2.0/Dewdrop_0.2.0_x64-setup.exe",
+      "https://github.com/MohitXCode/Dewdrop/releases/download/v0.3.0/Dewdrop_0.3.0_x64-setup.exe",
     );
-    await expect(page.locator(".hero-meta")).toContainText("v0.2.0 Beta");
-    await expect(page.locator(".hero-meta")).toContainText("2.11 MiB");
+    await expect(page.locator(".hero-meta")).toContainText("v0.3.0 Beta");
+    await expect(page.locator(".hero-meta")).toContainText("2.23 MiB");
 
     // Verify favicon & Apple touch icon resolve
     for (const iconHref of [
@@ -111,11 +111,11 @@ test.describe("Navigation, pages, and internal links", () => {
     await page.locator('header .desktop-nav a[href$="installation/"]').click();
     await expect(page).toHaveURL(/\/Dewdrop\/installation\/$/);
     await expect(page.locator("h1")).toContainText("Getting Dewdrop on Windows");
-    await expect(page.locator("h2", { hasText: "Download Dewdrop v0.2.0 Beta" })).toBeVisible();
+    await expect(page.locator("h2", { hasText: "Download Dewdrop v0.3.0 Beta" })).toBeVisible();
     await expect(
-      page.locator('.release-actions a[href$="Dewdrop_0.2.0_x64-setup.exe"]'),
+      page.locator('.release-actions a[href$="Dewdrop_0.3.0_x64-setup.exe"]'),
     ).toBeVisible();
-    await expect(page.locator('a[href$="Dewdrop_0.2.0_x64_en-US.msi"]')).toBeVisible();
+    await expect(page.locator('a[href$="Dewdrop_0.3.0_x64_en-US.msi"]')).toBeVisible();
     await expect(page.locator('a[href$="checksums.txt"]')).toBeVisible();
 
     await page.locator('footer a[href$="privacy/"]').click();

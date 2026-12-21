@@ -16,7 +16,7 @@
     <img src="https://img.shields.io/badge/license-MIT-467A6B" alt="MIT License" />
   </a>
   <img src="https://img.shields.io/badge/platform-Windows%2010%20%7C%2011-334155" alt="Platform: Windows 10 and 11" />
-  <img src="https://img.shields.io/badge/release-v0.2.0%20beta-467A6B" alt="Release: v0.2.0 Beta" />
+  <img src="https://img.shields.io/badge/release-v0.3.0%20beta-467A6B" alt="Release: v0.3.0 Beta" />
 </p>
 
 ---
@@ -29,7 +29,7 @@ Dewdrop is a lightweight, local-first desktop to-do widget built with Tauri v2, 
   <img src="./docs/assets/preview-dark.png" alt="Dewdrop dark theme" width="290" />
 </p>
 
-> **Public Beta (`v0.2.0`):** Download Windows installers on the [v0.2.0 Release page](https://github.com/MohitXCode/Dewdrop/releases/tag/v0.2.0) or visit the [official website](https://mohitxcode.github.io/Dewdrop/).
+> **Public Beta (`v0.3.0`):** Download Windows installers on the [v0.3.0 Release page](https://github.com/MohitXCode/Dewdrop/releases/tag/v0.3.0) or visit the [official website](https://mohitxcode.github.io/Dewdrop/).
 
 ## Features
 
@@ -47,15 +47,16 @@ Implemented in the current foundation:
 - **Local backup & restore:** Export complete JSON backups or Markdown task lists, and import backups with preview, merge/replace modes, automatic recovery snapshots, and explicit opt-in for imported reminders.
 - **Personalization & themes:** Eight curated presets (`Dewdrop`, `Midnight`, `Lavender`, `Ocean`, `Forest`, `Rose`, `Sand`, `Graphite`), Light/Dark/System modes, custom HEX accent picker, background materials (`Frosted`, `Glass`, `Solid`), corner radius, typography/size scaling, and task density (`Compact`, `Comfortable`, `Spacious`).
 - **Local SQLite persistence & desktop polish:** Forward-only SQLite migrations, `320 x 420` frameless window with Windows Acrylic/Blur backdrop, single-instance focus, position/size locking, opt-in launch at startup, and system tray controls.
-- **In development (`v0.3.0`):** Pomodoro Focus Mode and Task Time Tracking (stopwatch, estimates, historical manual entries, undo deletion, atomic cross-timer coordination, durable 60s checkpoints, and tray controls). See [docs/focus-mode.md](./docs/focus-mode.md) and [docs/time-tracking.md](./docs/time-tracking.md).
+- **Pomodoro Focus Mode & Task Time Tracking:** Authoritative Rust Focus timer with cycle progress dots, compact bar, completion notifications, stopwatch, task estimates, manual historical entries, atomic cross-timer coordination, durable 60s checkpoints, and tray controls. See [docs/focus-mode.md](./docs/focus-mode.md) and [docs/time-tracking.md](./docs/time-tracking.md).
+- **Productivity Insights & Streaming CSV Export:** Dedicated lazy secondary window (`900 × 680` default, independent from `alwaysOnTop`) with Overview/Focus/Time/Activity tabs, DST-aware local date bucketing, unpaused cross-midnight splitting, stacked source charts, 12w/26w/52w activity heatmap, full-history streaks, grouped estimate accuracy, and unlimited streaming CSV export with formula-injection protection. See [docs/productivity-insights.md](./docs/productivity-insights.md).
 
 ## Installation
 
-- **Windows Installer (`.exe`, recommended):** [Dewdrop_0.2.0_x64-setup.exe](https://github.com/MohitXCode/Dewdrop/releases/download/v0.2.0/Dewdrop_0.2.0_x64-setup.exe) (`2.11 MiB`)
-- **Windows MSI (`.msi`):** [Dewdrop_0.2.0_x64_en-US.msi](https://github.com/MohitXCode/Dewdrop/releases/download/v0.2.0/Dewdrop_0.2.0_x64_en-US.msi) (`2.82 MiB`)
-- **Checksums & Notes:** [v0.2.0 Release](https://github.com/MohitXCode/Dewdrop/releases/tag/v0.2.0) · [checksums.txt](https://github.com/MohitXCode/Dewdrop/releases/download/v0.2.0/checksums.txt)
+- **Windows Installer (`.exe`, recommended):** [Dewdrop_0.3.0_x64-setup.exe](https://github.com/MohitXCode/Dewdrop/releases/download/v0.3.0/Dewdrop_0.3.0_x64-setup.exe) (`2.23 MiB`)
+- **Windows MSI (`.msi`):** [Dewdrop_0.3.0_x64_en-US.msi](https://github.com/MohitXCode/Dewdrop/releases/download/v0.3.0/Dewdrop_0.3.0_x64_en-US.msi) (`2.98 MiB`)
+- **Checksums & Notes:** [v0.3.0 Release](https://github.com/MohitXCode/Dewdrop/releases/tag/v0.3.0) · [checksums.txt](https://github.com/MohitXCode/Dewdrop/releases/download/v0.3.0/checksums.txt)
 
-Dewdrop `v0.2.0` Beta is unsigned; verify SHA-256 checksums before running. Existing `v0.1.0`, `v0.1.1`, or `v0.1.2` users can run the matching `v0.2.0` installer directly over their existing installation to preserve tasks and preferences. See [docs/installation.md](./docs/installation.md) for system requirements, verification, and building from source.
+Dewdrop `v0.3.0` Beta is unsigned; verify SHA-256 checksums before running. Existing `v0.1.x` or `v0.2.0` users can run the matching `v0.3.0` installer directly over their existing installation to preserve tasks and preferences. See [docs/installation.md](./docs/installation.md) for system requirements, verification, and building from source.
 
 ## Platform Support
 

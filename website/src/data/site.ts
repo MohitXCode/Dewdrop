@@ -11,21 +11,21 @@ export const SITE = {
   licenseUrl: "https://github.com/MohitXCode/Dewdrop/blob/main/LICENSE",
   docsUrl: "https://github.com/MohitXCode/Dewdrop/tree/main/docs",
   releaseDownloadUrl:
-    "https://github.com/MohitXCode/Dewdrop/releases/download/v0.2.0/Dewdrop_0.2.0_x64-setup.exe" as
+    "https://github.com/MohitXCode/Dewdrop/releases/download/v0.3.0/Dewdrop_0.3.0_x64-setup.exe" as
       string | null,
   releaseExeUrl:
-    "https://github.com/MohitXCode/Dewdrop/releases/download/v0.2.0/Dewdrop_0.2.0_x64-setup.exe" as
+    "https://github.com/MohitXCode/Dewdrop/releases/download/v0.3.0/Dewdrop_0.3.0_x64-setup.exe" as
       string | null,
   releaseMsiUrl:
-    "https://github.com/MohitXCode/Dewdrop/releases/download/v0.2.0/Dewdrop_0.2.0_x64_en-US.msi" as
+    "https://github.com/MohitXCode/Dewdrop/releases/download/v0.3.0/Dewdrop_0.3.0_x64_en-US.msi" as
       string | null,
-  releaseNotesUrl: "https://github.com/MohitXCode/Dewdrop/releases/tag/v0.2.0" as string | null,
+  releaseNotesUrl: "https://github.com/MohitXCode/Dewdrop/releases/tag/v0.3.0" as string | null,
   releaseChecksumsUrl:
-    "https://github.com/MohitXCode/Dewdrop/releases/download/v0.2.0/checksums.txt" as string | null,
-  releaseExeSize: "2.11 MiB",
-  releaseMsiSize: "2.82 MiB",
+    "https://github.com/MohitXCode/Dewdrop/releases/download/v0.3.0/checksums.txt" as string | null,
+  releaseExeSize: "2.23 MiB",
+  releaseMsiSize: "2.98 MiB",
   creator: "MohitXCode",
-  version: "0.2.0",
+  version: "0.3.0",
 } as const;
 
 export interface ThemeSpec {
@@ -272,6 +272,6 @@ export const FAQ_ITEMS: { q: string; a: string }[] = [
   },
   {
     q: "How do I install Dewdrop?",
-    a: "Download the Windows NSIS (.exe) or MSI (.msi) installer from the Dewdrop v0.2.0 Beta release on GitHub, verify the SHA-256 checksum, and run the installer on Windows 10 or Windows 11. Existing v0.1.0, v0.1.1, or v0.1.2 users can run the matching installer directly over their existing installation.",
+    a: "Download the Windows NSIS (.exe) or MSI (.msi) installer from the Dewdrop v0.3.0 Beta release on GitHub, verify the SHA-256 checksum, and run the installer on Windows 10 or Windows 11. Existing v0.1.x or v0.2.0 users can run the matching installer directly over their existing installation.",
   },
 ];
