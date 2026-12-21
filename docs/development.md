@@ -28,13 +28,28 @@ pnpm install
 
 ## Running in Development
 
+Dewdrop isolates desktop identities so development and QA builds never touch your production database (`app.dewdrop.desktop`):
+
+- **Production:** `app.dewdrop.desktop` (built only via `pnpm tauri build`)
+- **Development:** `app.dewdrop.desktop.dev` (`src-tauri/tauri.dev.conf.json`)
+- **QA:** `app.dewdrop.desktop.qa` (`src-tauri/tauri.qa.conf.json`)
+
 ```bash
-# Run the full desktop application (Tauri + Vite HMR + Rust backend)
-pnpm tauri dev
+# Run the isolated Development desktop application (Tauri + Vite HMR + Rust backend)
+pnpm dev:app
+
+# Run the isolated QA desktop application in dev mode
+pnpm qa:dev
+
+# Build and launch the isolated QA release binary (src-tauri/target/qa/dewdrop-qa.exe)
+pnpm qa:build
+pnpm qa:launch
 
 # Or run only the frontend in a browser using the localStorage preview adapter
 pnpm dev
 ```
+
+> **Note:** On Windows, Tauri resolves `app_data_dir()` via `SHGetKnownFolderPath`, so overriding `$env:APPDATA` does **not** isolate the database. Always use `pnpm dev:app`, `pnpm qa:dev`, or `pnpm qa:build` / `pnpm qa:launch`. Non-production builds also refuse to open `app.dewdrop.desktop\dewdrop.db` and disable `launchAtStartup` registration.
 
 ## Verification Commands
 
