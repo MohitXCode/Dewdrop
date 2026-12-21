@@ -13,7 +13,7 @@ If PowerShell blocks `pnpm.ps1` with an execution policy error, run `pnpm.cmd` d
 
 ### `tauri` CLI not found in Cargo
 
-Dewdrop installs `@tauri-apps/cli` as a workspace devDependency. Run `pnpm tauri dev` or `pnpm tauri build` instead of `cargo tauri`.
+Dewdrop installs `@tauri-apps/cli` as a workspace devDependency. Run `pnpm dev:app` (isolated Dev build), `pnpm qa:dev` (isolated QA build), or `pnpm tauri build` (production installer) instead of `cargo tauri`.
 
 ## Runtime Issues
 

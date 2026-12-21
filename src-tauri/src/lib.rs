@@ -887,16 +887,30 @@ pub fn validate_db_path_for_identifier(
     identifier: &str,
     db_path: &std::path::Path,
 ) -> AppResult<()> {
-    if is_production_identifier(identifier) {
-        return Ok(());
-    }
+    validate_db_path_for_build(identifier, db_path, cfg!(debug_assertions))
+}
+
+pub fn validate_db_path_for_build(
+    identifier: &str,
+    db_path: &std::path::Path,
+    is_debug_build: bool,
+) -> AppResult<()> {
     let touches_prod = db_path.components().any(|component| {
         component
             .as_os_str()
             .to_str()
             .is_some_and(|s| s.eq_ignore_ascii_case(PRODUCTION_IDENTIFIER))
     });
-    if touches_prod {
+    if !touches_prod {
+        return Ok(());
+    }
+    if is_debug_build {
+        return Err(AppError::Validation(format!(
+            "Refusing to open production database path ({}) from a debug build. Use `pnpm dev:app` or `pnpm qa:dev`.",
+            db_path.display()
+        )));
+    }
+    if !is_production_identifier(identifier) {
         return Err(AppError::Validation(format!(
             "Refusing to open production database path ({}) from non-production build ({identifier})",
             db_path.display()
@@ -1369,10 +1383,14 @@ mod tests {
             r"C:\Users\Test\AppData\Roaming\app.dewdrop.desktop.qa\dewdrop.db",
         );
 
-        assert!(validate_db_path_for_identifier("app.dewdrop.desktop", prod_path).is_ok());
-        assert!(validate_db_path_for_identifier("app.dewdrop.desktop.dev", dev_path).is_ok());
-        assert!(validate_db_path_for_identifier("app.dewdrop.desktop.qa", qa_path).is_ok());
-        assert!(validate_db_path_for_identifier("app.dewdrop.desktop.dev", prod_path).is_err());
-        assert!(validate_db_path_for_identifier("app.dewdrop.desktop.qa", prod_path).is_err());
+        // Release production build may open production DB.
+        assert!(validate_db_path_for_build("app.dewdrop.desktop", prod_path, false).is_ok());
+        // Debug build MUST refuse production DB even if invoked without --config (e.g. raw `pnpm tauri dev`).
+        assert!(validate_db_path_for_build("app.dewdrop.desktop", prod_path, true).is_err());
+        // Dev and QA builds work in their own dirs (debug or release) and are blocked from prod DB.
+        assert!(validate_db_path_for_build("app.dewdrop.desktop.dev", dev_path, true).is_ok());
+        assert!(validate_db_path_for_build("app.dewdrop.desktop.qa", qa_path, false).is_ok());
+        assert!(validate_db_path_for_build("app.dewdrop.desktop.dev", prod_path, false).is_err());
+        assert!(validate_db_path_for_build("app.dewdrop.desktop.qa", prod_path, false).is_err());
     }
 }
