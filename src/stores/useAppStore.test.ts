@@ -121,6 +121,68 @@ function createMemoryAdapter(): DewdropAdapter {
     async getNotificationPermissionState() {
       return "granted";
     },
+    async listSubtasks() {
+      return [];
+    },
+    async createSubtask(input) {
+      return {
+        id: "sub-1",
+        taskId: input.taskId,
+        title: input.title,
+        completed: false,
+        position: 0,
+        createdAt: 1,
+        updatedAt: 1,
+        completedAt: null,
+      };
+    },
+    async updateSubtask(input) {
+      return {
+        id: input.id,
+        taskId: "t1",
+        title: input.title ?? "Sub",
+        completed: input.completed ?? false,
+        position: 0,
+        createdAt: 1,
+        updatedAt: 2,
+        completedAt: input.completed ? 2 : null,
+      };
+    },
+    async toggleSubtask(id, completed) {
+      return {
+        subtask: {
+          id,
+          taskId: "t1",
+          title: "Sub",
+          completed,
+          position: 0,
+          createdAt: 1,
+          updatedAt: 2,
+          completedAt: completed ? 2 : null,
+        },
+        parentTask: null,
+        parentAutoChanged: false,
+        nextOccurrence: null,
+      };
+    },
+    async deleteSubtask(id) {
+      return {
+        id,
+        taskId: "t1",
+        title: "Sub",
+        completed: false,
+        position: 0,
+        createdAt: 1,
+        updatedAt: 1,
+        completedAt: null,
+      };
+    },
+    async restoreSubtask() {
+      return [];
+    },
+    async reorderSubtasks() {
+      return [];
+    },
     async getGlobalShortcutStatus() {
       return {
         enabled: prefs.globalShortcutEnabled,
