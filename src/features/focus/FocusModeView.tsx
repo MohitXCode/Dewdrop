@@ -68,15 +68,12 @@ export function FocusModeView() {
       </div>
 
       {/* Center: Circular SVG progress ring + countdown */}
-      <div className="flex flex-col items-center gap-2">
-        <div className="relative flex h-[156px] w-[156px] items-center justify-center">
-          <svg
-            width="156"
-            height="156"
-            viewBox="0 0 156 156"
-            className="-rotate-90"
-            aria-hidden="true"
-          >
+      <div className="flex min-h-0 flex-1 flex-col items-center justify-center gap-2 py-1">
+        <div
+          className="relative flex items-center justify-center"
+          style={{ width: "clamp(116px, 38vh, 156px)", height: "clamp(116px, 38vh, 156px)" }}
+        >
+          <svg viewBox="0 0 156 156" className="h-full w-full -rotate-90" aria-hidden="true">
             <circle
               cx="78"
               cy="78"
@@ -93,6 +90,7 @@ export function FocusModeView() {
               stroke="var(--accent-primary)"
               strokeWidth="6"
               strokeLinecap="round"
+              strokeOpacity={progress > 0 ? 1 : 0}
               strokeDasharray={RING_CIRCUMFERENCE}
               strokeDashoffset={dashOffset}
               style={{ transition: "stroke-dashoffset 320ms var(--motion-ease)" }}
@@ -100,7 +98,8 @@ export function FocusModeView() {
           </svg>
           <div className="absolute inset-0 flex flex-col items-center justify-center">
             <span
-              className="text-[36px] font-semibold tracking-tight text-[var(--text-primary)] tabular-nums"
+              className="font-semibold tracking-tight text-[var(--text-primary)] tabular-nums"
+              style={{ fontSize: "clamp(26px, 9vh, 36px)" }}
               aria-label={`${label} timer ${formatCountdown(remainingMs)}`}
             >
               {formatCountdown(remainingMs)}
@@ -110,7 +109,7 @@ export function FocusModeView() {
 
         {/* Active task title or subtle prompt */}
         {focusState.taskTitle ? (
-          <p className="line-clamp-2 max-w-[240px] text-center text-[12.5px] font-medium text-[var(--text-secondary)]">
+          <p className="line-clamp-2 max-w-[240px] text-center text-[12.5px] font-medium leading-snug text-[var(--text-secondary)]">
             {focusState.taskTitle}
           </p>
         ) : (
@@ -123,7 +122,7 @@ export function FocusModeView() {
 
         {/* Session cycle dots */}
         <div
-          className="flex items-center gap-1.5 pt-0.5"
+          className="flex items-center gap-1.5 pt-1"
           aria-label={`Session ${focusState.cyclePosition} of ${totalDots}`}
         >
           {Array.from({ length: totalDots }).map((_, idx) => {
@@ -147,7 +146,7 @@ export function FocusModeView() {
       </div>
 
       {/* Bottom controls */}
-      <div className="flex w-full flex-col items-center gap-2 pb-1">
+      <div className="flex w-full shrink-0 flex-col items-center gap-2 pt-2 pb-1">
         {pendingFocusReplacement ? (
           <div
             role="alertdialog"
