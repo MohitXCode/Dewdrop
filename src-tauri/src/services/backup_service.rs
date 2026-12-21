@@ -13,8 +13,10 @@ use crate::models::preferences::{AppPreferences, UpdatePreferencesInput};
 use crate::models::subtask::Subtask;
 use crate::models::tag::{Tag, TaskTagLink};
 use crate::models::task::{Task, TaskPriority};
+use crate::models::time_tracking::TimeEntry;
 use crate::services::{
     focus_service, list_service, preferences_service, subtask_service, tag_service, task_service,
+    time_tracking_service,
 };
 
 pub const BACKUP_SCHEMA_VERSION: u32 = 1;
@@ -35,6 +37,8 @@ pub struct BackupPayload {
     pub task_tags: Vec<TaskTagLink>,
     #[serde(default)]
     pub focus_sessions: Vec<FocusSession>,
+    #[serde(default)]
+    pub time_entries: Vec<TimeEntry>,
     pub preferences: Option<AppPreferences>,
 }
 
@@ -80,6 +84,7 @@ pub fn build_backup_payload(db: &Database, app_version: &str) -> AppResult<Backu
     let tags = tag_service::list_tags(db)?;
     let task_tags = tag_service::list_task_tags(db)?;
     let focus_sessions = focus_service::list_focus_sessions(db, Some(5000))?;
+    let time_entries = time_tracking_service::list_all_time_entries(db, Some(5000))?;
     let preferences = preferences_service::get_preferences(db)?;
     Ok(BackupPayload {
         schema_version: BACKUP_SCHEMA_VERSION,
@@ -91,6 +96,7 @@ pub fn build_backup_payload(db: &Database, app_version: &str) -> AppResult<Backu
         tags,
         task_tags,
         focus_sessions,
+        time_entries,
         preferences: Some(preferences),
     })
 }
@@ -466,6 +472,51 @@ pub fn import_backup_from_str_with_options(
                         fs.started_at,
                         fs.ended_at,
                         fs.last_state_change_at,
+                        now
+                    ],
+                )?;
+            }
+
+            let mut imported_active_entry = false;
+            for te in &payload.time_entries {
+                let task_id = te
+                    .task_id
+                    .as_deref()
+                    .filter(|tid| valid_task_ids.contains(tid));
+                let status = match te.status {
+                    crate::models::time_tracking::TimeEntryStatus::Running
+                    | crate::models::time_tracking::TimeEntryStatus::Paused => {
+                        if imported_active_entry {
+                            "completed"
+                        } else {
+                            imported_active_entry = true;
+                            "paused"
+                        }
+                    }
+                    other => other.as_str(),
+                };
+                tx.execute(
+                    "
+                    INSERT OR IGNORE INTO time_entries (
+                        id, task_id, task_title_snapshot, source, started_at, ended_at,
+                        duration_ms, paused_duration_ms, status, notes, last_state_change_at,
+                        created_at, updated_at
+                    )
+                    VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13)
+                    ",
+                    params![
+                        te.id,
+                        task_id,
+                        te.task_title_snapshot,
+                        te.source.as_str(),
+                        te.started_at,
+                        te.ended_at,
+                        te.duration_ms.max(0),
+                        te.paused_duration_ms.max(0),
+                        status,
+                        te.notes,
+                        te.last_state_change_at,
+                        te.created_at,
                         now
                     ],
                 )?;

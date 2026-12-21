@@ -355,6 +355,21 @@ pub fn update_preferences(
     if let Some(v) = input.focus_sound_enabled {
         current.focus_sound_enabled = v;
     }
+    if let Some(v) = input.show_tracked_time_on_tasks {
+        current.show_tracked_time_on_tasks = v;
+    }
+    if let Some(v) = input.show_task_estimates {
+        current.show_task_estimates = v;
+    }
+    if let Some(v) = input.show_estimate_progress {
+        current.show_estimate_progress = v;
+    }
+    if let Some(v) = input.include_focus_in_time_totals {
+        current.include_focus_in_time_totals = v;
+    }
+    if let Some(v) = input.confirm_timer_switch {
+        current.confirm_timer_switch = v;
+    }
     if let Some(list_title) = input.list_title {
         current.list_title = validate_list_title(&list_title)?;
     }

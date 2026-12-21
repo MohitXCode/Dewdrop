@@ -171,6 +171,16 @@ pub struct AppPreferences {
     pub focus_notifications_enabled: bool,
     #[serde(default = "default_true_flag")]
     pub focus_sound_enabled: bool,
+    #[serde(default = "default_true_flag")]
+    pub show_tracked_time_on_tasks: bool,
+    #[serde(default = "default_true_flag")]
+    pub show_task_estimates: bool,
+    #[serde(default = "default_true_flag")]
+    pub show_estimate_progress: bool,
+    #[serde(default = "default_true_flag")]
+    pub include_focus_in_time_totals: bool,
+    #[serde(default = "default_true_flag")]
+    pub confirm_timer_switch: bool,
     pub list_title: String,
     pub reminders_enabled: bool,
     pub default_reminder_time: String,
@@ -270,6 +280,11 @@ impl Default for AppPreferences {
             focus_auto_start_next: false,
             focus_notifications_enabled: true,
             focus_sound_enabled: true,
+            show_tracked_time_on_tasks: true,
+            show_task_estimates: true,
+            show_estimate_progress: true,
+            include_focus_in_time_totals: true,
+            confirm_timer_switch: true,
             list_title: DEFAULT_LIST_TITLE.to_string(),
             reminders_enabled: true,
             default_reminder_time: "09:00".to_string(),
@@ -339,6 +354,11 @@ pub struct UpdatePreferencesInput {
     pub focus_auto_start_next: Option<bool>,
     pub focus_notifications_enabled: Option<bool>,
     pub focus_sound_enabled: Option<bool>,
+    pub show_tracked_time_on_tasks: Option<bool>,
+    pub show_task_estimates: Option<bool>,
+    pub show_estimate_progress: Option<bool>,
+    pub include_focus_in_time_totals: Option<bool>,
+    pub confirm_timer_switch: Option<bool>,
     pub list_title: Option<String>,
     pub reminders_enabled: Option<bool>,
     pub default_reminder_time: Option<String>,

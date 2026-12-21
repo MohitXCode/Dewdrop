@@ -4,6 +4,7 @@ use crate::database::Database;
 use crate::models::error::AppResult;
 use crate::models::focus::{FocusSession, FocusTimerSnapshot, StartFocusInput};
 use crate::services::focus_service::{self, emit_focus_snapshot, FocusEngine};
+use crate::services::time_tracking_service::{emit_stopwatch_snapshot, TimeTrackingEngine};
 
 #[tauri::command]
 pub fn get_focus_state(
@@ -18,8 +19,15 @@ pub fn start_focus(
     app: AppHandle,
     db: State<'_, Database>,
     engine: State<'_, FocusEngine>,
+    sw_engine: State<'_, TimeTrackingEngine>,
     input: Option<StartFocusInput>,
 ) -> AppResult<FocusTimerSnapshot> {
+    // Save/stop any active stopwatch first so Pomodoro and stopwatch never double-count.
+    let sw_snap = sw_engine.get_snapshot(&db)?;
+    if sw_snap.status == "running" || sw_snap.status == "paused" {
+        let stopped = sw_engine.stop_stopwatch(&db)?;
+        emit_stopwatch_snapshot(&app, &stopped);
+    }
     let snap = engine.start_session(&db, input.unwrap_or_default())?;
     emit_focus_snapshot(&app, &snap);
     Ok(snap)

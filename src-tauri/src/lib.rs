@@ -79,6 +79,31 @@ pub fn update_tray_focus_label(app: &AppHandle, snapshot: &models::focus::FocusT
     });
     let _ = items.end.set_enabled(is_running || is_paused);
 }
+
+pub fn update_tray_stopwatch_label(
+    app: &AppHandle,
+    snapshot: &models::time_tracking::ActiveStopwatchSnapshot,
+) {
+    let Some(items) = app.try_state::<TrayFocusItems>() else {
+        return;
+    };
+    if snapshot.status == "idle" {
+        let _ = items.status.set_text("Focus: Idle");
+        return;
+    }
+    let total_secs = (snapshot.elapsed_ms / 1000).max(0);
+    let mins = total_secs / 60;
+    let secs = total_secs % 60;
+    let suffix = if snapshot.status == "paused" {
+        " (Paused)"
+    } else {
+        ""
+    };
+    let name = snapshot.task_title.as_deref().unwrap_or("Task");
+    let _ = items
+        .status
+        .set_text(format!("Tracking{suffix}: {name} · {mins:02}:{secs:02}"));
+}
 pub const QUICK_CAPTURE_LABEL: &str = "quick-capture";
 pub const QUICK_CAPTURE_DEFAULT_WIDTH: u32 = 560;
 pub const QUICK_CAPTURE_MIN_WIDTH: u32 = 360;
@@ -1233,6 +1258,12 @@ pub fn run() {
             }
             app.manage(focus_engine);
 
+            let time_engine = services::time_tracking_service::TimeTrackingEngine::new();
+            if let Err(err) = time_engine.recover_on_startup(&db) {
+                eprintln!("Dewdrop time tracking recovery warning: {err}");
+            }
+            app.manage(time_engine);
+
             app.manage(db);
             setup_tray(app.handle())?;
             Ok(())
@@ -1251,6 +1282,17 @@ pub fn run() {
             commands::focus::skip_focus,
             commands::focus::end_focus,
             commands::focus::list_focus_sessions,
+            commands::time_tracking::get_stopwatch_state,
+            commands::time_tracking::start_stopwatch,
+            commands::time_tracking::pause_stopwatch,
+            commands::time_tracking::resume_stopwatch,
+            commands::time_tracking::stop_stopwatch,
+            commands::time_tracking::list_task_time_totals,
+            commands::time_tracking::get_task_time_history,
+            commands::time_tracking::add_manual_time_entry,
+            commands::time_tracking::update_time_entry,
+            commands::time_tracking::delete_time_entry,
+            commands::time_tracking::set_task_estimate,
             commands::lists::list_lists,
             commands::lists::create_list,
             commands::lists::rename_list,
