@@ -3,7 +3,10 @@ import { X } from "lucide-react";
 import { BrandMark } from "@/components/ui/BrandMark";
 import { TaskItem } from "@/features/tasks/TaskItem";
 import { useAppStore, type SearchFilter, type SmartViewId } from "@/stores/useAppStore";
+import type { Subtask } from "@/types/subtask";
 import type { Task } from "@/types/task";
+
+const EMPTY_SUBTASKS: Subtask[] = [];
 import { formatLocalIsoDate } from "@/utils/dates";
 
 const PRIORITY_WEIGHT: Record<Task["priority"], number> = {
@@ -71,6 +74,7 @@ function buildDisplayTasks(
 
 export function TaskList() {
   const tasks = useAppStore((state) => state.tasks);
+  const subtasks = useAppStore((state) => state.subtasks);
   const selectedListId = useAppStore((state) => state.preferences.selectedListId);
   const activeSmartView = useAppStore((state) => state.activeSmartView);
   const isSearchOpen = useAppStore((state) => state.isSearchOpen);
@@ -79,14 +83,20 @@ export function TaskList() {
   const showCompleted = useAppStore((state) => state.preferences.showCompleted);
   const moveCompletedToBottom = useAppStore((state) => state.preferences.moveCompletedToBottom);
   const sortByPriority = useAppStore((state) => state.preferences.sortByPriority);
+  const showSubtaskProgress = useAppStore((state) => state.preferences.showSubtaskProgress);
+  const expandedTaskIds = useAppStore((state) => state.preferences.expandedTaskIds);
+  const addingSubtaskForTaskId = useAppStore((state) => state.addingSubtaskForTaskId);
   const isLoading = useAppStore((state) => state.isLoading);
   const error = useAppStore((state) => state.error);
   const lastDeletedTask = useAppStore((state) => state.lastDeletedTask);
+  const lastDeletedSubtask = useAppStore((state) => state.lastDeletedSubtask);
   const clearError = useAppStore((state) => state.clearError);
   const reorderTaskIds = useAppStore((state) => state.reorderTaskIds);
   const clearCompleted = useAppStore((state) => state.clearCompleted);
   const undoDelete = useAppStore((state) => state.undoDelete);
   const dismissUndo = useAppStore((state) => state.dismissUndo);
+  const undoDeleteSubtask = useAppStore((state) => state.undoDeleteSubtask);
+  const dismissUndoSubtask = useAppStore((state) => state.dismissUndoSubtask);
 
   const [draggingId, setDraggingId] = useState<string | null>(null);
   const [dropTargetId, setDropTargetId] = useState<string | null>(null);
@@ -96,11 +106,41 @@ export function TaskList() {
 
   const todayIso = formatLocalIsoDate(new Date());
 
+  const subtasksByTask = useMemo(() => {
+    const map = new Map<string, Subtask[]>();
+    for (const sub of subtasks) {
+      const bucket = map.get(sub.taskId);
+      if (bucket) bucket.push(sub);
+      else map.set(sub.taskId, [sub]);
+    }
+    return map;
+  }, [subtasks]);
+
+  const expandedSet = useMemo(() => new Set(expandedTaskIds), [expandedTaskIds]);
+
+  const trimmedSearchQuery = isSearchOpen ? searchQuery.trim().toLowerCase() : "";
+
+  const subtaskMatchTaskIds = useMemo(() => {
+    const set = new Set<string>();
+    if (!trimmedSearchQuery) return set;
+    for (const sub of subtasks) {
+      if (sub.title.toLowerCase().includes(trimmedSearchQuery)) {
+        set.add(sub.taskId);
+      }
+    }
+    return set;
+  }, [subtasks, trimmedSearchQuery]);
+
   const listTasks = useMemo(() => {
     if (isSearchOpen) {
-      const q = searchQuery.trim().toLowerCase();
       return tasks.filter((task) => {
-        if (q && !task.title.toLowerCase().includes(q)) return false;
+        if (
+          trimmedSearchQuery &&
+          !task.title.toLowerCase().includes(trimmedSearchQuery) &&
+          !subtaskMatchTaskIds.has(task.id)
+        ) {
+          return false;
+        }
         return matchesSearchFilter(task, searchFilter, todayIso);
       });
     }
@@ -108,7 +148,16 @@ export function TaskList() {
       return filterBySmartView(tasks, activeSmartView, todayIso);
     }
     return tasks.filter((task) => task.listId === selectedListId);
-  }, [tasks, selectedListId, activeSmartView, isSearchOpen, searchQuery, searchFilter, todayIso]);
+  }, [
+    tasks,
+    selectedListId,
+    activeSmartView,
+    isSearchOpen,
+    trimmedSearchQuery,
+    subtaskMatchTaskIds,
+    searchFilter,
+    todayIso,
+  ]);
 
   const effectiveShowCompleted =
     isSearchOpen || activeSmartView === "smart:completed" ? true : showCompleted;
@@ -133,6 +182,16 @@ export function TaskList() {
     }, 5000);
     return () => window.clearTimeout(timer);
   }, [lastDeletedTask, dismissUndo]);
+
+  useEffect(() => {
+    if (!lastDeletedSubtask) {
+      return;
+    }
+    const timer = window.setTimeout(() => {
+      dismissUndoSubtask();
+    }, 5000);
+    return () => window.clearTimeout(timer);
+  }, [lastDeletedSubtask, dismissUndoSubtask]);
 
   const completedCount = useMemo(
     () => listTasks.reduce((count, task) => (task.completed ? count + 1 : count), 0),
@@ -247,6 +306,12 @@ export function TaskList() {
               <TaskItem
                 key={task.id}
                 task={task}
+                subtasks={subtasksByTask.get(task.id) ?? EMPTY_SUBTASKS}
+                isExpanded={expandedSet.has(task.id)}
+                showSubtaskProgress={showSubtaskProgress}
+                isAddingSubtask={addingSubtaskForTaskId === task.id}
+                searchQuery={isSearchOpen ? searchQuery : ""}
+                hasMatchingSubtask={subtaskMatchTaskIds.has(task.id)}
                 animateEntry={animateEntries}
                 isDragging={draggingId === task.id}
                 isDropTarget={dropTargetId === task.id}
@@ -291,6 +356,33 @@ export function TaskList() {
               type="button"
               aria-label="Dismiss undo"
               onClick={dismissUndo}
+              className="dewdrop-focus rounded p-0.5 opacity-70 hover:opacity-100"
+            >
+              <X className="h-3 w-3" aria-hidden="true" />
+            </button>
+          </div>
+        </div>
+      )}
+
+      {!lastDeletedTask && lastDeletedSubtask && (
+        <div
+          role="status"
+          aria-live="polite"
+          className="dewdrop-panel-enter absolute right-4 bottom-3 left-4 flex items-center justify-between gap-2 rounded-[var(--radius-md)] bg-[var(--surface-toast)] px-3 py-2 text-xs text-[var(--text-toast)] shadow-lg"
+        >
+          <span className="truncate">Deleted subtask &ldquo;{lastDeletedSubtask.title}&rdquo;</span>
+          <div className="flex shrink-0 items-center gap-1.5">
+            <button
+              type="button"
+              onClick={() => void undoDeleteSubtask()}
+              className="dewdrop-focus rounded px-2 py-0.5 font-semibold text-[var(--accent-primary)] hover:underline"
+            >
+              Undo
+            </button>
+            <button
+              type="button"
+              aria-label="Dismiss subtask undo"
+              onClick={dismissUndoSubtask}
               className="dewdrop-focus rounded p-0.5 opacity-70 hover:opacity-100"
             >
               <X className="h-3 w-3" aria-hidden="true" />

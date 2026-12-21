@@ -8,10 +8,13 @@ describe("TaskList", () => {
   beforeEach(() => {
     appStore.setState({
       tasks: [],
+      subtasks: [],
       preferences: { ...DEFAULT_PREFERENCES },
       isLoading: false,
       error: null,
       lastDeletedTask: null,
+      lastDeletedSubtask: null,
+      addingSubtaskForTaskId: null,
     });
   });
 
@@ -132,5 +135,72 @@ describe("TaskList", () => {
     expect(screen.getByText("No matching tasks.")).toBeInTheDocument();
 
     appStore.setState({ isSearchOpen: false, searchQuery: "", searchFilter: "all" });
+  });
+
+  it("renders subtask progress bar, expands/collapses, and matches subtask search queries", () => {
+    const baseTask = {
+      listId: "default",
+      completed: false,
+      priority: "none" as const,
+      dueDate: null,
+      reminderAt: null,
+      reminderFiredAt: null,
+      recurrenceRule: null,
+      recurrenceSeriesId: null,
+      position: 0,
+      createdAt: 1,
+      updatedAt: 1,
+    };
+    appStore.setState({
+      tasks: [
+        { ...baseTask, id: "p1", title: "Launch website" },
+        { ...baseTask, id: "p2", title: "Reply to emails", position: 1 },
+      ],
+      subtasks: [
+        {
+          id: "s1",
+          taskId: "p1",
+          title: "Design homepage",
+          completed: true,
+          position: 0,
+          createdAt: 1,
+          updatedAt: 1,
+          completedAt: 2,
+        },
+        {
+          id: "s2",
+          taskId: "p1",
+          title: "Publish site",
+          completed: false,
+          position: 1,
+          createdAt: 1,
+          updatedAt: 1,
+          completedAt: null,
+        },
+      ],
+      preferences: { ...DEFAULT_PREFERENCES, expandedTaskIds: [] },
+    });
+
+    const { rerender } = render(<TaskList />);
+    expect(screen.getByRole("progressbar")).toHaveAttribute("aria-valuenow", "1");
+    expect(screen.getByText("1/2")).toBeInTheDocument();
+    expect(screen.queryByText("Publish site")).not.toBeInTheDocument();
+
+    appStore.setState({
+      preferences: { ...DEFAULT_PREFERENCES, expandedTaskIds: ["p1"] },
+    });
+    rerender(<TaskList />);
+    expect(screen.getByText("Design homepage")).toBeInTheDocument();
+    expect(screen.getByText("Publish site")).toBeInTheDocument();
+
+    appStore.setState({
+      isSearchOpen: true,
+      searchQuery: "publish",
+      preferences: { ...DEFAULT_PREFERENCES, expandedTaskIds: [] },
+    });
+    rerender(<TaskList />);
+    expect(screen.getByText("Launch website")).toBeInTheDocument();
+    expect(screen.queryByText("Reply to emails")).not.toBeInTheDocument();
+    expect(screen.getByLabelText("Subtask: Publish site")).toBeInTheDocument();
   });
 });

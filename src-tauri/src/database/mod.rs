@@ -27,6 +27,11 @@ const MIGRATIONS: &[Migration] = &[
         name: "003_reminders_and_recurrence",
         sql: include_str!("../../migrations/003_reminders_and_recurrence.sql"),
     },
+    Migration {
+        version: 4,
+        name: "004_subtasks",
+        sql: include_str!("../../migrations/004_subtasks.sql"),
+    },
 ];
 
 pub struct Database {

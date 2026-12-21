@@ -150,12 +150,22 @@ pub struct AppPreferences {
     pub missed_reminder_behavior: MissedReminderBehavior,
     pub show_task_title_in_notifications: bool,
     pub smart_parsing_enabled: bool,
+    #[serde(default)]
+    pub auto_complete_parent_on_subtasks: bool,
+    #[serde(default = "default_show_subtask_progress")]
+    pub show_subtask_progress: bool,
+    #[serde(default)]
+    pub expanded_task_ids: Vec<String>,
     pub window_x: Option<i32>,
     pub window_y: Option<i32>,
     pub window_width: u32,
     pub window_height: u32,
     #[serde(default)]
     pub window_bounds_version: u32,
+}
+
+fn default_show_subtask_progress() -> bool {
+    true
 }
 
 impl Default for AppPreferences {
@@ -196,6 +206,9 @@ impl Default for AppPreferences {
             missed_reminder_behavior: MissedReminderBehavior::NotifyOnce,
             show_task_title_in_notifications: true,
             smart_parsing_enabled: true,
+            auto_complete_parent_on_subtasks: false,
+            show_subtask_progress: true,
+            expanded_task_ids: Vec::new(),
             window_x: None,
             window_y: None,
             window_width: DEFAULT_WINDOW_WIDTH,
@@ -244,6 +257,9 @@ pub struct UpdatePreferencesInput {
     pub missed_reminder_behavior: Option<MissedReminderBehavior>,
     pub show_task_title_in_notifications: Option<bool>,
     pub smart_parsing_enabled: Option<bool>,
+    pub auto_complete_parent_on_subtasks: Option<bool>,
+    pub show_subtask_progress: Option<bool>,
+    pub expanded_task_ids: Option<Vec<String>>,
     pub window_x: Option<i32>,
     pub window_y: Option<i32>,
     pub window_width: Option<u32>,

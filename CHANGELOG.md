@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- Subtasks and automatic progress tracking (migration `004_subtasks.sql`) with one-level checklist items, expandable/collapsible chevron toggle persisted in `expandedTaskIds`, `3.5px` accent progress bar (`completed/total`), inline creation (`Ctrl+Enter` or context menu **Add subtask**), inline editing, drag-and-drop and `Alt+ArrowUp`/`Alt+ArrowDown` reordering, undo deletion (for both individual subtasks and parent tasks with children), duplication, cross-list movement, subtask search matching with highlighting, recurring task subtask cloning (resetting child completion), optional parent auto-completion (`autoCompleteParentOnSubtasks`, default off), progress bar toggle (`showSubtaskProgress`, default on), and JSON/Markdown backup export & restore support.
+
 ## [0.1.2] - 2026-12-21
 
 Maintenance pre-release fixing Windows installer/uninstaller icon embedding and completing brand asset consistency across Windows and the official website.

@@ -6,10 +6,22 @@ import {
   type KeyboardEvent,
   type MouseEvent,
 } from "react";
-import { Bell, Calendar, Check, GripVertical, MoreHorizontal, Repeat, Trash2 } from "lucide-react";
+import {
+  Bell,
+  Calendar,
+  Check,
+  ChevronRight,
+  GripVertical,
+  MoreHorizontal,
+  Repeat,
+  Trash2,
+} from "lucide-react";
 import { IconButton } from "@/components/ui/IconButton";
+import { SubtaskList } from "@/features/tasks/SubtaskList";
 import { TaskContextMenu } from "@/features/tasks/TaskContextMenu";
+import { TaskProgress } from "@/features/tasks/TaskProgress";
 import { appStore } from "@/stores/useAppStore";
+import type { Subtask } from "@/types/subtask";
 import type { Task } from "@/types/task";
 import { formatDueDateLabel, formatRecurrenceLabel, formatReminderLabel } from "@/utils/dates";
 
@@ -24,6 +36,12 @@ const PRIORITY_BADGE: Record<
 
 interface TaskItemProps {
   task: Task;
+  subtasks: Subtask[];
+  isExpanded: boolean;
+  showSubtaskProgress: boolean;
+  isAddingSubtask: boolean;
+  searchQuery: string;
+  hasMatchingSubtask: boolean;
   animateEntry: boolean;
   isDragging: boolean;
   isDropTarget: boolean;
@@ -35,6 +53,12 @@ interface TaskItemProps {
 
 export const TaskItem = memo(function TaskItem({
   task,
+  subtasks,
+  isExpanded,
+  showSubtaskProgress,
+  isAddingSubtask,
+  searchQuery,
+  hasMatchingSubtask,
   animateEntry,
   isDragging,
   isDropTarget,
@@ -78,7 +102,15 @@ export const TaskItem = memo(function TaskItem({
   };
 
   const handleRowKeyDown = (event: KeyboardEvent<HTMLLIElement>) => {
-    if (isEditing || !event.altKey) {
+    if (isEditing) {
+      return;
+    }
+    if ((event.ctrlKey || event.metaKey) && event.key === "Enter") {
+      event.preventDefault();
+      void appStore.getState().startAddingSubtask(task.id);
+      return;
+    }
+    if (!event.altKey) {
       return;
     }
     if (event.key === "ArrowUp") {
@@ -89,6 +121,10 @@ export const TaskItem = memo(function TaskItem({
       void appStore.getState().moveTask(task.id, "down");
     }
   };
+
+  const hasSubtasks = subtasks.length > 0;
+  const completedSubtaskCount = subtasks.reduce((acc, s) => acc + (s.completed ? 1 : 0), 0);
+  const effectivelyExpanded = isExpanded || isAddingSubtask || hasMatchingSubtask;
 
   const handleContextMenu = (event: MouseEvent<HTMLLIElement>) => {
     if (isEditing) return;
@@ -107,7 +143,7 @@ export const TaskItem = memo(function TaskItem({
         onContextMenu={handleContextMenu}
         onKeyDown={handleRowKeyDown}
         tabIndex={0}
-        aria-keyshortcuts="Alt+ArrowUp Alt+ArrowDown"
+        aria-keyshortcuts="Alt+ArrowUp Alt+ArrowDown Control+Enter"
         aria-label={`Task: ${task.title}${task.completed ? ", completed" : ""}`}
         className={`dewdrop-row dewdrop-focus group relative flex items-start gap-2.5 pr-2 pl-3 ${
           animateEntry ? "dewdrop-task-enter" : ""
@@ -122,6 +158,30 @@ export const TaskItem = memo(function TaskItem({
         >
           <GripVertical className="h-3 w-3" />
         </span>
+
+        {hasSubtasks && !isEditing && (
+          <button
+            type="button"
+            aria-expanded={effectivelyExpanded}
+            aria-label={
+              effectivelyExpanded
+                ? `Collapse subtasks for "${task.title}"`
+                : `Expand subtasks for "${task.title}"`
+            }
+            onClick={(event) => {
+              event.stopPropagation();
+              void appStore.getState().toggleTaskExpanded(task.id);
+            }}
+            className="dewdrop-focus mt-[3px] -ml-1.5 flex h-4 w-4 shrink-0 items-center justify-center rounded-[4px] text-[var(--text-muted)] transition-colors hover:bg-[var(--surface-hover)] hover:text-[var(--text-primary)]"
+          >
+            <ChevronRight
+              className={`h-3 w-3 transition-transform duration-[var(--motion-standard)] ${
+                effectivelyExpanded ? "rotate-90" : "rotate-0"
+              }`}
+              aria-hidden="true"
+            />
+          </button>
+        )}
 
         <button
           type="button"
@@ -238,6 +298,24 @@ export const TaskItem = memo(function TaskItem({
                   </span>
                 )}
               </div>
+            )}
+
+            {hasSubtasks && showSubtaskProgress && (
+              <TaskProgress
+                completed={completedSubtaskCount}
+                total={subtasks.length}
+                taskTitle={task.title}
+              />
+            )}
+
+            {((hasSubtasks && effectivelyExpanded) || isAddingSubtask) && (
+              <SubtaskList
+                taskId={task.id}
+                subtasks={subtasks}
+                searchQuery={searchQuery}
+                showComposer={isAddingSubtask}
+                onCloseComposer={() => appStore.getState().stopAddingSubtask()}
+              />
             )}
           </div>
         )}

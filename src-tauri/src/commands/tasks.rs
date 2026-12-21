@@ -60,8 +60,9 @@ pub fn restore_task(
     db: State<'_, Database>,
     scheduler: State<'_, ReminderScheduler>,
     task: Task,
+    subtasks: Option<Vec<crate::models::subtask::Subtask>>,
 ) -> AppResult<Vec<Task>> {
-    let tasks = task_service::restore_task(&db, task)?;
+    let tasks = task_service::restore_task_with_subtasks(&db, task, subtasks.unwrap_or_default())?;
     scheduler.notify();
     Ok(tasks)
 }

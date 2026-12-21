@@ -9,8 +9,9 @@ use crate::database::Database;
 use crate::models::error::{AppError, AppResult};
 use crate::models::list::TaskList;
 use crate::models::preferences::{AppPreferences, UpdatePreferencesInput};
+use crate::models::subtask::Subtask;
 use crate::models::task::{Task, TaskPriority};
-use crate::services::{list_service, preferences_service, task_service};
+use crate::services::{list_service, preferences_service, subtask_service, task_service};
 
 pub const BACKUP_SCHEMA_VERSION: u32 = 1;
 
@@ -22,6 +23,8 @@ pub struct BackupPayload {
     pub app_version: String,
     pub lists: Vec<TaskList>,
     pub tasks: Vec<Task>,
+    #[serde(default)]
+    pub subtasks: Vec<Subtask>,
     pub preferences: Option<AppPreferences>,
 }
 
@@ -63,6 +66,7 @@ fn now_unix_millis() -> AppResult<i64> {
 pub fn build_backup_payload(db: &Database, app_version: &str) -> AppResult<BackupPayload> {
     let lists = list_service::list_lists(db)?;
     let tasks = task_service::list_tasks(db)?;
+    let subtasks = subtask_service::list_subtasks(db, None)?;
     let preferences = preferences_service::get_preferences(db)?;
     Ok(BackupPayload {
         schema_version: BACKUP_SCHEMA_VERSION,
@@ -70,6 +74,7 @@ pub fn build_backup_payload(db: &Database, app_version: &str) -> AppResult<Backu
         app_version: app_version.to_string(),
         lists,
         tasks,
+        subtasks,
         preferences: Some(preferences),
     })
 }
@@ -82,6 +87,7 @@ pub fn export_json(db: &Database, app_version: &str) -> AppResult<String> {
 pub fn export_markdown(db: &Database) -> AppResult<String> {
     let lists = list_service::list_lists(db)?;
     let tasks = task_service::list_tasks(db)?;
+    let subtasks = subtask_service::list_subtasks(db, None)?;
 
     let mut out = String::from("# Dewdrop Tasks\n\n");
     for list in lists {
@@ -107,6 +113,10 @@ pub fn export_markdown(db: &Database) -> AppResult<String> {
                 "- [{check}] {}{priority_tag}{due_tag}\n",
                 task.title
             ));
+            for sub in subtasks.iter().filter(|s| s.task_id == task.id) {
+                let sub_check = if sub.completed { "x" } else { " " };
+                out.push_str(&format!("  - [{sub_check}] {}\n", sub.title));
+            }
         }
         out.push('\n');
     }
@@ -173,6 +183,28 @@ pub fn parse_and_validate_backup(raw: &str) -> AppResult<BackupPayload> {
         if let Some(ref due) = task.due_date {
             task.due_date = Some(task_service::validate_due_date(due)?);
         }
+    }
+
+    let mut subtask_ids = HashSet::new();
+    for subtask in &mut payload.subtasks {
+        if subtask.id.trim().is_empty() {
+            return Err(AppError::Validation(
+                "Backup subtask has an empty ID".into(),
+            ));
+        }
+        if !subtask_ids.insert(subtask.id.clone()) {
+            return Err(AppError::Validation(format!(
+                "Backup contains duplicate subtask ID {}",
+                subtask.id
+            )));
+        }
+        if !task_ids.contains(&subtask.task_id) {
+            return Err(AppError::Validation(format!(
+                "Backup subtask \"{}\" references missing task {}",
+                subtask.title, subtask.task_id
+            )));
+        }
+        subtask.title = task_service::validate_title(&subtask.title)?;
     }
 
     Ok(payload)
@@ -286,6 +318,25 @@ pub fn import_backup_from_str_with_options(
                 )?;
             }
 
+            for subtask in &payload.subtasks {
+                tx.execute(
+                    "
+                    INSERT INTO subtasks (id, task_id, title, completed, position, created_at, updated_at, completed_at)
+                    VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8)
+                    ",
+                    params![
+                        subtask.id,
+                        subtask.task_id,
+                        subtask.title,
+                        if subtask.completed { 1_i64 } else { 0_i64 },
+                        subtask.position.max(0),
+                        subtask.created_at,
+                        now,
+                        subtask.completed_at
+                    ],
+                )?;
+            }
+
             (payload.lists.len(), payload.tasks.len())
         }
         ImportMode::Merge => {
@@ -359,6 +410,45 @@ pub fn import_backup_from_str_with_options(
                         ],
                     )?;
                     inserted_tasks += 1;
+                }
+            }
+
+            for subtask in &payload.subtasks {
+                let parent_exists: bool = tx.query_row(
+                    "SELECT EXISTS(SELECT 1 FROM tasks WHERE id = ?1)",
+                    [&subtask.task_id],
+                    |row| row.get(0),
+                )?;
+                if !parent_exists {
+                    continue;
+                }
+                let exists: bool = tx.query_row(
+                    "SELECT EXISTS(SELECT 1 FROM subtasks WHERE id = ?1)",
+                    [&subtask.id],
+                    |row| row.get(0),
+                )?;
+                if !exists {
+                    let next_pos: i64 = tx.query_row(
+                        "SELECT COALESCE(MAX(position), -1) + 1 FROM subtasks WHERE task_id = ?1",
+                        [&subtask.task_id],
+                        |row| row.get(0),
+                    )?;
+                    tx.execute(
+                        "
+                        INSERT INTO subtasks (id, task_id, title, completed, position, created_at, updated_at, completed_at)
+                        VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8)
+                        ",
+                        params![
+                            subtask.id,
+                            subtask.task_id,
+                            subtask.title,
+                            if subtask.completed { 1_i64 } else { 0_i64 },
+                            next_pos,
+                            subtask.created_at,
+                            now,
+                            subtask.completed_at
+                        ],
+                    )?;
                 }
             }
 

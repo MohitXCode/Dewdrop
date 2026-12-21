@@ -14,7 +14,22 @@ SQLite runs with `PRAGMA foreign_keys = ON`, `PRAGMA journal_mode = WAL`, `PRAGM
 
 > In browser-only preview mode (`pnpm dev` outside Tauri), data is stored in `window.localStorage` under `dewdrop.preview.*` keys.
 
-## Current Schema (Migrations `001`, `002` & `003`)
+## Current Schema (Migrations `001`–`004`)
+
+### `subtasks` (`004_subtasks.sql`)
+
+| Column         | Type      | Constraints                                       | Description                            |
+| -------------- | --------- | ------------------------------------------------- | -------------------------------------- |
+| `id`           | `TEXT`    | `PRIMARY KEY NOT NULL`                            | UUID v4 string                         |
+| `task_id`      | `TEXT`    | `NOT NULL REFERENCES tasks(id) ON DELETE CASCADE` | Owning parent task ID                  |
+| `title`        | `TEXT`    | `NOT NULL`                                        | Normalized subtask title (1–280 chars) |
+| `completed`    | `INTEGER` | `NOT NULL DEFAULT 0`                              | Boolean flag (`0` or `1`)              |
+| `position`     | `INTEGER` | `NOT NULL`                                        | Per-parent zero-based display order    |
+| `created_at`   | `INTEGER` | `NOT NULL`                                        | Unix timestamp in milliseconds         |
+| `updated_at`   | `INTEGER` | `NOT NULL`                                        | Unix timestamp in milliseconds         |
+| `completed_at` | `INTEGER` | `NULL`                                            | Unix timestamp when completed          |
+
+Indexed by `idx_subtasks_task_position (task_id, position ASC, created_at ASC)`. Completion progress percentages are derived dynamically from subtask rows rather than stored redundantly.
 
 ### `lists`
 
