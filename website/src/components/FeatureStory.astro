@@ -113,21 +113,21 @@ const base = import.meta.env.BASE_URL.replace(/\/?$/, "/");
         </div>
       </article>
 
-      <!-- 3. Never miss the important things -->
+      <!-- 3. Pomodoro Focus Mode -->
       <article class="story-row reveal">
         <div class="story-copy">
-          <span class="story-num">03 · Never miss the important things</span>
-          <h3>Due dates, priorities, recurrence, and quiet reminders.</h3>
+          <span class="story-num">03 · Pomodoro Focus Mode</span>
+          <h3>Stay focused without leaving your desktop.</h3>
           <p>
-            Assign optional priorities (Low, Medium, High), quick due dates, and
-            recurring schedules (daily, weekdays, weekly, monthly, yearly, or
-            custom intervals). Native Windows notifications fire while Dewdrop is
-            running or minimized to the system tray.
+            Start a configurable Pomodoro session tied to any task—or run a
+            standalone focus timer. Return to your task list anytime while a
+            compact countdown stays visible, or control Focus directly from the
+            system tray.
           </p>
           <ul class="story-points">
-            <li>Quiet hours and privacy mode (hide task titles in notifications)</li>
-            <li>Transactional recurrence creates the next occurrence on completion</li>
-            <li>Accessible priority indicators with text labels, not color alone</li>
+            <li>Completed focus sessions advance progress toward long breaks</li>
+            <li>Optional auto-transitions (disabled by default) and gentle alerts</li>
+            <li>Monotonic Rust timer keeps time accurately across sleep and minimize</li>
           </ul>
         </div>
         <div class="story-visual card">
@@ -135,62 +135,86 @@ const base = import.meta.env.BASE_URL.replace(/\/?$/, "/");
             <div class="sched-item">
               <span class="sched-dot high" aria-hidden="true"></span>
               <div class="sched-text">
-                <strong>Quarterly budget check-in</strong>
-                <span>High · Tomorrow, 9:00 AM · Monthly</span>
-              </div>
-            </div>
-            <div class="sched-item">
-              <span class="sched-dot med" aria-hidden="true"></span>
-              <div class="sched-text">
-                <strong>Water desk fern</strong>
-                <span>Medium · Every 3 days</span>
+                <strong>25:00 · Deep Focus</strong>
+                <span>Linked to: Prepare weekly project update</span>
               </div>
             </div>
             <div class="sched-note">
-              Notifications are delivered while Dewdrop is open or minimized to the tray.
+              ● ● ○ ○ &nbsp;·&nbsp; 5m short break &nbsp;·&nbsp; 15m long break
             </div>
           </div>
         </div>
       </article>
 
-      <!-- 4. Organize your way -->
+      <!-- 4. Task Time Tracking & Estimates -->
       <article class="story-row story-row-reverse reveal">
         <div class="story-copy">
-          <span class="story-num">04 · Organize your way</span>
-          <h3>Multiple lists, smart views, and instant search.</h3>
+          <span class="story-num">04 · Task Time Tracking</span>
+          <h3>Understand where your time actually goes.</h3>
           <p>
-            Keep separate lists like Today, Personal, and Work in a compact
-            header switcher—no bloated sidebar required. Press <kbd>Ctrl</kbd> +
-            <kbd>F</kbd> to search across lists or filter by overdue, today,
-            high-priority, or recurring tasks.
+            Track tasks with a built-in stopwatch, log manual historical entries,
+            and set optional time estimates with visual progress cues. Only one
+            productive timer runs at a time, so Focus and stopwatch totals never
+            double-count.
           </p>
           <ul class="story-points">
-            <li>Smart views: All Tasks, Today, Upcoming, Overdue, Completed</li>
-            <li>Drag-and-drop and keyboard task reordering</li>
-            <li>Independent manual ordering preserved per list</li>
+            <li>Overlap and future-time checks with undo for deleted entries</li>
+            <li>60-second checkpoints protect confirmed work across crashes</li>
+            <li>Interrupted sessions recover paused without crediting offline gaps</li>
+          </ul>
+        </div>
+        <div class="story-visual card">
+          <div class="parse-mockup">
+            <div class="parse-input">
+              <span class="parse-plus">⏱</span>
+              <span>Finish product documentation — <strong>42m / 1h 00m</strong></span>
+            </div>
+            <div class="parse-chips">
+              <span class="chip">Stopwatch: 27m</span>
+              <span class="chip">Manual: 15m</span>
+              <span class="chip chip-muted">70% of estimate</span>
+            </div>
+          </div>
+        </div>
+      </article>
+
+      <!-- 5. Productivity Insights & Heatmap -->
+      <article class="story-row reveal">
+        <div class="story-copy">
+          <span class="story-num">05 · Productivity Insights</span>
+          <h3>Spot calm patterns without noisy dashboards.</h3>
+          <p>
+            Open the dedicated Insights window to explore Overview, Focus, Time,
+            and Activity tabs. Review DST-aware day/week/month charts, focus-hour
+            distributions, multi-tag breakdowns, estimate accuracy, streaks, and
+            a 12-week to 12-month activity heatmap.
+          </p>
+          <ul class="story-points">
+            <li>Cross-midnight unpaused sessions split accurately across both days</li>
+            <li>Accessible data tables and keyboard navigation on every chart</li>
+            <li>Unlimited streaming CSV exports with formula-injection protection</li>
           </ul>
         </div>
         <div class="story-visual card">
           <div class="org-mockup">
             <div class="org-pills">
-              <span class="org-pill is-active">Today</span>
-              <span class="org-pill">Personal</span>
-              <span class="org-pill">Work</span>
-              <span class="org-pill org-pill-smart">Overdue</span>
-              <span class="org-pill org-pill-smart">Upcoming</span>
+              <span class="org-pill is-active">Overview</span>
+              <span class="org-pill">Focus</span>
+              <span class="org-pill">Time</span>
+              <span class="org-pill">Activity</span>
             </div>
             <div class="org-search">
-              <span>Search tasks…</span>
-              <kbd>Ctrl + F</kbd>
+              <span>12d streak · 22h 55m this month</span>
+              <kbd>Export CSV</kbd>
             </div>
           </div>
         </div>
       </article>
 
-      <!-- 5. Your data belongs to you -->
+      <!-- 6. Your data belongs to you -->
       <article class="story-bento card reveal">
         <div class="bento-head">
-          <span class="story-num">05 · Your data belongs to you</span>
+          <span class="story-num">06 · Your data belongs to you</span>
           <h3>Local-first SQLite storage. Zero accounts, zero telemetry.</h3>
           <p>
             Everything you write stays in a local SQLite database on your

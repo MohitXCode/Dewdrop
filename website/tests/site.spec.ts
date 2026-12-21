@@ -220,6 +220,23 @@ test.describe("Interactive demo", () => {
     await expect(list.locator("li")).toHaveCount(4);
     await expect(count).toHaveText("3 left");
 
+    // Verify Focus, Time, and Insights preview tabs
+    await page.getByRole("tab", { name: "Focus" }).click();
+    await expect(page.locator("#dw-focus-clock")).toHaveText("25:00");
+    await page.locator('[data-focus-kind="break"]').click();
+    await expect(page.locator("#dw-focus-clock")).toHaveText("05:00");
+    await page.getByRole("tab", { name: "Time" }).click();
+    await expect(page.locator("#dw-sw-clock")).toHaveText("00:00:00");
+    await page.locator("#dw-manual-mins").fill("10");
+    await page.getByRole("button", { name: "Log manual" }).click();
+    await expect(page.locator("#dw-est-summary")).toHaveText("35m / 60m");
+    await page.getByRole("tab", { name: "Insights" }).click();
+    await expect(page.locator("#dw-kpi-time")).toHaveText("11h 40m");
+    await page.locator("#dw-ins-range").selectOption("month");
+    await expect(page.locator("#dw-kpi-time")).toHaveText("44h 20m");
+    await page.getByRole("tab", { name: "Tasks" }).click();
+    await expect(list).toBeVisible();
+
     errors.assertClean();
   });
 });
