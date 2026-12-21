@@ -15,7 +15,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
-- Hardened Focus Mode reliability: partial unique index (`idx_focus_sessions_single_active`) enforcing a single active session in SQLite, atomic elapsed/paused duration preservation on session replacement/cancellation, bounded exponential backoff on timer worker DB errors, auto-start guard against overwriting newer manual sessions, restart cycle-progress recovery from completed focus sessions only, skipped sessions excluded from completion counts, backup import active-session normalization, shared monotonic frontend countdown anchor across remounts, out-of-order push event rejection, same-task reopen, and replacement confirmation UI.
+- Hardened Focus Mode reliability: partial unique index (`idx_focus_sessions_single_active`) enforcing a single active session in SQLite, atomic elapsed/paused duration preservation on session replacement/cancellation, bounded exponential backoff on timer worker DB errors, atomic `start_session_if_idle` for automatic transitions (completion and skip) so a newer manual session is never cancelled, long-break progression derived strictly from genuinely completed focus sessions (skipping focus sessions never advances toward a long break), restart cycle-progress recovery from completed focus sessions only, backup import active-session normalization, shared monotonic frontend countdown anchor across remounts, out-of-order push event rejection, same-task reopen, and replacement confirmation UI.
 - Extended `.github/workflows/installer-smoke-test.yml` upgrade matrix to cover `v0.2.0 -> current` for both NSIS and MSI installers.
 
 ## [0.2.0] - 2026-12-21

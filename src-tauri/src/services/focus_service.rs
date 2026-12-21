@@ -35,27 +35,35 @@ pub fn compute_remaining_ms(planned_ms: i64, elapsed_ms: i64) -> i64 {
 }
 
 /// Returns `(next_session_type, next_cycle_position, next_completed_focus_count)`.
+/// Cycle progression is derived strictly from genuinely completed focus sessions.
 pub fn next_session_after_completion(
     completed_type: FocusSessionType,
-    cycle_position: u32,
+    _cycle_position: u32,
     completed_focus_count: u32,
     sessions_before_long_break: u32,
 ) -> (FocusSessionType, u32, u32) {
     let threshold = sessions_before_long_break.max(1);
     match completed_type {
         FocusSessionType::Focus => {
-            let next_completed = completed_focus_count.saturating_add(1);
-            if cycle_position >= threshold {
-                (FocusSessionType::LongBreak, cycle_position, next_completed)
+            let next_completed = completed_focus_count.saturating_add(1).min(threshold);
+            if next_completed >= threshold {
+                (FocusSessionType::LongBreak, threshold, next_completed)
             } else {
-                (FocusSessionType::ShortBreak, cycle_position, next_completed)
+                (FocusSessionType::ShortBreak, next_completed, next_completed)
             }
         }
-        FocusSessionType::ShortBreak => (
-            FocusSessionType::Focus,
-            cycle_position.saturating_add(1).min(threshold),
-            completed_focus_count,
-        ),
+        FocusSessionType::ShortBreak => {
+            let clamped_completed = completed_focus_count.min(threshold);
+            if clamped_completed >= threshold {
+                (FocusSessionType::LongBreak, threshold, clamped_completed)
+            } else {
+                (
+                    FocusSessionType::Focus,
+                    clamped_completed.saturating_add(1).min(threshold),
+                    clamped_completed,
+                )
+            }
+        }
         FocusSessionType::LongBreak => (FocusSessionType::Focus, 1, 0),
     }
 }
@@ -326,6 +334,25 @@ impl FocusEngine {
         db: &Database,
         input: StartFocusInput,
     ) -> AppResult<FocusTimerSnapshot> {
+        self.start_session_inner(db, input, false)
+    }
+
+    /// Atomically starts a new session only if no `running` or `paused` session exists.
+    /// Used by automatic transitions so they never cancel a newer manual session.
+    pub fn start_session_if_idle(
+        &self,
+        db: &Database,
+        input: StartFocusInput,
+    ) -> AppResult<FocusTimerSnapshot> {
+        self.start_session_inner(db, input, true)
+    }
+
+    fn start_session_inner(
+        &self,
+        db: &Database,
+        input: StartFocusInput,
+        only_if_idle: bool,
+    ) -> AppResult<FocusTimerSnapshot> {
         let now = now_unix_millis()?;
         let prefs = preferences_service::get_preferences(db)?;
         let (default_type, cycle_position) = {
@@ -338,7 +365,7 @@ impl FocusEngine {
         let session_type = input.session_type.unwrap_or(default_type);
         let planned_ms = duration_ms_for_type(session_type, &prefs);
 
-        // Enforce single active timer atomically while preserving elapsed and paused durations.
+        // Enforce single active timer atomically inside one SQLite transaction.
         let mut conn = db.lock()?;
         let tx = conn.transaction()?;
         let existing_active: Option<FocusSession> = tx
@@ -357,6 +384,11 @@ impl FocusEngine {
             )
             .optional()?;
         if let Some(existing) = existing_active {
+            if only_if_idle {
+                drop(tx);
+                drop(conn);
+                return self.get_snapshot(db);
+            }
             let elapsed = self.current_elapsed_for_session(&existing, now);
             let paused = if existing.status == FocusSessionStatus::Paused {
                 existing
@@ -585,14 +617,12 @@ impl FocusEngine {
             .lock()
             .map(|g| g.completed_focus_count)
             .unwrap_or(0);
-        // Skipping a focus session advances phase without counting it as completed.
+        // Skipping a focus session never earns progress toward a long break.
         let (next_type, next_cycle, next_completed) = if cur_type == FocusSessionType::Focus {
-            let threshold = prefs.sessions_before_long_break.max(1);
-            if cur_cycle >= threshold {
-                (FocusSessionType::LongBreak, cur_cycle, cur_completed)
-            } else {
-                (FocusSessionType::ShortBreak, cur_cycle, cur_completed)
-            }
+            let next_pos = cur_completed
+                .max(1)
+                .min(prefs.sessions_before_long_break.max(1));
+            (FocusSessionType::ShortBreak, next_pos, cur_completed)
         } else {
             next_session_after_completion(
                 cur_type,
@@ -621,7 +651,7 @@ impl FocusEngine {
             }
         };
         if should_auto_start {
-            return self.start_session(
+            return self.start_session_if_idle(
                 db,
                 StartFocusInput {
                     task_id: cur_task_id,
@@ -729,9 +759,9 @@ impl FocusEngine {
             }),
         );
 
-        // Guard: never overwrite a newer session that the user started manually during completion.
-        let snapshot = if should_auto_start && load_active_session(db)?.is_none() {
-            self.start_session(
+        // Atomically start next session only if idle so a newer manual session is never cancelled.
+        let snapshot = if should_auto_start {
+            self.start_session_if_idle(
                 db,
                 StartFocusInput {
                     task_id: session.task_id,
@@ -812,7 +842,7 @@ pub fn restore_cycle_state(
         }
     }
 
-    let Some((last_type, last_cycle)) = latest else {
+    let Some((last_type, _last_cycle)) = latest else {
         return Ok((FocusSessionType::Focus, 1, 0));
     };
 
@@ -820,8 +850,31 @@ pub fn restore_cycle_state(
         return Ok((FocusSessionType::Focus, 1, 0));
     }
     let clamped_completed = completed_focus_since_long_break.min(threshold);
-    let (next_type, next_cycle, _) =
-        next_session_after_completion(last_type, last_cycle, clamped_completed, threshold);
+    let (next_type, next_cycle, _) = match last_type {
+        FocusSessionType::Focus => {
+            if clamped_completed >= threshold {
+                (FocusSessionType::LongBreak, threshold, clamped_completed)
+            } else {
+                (
+                    FocusSessionType::ShortBreak,
+                    clamped_completed.max(1),
+                    clamped_completed,
+                )
+            }
+        }
+        FocusSessionType::ShortBreak => {
+            if clamped_completed >= threshold {
+                (FocusSessionType::LongBreak, threshold, clamped_completed)
+            } else {
+                (
+                    FocusSessionType::Focus,
+                    clamped_completed.saturating_add(1).min(threshold),
+                    clamped_completed,
+                )
+            }
+        }
+        FocusSessionType::LongBreak => (FocusSessionType::Focus, 1, 0),
+    };
     Ok((next_type, next_cycle, clamped_completed))
 }
 
@@ -1113,5 +1166,113 @@ mod tests {
         assert_eq!(after_skip.status, FocusSessionStatus::Idle);
         assert_eq!(after_skip.session_type, FocusSessionType::ShortBreak);
         assert_eq!(after_skip.completed_focus_count, 0);
+    }
+
+    #[test]
+    fn start_session_if_idle_never_replaces_active_manual_session() {
+        let db = Database::open_in_memory().expect("db");
+        let engine = FocusEngine::new();
+        let manual = engine
+            .start_session(
+                &db,
+                StartFocusInput {
+                    task_id: None,
+                    task_title: Some("Manual task".into()),
+                    session_type: Some(FocusSessionType::Focus),
+                },
+            )
+            .expect("manual start");
+
+        let after_auto = engine
+            .start_session_if_idle(
+                &db,
+                StartFocusInput {
+                    task_id: None,
+                    task_title: Some("Auto break".into()),
+                    session_type: Some(FocusSessionType::ShortBreak),
+                },
+            )
+            .expect("auto start if idle");
+
+        assert_eq!(after_auto.active_session_id, manual.active_session_id);
+        assert_eq!(after_auto.task_title.as_deref(), Some("Manual task"));
+        assert_eq!(after_auto.session_type, FocusSessionType::Focus);
+        assert_eq!(list_focus_sessions(&db, None).expect("history").len(), 1);
+    }
+
+    #[test]
+    fn long_break_requires_genuinely_completed_focus_sessions() {
+        // Complete 3 focus sessions, then skip the 4th -> must NOT trigger long break.
+        let (t1, c1, n1) = next_session_after_completion(FocusSessionType::Focus, 1, 0, 4);
+        assert_eq!((t1, c1, n1), (FocusSessionType::ShortBreak, 1, 1));
+        let (t2, c2, n2) = next_session_after_completion(FocusSessionType::Focus, 2, 1, 4);
+        assert_eq!((t2, c2, n2), (FocusSessionType::ShortBreak, 2, 2));
+        let (t3, c3, n3) = next_session_after_completion(FocusSessionType::Focus, 3, 2, 4);
+        assert_eq!((t3, c3, n3), (FocusSessionType::ShortBreak, 3, 3));
+
+        // Now skip 4th focus in real DB with completed=3.
+        let db = Database::open_in_memory().expect("db");
+        let engine = FocusEngine::new();
+        {
+            let mut g = engine.runtime.lock().expect("lock");
+            g.completed_focus_count = 3;
+            g.cycle_position = 4;
+            g.session_type = FocusSessionType::Focus;
+        }
+        engine
+            .start_session(&db, StartFocusInput::default())
+            .expect("start 4th");
+        let after_skip_4th = engine.skip_session(&db).expect("skip 4th");
+        assert_eq!(after_skip_4th.session_type, FocusSessionType::ShortBreak);
+        assert_eq!(after_skip_4th.completed_focus_count, 3);
+        assert_eq!(after_skip_4th.cycle_position, 3);
+
+        // Skip short break -> back to Focus 4 of 4 (still only 3 completed).
+        let after_skip_break = engine.skip_session(&db).expect("skip break");
+        assert_eq!(after_skip_break.session_type, FocusSessionType::Focus);
+        assert_eq!(after_skip_break.completed_focus_count, 3);
+        assert_eq!(after_skip_break.cycle_position, 4);
+
+        // Skip multiple focus sessions -> zero earned progress.
+        for _ in 0..3 {
+            engine
+                .start_session(
+                    &db,
+                    StartFocusInput {
+                        session_type: Some(FocusSessionType::Focus),
+                        ..Default::default()
+                    },
+                )
+                .expect("start skip");
+            let s = engine.skip_session(&db).expect("skip");
+            assert_eq!(s.session_type, FocusSessionType::ShortBreak);
+            assert_eq!(s.completed_focus_count, 3);
+        }
+
+        // Complete the 4th genuine focus session -> triggers LongBreak!
+        let (t4, c4, n4) = next_session_after_completion(FocusSessionType::Focus, 4, 3, 4);
+        assert_eq!((t4, c4, n4), (FocusSessionType::LongBreak, 4, 4));
+    }
+
+    #[test]
+    fn restart_ignores_skipped_and_cancelled_sessions_when_restoring_cycle() {
+        let db = Database::open_in_memory().expect("db");
+        let base = now_unix_millis().expect("now") - 20_000_000;
+        {
+            let conn = db.lock().expect("lock");
+            // 2 genuinely completed focus sessions, plus 3 skipped/cancelled focus sessions
+            conn.execute("INSERT INTO focus_sessions VALUES ('cf1', NULL, NULL, 'focus', 1500000, 1500000, 0, 1, 'completed', ?1, ?2, ?2, ?2)", params![base, base + 1_500_000]).expect("cf1");
+            conn.execute("INSERT INTO focus_sessions VALUES ('sb1', NULL, NULL, 'shortBreak', 300000, 300000, 0, 1, 'completed', ?1, ?2, ?2, ?2)", params![base + 1_500_000, base + 1_800_000]).expect("sb1");
+            conn.execute("INSERT INTO focus_sessions VALUES ('sk1', NULL, NULL, 'focus', 1500000, 10000, 0, 2, 'cancelled', ?1, ?2, ?2, ?2)", params![base + 1_800_000, base + 1_810_000]).expect("sk1");
+            conn.execute("INSERT INTO focus_sessions VALUES ('sk2', NULL, NULL, 'focus', 1500000, 20000, 0, 2, 'cancelled', ?1, ?2, ?2, ?2)", params![base + 2_000_000, base + 2_020_000]).expect("sk2");
+            conn.execute("INSERT INTO focus_sessions VALUES ('cf2', NULL, NULL, 'focus', 1500000, 1500000, 0, 2, 'completed', ?1, ?2, ?2, ?2)", params![base + 2_100_000, base + 3_600_000]).expect("cf2");
+            conn.execute("INSERT INTO focus_sessions VALUES ('sb2', NULL, NULL, 'shortBreak', 300000, 300000, 0, 4, 'completed', ?1, ?2, ?2, ?2)", params![base + 3_600_000, base + 3_900_000]).expect("sb2");
+        }
+        let engine = FocusEngine::new();
+        let snap = engine.recover_on_startup(&db).expect("recover");
+        // Even though sb2 had stale cycle_position=4, only 2 focus sessions completed -> Focus 3 of 4.
+        assert_eq!(snap.session_type, FocusSessionType::Focus);
+        assert_eq!(snap.completed_focus_count, 2);
+        assert_eq!(snap.cycle_position, 3);
     }
 }
