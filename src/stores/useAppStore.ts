@@ -42,6 +42,7 @@ export interface AppState {
   taskTags: TaskTagLink[];
   preferences: AppPreferences;
   shortcutStatus: GlobalShortcutStatus | null;
+  quickCaptureShortcutStatus: GlobalShortcutStatus | null;
   isLoading: boolean;
   error: string | null;
   isSettingsOpen: boolean;
@@ -109,6 +110,9 @@ export interface AppState {
   reorderTaskIds: (orderedIds: string[]) => Promise<void>;
   updatePreferences: (input: UpdatePreferencesInput) => Promise<void>;
   retryGlobalShortcut: () => Promise<void>;
+  retryQuickCaptureShortcut: () => Promise<void>;
+  openQuickCapture: () => Promise<void>;
+  refreshFromExternalEvent: (scope: string) => Promise<void>;
   resetAppearance: () => Promise<void>;
   setSettingsSection: (section: SettingsSection) => void;
   getNotificationPermissionState: () => Promise<NotificationPermissionState>;
@@ -142,6 +146,7 @@ export function createAppStore(adapter: DewdropAdapter = getDewdropAdapter()) {
     taskTags: [],
     preferences: { ...DEFAULT_PREFERENCES },
     shortcutStatus: null,
+    quickCaptureShortcutStatus: null,
     isLoading: true,
     error: null,
     isSettingsOpen: false,
@@ -163,16 +168,25 @@ export function createAppStore(adapter: DewdropAdapter = getDewdropAdapter()) {
     async initialize() {
       set({ isLoading: true, error: null });
       try {
-        const [lists, tasks, subtasks, tags, taskTags, preferences, shortcutStatus] =
-          await Promise.all([
-            adapter.listLists(),
-            adapter.listTasks(),
-            adapter.listSubtasks(),
-            adapter.listTags(),
-            adapter.listTaskTags(),
-            adapter.getPreferences(),
-            adapter.getGlobalShortcutStatus().catch(() => null),
-          ]);
+        const [
+          lists,
+          tasks,
+          subtasks,
+          tags,
+          taskTags,
+          preferences,
+          shortcutStatus,
+          quickCaptureShortcutStatus,
+        ] = await Promise.all([
+          adapter.listLists(),
+          adapter.listTasks(),
+          adapter.listSubtasks(),
+          adapter.listTags(),
+          adapter.listTaskTags(),
+          adapter.getPreferences(),
+          adapter.getGlobalShortcutStatus().catch(() => null),
+          adapter.getQuickCaptureShortcutStatus().catch(() => null),
+        ]);
         const validSelected = lists.some((l) => l.id === preferences.selectedListId)
           ? preferences.selectedListId
           : (lists[0]?.id ?? "default");
@@ -189,6 +203,7 @@ export function createAppStore(adapter: DewdropAdapter = getDewdropAdapter()) {
           taskTags,
           preferences: normalizedPrefs,
           shortcutStatus,
+          quickCaptureShortcutStatus,
           isLoading: false,
         });
       } catch (error) {
@@ -783,10 +798,17 @@ export function createAppStore(adapter: DewdropAdapter = getDewdropAdapter()) {
         applyVisualPreferences(updated);
         const shortcutChanged =
           input.globalShortcut !== undefined || input.globalShortcutEnabled !== undefined;
+        const qcShortcutChanged =
+          input.quickCaptureShortcut !== undefined || input.quickCaptureEnabled !== undefined;
         const shortcutStatus = shortcutChanged
           ? await adapter.getGlobalShortcutStatus().catch(() => get().shortcutStatus)
           : get().shortcutStatus;
-        set({ preferences: updated, shortcutStatus, error: null });
+        const quickCaptureShortcutStatus = qcShortcutChanged
+          ? await adapter
+              .getQuickCaptureShortcutStatus()
+              .catch(() => get().quickCaptureShortcutStatus)
+          : get().quickCaptureShortcutStatus;
+        set({ preferences: updated, shortcutStatus, quickCaptureShortcutStatus, error: null });
       } catch (error) {
         set({ error: getErrorMessage(error) });
       }
@@ -798,6 +820,44 @@ export function createAppStore(adapter: DewdropAdapter = getDewdropAdapter()) {
         set({ shortcutStatus, error: null });
       } catch (error) {
         set({ error: getErrorMessage(error) });
+      }
+    },
+
+    async retryQuickCaptureShortcut() {
+      try {
+        const quickCaptureShortcutStatus = await adapter.retryQuickCaptureShortcut();
+        set({ quickCaptureShortcutStatus, error: null });
+      } catch (error) {
+        set({ error: getErrorMessage(error) });
+      }
+    },
+
+    async openQuickCapture() {
+      try {
+        await adapter.openQuickCapture();
+      } catch (error) {
+        set({ error: getErrorMessage(error) });
+      }
+    },
+
+    async refreshFromExternalEvent(scope: string) {
+      try {
+        if (scope.includes("tasks") || scope.includes("tags") || scope.includes("lists")) {
+          const [tasks, lists, tags, taskTags] = await Promise.all([
+            scope.includes("tasks") ? adapter.listTasks() : Promise.resolve(get().tasks),
+            scope.includes("lists") ? adapter.listLists() : Promise.resolve(get().lists),
+            scope.includes("tags") ? adapter.listTags() : Promise.resolve(get().tags),
+            scope.includes("tags") ? adapter.listTaskTags() : Promise.resolve(get().taskTags),
+          ]);
+          set({ tasks, lists, tags, taskTags });
+        }
+        if (scope.includes("preferences")) {
+          const preferences = await adapter.getPreferences();
+          applyVisualPreferences(preferences);
+          set({ preferences });
+        }
+      } catch {
+        // Ignore transient background refresh failures; next interaction will retry.
       }
     },
 

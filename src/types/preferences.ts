@@ -35,6 +35,13 @@ export interface AppPreferences {
   selectedListId: string;
   globalShortcutEnabled: boolean;
   globalShortcut: string;
+  quickCaptureEnabled: boolean;
+  quickCaptureShortcut: string;
+  quickCaptureDefaultListId: string | null;
+  quickCaptureRememberLastList: boolean;
+  quickCaptureLastListId: string | null;
+  quickCaptureKeepOpen: boolean;
+  quickCapturePreserveDraft: boolean;
   listTitle: string;
   remindersEnabled: boolean;
   defaultReminderTime: string;
@@ -92,6 +99,14 @@ export interface UpdatePreferencesInput {
   selectedListId?: string;
   globalShortcutEnabled?: boolean;
   globalShortcut?: string;
+  quickCaptureEnabled?: boolean;
+  quickCaptureShortcut?: string;
+  quickCaptureDefaultListId?: string | null;
+  clearQuickCaptureDefaultListId?: boolean;
+  quickCaptureRememberLastList?: boolean;
+  quickCaptureLastListId?: string | null;
+  quickCaptureKeepOpen?: boolean;
+  quickCapturePreserveDraft?: boolean;
   listTitle?: string;
   remindersEnabled?: boolean;
   defaultReminderTime?: string;
@@ -140,6 +155,13 @@ export const DEFAULT_PREFERENCES: AppPreferences = {
   selectedListId: "default",
   globalShortcutEnabled: true,
   globalShortcut: "Ctrl+Shift+Space",
+  quickCaptureEnabled: true,
+  quickCaptureShortcut: "Ctrl+Shift+A",
+  quickCaptureDefaultListId: null,
+  quickCaptureRememberLastList: true,
+  quickCaptureLastListId: null,
+  quickCaptureKeepOpen: false,
+  quickCapturePreserveDraft: true,
   listTitle: "Today",
   remindersEnabled: true,
   defaultReminderTime: "09:00",

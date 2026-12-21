@@ -1,0 +1,634 @@
+import { useCallback, useEffect, useMemo, useRef, useState, type KeyboardEvent } from "react";
+import { listen } from "@tauri-apps/api/event";
+import { Bell, Calendar, Check, CornerDownLeft, Flag, Hash, Repeat, X } from "lucide-react";
+import { BrandMark } from "@/components/ui/BrandMark";
+import { TagAutocomplete, type AutocompleteOption } from "@/features/tags/TagAutocomplete";
+import { getDewdropAdapter, isTauriRuntime } from "@/services/dewdropService";
+import type { TaskListModel } from "@/types/list";
+import { DEFAULT_PREFERENCES, type AppPreferences } from "@/types/preferences";
+import type { Tag } from "@/types/tag";
+import type { TaskPriority } from "@/types/task";
+import { formatDueDateLabel, formatRecurrenceLabel, formatReminderLabel } from "@/utils/dates";
+import { getActiveHashtagQuery, parseHashtags } from "@/utils/hashtagParse";
+import { parseSmartTaskInput } from "@/utils/smartParse";
+import { applyVisualPreferences } from "@/utils/theme";
+
+const PRIORITIES: { value: TaskPriority; label: string }[] = [
+  { value: "none", label: "None" },
+  { value: "low", label: "Low" },
+  { value: "medium", label: "Medium" },
+  { value: "high", label: "High" },
+];
+
+export function resolveDestinationListId(
+  lists: TaskListModel[],
+  prefs: Pick<
+    AppPreferences,
+    | "quickCaptureDefaultListId"
+    | "quickCaptureRememberLastList"
+    | "quickCaptureLastListId"
+    | "selectedListId"
+  >,
+): string {
+  const candidates = [
+    prefs.quickCaptureRememberLastList ? prefs.quickCaptureLastListId : null,
+    prefs.quickCaptureDefaultListId,
+    prefs.selectedListId,
+  ];
+  for (const id of candidates) {
+    if (id && lists.some((l) => l.id === id)) {
+      return id;
+    }
+  }
+  return lists[0]?.id ?? "default";
+}
+
+export function QuickCaptureApp() {
+  const adapter = useMemo(() => getDewdropAdapter(), []);
+  const cardRef = useRef<HTMLDivElement>(null);
+  const inputRef = useRef<HTMLInputElement>(null);
+  const listSelectRef = useRef<HTMLSelectElement>(null);
+  const pendingSubmissionIdRef = useRef<string | null>(null);
+  const submittingRef = useRef(false);
+
+  const [prefs, setPrefs] = useState<AppPreferences>({ ...DEFAULT_PREFERENCES });
+  const [lists, setLists] = useState<TaskListModel[]>([]);
+  const [tags, setTags] = useState<Tag[]>([]);
+  const [selectedListId, setSelectedListId] = useState("default");
+  const [priority, setPriority] = useState<TaskPriority>("none");
+  const [text, setText] = useState("");
+  const [keepOriginal, setKeepOriginal] = useState(false);
+  const [dismissedDue, setDismissedDue] = useState(false);
+  const [dismissedReminder, setDismissedReminder] = useState(false);
+  const [dismissedRecurrence, setDismissedRecurrence] = useState(false);
+  const [dismissedTags, setDismissedTags] = useState<string[]>([]);
+  const [acQuery, setAcQuery] = useState<string | null>(null);
+  const [acIndex, setAcIndex] = useState(0);
+  const [error, setError] = useState<string | null>(null);
+  const [savedFeedback, setSavedFeedback] = useState(false);
+  const [hasRestoredDraft, setHasRestoredDraft] = useState(false);
+
+  const focusInput = useCallback(() => {
+    window.requestAnimationFrame(() => {
+      inputRef.current?.focus();
+    });
+  }, []);
+
+  const loadData = useCallback(async () => {
+    try {
+      const [loadedLists, loadedTags, loadedPrefs] = await Promise.all([
+        adapter.listLists(),
+        adapter.listTags(),
+        adapter.getPreferences(),
+      ]);
+      applyVisualPreferences(loadedPrefs);
+      setPrefs(loadedPrefs);
+      setLists(loadedLists);
+      setTags(loadedTags);
+      setSelectedListId((current) =>
+        current && loadedLists.some((l) => l.id === current)
+          ? current
+          : resolveDestinationListId(loadedLists, loadedPrefs),
+      );
+    } catch {
+      // Keep current state if transient refresh fails.
+    }
+  }, [adapter]);
+
+  useEffect(() => {
+    let active = true;
+    void (async () => {
+      try {
+        const [loadedLists, loadedTags, loadedPrefs] = await Promise.all([
+          adapter.listLists(),
+          adapter.listTags(),
+          adapter.getPreferences(),
+        ]);
+        if (!active) return;
+        applyVisualPreferences(loadedPrefs);
+        setPrefs(loadedPrefs);
+        setLists(loadedLists);
+        setTags(loadedTags);
+        setSelectedListId((current) =>
+          current && loadedLists.some((l) => l.id === current)
+            ? current
+            : resolveDestinationListId(loadedLists, loadedPrefs),
+        );
+      } catch {
+        // Keep defaults if initial load fails.
+      }
+      if (active) focusInput();
+    })();
+    return () => {
+      active = false;
+    };
+  }, [adapter, focusInput]);
+
+  useEffect(() => {
+    if (!isTauriRuntime()) return;
+    let unlistenOpen: (() => void) | undefined;
+    let unlistenData: (() => void) | undefined;
+    void listen("dewdrop://quick-capture-open", () => {
+      setError(null);
+      setSavedFeedback(false);
+      void loadData();
+      setHasRestoredDraft((prev) => prev || text.trim().length > 0);
+      focusInput();
+    }).then((fn) => {
+      unlistenOpen = fn;
+    });
+    void listen<{ scope: string }>("dewdrop://data-changed", (event) => {
+      if (
+        event.payload.scope.includes("lists") ||
+        event.payload.scope.includes("tags") ||
+        event.payload.scope.includes("preferences")
+      ) {
+        void loadData();
+      }
+    }).then((fn) => {
+      unlistenData = fn;
+    });
+    return () => {
+      unlistenOpen?.();
+      unlistenData?.();
+    };
+  }, [loadData, focusInput, text]);
+
+  // Keep transparent frameless window tightly sized to the floating card.
+  useEffect(() => {
+    if (!isTauriRuntime() || !cardRef.current || typeof ResizeObserver === "undefined") {
+      return;
+    }
+    const observer = new ResizeObserver((entries) => {
+      const entry = entries[0];
+      if (!entry) return;
+      const height = Math.ceil(entry.contentRect.height) + 28;
+      void adapter.setQuickCaptureHeight(height);
+    });
+    observer.observe(cardRef.current);
+    return () => observer.disconnect();
+  }, [adapter]);
+
+  // Sync system theme changes while open.
+  useEffect(() => {
+    if (prefs.theme !== "system" || typeof window.matchMedia !== "function") return;
+    const media = window.matchMedia("(prefers-color-scheme: dark)");
+    const handleChange = () => applyVisualPreferences(prefs);
+    media.addEventListener("change", handleChange);
+    return () => media.removeEventListener("change", handleChange);
+  }, [prefs]);
+
+  const hashtagParsed = useMemo(() => {
+    if (!prefs.smartHashtagsEnabled || !text.trim()) return null;
+    const res = parseHashtags(text);
+    return res.tags.length > 0 ? res : null;
+  }, [prefs.smartHashtagsEnabled, text]);
+
+  const activeTagNames = useMemo(() => {
+    if (!hashtagParsed || keepOriginal) return [];
+    const dismissed = new Set(dismissedTags.map((t) => t.toLowerCase()));
+    return hashtagParsed.tags.filter((t) => !dismissed.has(t.toLowerCase()));
+  }, [hashtagParsed, keepOriginal, dismissedTags]);
+
+  const parsed = useMemo(() => {
+    const baseText = activeTagNames.length > 0 && hashtagParsed ? hashtagParsed.cleanTitle : text;
+    if (!prefs.smartParsingEnabled || !baseText.trim()) return null;
+    const res = parseSmartTaskInput(baseText, prefs.defaultReminderTime);
+    return res.hasMatches ? res : null;
+  }, [
+    prefs.smartParsingEnabled,
+    prefs.defaultReminderTime,
+    text,
+    hashtagParsed,
+    activeTagNames.length,
+  ]);
+
+  const autocompleteOptions = useMemo<AutocompleteOption[]>(() => {
+    if (!prefs.smartHashtagsEnabled || acQuery === null) return [];
+    const q = acQuery.toLowerCase();
+    const matches = tags
+      .filter((t) => !q || t.name.toLowerCase().includes(q))
+      .slice(0, 6)
+      .map<AutocompleteOption>((tag) => ({ kind: "existing", name: tag.name, tag }));
+    const exact = q.length > 0 && tags.some((t) => t.name.toLowerCase() === q);
+    if (acQuery.length > 0 && !exact && /[\p{L}]/u.test(acQuery)) {
+      matches.push({ kind: "create", name: acQuery });
+    }
+    return matches;
+  }, [prefs.smartHashtagsEnabled, acQuery, tags]);
+
+  const effectiveDueDate =
+    !keepOriginal && !dismissedDue && parsed?.dueDate ? parsed.dueDate : null;
+  const effectiveReminderAt =
+    !keepOriginal && !dismissedReminder && parsed?.reminderAt ? parsed.reminderAt : null;
+  const effectiveRecurrence =
+    !keepOriginal && !dismissedRecurrence && parsed?.recurrenceRule ? parsed.recurrenceRule : null;
+
+  const resetDraft = useCallback(() => {
+    setText("");
+    setKeepOriginal(false);
+    setDismissedDue(false);
+    setDismissedReminder(false);
+    setDismissedRecurrence(false);
+    setDismissedTags([]);
+    setAcQuery(null);
+    setAcIndex(0);
+    setPriority("none");
+    setError(null);
+    setHasRestoredDraft(false);
+    pendingSubmissionIdRef.current = null;
+  }, []);
+
+  const dismiss = useCallback(() => {
+    if (acQuery !== null && autocompleteOptions.length > 0) {
+      setAcQuery(null);
+      return;
+    }
+    if (!prefs.quickCapturePreserveDraft) {
+      resetDraft();
+    } else if (text.trim().length > 0) {
+      setHasRestoredDraft(true);
+    }
+    setError(null);
+    void adapter.hideQuickCapture(true);
+  }, [
+    acQuery,
+    autocompleteOptions.length,
+    prefs.quickCapturePreserveDraft,
+    resetDraft,
+    text,
+    adapter,
+  ]);
+
+  const submit = useCallback(
+    async (keepOpenOverride?: boolean) => {
+      if (submittingRef.current) return;
+      const trimmedRaw = text.trim();
+      if (!trimmedRaw) {
+        setError("Enter a task title first.");
+        return;
+      }
+
+      const finalTitle =
+        !keepOriginal && parsed?.cleanTitle
+          ? parsed.cleanTitle.trim() || trimmedRaw
+          : !keepOriginal && activeTagNames.length > 0 && hashtagParsed?.cleanTitle
+            ? hashtagParsed.cleanTitle.trim() || trimmedRaw
+            : trimmedRaw;
+
+      if (finalTitle.length > 280) {
+        setError("Task title cannot exceed 280 characters.");
+        return;
+      }
+
+      const targetList = lists.some((l) => l.id === selectedListId)
+        ? selectedListId
+        : resolveDestinationListId(lists, prefs);
+
+      submittingRef.current = true;
+      const requestId = pendingSubmissionIdRef.current ?? crypto.randomUUID();
+      pendingSubmissionIdRef.current = requestId;
+      setError(null);
+
+      try {
+        await adapter.createTask({
+          id: requestId,
+          listId: targetList,
+          title: finalTitle,
+          priority,
+          dueDate: effectiveDueDate,
+          reminderAt: effectiveReminderAt,
+          recurrenceRule: effectiveRecurrence,
+          tagNames: activeTagNames.length > 0 ? activeTagNames : undefined,
+        });
+
+        if (prefs.quickCaptureRememberLastList && targetList !== prefs.quickCaptureLastListId) {
+          void adapter.updatePreferences({ quickCaptureLastListId: targetList });
+        }
+
+        const shouldKeepOpen = keepOpenOverride ?? prefs.quickCaptureKeepOpen;
+        resetDraft();
+        if (shouldKeepOpen) {
+          setSavedFeedback(true);
+          window.setTimeout(() => setSavedFeedback(false), 900);
+          focusInput();
+        } else {
+          await adapter.hideQuickCapture(true);
+        }
+      } catch (err) {
+        setError(err instanceof Error ? err.message : "Could not save task. Please retry.");
+      } finally {
+        submittingRef.current = false;
+      }
+    },
+    [
+      text,
+      keepOriginal,
+      parsed,
+      activeTagNames,
+      hashtagParsed,
+      lists,
+      selectedListId,
+      prefs,
+      adapter,
+      priority,
+      effectiveDueDate,
+      effectiveReminderAt,
+      effectiveRecurrence,
+      resetDraft,
+      focusInput,
+    ],
+  );
+
+  const insertAutocompleteOption = (option: AutocompleteOption) => {
+    const input = inputRef.current;
+    const caret = input?.selectionStart ?? text.length;
+    const before = text.slice(0, caret);
+    const after = text.slice(caret);
+    const replaced = before.replace(/#[\p{L}\p{N}_-]*$/u, `#${option.name} `);
+    const next = `${replaced}${after}`;
+    setText(next);
+    setAcQuery(null);
+    setAcIndex(0);
+    pendingSubmissionIdRef.current = null;
+    window.requestAnimationFrame(() => {
+      if (input) {
+        input.focus();
+        input.setSelectionRange(replaced.length, replaced.length);
+      }
+    });
+  };
+
+  const handleKeyDown = (event: KeyboardEvent<HTMLInputElement>) => {
+    if (event.nativeEvent.isComposing) return;
+
+    if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === "l") {
+      event.preventDefault();
+      listSelectRef.current?.focus();
+      return;
+    }
+
+    if (autocompleteOptions.length > 0 && acQuery !== null) {
+      if (event.key === "ArrowDown") {
+        event.preventDefault();
+        setAcIndex((prev) => (prev + 1) % autocompleteOptions.length);
+        return;
+      }
+      if (event.key === "ArrowUp") {
+        event.preventDefault();
+        setAcIndex((prev) => (prev - 1 + autocompleteOptions.length) % autocompleteOptions.length);
+        return;
+      }
+      if (event.key === "Enter" || event.key === "Tab") {
+        const picked = autocompleteOptions[acIndex];
+        if (picked) {
+          event.preventDefault();
+          insertAutocompleteOption(picked);
+          return;
+        }
+      }
+      if (event.key === "Escape") {
+        event.preventDefault();
+        setAcQuery(null);
+        return;
+      }
+    }
+
+    if (event.key === "Escape") {
+      event.preventDefault();
+      dismiss();
+      return;
+    }
+
+    if (event.key === "Enter") {
+      event.preventDefault();
+      void submit(event.shiftKey ? true : undefined);
+    }
+  };
+
+  const hasMetadata =
+    Boolean(effectiveDueDate) ||
+    Boolean(effectiveReminderAt) ||
+    Boolean(effectiveRecurrence) ||
+    activeTagNames.length > 0;
+
+  return (
+    <div
+      className="flex min-h-screen w-full items-start justify-center bg-transparent p-3"
+      role="dialog"
+      aria-modal="true"
+      aria-label="Quick capture task"
+    >
+      <div
+        ref={cardRef}
+        className="dewdrop-panel-enter w-full max-w-[600px] rounded-[20px] border border-[var(--border-subtle)] bg-[var(--surface-elevated)] p-4 shadow-[0_18px_48px_rgba(0,0,0,0.22)] backdrop-blur-xl"
+      >
+        {/* Top Row: Brand mark + large input + close */}
+        <div className="relative flex items-center gap-3">
+          <BrandMark size={20} variant="flat" className="shrink-0" />
+          <input
+            ref={inputRef}
+            id="quick-capture-input"
+            type="text"
+            value={text}
+            onChange={(e) => {
+              const next = e.target.value;
+              setText(next);
+              setError(null);
+              setKeepOriginal(false);
+              setDismissedDue(false);
+              setDismissedReminder(false);
+              setDismissedRecurrence(false);
+              pendingSubmissionIdRef.current = null;
+              const q = getActiveHashtagQuery(next, e.target.selectionStart ?? next.length);
+              setAcQuery(q);
+              setAcIndex(0);
+            }}
+            onKeyDown={handleKeyDown}
+            placeholder="Add a task… (e.g. Review PR tomorrow at 5pm #work)"
+            aria-label="Task title"
+            autoComplete="off"
+            className="dewdrop-focus min-w-0 flex-1 rounded-[var(--radius-sm)] bg-transparent py-1 text-[17.5px] font-medium text-[var(--text-primary)] placeholder:font-normal placeholder:text-[var(--text-muted)]"
+          />
+          {hasRestoredDraft && text.trim().length > 0 && (
+            <button
+              type="button"
+              onClick={() => {
+                resetDraft();
+                focusInput();
+              }}
+              className="dewdrop-focus shrink-0 rounded-[var(--radius-sm)] px-2 py-1 text-[11px] font-medium text-[var(--text-muted)] hover:bg-[var(--surface-hover)] hover:text-[var(--text-primary)]"
+            >
+              Discard
+            </button>
+          )}
+          <button
+            type="button"
+            onClick={dismiss}
+            aria-label="Close Quick Capture"
+            className="dewdrop-focus inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-[var(--radius-sm)] text-[var(--text-muted)] hover:bg-[var(--surface-hover)] hover:text-[var(--text-primary)]"
+          >
+            <X className="h-4 w-4" aria-hidden="true" />
+          </button>
+          {acQuery !== null && autocompleteOptions.length > 0 && (
+            <div className="absolute top-full right-0 left-8">
+              <TagAutocomplete
+                options={autocompleteOptions}
+                highlightedIndex={acIndex}
+                onSelect={insertAutocompleteOption}
+              />
+            </div>
+          )}
+        </div>
+
+        {/* Metadata chips */}
+        {hasMetadata && (
+          <div className="mt-2.5 flex flex-wrap items-center gap-1.5 pl-8">
+            {effectiveDueDate && (
+              <button
+                type="button"
+                onClick={() => setDismissedDue(true)}
+                aria-label="Remove detected due date"
+                className="inline-flex items-center gap-1 rounded-full bg-[var(--accent-soft)] px-2 py-0.5 text-[11px] font-medium text-[var(--text-primary)] hover:opacity-80"
+              >
+                <Calendar className="h-3 w-3" aria-hidden="true" />
+                {formatDueDateLabel(effectiveDueDate).label}
+                <X className="h-2.5 w-2.5" aria-hidden="true" />
+              </button>
+            )}
+            {effectiveReminderAt && (
+              <button
+                type="button"
+                onClick={() => setDismissedReminder(true)}
+                aria-label="Remove detected reminder"
+                className="inline-flex items-center gap-1 rounded-full bg-[var(--accent-soft)] px-2 py-0.5 text-[11px] font-medium text-[var(--text-primary)] hover:opacity-80"
+              >
+                <Bell className="h-3 w-3" aria-hidden="true" />
+                {formatReminderLabel(effectiveReminderAt)}
+                <X className="h-2.5 w-2.5" aria-hidden="true" />
+              </button>
+            )}
+            {effectiveRecurrence && (
+              <button
+                type="button"
+                onClick={() => setDismissedRecurrence(true)}
+                aria-label="Remove detected recurrence"
+                className="inline-flex items-center gap-1 rounded-full bg-[var(--accent-soft)] px-2 py-0.5 text-[11px] font-medium text-[var(--text-primary)] hover:opacity-80"
+              >
+                <Repeat className="h-3 w-3" aria-hidden="true" />
+                {formatRecurrenceLabel(effectiveRecurrence)}
+                <X className="h-2.5 w-2.5" aria-hidden="true" />
+              </button>
+            )}
+            {activeTagNames.map((name) => {
+              const isExisting = tags.some((t) => t.name.toLowerCase() === name.toLowerCase());
+              return (
+                <button
+                  key={name.toLowerCase()}
+                  type="button"
+                  onClick={() => setDismissedTags((prev) => [...prev, name])}
+                  aria-label={`Remove tag ${name}`}
+                  className="inline-flex items-center gap-1 rounded-full bg-[var(--surface-hover)] px-2 py-0.5 text-[11px] font-medium text-[var(--text-primary)] hover:opacity-80"
+                >
+                  <Hash className="h-3 w-3" aria-hidden="true" />
+                  {name}
+                  {!isExisting && (
+                    <span className="text-[10px] text-[var(--text-muted)]">(new)</span>
+                  )}
+                  <X className="h-2.5 w-2.5" aria-hidden="true" />
+                </button>
+              );
+            })}
+            <button
+              type="button"
+              onClick={() => setKeepOriginal(true)}
+              className="rounded px-1.5 py-0.5 text-[10.5px] text-[var(--text-muted)] underline hover:text-[var(--text-primary)]"
+            >
+              Keep literal text
+            </button>
+          </div>
+        )}
+
+        {/* Validation / persistence error */}
+        {error && (
+          <p role="alert" className="mt-2 pl-8 text-[11.5px] font-medium text-[var(--danger-text)]">
+            {error}
+          </p>
+        )}
+
+        {/* Bottom row: destination list + priority + hints + Save */}
+        <div className="mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-[var(--border-subtle)] pt-2.5">
+          <div className="flex items-center gap-2">
+            <select
+              ref={listSelectRef}
+              aria-label="Destination list"
+              value={selectedListId}
+              onChange={(e) => setSelectedListId(e.target.value)}
+              onKeyDown={(e) => {
+                if (e.key === "Escape") {
+                  e.preventDefault();
+                  focusInput();
+                }
+              }}
+              className="dewdrop-focus rounded-[var(--radius-sm)] border border-[var(--border-subtle)] bg-[var(--surface-hover)] px-2 py-1 text-[11.5px] font-medium text-[var(--text-primary)]"
+            >
+              {lists.map((list) => (
+                <option key={list.id} value={list.id}>
+                  {list.name}
+                </option>
+              ))}
+            </select>
+
+            <div className="flex items-center gap-1">
+              <Flag className="h-3 w-3 text-[var(--text-muted)]" aria-hidden="true" />
+              <select
+                aria-label="Task priority"
+                value={priority}
+                onChange={(e) => setPriority(e.target.value as TaskPriority)}
+                onKeyDown={(e) => {
+                  if (e.key === "Escape") {
+                    e.preventDefault();
+                    focusInput();
+                  }
+                }}
+                className="dewdrop-focus rounded-[var(--radius-sm)] border border-[var(--border-subtle)] bg-[var(--surface-hover)] px-1.5 py-1 text-[11.5px] text-[var(--text-primary)]"
+              >
+                {PRIORITIES.map((p) => (
+                  <option key={p.value} value={p.value}>
+                    {p.label}
+                  </option>
+                ))}
+              </select>
+            </div>
+          </div>
+
+          <div className="flex items-center gap-2">
+            <span className="hidden text-[10.5px] text-[var(--text-muted)] sm:inline">
+              Enter save · Shift+Enter add more · Esc close
+            </span>
+            <button
+              type="button"
+              onClick={() => void submit()}
+              aria-label="Save task"
+              className="dewdrop-focus inline-flex items-center gap-1 rounded-[var(--radius-sm)] bg-[var(--accent-primary)] px-2.5 py-1 text-[11.5px] font-medium text-[var(--accent-contrast)] transition-opacity hover:opacity-90"
+            >
+              {savedFeedback ? (
+                <>
+                  <Check className="h-3.5 w-3.5" aria-hidden="true" />
+                  Saved
+                </>
+              ) : (
+                <>
+                  <CornerDownLeft className="h-3.5 w-3.5" aria-hidden="true" />
+                  Save
+                </>
+              )}
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+export default QuickCaptureApp;

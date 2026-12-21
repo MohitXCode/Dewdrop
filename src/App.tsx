@@ -50,6 +50,8 @@ export function App() {
     }
     let unlistenFocus: (() => void) | undefined;
     let unlistenShortcut: (() => void) | undefined;
+    let unlistenQcShortcut: (() => void) | undefined;
+    let unlistenDataChanged: (() => void) | undefined;
     void listen("dewdrop://focus-composer", () => {
       const state = appStore.getState();
       if (state.isSettingsOpen) {
@@ -68,9 +70,21 @@ export function App() {
     }).then((fn) => {
       unlistenShortcut = fn;
     });
+    void listen<GlobalShortcutStatus>("dewdrop://quick-capture-shortcut-status", (event) => {
+      appStore.setState({ quickCaptureShortcutStatus: event.payload });
+    }).then((fn) => {
+      unlistenQcShortcut = fn;
+    });
+    void listen<{ scope: string }>("dewdrop://data-changed", (event) => {
+      void appStore.getState().refreshFromExternalEvent(event.payload.scope);
+    }).then((fn) => {
+      unlistenDataChanged = fn;
+    });
     return () => {
       unlistenFocus?.();
       unlistenShortcut?.();
+      unlistenQcShortcut?.();
+      unlistenDataChanged?.();
     };
   }, []);
 
