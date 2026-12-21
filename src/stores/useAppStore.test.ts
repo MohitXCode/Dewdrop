@@ -231,6 +231,27 @@ function createMemoryAdapter(): DewdropAdapter {
         error: null,
       };
     },
+    async getQuickCaptureShortcutStatus() {
+      return {
+        enabled: prefs.quickCaptureEnabled,
+        shortcut: prefs.quickCaptureShortcut,
+        registered: prefs.quickCaptureEnabled,
+        conflict: false,
+        error: null,
+      };
+    },
+    async retryQuickCaptureShortcut() {
+      return {
+        enabled: prefs.quickCaptureEnabled,
+        shortcut: prefs.quickCaptureShortcut,
+        registered: prefs.quickCaptureEnabled,
+        conflict: false,
+        error: null,
+      };
+    },
+    async openQuickCapture() {},
+    async hideQuickCapture() {},
+    async setQuickCaptureHeight() {},
     async sendTestNotification() {},
     async hideWindow() {},
     async startWindowDrag() {},
