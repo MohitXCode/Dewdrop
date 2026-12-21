@@ -271,6 +271,12 @@ pub fn update_preferences(
     if let Some(smart_parsing_enabled) = input.smart_parsing_enabled {
         current.smart_parsing_enabled = smart_parsing_enabled;
     }
+    if let Some(smart_hashtags_enabled) = input.smart_hashtags_enabled {
+        current.smart_hashtags_enabled = smart_hashtags_enabled;
+    }
+    if let Some(show_tags_on_tasks) = input.show_tags_on_tasks {
+        current.show_tags_on_tasks = show_tags_on_tasks;
+    }
     if let Some(auto_complete_parent_on_subtasks) = input.auto_complete_parent_on_subtasks {
         current.auto_complete_parent_on_subtasks = auto_complete_parent_on_subtasks;
     }
