@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.3.0] - 2026-12-21
+
+**Dewdrop v0.3.0 — Focus & Productivity Update** (Public Beta — Release Preparation).
+
 ### Added
 
 - **Productivity Insights** (`008_task_completion_events.sql`) in a dedicated lazy secondary window (`900 × 680` default, `600 × 480` min, independent from `alwaysOnTop`) accessible from the header and system tray, with Overview/Focus/Time/Activity tabs, date range presets + Custom + period navigation, chronological zero-activity buckets, interactive stacked source chart with gridlines/Y-axis/keyboard navigation and `<details>` data-table alternative, focus-hour histogram, additive equal-allocation multi-tag breakdowns, task/list/source breakdowns with Show More expansion, grouped estimate accuracy (zero N+1 queries), 12w/26w/52w activity heatmap with month/weekday labels and Today indicator, full-history streaks (> 365 days), DST-aware local date bucketing (`chrono::Local`), unpaused cross-midnight session splitting (with honest start-day fallback for legacy paused records), live `dewdrop://data-changed` updates, durable `task_completion_events` backup support, and streaming date-filtered CSV export (`daily_summary`, `task_completions`, `time_entries`, `focus_sessions`) with zero arbitrary record limits and formula-injection protection.
