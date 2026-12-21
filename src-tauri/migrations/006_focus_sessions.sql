@@ -22,3 +22,7 @@ CREATE INDEX IF NOT EXISTS idx_focus_sessions_status
 
 CREATE INDEX IF NOT EXISTS idx_focus_sessions_started_at
     ON focus_sessions(started_at);
+
+CREATE UNIQUE INDEX IF NOT EXISTS idx_focus_sessions_single_active
+    ON focus_sessions((1))
+    WHERE status IN ('running', 'paused');

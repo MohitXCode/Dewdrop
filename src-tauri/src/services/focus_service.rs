@@ -135,8 +135,27 @@ impl FocusEngine {
                     emit_focus_snapshot(&app, &snapshot);
                 }
 
+                let mut consecutive_failures: u32 = 0;
                 loop {
-                    let wait_ms = engine.tick_and_maybe_complete(&app, &db);
+                    let wait_ms = match engine.tick_and_maybe_complete(&app, &db) {
+                        Ok(ms) => {
+                            consecutive_failures = 0;
+                            ms
+                        }
+                        Err(err) => {
+                            consecutive_failures = consecutive_failures.saturating_add(1);
+                            let backoff_ms =
+                                (250_u64.saturating_mul(1_u64 << consecutive_failures.min(5)))
+                                    .min(5_000);
+                            if consecutive_failures == 1 || consecutive_failures.is_multiple_of(10)
+                            {
+                                eprintln!(
+                                    "Dewdrop focus timer tick error (attempt {consecutive_failures}, retrying in {backoff_ms}ms): {err}"
+                                );
+                            }
+                            Some(backoff_ms)
+                        }
+                    };
                     let (lock, cvar) = &*engine.signal;
                     let Ok(mut dirty) = lock.lock() else {
                         std::thread::sleep(Duration::from_secs(5));
@@ -170,38 +189,47 @@ impl FocusEngine {
     pub fn recover_on_startup(&self, db: &Database) -> AppResult<FocusTimerSnapshot> {
         let now = now_unix_millis()?;
         let prefs = preferences_service::get_preferences(db).unwrap_or_default();
+        let (restored_type, restored_cycle, restored_completed) =
+            restore_cycle_state(db, prefs.sessions_before_long_break)?;
         let active = load_active_session(db)?;
 
-        if let Some(session) = active {
-            let elapsed_ms = if session.status == FocusSessionStatus::Running {
-                // Clamp delta >= 0 to protect against backward system clock shifts.
-                let wall_delta = (now - session.last_state_change_at).max(0);
-                session
-                    .actual_focused_ms
-                    .saturating_add(wall_delta)
-                    .min(session.planned_duration_ms)
-            } else {
-                session.actual_focused_ms.min(session.planned_duration_ms)
-            };
-
+        {
             let mut guard = self
                 .runtime
                 .lock()
                 .map_err(|err| AppError::Lock(err.to_string()))?;
-            guard.session_type = session.session_type;
-            guard.cycle_position = session.cycle_position.max(1);
-            guard.anchor = if session.status == FocusSessionStatus::Running {
-                Some(RunningTimerAnchor {
-                    session_id: session.id.clone(),
-                    base_elapsed_ms: elapsed_ms,
-                    started_instant: Instant::now(),
-                })
+            guard.completed_focus_count = restored_completed;
+
+            if let Some(session) = active {
+                let elapsed_ms = if session.status == FocusSessionStatus::Running {
+                    // Clamp delta >= 0 to protect against backward system clock shifts.
+                    let wall_delta = (now - session.last_state_change_at).max(0);
+                    session
+                        .actual_focused_ms
+                        .saturating_add(wall_delta)
+                        .min(session.planned_duration_ms)
+                } else {
+                    session.actual_focused_ms.min(session.planned_duration_ms)
+                };
+
+                guard.session_type = session.session_type;
+                guard.cycle_position = session.cycle_position.max(1);
+                guard.anchor = if session.status == FocusSessionStatus::Running {
+                    Some(RunningTimerAnchor {
+                        session_id: session.id.clone(),
+                        base_elapsed_ms: elapsed_ms,
+                        started_instant: Instant::now(),
+                    })
+                } else {
+                    None
+                };
             } else {
-                None
-            };
+                guard.session_type = restored_type;
+                guard.cycle_position = restored_cycle;
+                guard.anchor = None;
+            }
         }
 
-        drop(prefs);
         self.get_snapshot(db)
     }
 
@@ -310,17 +338,43 @@ impl FocusEngine {
         let session_type = input.session_type.unwrap_or(default_type);
         let planned_ms = duration_ms_for_type(session_type, &prefs);
 
-        // Enforce single active timer by cancelling any existing active session first.
+        // Enforce single active timer atomically while preserving elapsed and paused durations.
         let mut conn = db.lock()?;
         let tx = conn.transaction()?;
-        tx.execute(
-            "
-            UPDATE focus_sessions
-            SET status = 'cancelled', ended_at = ?1, last_state_change_at = ?1, updated_at = ?1
-            WHERE status IN ('running', 'paused')
-            ",
-            params![now],
-        )?;
+        let existing_active: Option<FocusSession> = tx
+            .query_row(
+                "
+                SELECT id, task_id, task_title_snapshot, session_type,
+                       planned_duration_ms, actual_focused_ms, paused_duration_ms,
+                       cycle_position, status, started_at, ended_at, last_state_change_at, updated_at
+                FROM focus_sessions
+                WHERE status IN ('running', 'paused')
+                ORDER BY updated_at DESC
+                LIMIT 1
+                ",
+                [],
+                map_session_row,
+            )
+            .optional()?;
+        if let Some(existing) = existing_active {
+            let elapsed = self.current_elapsed_for_session(&existing, now);
+            let paused = if existing.status == FocusSessionStatus::Paused {
+                existing
+                    .paused_duration_ms
+                    .saturating_add((now - existing.last_state_change_at).max(0))
+            } else {
+                existing.paused_duration_ms
+            };
+            tx.execute(
+                "
+                UPDATE focus_sessions
+                SET status = 'cancelled', actual_focused_ms = ?1, paused_duration_ms = ?2,
+                    ended_at = ?3, last_state_change_at = ?3, updated_at = ?3
+                WHERE id = ?4 AND status IN ('running', 'paused')
+                ",
+                params![elapsed, paused, now, existing.id],
+            )?;
+        }
 
         let (resolved_task_id, resolved_title) = match input.task_id {
             Some(ref tid) if !tid.trim().is_empty() => {
@@ -460,14 +514,22 @@ impl FocusEngine {
         let now = now_unix_millis()?;
         if let Some(session) = load_active_session(db)? {
             let elapsed = self.current_elapsed_for_session(&session, now);
+            let paused = if session.status == FocusSessionStatus::Paused {
+                session
+                    .paused_duration_ms
+                    .saturating_add((now - session.last_state_change_at).max(0))
+            } else {
+                session.paused_duration_ms
+            };
             let conn = db.lock()?;
             conn.execute(
                 "
                 UPDATE focus_sessions
-                SET status = 'cancelled', actual_focused_ms = ?1, ended_at = ?2, last_state_change_at = ?2, updated_at = ?2
-                WHERE id = ?3 AND status IN ('running', 'paused')
+                SET status = 'cancelled', actual_focused_ms = ?1, paused_duration_ms = ?2,
+                    ended_at = ?3, last_state_change_at = ?3, updated_at = ?3
+                WHERE id = ?4 AND status IN ('running', 'paused')
                 ",
-                params![elapsed, now, session.id],
+                params![elapsed, paused, now, session.id],
             )?;
         }
         if let Ok(mut guard) = self.runtime.lock() {
@@ -486,14 +548,21 @@ impl FocusEngine {
         let (cur_type, cur_cycle, cur_task_id, cur_task_title) = match active {
             Some(ref s) => {
                 let elapsed = self.current_elapsed_for_session(s, now);
+                let paused = if s.status == FocusSessionStatus::Paused {
+                    s.paused_duration_ms
+                        .saturating_add((now - s.last_state_change_at).max(0))
+                } else {
+                    s.paused_duration_ms
+                };
                 let conn = db.lock()?;
                 conn.execute(
                     "
                     UPDATE focus_sessions
-                    SET status = 'cancelled', actual_focused_ms = ?1, ended_at = ?2, last_state_change_at = ?2, updated_at = ?2
-                    WHERE id = ?3 AND status IN ('running', 'paused')
+                    SET status = 'cancelled', actual_focused_ms = ?1, paused_duration_ms = ?2,
+                        ended_at = ?3, last_state_change_at = ?3, updated_at = ?3
+                    WHERE id = ?4 AND status IN ('running', 'paused')
                     ",
-                    params![elapsed, now, s.id],
+                    params![elapsed, paused, now, s.id],
                 )?;
                 (
                     s.session_type,
@@ -516,12 +585,22 @@ impl FocusEngine {
             .lock()
             .map(|g| g.completed_focus_count)
             .unwrap_or(0);
-        let (next_type, next_cycle, next_completed) = next_session_after_completion(
-            cur_type,
-            cur_cycle,
-            cur_completed,
-            prefs.sessions_before_long_break,
-        );
+        // Skipping a focus session advances phase without counting it as completed.
+        let (next_type, next_cycle, next_completed) = if cur_type == FocusSessionType::Focus {
+            let threshold = prefs.sessions_before_long_break.max(1);
+            if cur_cycle >= threshold {
+                (FocusSessionType::LongBreak, cur_cycle, cur_completed)
+            } else {
+                (FocusSessionType::ShortBreak, cur_cycle, cur_completed)
+            }
+        } else {
+            next_session_after_completion(
+                cur_type,
+                cur_cycle,
+                cur_completed,
+                prefs.sessions_before_long_break,
+            )
+        };
 
         {
             let mut guard = self
@@ -556,43 +635,44 @@ impl FocusEngine {
         self.get_snapshot(db)
     }
 
-    fn tick_and_maybe_complete(&self, app: &AppHandle, db: &Database) -> Option<u64> {
-        let now = now_unix_millis().ok()?;
-        let session = load_active_session(db).ok()??;
+    fn tick_and_maybe_complete(&self, app: &AppHandle, db: &Database) -> AppResult<Option<u64>> {
+        let now = now_unix_millis()?;
+        let Some(session) = load_active_session(db)? else {
+            return Ok(None);
+        };
         if session.status != FocusSessionStatus::Running {
-            return None;
+            return Ok(None);
         }
 
         let elapsed = self.current_elapsed_for_session(&session, now);
         let remaining = compute_remaining_ms(session.planned_duration_ms, elapsed);
         if remaining > 0 {
-            return Some(remaining.min(10_000) as u64);
+            return Ok(Some(remaining.min(10_000) as u64));
         }
 
         // Complete atomically only if status is still 'running' (prevents duplicates).
-        let updated_rows = match db.lock() {
-            Ok(conn) => conn
-                .execute(
-                    "
-                    UPDATE focus_sessions
-                    SET status = 'completed', actual_focused_ms = planned_duration_ms,
-                        ended_at = ?1, last_state_change_at = ?1, updated_at = ?1
-                    WHERE id = ?2 AND status = 'running'
-                    ",
-                    params![now, session.id],
-                )
-                .unwrap_or(0),
-            Err(_) => 0,
+        let updated_rows = {
+            let conn = db.lock()?;
+            conn.execute(
+                "
+                UPDATE focus_sessions
+                SET status = 'completed', actual_focused_ms = planned_duration_ms,
+                    ended_at = ?1, last_state_change_at = ?1, updated_at = ?1
+                WHERE id = ?2 AND status = 'running'
+                ",
+                params![now, session.id],
+            )?
         };
         if updated_rows == 0 {
-            return None;
+            return Ok(None);
         }
 
         let prefs = preferences_service::get_preferences(db).unwrap_or_default();
         let (next_type, should_notify, should_auto_start) = {
-            let Ok(mut guard) = self.runtime.lock() else {
-                return None;
-            };
+            let mut guard = self
+                .runtime
+                .lock()
+                .map_err(|err| AppError::Lock(err.to_string()))?;
             guard.anchor = None;
             let not_yet_notified =
                 guard.last_notified_session_id.as_deref() != Some(session.id.as_str());
@@ -634,7 +714,10 @@ impl FocusEngine {
                     "Ready to start your next focus session?".to_string(),
                 ),
             };
-            let _ = show_native_notification(app, title, &body, prefs.focus_sound_enabled);
+            if let Err(err) = show_native_notification(app, title, &body, prefs.focus_sound_enabled)
+            {
+                eprintln!("Dewdrop focus notification failed: {err}");
+            }
         }
 
         let _ = app.emit(
@@ -646,7 +729,8 @@ impl FocusEngine {
             }),
         );
 
-        let snapshot = if should_auto_start {
+        // Guard: never overwrite a newer session that the user started manually during completion.
+        let snapshot = if should_auto_start && load_active_session(db)?.is_none() {
             self.start_session(
                 db,
                 StartFocusInput {
@@ -654,16 +738,13 @@ impl FocusEngine {
                     task_title: session.task_title_snapshot,
                     session_type: Some(next_type),
                 },
-            )
-            .ok()
+            )?
         } else {
-            self.get_snapshot(db).ok()
+            self.get_snapshot(db)?
         };
 
-        if let Some(ref snap) = snapshot {
-            emit_focus_snapshot(app, snap);
-        }
-        None
+        emit_focus_snapshot(app, &snapshot);
+        Ok(None)
     }
 }
 
@@ -690,6 +771,58 @@ fn map_session_row(row: &rusqlite::Row<'_>) -> rusqlite::Result<FocusSession> {
         last_state_change_at: row.get(11)?,
         updated_at: row.get(12)?,
     })
+}
+
+pub fn restore_cycle_state(
+    db: &Database,
+    sessions_before_long_break: u32,
+) -> AppResult<(FocusSessionType, u32, u32)> {
+    let threshold = sessions_before_long_break.max(1);
+    let conn = db.lock()?;
+    let mut stmt = conn.prepare(
+        "
+        SELECT session_type, cycle_position
+        FROM focus_sessions
+        WHERE status = 'completed'
+        ORDER BY COALESCE(ended_at, updated_at) DESC, started_at DESC
+        LIMIT 64
+        ",
+    )?;
+    let rows = stmt.query_map([], |row| {
+        let raw_type: String = row.get(0)?;
+        let cycle_pos: i64 = row.get(1)?;
+        Ok((
+            FocusSessionType::from_db(&raw_type),
+            cycle_pos.max(1) as u32,
+        ))
+    })?;
+
+    let mut completed_focus_since_long_break: u32 = 0;
+    let mut latest: Option<(FocusSessionType, u32)> = None;
+    for row in rows {
+        let (st, cp) = row?;
+        if latest.is_none() {
+            latest = Some((st, cp));
+        }
+        if st == FocusSessionType::LongBreak {
+            break;
+        }
+        if st == FocusSessionType::Focus {
+            completed_focus_since_long_break = completed_focus_since_long_break.saturating_add(1);
+        }
+    }
+
+    let Some((last_type, last_cycle)) = latest else {
+        return Ok((FocusSessionType::Focus, 1, 0));
+    };
+
+    if last_type == FocusSessionType::LongBreak {
+        return Ok((FocusSessionType::Focus, 1, 0));
+    }
+    let clamped_completed = completed_focus_since_long_break.min(threshold);
+    let (next_type, next_cycle, _) =
+        next_session_after_completion(last_type, last_cycle, clamped_completed, threshold);
+    Ok((next_type, next_cycle, clamped_completed))
 }
 
 pub fn load_active_session(db: &Database) -> AppResult<Option<FocusSession>> {
@@ -842,5 +975,143 @@ mod tests {
         assert_eq!(recovered.status, FocusSessionStatus::Running);
         assert_eq!(recovered.elapsed_ms, 60_000);
         assert_eq!(recovered.remaining_ms, 1_440_000);
+    }
+
+    #[test]
+    fn preserves_partial_elapsed_and_paused_duration_on_replace() {
+        let db = Database::open_in_memory().expect("db");
+        let engine = FocusEngine::new();
+        let past = now_unix_millis().expect("now") - 120_000;
+        {
+            let conn = db.lock().expect("lock");
+            conn.execute(
+                "
+                INSERT INTO focus_sessions (
+                    id, task_id, task_title_snapshot, session_type,
+                    planned_duration_ms, actual_focused_ms, paused_duration_ms,
+                    cycle_position, status, started_at, ended_at, last_state_change_at, updated_at
+                )
+                VALUES ('active-paused', NULL, 'First task', 'focus', 1500000, 90000, 10000, 1, 'paused', ?1, NULL, ?1, ?1)
+                ",
+                params![past],
+            )
+            .expect("insert");
+        }
+
+        let next = engine
+            .start_session(
+                &db,
+                StartFocusInput {
+                    task_id: None,
+                    task_title: Some("Second task".into()),
+                    session_type: Some(FocusSessionType::Focus),
+                },
+            )
+            .expect("replace");
+        assert_eq!(next.task_title.as_deref(), Some("Second task"));
+
+        let history = list_focus_sessions(&db, None).expect("history");
+        let cancelled = history
+            .iter()
+            .find(|s| s.id == "active-paused")
+            .expect("cancelled row");
+        assert_eq!(cancelled.status, FocusSessionStatus::Cancelled);
+        assert_eq!(cancelled.actual_focused_ms, 90_000);
+        assert!(cancelled.paused_duration_ms >= 130_000);
+    }
+
+    #[test]
+    fn db_partial_unique_index_prevents_multiple_active_sessions() {
+        let db = Database::open_in_memory().expect("db");
+        let now = now_unix_millis().expect("now");
+        let conn = db.lock().expect("lock");
+        conn.execute(
+            "
+            INSERT INTO focus_sessions (
+                id, task_id, task_title_snapshot, session_type,
+                planned_duration_ms, actual_focused_ms, paused_duration_ms,
+                cycle_position, status, started_at, ended_at, last_state_change_at, updated_at
+            )
+            VALUES ('s1', NULL, 'One', 'focus', 1500000, 0, 0, 1, 'running', ?1, NULL, ?1, ?1)
+            ",
+            params![now],
+        )
+        .expect("first active");
+
+        let dup = conn.execute(
+            "
+            INSERT INTO focus_sessions (
+                id, task_id, task_title_snapshot, session_type,
+                planned_duration_ms, actual_focused_ms, paused_duration_ms,
+                cycle_position, status, started_at, ended_at, last_state_change_at, updated_at
+            )
+            VALUES ('s2', NULL, 'Two', 'focus', 1500000, 0, 0, 1, 'paused', ?1, NULL, ?1, ?1)
+            ",
+            params![now],
+        );
+        assert!(
+            dup.is_err(),
+            "expected unique index to block second active session"
+        );
+    }
+
+    #[test]
+    fn restores_cycle_progress_from_completed_focus_sessions_only() {
+        let db = Database::open_in_memory().expect("db");
+        let base = now_unix_millis().expect("now") - 10_000_000;
+        {
+            let conn = db.lock().expect("lock");
+            // Cancelled focus session should NOT count.
+            conn.execute(
+                "INSERT INTO focus_sessions VALUES ('c1', NULL, NULL, 'focus', 1500000, 30000, 0, 1, 'cancelled', ?1, ?2, ?2, ?2)",
+                params![base, base + 30_000],
+            )
+            .expect("cancelled");
+            // Completed focus #1
+            conn.execute(
+                "INSERT INTO focus_sessions VALUES ('f1', NULL, NULL, 'focus', 1500000, 1500000, 0, 1, 'completed', ?1, ?2, ?2, ?2)",
+                params![base + 100_000, base + 1_600_000],
+            )
+            .expect("f1");
+            // Completed short break
+            conn.execute(
+                "INSERT INTO focus_sessions VALUES ('b1', NULL, NULL, 'shortBreak', 300000, 300000, 0, 1, 'completed', ?1, ?2, ?2, ?2)",
+                params![base + 1_600_000, base + 1_900_000],
+            )
+            .expect("b1");
+            // Completed focus #2
+            conn.execute(
+                "INSERT INTO focus_sessions VALUES ('f2', NULL, NULL, 'focus', 1500000, 1500000, 0, 2, 'completed', ?1, ?2, ?2, ?2)",
+                params![base + 1_900_000, base + 3_400_000],
+            )
+            .expect("f2");
+        }
+
+        let engine = FocusEngine::new();
+        let snap = engine.recover_on_startup(&db).expect("recover");
+        assert_eq!(snap.status, FocusSessionStatus::Idle);
+        assert_eq!(snap.completed_focus_count, 2);
+        assert_eq!(snap.cycle_position, 2);
+        assert_eq!(snap.session_type, FocusSessionType::ShortBreak);
+    }
+
+    #[test]
+    fn skip_focus_does_not_increment_completed_count() {
+        let db = Database::open_in_memory().expect("db");
+        let engine = FocusEngine::new();
+        engine
+            .start_session(
+                &db,
+                StartFocusInput {
+                    task_id: None,
+                    task_title: Some("Skipped".into()),
+                    session_type: Some(FocusSessionType::Focus),
+                },
+            )
+            .expect("start");
+        let after_skip = engine.skip_session(&db).expect("skip");
+        assert_eq!(after_skip.status, FocusSessionStatus::Idle);
+        assert_eq!(after_skip.session_type, FocusSessionType::ShortBreak);
+        assert_eq!(after_skip.completed_focus_count, 0);
     }
 }

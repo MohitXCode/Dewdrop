@@ -426,13 +426,22 @@ pub fn import_backup_from_str_with_options(
 
             let valid_task_ids: HashSet<&str> =
                 payload.tasks.iter().map(|t| t.id.as_str()).collect();
+            let mut imported_active_session = false;
             for fs in &payload.focus_sessions {
                 let task_id = fs
                     .task_id
                     .as_deref()
                     .filter(|tid| valid_task_ids.contains(tid));
                 let status = match fs.status {
-                    crate::models::focus::FocusSessionStatus::Running => "paused",
+                    crate::models::focus::FocusSessionStatus::Running
+                    | crate::models::focus::FocusSessionStatus::Paused => {
+                        if imported_active_session {
+                            "cancelled"
+                        } else {
+                            imported_active_session = true;
+                            "paused"
+                        }
+                    }
                     other => other.as_str(),
                 };
                 tx.execute(
