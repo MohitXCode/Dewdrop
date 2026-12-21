@@ -28,6 +28,16 @@ import type {
   UpdateTagInput,
 } from "@/types/tag";
 import type { CreateTaskInput, Task, UpdateTaskInput, UpdateTaskOutcome } from "@/types/task";
+import {
+  DEFAULT_STOPWATCH_SNAPSHOT,
+  type ActiveStopwatchSnapshot,
+  type AddManualTimeInput,
+  type StartStopwatchInput,
+  type TaskTimeHistory,
+  type TaskTimeTotal,
+  type TimeEntry,
+  type UpdateTimeEntryInput,
+} from "@/types/timeTracking";
 
 export type NotificationPermissionState = "granted" | "prompt" | "denied" | "unsupported";
 
@@ -86,6 +96,17 @@ export interface DewdropAdapter {
   restartFocus(): Promise<FocusTimerSnapshot>;
   skipFocus(): Promise<FocusTimerSnapshot>;
   endFocus(): Promise<FocusTimerSnapshot>;
+  getStopwatchState(): Promise<ActiveStopwatchSnapshot>;
+  startStopwatch(input: StartStopwatchInput): Promise<ActiveStopwatchSnapshot>;
+  pauseStopwatch(): Promise<ActiveStopwatchSnapshot>;
+  resumeStopwatch(): Promise<ActiveStopwatchSnapshot>;
+  stopStopwatch(): Promise<ActiveStopwatchSnapshot>;
+  listTaskTimeTotals(): Promise<TaskTimeTotal[]>;
+  getTaskTimeHistory(taskId: string): Promise<TaskTimeHistory>;
+  addManualTimeEntry(input: AddManualTimeInput): Promise<TimeEntry>;
+  updateTimeEntry(input: UpdateTimeEntryInput): Promise<TimeEntry>;
+  deleteTimeEntry(id: string): Promise<TimeEntry>;
+  setTaskEstimate(taskId: string, estimateMs: number | null): Promise<number | null>;
 }
 
 const STORAGE_LISTS_KEY = "dewdrop.preview.lists";
@@ -819,6 +840,101 @@ function createLocalPreviewAdapter(): DewdropAdapter {
     async endFocus() {
       return { ...DEFAULT_FOCUS_SNAPSHOT, status: "idle", serverTimeMs: Date.now() };
     },
+    async getStopwatchState() {
+      return { ...DEFAULT_STOPWATCH_SNAPSHOT, serverTimeMs: Date.now() };
+    },
+    async startStopwatch(input) {
+      const task = readTasks().find((t) => t.id === input.taskId);
+      return {
+        ...DEFAULT_STOPWATCH_SNAPSHOT,
+        activeEntryId: crypto.randomUUID(),
+        taskId: input.taskId,
+        taskTitle: task?.title ?? null,
+        status: "running",
+        startedAt: Date.now(),
+        serverTimeMs: Date.now(),
+      };
+    },
+    async pauseStopwatch() {
+      return { ...DEFAULT_STOPWATCH_SNAPSHOT, status: "paused", serverTimeMs: Date.now() };
+    },
+    async resumeStopwatch() {
+      return { ...DEFAULT_STOPWATCH_SNAPSHOT, status: "running", serverTimeMs: Date.now() };
+    },
+    async stopStopwatch() {
+      return { ...DEFAULT_STOPWATCH_SNAPSHOT, status: "idle", serverTimeMs: Date.now() };
+    },
+    async listTaskTimeTotals() {
+      return [];
+    },
+    async getTaskTimeHistory(taskId) {
+      return {
+        taskId,
+        estimatedDurationMs: null,
+        stopwatchMs: 0,
+        manualMs: 0,
+        focusMs: 0,
+        totalMs: 0,
+        entries: [],
+      };
+    },
+    async addManualTimeEntry(input) {
+      const now = Date.now();
+      return {
+        id: crypto.randomUUID(),
+        taskId: input.taskId,
+        taskTitleSnapshot: null,
+        source: "manual",
+        startedAt: input.startedAt ?? now - input.durationMs,
+        endedAt: (input.startedAt ?? now - input.durationMs) + input.durationMs,
+        durationMs: input.durationMs,
+        pausedDurationMs: 0,
+        status: "completed",
+        notes: input.notes ?? null,
+        lastStateChangeAt: now,
+        createdAt: now,
+        updatedAt: now,
+      };
+    },
+    async updateTimeEntry(input) {
+      const now = Date.now();
+      return {
+        id: input.id,
+        taskId: null,
+        taskTitleSnapshot: null,
+        source: "manual",
+        startedAt: input.startedAt ?? now,
+        endedAt: now,
+        durationMs: input.durationMs ?? 0,
+        pausedDurationMs: 0,
+        status: "completed",
+        notes: input.clearNotes ? null : (input.notes ?? null),
+        lastStateChangeAt: now,
+        createdAt: now,
+        updatedAt: now,
+      };
+    },
+    async deleteTimeEntry(id) {
+      const now = Date.now();
+      return {
+        id,
+        taskId: null,
+        taskTitleSnapshot: null,
+        source: "manual",
+        startedAt: now,
+        endedAt: now,
+        durationMs: 0,
+        pausedDurationMs: 0,
+        status: "completed",
+        notes: null,
+        lastStateChangeAt: now,
+        createdAt: now,
+        updatedAt: now,
+      };
+    },
+    async setTaskEstimate(_taskId, estimateMs) {
+      return estimateMs;
+    },
   };
 }
 
@@ -893,6 +1009,18 @@ const tauriAdapter: DewdropAdapter = {
   restartFocus: () => invoke<FocusTimerSnapshot>("restart_focus"),
   skipFocus: () => invoke<FocusTimerSnapshot>("skip_focus"),
   endFocus: () => invoke<FocusTimerSnapshot>("end_focus"),
+  getStopwatchState: () => invoke<ActiveStopwatchSnapshot>("get_stopwatch_state"),
+  startStopwatch: (input) => invoke<ActiveStopwatchSnapshot>("start_stopwatch", { input }),
+  pauseStopwatch: () => invoke<ActiveStopwatchSnapshot>("pause_stopwatch"),
+  resumeStopwatch: () => invoke<ActiveStopwatchSnapshot>("resume_stopwatch"),
+  stopStopwatch: () => invoke<ActiveStopwatchSnapshot>("stop_stopwatch"),
+  listTaskTimeTotals: () => invoke<TaskTimeTotal[]>("list_task_time_totals"),
+  getTaskTimeHistory: (taskId) => invoke<TaskTimeHistory>("get_task_time_history", { taskId }),
+  addManualTimeEntry: (input) => invoke<TimeEntry>("add_manual_time_entry", { input }),
+  updateTimeEntry: (input) => invoke<TimeEntry>("update_time_entry", { input }),
+  deleteTimeEntry: (id) => invoke<TimeEntry>("delete_time_entry", { id }),
+  setTaskEstimate: (taskId, estimateMs) =>
+    invoke<number | null>("set_task_estimate", { taskId, estimateMs }),
 };
 
 export function getDewdropAdapter(): DewdropAdapter {

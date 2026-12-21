@@ -50,6 +50,11 @@ export interface AppPreferences {
   focusAutoStartNext: boolean;
   focusNotificationsEnabled: boolean;
   focusSoundEnabled: boolean;
+  showTrackedTimeOnTasks: boolean;
+  showTaskEstimates: boolean;
+  showEstimateProgress: boolean;
+  includeFocusInTimeTotals: boolean;
+  confirmTimerSwitch: boolean;
   listTitle: string;
   remindersEnabled: boolean;
   defaultReminderTime: string;
@@ -123,6 +128,11 @@ export interface UpdatePreferencesInput {
   focusAutoStartNext?: boolean;
   focusNotificationsEnabled?: boolean;
   focusSoundEnabled?: boolean;
+  showTrackedTimeOnTasks?: boolean;
+  showTaskEstimates?: boolean;
+  showEstimateProgress?: boolean;
+  includeFocusInTimeTotals?: boolean;
+  confirmTimerSwitch?: boolean;
   listTitle?: string;
   remindersEnabled?: boolean;
   defaultReminderTime?: string;
@@ -186,6 +196,11 @@ export const DEFAULT_PREFERENCES: AppPreferences = {
   focusAutoStartNext: false,
   focusNotificationsEnabled: true,
   focusSoundEnabled: true,
+  showTrackedTimeOnTasks: true,
+  showTaskEstimates: true,
+  showEstimateProgress: true,
+  includeFocusInTimeTotals: true,
+  confirmTimerSwitch: true,
   listTitle: "Today",
   remindersEnabled: true,
   defaultReminderTime: "09:00",

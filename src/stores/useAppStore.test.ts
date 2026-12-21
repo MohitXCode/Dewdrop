@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import { createAppStore } from "@/stores/useAppStore";
 import type { DewdropAdapter } from "@/services/dewdropService";
 import { DEFAULT_FOCUS_SNAPSHOT } from "@/types/focus";
+import { DEFAULT_STOPWATCH_SNAPSHOT } from "@/types/timeTracking";
 import type { TaskListModel } from "@/types/list";
 import { DEFAULT_PREFERENCES, type AppPreferences } from "@/types/preferences";
 import type { Task } from "@/types/task";
@@ -295,6 +296,94 @@ function createMemoryAdapter(): DewdropAdapter {
     },
     async endFocus() {
       return { ...DEFAULT_FOCUS_SNAPSHOT, status: "idle" };
+    },
+    async getStopwatchState() {
+      return { ...DEFAULT_STOPWATCH_SNAPSHOT };
+    },
+    async startStopwatch(input) {
+      return {
+        ...DEFAULT_STOPWATCH_SNAPSHOT,
+        activeEntryId: "sw-1",
+        taskId: input.taskId,
+        status: "running",
+      };
+    },
+    async pauseStopwatch() {
+      return { ...DEFAULT_STOPWATCH_SNAPSHOT, activeEntryId: "sw-1", status: "paused" };
+    },
+    async resumeStopwatch() {
+      return { ...DEFAULT_STOPWATCH_SNAPSHOT, activeEntryId: "sw-1", status: "running" };
+    },
+    async stopStopwatch() {
+      return { ...DEFAULT_STOPWATCH_SNAPSHOT, status: "idle" };
+    },
+    async listTaskTimeTotals() {
+      return [];
+    },
+    async getTaskTimeHistory(taskId) {
+      return {
+        taskId,
+        estimatedDurationMs: null,
+        stopwatchMs: 0,
+        manualMs: 0,
+        focusMs: 0,
+        totalMs: 0,
+        entries: [],
+      };
+    },
+    async addManualTimeEntry(input) {
+      return {
+        id: "te-1",
+        taskId: input.taskId,
+        taskTitleSnapshot: null,
+        source: "manual",
+        startedAt: Date.now(),
+        endedAt: Date.now(),
+        durationMs: input.durationMs,
+        pausedDurationMs: 0,
+        status: "completed",
+        notes: input.notes ?? null,
+        lastStateChangeAt: Date.now(),
+        createdAt: Date.now(),
+        updatedAt: Date.now(),
+      };
+    },
+    async updateTimeEntry(input) {
+      return {
+        id: input.id,
+        taskId: null,
+        taskTitleSnapshot: null,
+        source: "manual",
+        startedAt: Date.now(),
+        endedAt: Date.now(),
+        durationMs: input.durationMs ?? 0,
+        pausedDurationMs: 0,
+        status: "completed",
+        notes: input.notes ?? null,
+        lastStateChangeAt: Date.now(),
+        createdAt: Date.now(),
+        updatedAt: Date.now(),
+      };
+    },
+    async deleteTimeEntry(id) {
+      return {
+        id,
+        taskId: null,
+        taskTitleSnapshot: null,
+        source: "manual",
+        startedAt: Date.now(),
+        endedAt: Date.now(),
+        durationMs: 0,
+        pausedDurationMs: 0,
+        status: "completed",
+        notes: null,
+        lastStateChangeAt: Date.now(),
+        createdAt: Date.now(),
+        updatedAt: Date.now(),
+      };
+    },
+    async setTaskEstimate(_taskId, estimateMs) {
+      return estimateMs;
     },
   };
 }
