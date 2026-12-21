@@ -338,8 +338,10 @@ jobs:
           import json, sqlite3, time
           db = sqlite3.connect(r'$dbPath')
           now = int(time.time() * 1000)
+          expected_reminder = now + 3600000
+          open('upgrade-assets/expected_reminder.txt', 'w').write(str(expected_reminder))
           db.execute("INSERT INTO lists (id, name, position, created_at, updated_at) VALUES ('work', 'Work', 1, ?, ?)", (now, now))
-          db.execute("INSERT INTO tasks (id, list_id, title, completed, priority, due_date, reminder_at, recurrence_rule, position, created_at, updated_at) VALUES ('t-active', 'work', 'Upgrade survival active', 0, 'high', '2026-12-31', ?, '{\"frequency\":\"daily\",\"interval\":1}', 0, ?, ?)", (now + 3600000, now, now))
+          db.execute("INSERT INTO tasks (id, list_id, title, completed, priority, due_date, reminder_at, recurrence_rule, position, created_at, updated_at) VALUES ('t-active', 'work', 'Upgrade survival active', 0, 'high', '2026-12-31', ?, '{\"frequency\":\"daily\",\"interval\":1}', 0, ?, ?)", (expected_reminder, now, now))
           db.execute("INSERT INTO tasks (id, list_id, title, completed, priority, due_date, position, created_at, updated_at) VALUES ('t-done', 'default', 'Upgrade survival completed', 1, 'low', '2026-12-25', 0, ?, ?)", (now, now))
           row = db.execute("SELECT value FROM preferences WHERE key='app_preferences'").fetchone()
           prefs = json.loads(row[0]) if row else {}
@@ -369,8 +371,9 @@ jobs:
           db = sqlite3.connect(r'$dbPath')
           lists = dict(db.execute("SELECT id, name FROM lists").fetchall())
           assert lists.get('work') == 'Work', f'Missing work list: {lists}'
+          expected_reminder = int(open('upgrade-assets/expected_reminder.txt').read().strip())
           t1 = db.execute("SELECT title, completed, priority, due_date, reminder_at, recurrence_rule FROM tasks WHERE id='t-active'").fetchone()
-          assert t1 == ('Upgrade survival active', 0, 'high', '2026-12-31', t1[4], '{"frequency":"daily","interval":1}'), f'Active task altered: {t1}'
+          assert t1 == ('Upgrade survival active', 0, 'high', '2026-12-31', expected_reminder, '{"frequency":"daily","interval":1}'), f'Active task altered: {t1} (expected reminder {expected_reminder})'
           t2 = db.execute("SELECT title, completed, priority FROM tasks WHERE id='t-done'").fetchone()
           assert t2 == ('Upgrade survival completed', 1, 'low'), f'Completed task altered: {t2}'
           prefs = json.loads(db.execute("SELECT value FROM preferences WHERE key='app_preferences'").fetchone()[0])
@@ -474,8 +477,10 @@ jobs:
           import json, sqlite3, time
           db = sqlite3.connect(r'$dbPath')
           now = int(time.time() * 1000)
+          expected_reminder = now + 3600000
+          open('upgrade-assets/expected_reminder.txt', 'w').write(str(expected_reminder))
           db.execute("INSERT INTO lists (id, name, position, created_at, updated_at) VALUES ('work', 'Work', 1, ?, ?)", (now, now))
-          db.execute("INSERT INTO tasks (id, list_id, title, completed, priority, due_date, reminder_at, recurrence_rule, position, created_at, updated_at) VALUES ('t-active', 'work', 'Upgrade survival active', 0, 'high', '2026-12-31', ?, '{\"frequency\":\"daily\",\"interval\":1}', 0, ?, ?)", (now + 3600000, now, now))
+          db.execute("INSERT INTO tasks (id, list_id, title, completed, priority, due_date, reminder_at, recurrence_rule, position, created_at, updated_at) VALUES ('t-active', 'work', 'Upgrade survival active', 0, 'high', '2026-12-31', ?, '{\"frequency\":\"daily\",\"interval\":1}', 0, ?, ?)", (expected_reminder, now, now))
           db.execute("INSERT INTO tasks (id, list_id, title, completed, priority, due_date, position, created_at, updated_at) VALUES ('t-done', 'default', 'Upgrade survival completed', 1, 'low', '2026-12-25', 0, ?, ?)", (now, now))
           row = db.execute("SELECT value FROM preferences WHERE key='app_preferences'").fetchone()
           prefs = json.loads(row[0]) if row else {}
@@ -505,8 +510,9 @@ jobs:
           db = sqlite3.connect(r'$dbPath')
           lists = dict(db.execute("SELECT id, name FROM lists").fetchall())
           assert lists.get('work') == 'Work', f'Missing work list: {lists}'
+          expected_reminder = int(open('upgrade-assets/expected_reminder.txt').read().strip())
           t1 = db.execute("SELECT title, completed, priority, due_date, reminder_at, recurrence_rule FROM tasks WHERE id='t-active'").fetchone()
-          assert t1 == ('Upgrade survival active', 0, 'high', '2026-12-31', t1[4], '{"frequency":"daily","interval":1}'), f'Active task altered: {t1}'
+          assert t1 == ('Upgrade survival active', 0, 'high', '2026-12-31', expected_reminder, '{"frequency":"daily","interval":1}'), f'Active task altered: {t1} (expected reminder {expected_reminder})'
           t2 = db.execute("SELECT title, completed, priority FROM tasks WHERE id='t-done'").fetchone()
           assert t2 == ('Upgrade survival completed', 1, 'low'), f'Completed task altered: {t2}'
           prefs = json.loads(db.execute("SELECT value FROM preferences WHERE key='app_preferences'").fetchone()[0])
