@@ -11,3 +11,5 @@ CREATE TABLE IF NOT EXISTS subtasks (
 
 CREATE INDEX IF NOT EXISTS idx_subtasks_task_position
     ON subtasks(task_id, position ASC, created_at ASC);
+
+ALTER TABLE tasks ADD COLUMN auto_completed INTEGER NOT NULL DEFAULT 0;

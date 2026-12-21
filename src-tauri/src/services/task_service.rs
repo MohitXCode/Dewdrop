@@ -208,6 +208,14 @@ pub fn create_task(db: &Database, input: CreateTaskInput) -> AppResult<Task> {
 }
 
 pub fn update_task(db: &Database, input: UpdateTaskInput) -> AppResult<UpdateTaskOutcome> {
+    update_task_with_auto_flag(db, input, false)
+}
+
+pub(crate) fn update_task_with_auto_flag(
+    db: &Database,
+    input: UpdateTaskInput,
+    auto_completed_flag: bool,
+) -> AppResult<UpdateTaskOutcome> {
     let mut conn = db.lock()?;
     let tx = conn.transaction()?;
     let select_sql = format!("SELECT {TASK_COLUMNS} FROM tasks WHERE id = ?1");
@@ -258,27 +266,58 @@ pub fn update_task(db: &Database, input: UpdateTaskInput) -> AppResult<UpdateTas
         .map(serde_json::to_string)
         .transpose()?;
     let completed_int: i64 = if task.completed { 1 } else { 0 };
-    tx.execute(
-        "
-        UPDATE tasks
-        SET title = ?1, completed = ?2, priority = ?3, due_date = ?4,
-            reminder_at = ?5, reminder_fired_at = ?6, recurrence_rule = ?7,
-            recurrence_series_id = ?8, updated_at = ?9
-        WHERE id = ?10
-        ",
-        params![
-            task.title,
-            completed_int,
-            task.priority.as_str(),
-            task.due_date,
-            task.reminder_at,
-            task.reminder_fired_at,
-            recurrence_json,
-            task.recurrence_series_id,
-            task.updated_at,
-            task.id
-        ],
-    )?;
+    let auto_completed_int: i64 = if task.completed && auto_completed_flag {
+        1
+    } else {
+        0
+    };
+    let update_auto_flag = input.completed.is_some();
+    if update_auto_flag {
+        tx.execute(
+            "
+            UPDATE tasks
+            SET title = ?1, completed = ?2, priority = ?3, due_date = ?4,
+                reminder_at = ?5, reminder_fired_at = ?6, recurrence_rule = ?7,
+                recurrence_series_id = ?8, updated_at = ?9, auto_completed = ?10
+            WHERE id = ?11
+            ",
+            params![
+                task.title,
+                completed_int,
+                task.priority.as_str(),
+                task.due_date,
+                task.reminder_at,
+                task.reminder_fired_at,
+                recurrence_json,
+                task.recurrence_series_id,
+                task.updated_at,
+                auto_completed_int,
+                task.id
+            ],
+        )?;
+    } else {
+        tx.execute(
+            "
+            UPDATE tasks
+            SET title = ?1, completed = ?2, priority = ?3, due_date = ?4,
+                reminder_at = ?5, reminder_fired_at = ?6, recurrence_rule = ?7,
+                recurrence_series_id = ?8, updated_at = ?9
+            WHERE id = ?10
+            ",
+            params![
+                task.title,
+                completed_int,
+                task.priority.as_str(),
+                task.due_date,
+                task.reminder_at,
+                task.reminder_fired_at,
+                recurrence_json,
+                task.recurrence_series_id,
+                task.updated_at,
+                task.id
+            ],
+        )?;
+    }
 
     let mut next_occurrence: Option<Task> = None;
     if !was_completed && task.completed {

@@ -173,7 +173,7 @@ pub fn toggle_subtask(db: &Database, id: &str, completed: bool) -> AppResult<Tog
         });
     }
 
-    let (total, completed_count, parent_completed): (i64, i64, bool) = {
+    let (total, completed_count, parent_completed, parent_auto_completed): (i64, i64, bool, bool) = {
         let conn = db.lock()?;
         let total: i64 = conn.query_row(
             "SELECT COUNT(*) FROM subtasks WHERE task_id = ?1",
@@ -185,22 +185,23 @@ pub fn toggle_subtask(db: &Database, id: &str, completed: bool) -> AppResult<Tog
             [&subtask.task_id],
             |row| row.get(0),
         )?;
-        let p_done: i64 = conn.query_row(
-            "SELECT completed FROM tasks WHERE id = ?1",
+        let (p_done, p_auto): (i64, i64) = conn.query_row(
+            "SELECT completed, auto_completed FROM tasks WHERE id = ?1",
             [&subtask.task_id],
-            |row| row.get(0),
+            |row| Ok((row.get(0)?, row.get(1)?)),
         )?;
-        (total, done, p_done != 0)
+        (total, done, p_done != 0, p_auto != 0)
     };
 
     if completed && total > 0 && completed_count == total && !parent_completed {
-        let outcome = task_service::update_task(
+        let outcome = task_service::update_task_with_auto_flag(
             db,
             UpdateTaskInput {
                 id: subtask.task_id.clone(),
                 completed: Some(true),
                 ..Default::default()
             },
+            true,
         )?;
         return Ok(ToggleSubtaskOutcome {
             subtask,
@@ -210,14 +211,15 @@ pub fn toggle_subtask(db: &Database, id: &str, completed: bool) -> AppResult<Tog
         });
     }
 
-    if !completed && parent_completed {
-        let outcome = task_service::update_task(
+    if !completed && parent_completed && parent_auto_completed {
+        let outcome = task_service::update_task_with_auto_flag(
             db,
             UpdateTaskInput {
                 id: subtask.task_id.clone(),
                 completed: Some(false),
                 ..Default::default()
             },
+            false,
         )?;
         return Ok(ToggleSubtaskOutcome {
             subtask,
@@ -577,10 +579,34 @@ mod tests {
         assert!(!next_subs[0].completed && !next_subs[1].completed);
         assert_ne!(next_subs[0].id, s1.id);
 
-        // Reopening subtask reopens parent
+        // Reopening subtask reopens an automatically completed parent
         let reopen = toggle_subtask(&db, &s1.id, false).expect("reopen s1");
         assert!(reopen.parent_auto_changed);
         assert!(!reopen.parent_task.expect("reopened parent").completed);
+
+        // Manually completing parent must NOT be reopened when a subtask is reopened
+        task_service::update_task(
+            &db,
+            UpdateTaskInput {
+                id: parent.id.clone(),
+                completed: Some(true),
+                ..Default::default()
+            },
+        )
+        .expect("manual complete");
+        let after_manual = toggle_subtask(&db, &s2.id, false).expect("reopen s2");
+        assert!(!after_manual.parent_auto_changed);
+        assert!(after_manual.parent_task.is_none());
+        let parent_still_done: i64 = db
+            .lock()
+            .expect("lock")
+            .query_row(
+                "SELECT completed FROM tasks WHERE id = ?1",
+                [&parent.id],
+                |row| row.get(0),
+            )
+            .expect("query");
+        assert_eq!(parent_still_done, 1);
     }
 
     #[test]
