@@ -30,6 +30,12 @@ use crate::services::preferences_service;
 const DB_FILENAME: &str = "dewdrop.db";
 pub const PRODUCTION_IDENTIFIER: &str = "app.dewdrop.desktop";
 const TRAY_MENU_QUICK_CAPTURE: &str = "quick_capture";
+const TRAY_MENU_INSIGHTS: &str = "open_insights";
+pub const INSIGHTS_LABEL: &str = "insights";
+pub const INSIGHTS_DEFAULT_WIDTH: f64 = 900.0;
+pub const INSIGHTS_DEFAULT_HEIGHT: f64 = 680.0;
+pub const INSIGHTS_MIN_WIDTH: f64 = 600.0;
+pub const INSIGHTS_MIN_HEIGHT: f64 = 480.0;
 const TRAY_MENU_FOCUS_STATUS: &str = "focus_status";
 const TRAY_MENU_FOCUS_TOGGLE: &str = "focus_toggle";
 const TRAY_MENU_FOCUS_END: &str = "focus_end";
@@ -1065,6 +1071,13 @@ fn setup_tray(app: &AppHandle) -> tauri::Result<()> {
         false,
         None::<&str>,
     )?;
+    let insights_item = MenuItem::with_id(
+        app,
+        TRAY_MENU_INSIGHTS,
+        "Productivity Insights",
+        true,
+        None::<&str>,
+    )?;
     let quick_capture_item = MenuItem::with_id(
         app,
         TRAY_MENU_QUICK_CAPTURE,
@@ -1090,6 +1103,7 @@ fn setup_tray(app: &AppHandle) -> tauri::Result<()> {
             &tracking_open_item,
             &tracking_toggle_item,
             &tracking_stop_item,
+            &insights_item,
             &quick_capture_item,
             &toggle_item,
             &quit_item,
@@ -1198,6 +1212,9 @@ fn setup_tray(app: &AppHandle) -> tauri::Result<()> {
                     services::time_tracking_service::emit_stopwatch_snapshot(app, &updated);
                 }
             }
+            TRAY_MENU_INSIGHTS => {
+                let _ = open_insights_window(app);
+            }
             TRAY_MENU_QUICK_CAPTURE => {
                 let _ = show_quick_capture(app);
             }
@@ -1221,6 +1238,31 @@ fn setup_tray(app: &AppHandle) -> tauri::Result<()> {
     }
 
     builder.build(app)?;
+    Ok(())
+}
+
+pub fn open_insights_window(app: &AppHandle) -> AppResult<()> {
+    if let Some(existing) = app.get_webview_window(INSIGHTS_LABEL) {
+        let _ = existing.show();
+        let _ = existing.unminimize();
+        let _ = existing.set_focus();
+        return Ok(());
+    }
+    let window = tauri::WebviewWindowBuilder::new(
+        app,
+        INSIGHTS_LABEL,
+        tauri::WebviewUrl::App("index.html?view=insights".into()),
+    )
+    .title("Dewdrop — Productivity Insights")
+    .inner_size(INSIGHTS_DEFAULT_WIDTH, INSIGHTS_DEFAULT_HEIGHT)
+    .min_inner_size(INSIGHTS_MIN_WIDTH, INSIGHTS_MIN_HEIGHT)
+    .resizable(true)
+    .decorations(true)
+    .always_on_top(false)
+    .center()
+    .build()
+    .map_err(|err| AppError::Window(format!("Failed to open Insights window: {err}")))?;
+    let _ = window.set_focus();
     Ok(())
 }
 
@@ -1426,6 +1468,9 @@ pub fn run() {
             commands::focus::skip_focus,
             commands::focus::end_focus,
             commands::focus::list_focus_sessions,
+            commands::insights::get_insights_report,
+            commands::insights::export_insights_csv,
+            commands::insights::open_insights_window,
             commands::time_tracking::get_stopwatch_state,
             commands::time_tracking::start_stopwatch,
             commands::time_tracking::pause_stopwatch,
