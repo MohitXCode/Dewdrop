@@ -199,35 +199,27 @@ impl TimeTrackingEngine {
         if let Some(entry) = active {
             if entry.status == TimeEntryStatus::Running {
                 let raw_gap = now - entry.last_state_change_at;
-                if !(0..=MAX_TRUSTED_WALL_GAP_MS).contains(&raw_gap) {
-                    // Recover safely in paused state without crediting unverified offline time.
-                    let conn = db.lock()?;
-                    conn.execute(
-                        "
-                        UPDATE time_entries
-                        SET status = 'paused', last_state_change_at = ?1, updated_at = ?1
-                        WHERE id = ?2 AND status = 'running'
-                        ",
-                        params![now, entry.id],
-                    )?;
-                    drop(conn);
-                    if let Ok(mut guard) = self.anchor.lock() {
-                        *guard = None;
-                    }
-                    if let Ok(mut gap) = self.uncertain_gap_ms.lock() {
-                        *gap = Some(raw_gap.max(0));
-                    }
-                } else {
-                    let elapsed = entry.duration_ms.saturating_add(raw_gap.max(0));
-                    let mut guard = self
-                        .anchor
-                        .lock()
-                        .map_err(|err| AppError::Lock(err.to_string()))?;
-                    *guard = Some(RunningAnchor {
-                        entry_id: entry.id,
-                        base_elapsed_ms: elapsed,
-                        started_instant: Instant::now(),
-                    });
+                // Never automatically credit unverified offline time (even short gaps <= 2m).
+                // Recover safely in paused state using confirmed checkpointed duration_ms only.
+                let conn = db.lock()?;
+                conn.execute(
+                    "
+                    UPDATE time_entries
+                    SET status = 'paused', last_state_change_at = ?1, updated_at = ?1
+                    WHERE id = ?2 AND status = 'running'
+                    ",
+                    params![now, entry.id],
+                )?;
+                drop(conn);
+                if let Ok(mut guard) = self.anchor.lock() {
+                    *guard = None;
+                }
+                if let Ok(mut gap) = self.uncertain_gap_ms.lock() {
+                    *gap = if raw_gap != 0 {
+                        Some(raw_gap.max(0))
+                    } else {
+                        None
+                    };
                 }
             } else {
                 let mut guard = self
@@ -1375,6 +1367,26 @@ mod tests {
         let all = list_all_time_entries(&db, None).expect("all");
         assert_eq!(all[0].status, TimeEntryStatus::Completed);
         assert_eq!(all[0].duration_ms, 2_700_000);
+    }
+
+    #[test]
+    fn short_offline_gap_does_not_auto_credit_unverified_time() {
+        let db = Database::open_in_memory().expect("db");
+        let engine = TimeTrackingEngine::new();
+        let now = now_unix_millis().expect("now");
+        let short_gap = 45_000; // 45s offline gap (< 2m)
+        {
+            let conn = db.lock().expect("lock");
+            conn.execute(
+                "INSERT INTO time_entries VALUES ('short-gap', NULL, 'Short task', 'stopwatch', ?1, NULL, 300000, 0, 'running', NULL, ?2, ?1, ?2)",
+                params![now - 345_000, now - short_gap],
+            )
+            .expect("insert");
+        }
+        let rec = engine.recover_on_startup(&db).expect("recover");
+        assert_eq!(rec.status, "paused");
+        assert_eq!(rec.elapsed_ms, 300_000); // exact confirmed 5m preserved, 45s NOT added
+        assert!(rec.uncertain_gap_ms.expect("gap") >= short_gap);
     }
 
     #[test]
