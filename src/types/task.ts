@@ -28,12 +28,15 @@ export interface Task {
 }
 
 export interface CreateTaskInput {
+  id?: string;
   listId?: string;
   title: string;
   priority?: TaskPriority;
   dueDate?: string | null;
   reminderAt?: number | null;
   recurrenceRule?: RecurrenceRule | null;
+  tagNames?: string[];
+  tagIds?: string[];
 }
 
 export interface UpdateTaskInput {

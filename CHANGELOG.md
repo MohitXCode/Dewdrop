@@ -9,6 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- Reusable tags and advanced filtering (migration `005_tags.sql`) with `tags` and `task_tags` tables, eight semantic tag colors (`sage`, `ocean`, `lavender`, `rose`, `amber`, `sky`, `slate`, `coral`), inline `#hashtag` recognition with escaping (`\#`) and removable preview chips, `#` autocomplete dropdown, clickable tag chips with `+N` overflow toggle, **Manage tags** task context menu picker, **Settings → Tasks → Tags** manager with delete confirmation, Any/All multi-tag + Untagged + Has subtasks filtering inside `Ctrl+F` search, recurring task tag inheritance, and JSON/Markdown backup export & restore (with normalized-name merge remapping).
 - Subtasks and automatic progress tracking (migration `004_subtasks.sql`) with one-level checklist items, expandable/collapsible chevron toggle persisted in `expandedTaskIds`, `3.5px` accent progress bar (`completed/total`), inline creation (`Ctrl+Enter` or context menu **Add subtask**), inline editing, drag-and-drop and `Alt+ArrowUp`/`Alt+ArrowDown` reordering, undo deletion (for both individual subtasks and parent tasks with children), duplication, cross-list movement, subtask search matching with highlighting, recurring task subtask cloning (resetting child completion), optional parent auto-completion (`autoCompleteParentOnSubtasks`, default off), progress bar toggle (`showSubtaskProgress`, default on), and JSON/Markdown backup export & restore support.
 
 ## [0.1.2] - 2026-12-21

@@ -32,6 +32,11 @@ const MIGRATIONS: &[Migration] = &[
         name: "004_subtasks",
         sql: include_str!("../../migrations/004_subtasks.sql"),
     },
+    Migration {
+        version: 5,
+        name: "005_tags",
+        sql: include_str!("../../migrations/005_tags.sql"),
+    },
 ];
 
 pub struct Database {

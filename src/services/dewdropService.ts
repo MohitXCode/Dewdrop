@@ -15,6 +15,13 @@ import type {
   ToggleSubtaskOutcome,
   UpdateSubtaskInput,
 } from "@/types/subtask";
+import type {
+  CreateTagInput,
+  SetTaskTagsInput,
+  Tag,
+  TaskTagLink,
+  UpdateTagInput,
+} from "@/types/tag";
 import type { CreateTaskInput, Task, UpdateTaskInput, UpdateTaskOutcome } from "@/types/task";
 
 export type NotificationPermissionState = "granted" | "prompt" | "denied" | "unsupported";
@@ -29,7 +36,7 @@ export interface DewdropAdapter {
   updateTask(input: UpdateTaskInput): Promise<UpdateTaskOutcome>;
   deleteTask(id: string): Promise<void>;
   deleteFutureOccurrences(id: string): Promise<Task[]>;
-  restoreTask(task: Task, subtasks?: Subtask[]): Promise<Task[]>;
+  restoreTask(task: Task, subtasks?: Subtask[], tagIds?: string[]): Promise<Task[]>;
   clearCompletedTasks(listId?: string): Promise<Task[]>;
   reorderTasks(listId: string, orderedIds: string[]): Promise<Task[]>;
   moveTaskToList(taskId: string, targetListId: string): Promise<Task[]>;
@@ -40,6 +47,12 @@ export interface DewdropAdapter {
   deleteSubtask(id: string): Promise<Subtask>;
   restoreSubtask(subtask: Subtask): Promise<Subtask[]>;
   reorderSubtasks(input: ReorderSubtasksInput): Promise<Subtask[]>;
+  listTags(): Promise<Tag[]>;
+  listTaskTags(): Promise<TaskTagLink[]>;
+  createTag(input: CreateTagInput): Promise<Tag>;
+  updateTag(input: UpdateTagInput): Promise<Tag>;
+  deleteTag(id: string): Promise<void>;
+  setTaskTags(input: SetTaskTagsInput): Promise<TaskTagLink[]>;
   getPreferences(): Promise<AppPreferences>;
   updatePreferences(input: UpdatePreferencesInput): Promise<AppPreferences>;
   getGlobalShortcutStatus(): Promise<GlobalShortcutStatus>;
@@ -61,6 +74,8 @@ export interface DewdropAdapter {
 const STORAGE_LISTS_KEY = "dewdrop.preview.lists";
 const STORAGE_TASKS_KEY = "dewdrop.preview.tasks";
 const STORAGE_SUBTASKS_KEY = "dewdrop.preview.subtasks";
+const STORAGE_TAGS_KEY = "dewdrop.preview.tags";
+const STORAGE_TASK_TAGS_KEY = "dewdrop.preview.task_tags";
 const STORAGE_PREFS_KEY = "dewdrop.preview.preferences";
 
 export function isTauriRuntime(): boolean {
@@ -180,12 +195,44 @@ function createLocalPreviewAdapter(): DewdropAdapter {
       const listId = input.listId ?? "default";
       const tasks = readTasks();
       const now = Date.now();
+      const existing = input.id ? tasks.find((item) => item.id === input.id) : undefined;
+      if (existing) return existing;
+
+      // Validate tag names & IDs before mutating storage
+      const validatedTagNames: { display: string; norm: string }[] = [];
+      const seenNorm = new Set<string>();
+      for (const raw of input.tagNames ?? []) {
+        const display = raw.trim().replace(/^#+/, "").trim();
+        if (!display) throw new Error("Tag name cannot be empty");
+        if (/\s/.test(display)) throw new Error("Tag name cannot contain spaces");
+        if (display.length > 32) throw new Error("Tag name cannot exceed 32 characters");
+        const norm = display.toLowerCase();
+        if (!seenNorm.has(norm)) {
+          seenNorm.add(norm);
+          validatedTagNames.push({ display, norm });
+        }
+      }
+
+      const rawTags = window.localStorage.getItem(STORAGE_TAGS_KEY);
+      const tags = rawTags ? (JSON.parse(rawTags) as Tag[]) : [];
+      const rawLinks = window.localStorage.getItem(STORAGE_TASK_TAGS_KEY);
+      const links = rawLinks ? (JSON.parse(rawLinks) as TaskTagLink[]) : [];
+
+      const uniqueTagIds = [
+        ...new Set((input.tagIds ?? []).map((id) => id.trim()).filter(Boolean)),
+      ];
+      for (const tid of uniqueTagIds) {
+        if (!tags.some((t) => t.id === tid)) {
+          throw new Error(`Tag ${tid} not found`);
+        }
+      }
+
       const nextPosition =
         tasks
           .filter((t) => t.listId === listId)
           .reduce((max, item) => Math.max(max, item.position), -1) + 1;
       const task: Task = {
-        id: crypto.randomUUID(),
+        id: input.id?.trim() || crypto.randomUUID(),
         listId,
         title,
         completed: false,
@@ -199,7 +246,31 @@ function createLocalPreviewAdapter(): DewdropAdapter {
         createdAt: now,
         updatedAt: now,
       };
+
+      const nextTags = [...tags];
+      const assignedIds = [...uniqueTagIds];
+      for (const { display, norm } of validatedTagNames) {
+        let match = nextTags.find((t) => t.name.toLowerCase() === norm);
+        if (!match) {
+          match = {
+            id: crypto.randomUUID(),
+            name: display,
+            color: "sage",
+            usageCount: 0,
+            createdAt: now,
+            updatedAt: now,
+          };
+          nextTags.push(match);
+        }
+        if (!assignedIds.includes(match.id)) assignedIds.push(match.id);
+      }
+
       writeTasks([...tasks, task]);
+      if (assignedIds.length > 0) {
+        const nextLinks = [...links, ...assignedIds.map((tagId) => ({ taskId: task.id, tagId }))];
+        window.localStorage.setItem(STORAGE_TAGS_KEY, JSON.stringify(nextTags));
+        window.localStorage.setItem(STORAGE_TASK_TAGS_KEY, JSON.stringify(nextLinks));
+      }
       return task;
     },
     async updateTask(input) {
@@ -270,7 +341,7 @@ function createLocalPreviewAdapter(): DewdropAdapter {
       writeTasks(remaining);
       return remaining;
     },
-    async restoreTask(task, subtasks = []) {
+    async restoreTask(task, subtasks = [], tagIds = []) {
       const tasks = readTasks();
       const inList = tasks.filter((t) => t.listId === task.listId);
       const other = tasks.filter((t) => t.listId !== task.listId);
@@ -292,6 +363,21 @@ function createLocalPreviewAdapter(): DewdropAdapter {
               .map((s) => ({ ...s, taskId: task.id })),
           ];
           window.localStorage.setItem(STORAGE_SUBTASKS_KEY, JSON.stringify(merged));
+        } catch {
+          // ignore
+        }
+      }
+      if (tagIds.length > 0) {
+        try {
+          const raw = window.localStorage.getItem(STORAGE_TASK_TAGS_KEY);
+          const links = raw ? (JSON.parse(raw) as TaskTagLink[]) : [];
+          const existingKeys = new Set(links.map((l) => `${l.taskId}:${l.tagId}`));
+          for (const tagId of tagIds) {
+            if (!existingKeys.has(`${task.id}:${tagId}`)) {
+              links.push({ taskId: task.id, tagId });
+            }
+          }
+          window.localStorage.setItem(STORAGE_TASK_TAGS_KEY, JSON.stringify(links));
         } catch {
           // ignore
         }
@@ -490,6 +576,96 @@ function createLocalPreviewAdapter(): DewdropAdapter {
       window.localStorage.setItem(STORAGE_SUBTASKS_KEY, JSON.stringify([...others, ...updated]));
       return updated;
     },
+    async listTags() {
+      try {
+        const raw = window.localStorage.getItem(STORAGE_TAGS_KEY);
+        const tags = raw ? (JSON.parse(raw) as Tag[]) : [];
+        const rawLinks = window.localStorage.getItem(STORAGE_TASK_TAGS_KEY);
+        const links = rawLinks ? (JSON.parse(rawLinks) as TaskTagLink[]) : [];
+        const counts = new Map<string, number>();
+        for (const l of links) {
+          counts.set(l.tagId, (counts.get(l.tagId) ?? 0) + 1);
+        }
+        return tags
+          .map((t) => ({ ...t, usageCount: counts.get(t.id) ?? 0 }))
+          .sort((a, b) => b.usageCount - a.usageCount || a.name.localeCompare(b.name));
+      } catch {
+        return [];
+      }
+    },
+    async listTaskTags() {
+      try {
+        const raw = window.localStorage.getItem(STORAGE_TASK_TAGS_KEY);
+        return raw ? (JSON.parse(raw) as TaskTagLink[]) : [];
+      } catch {
+        return [];
+      }
+    },
+    async createTag(input) {
+      const name = input.name.trim().replace(/^#+/, "");
+      if (!name || /\s/.test(name)) throw new Error("Invalid tag name");
+      const raw = window.localStorage.getItem(STORAGE_TAGS_KEY);
+      const tags = raw ? (JSON.parse(raw) as Tag[]) : [];
+      if (tags.some((t) => t.name.toLowerCase() === name.toLowerCase())) {
+        throw new Error(`Tag #${name} already exists`);
+      }
+      const now = Date.now();
+      const created: Tag = {
+        id: crypto.randomUUID(),
+        name,
+        color: input.color ?? "sage",
+        usageCount: 0,
+        createdAt: now,
+        updatedAt: now,
+      };
+      window.localStorage.setItem(STORAGE_TAGS_KEY, JSON.stringify([...tags, created]));
+      return created;
+    },
+    async updateTag(input) {
+      const raw = window.localStorage.getItem(STORAGE_TAGS_KEY);
+      const tags = raw ? (JSON.parse(raw) as Tag[]) : [];
+      const idx = tags.findIndex((t) => t.id === input.id);
+      if (idx === -1) throw new Error(`Tag ${input.id} not found`);
+      const existing = tags[idx];
+      if (!existing) throw new Error(`Tag ${input.id} not found`);
+      const nextName = input.name ? input.name.trim().replace(/^#+/, "") : existing.name;
+      if (tags.some((t) => t.id !== input.id && t.name.toLowerCase() === nextName.toLowerCase())) {
+        throw new Error(`Tag #${nextName} already exists`);
+      }
+      const updated: Tag = {
+        ...existing,
+        name: nextName,
+        color: input.color ?? existing.color,
+        updatedAt: Date.now(),
+      };
+      const next = [...tags];
+      next[idx] = updated;
+      window.localStorage.setItem(STORAGE_TAGS_KEY, JSON.stringify(next));
+      return updated;
+    },
+    async deleteTag(id) {
+      const raw = window.localStorage.getItem(STORAGE_TAGS_KEY);
+      const tags = raw ? (JSON.parse(raw) as Tag[]) : [];
+      window.localStorage.setItem(
+        STORAGE_TAGS_KEY,
+        JSON.stringify(tags.filter((t) => t.id !== id)),
+      );
+      const rawLinks = window.localStorage.getItem(STORAGE_TASK_TAGS_KEY);
+      const links = rawLinks ? (JSON.parse(rawLinks) as TaskTagLink[]) : [];
+      window.localStorage.setItem(
+        STORAGE_TASK_TAGS_KEY,
+        JSON.stringify(links.filter((l) => l.tagId !== id)),
+      );
+    },
+    async setTaskTags(input) {
+      const rawLinks = window.localStorage.getItem(STORAGE_TASK_TAGS_KEY);
+      const links = rawLinks ? (JSON.parse(rawLinks) as TaskTagLink[]) : [];
+      const kept = links.filter((l) => l.taskId !== input.taskId);
+      const uniqueIds = [...new Set(input.tagIds)];
+      const next = [...kept, ...uniqueIds.map((tagId) => ({ taskId: input.taskId, tagId }))];
+      window.localStorage.setItem(STORAGE_TASK_TAGS_KEY, JSON.stringify(next));
+      return next;
+    },
     async getPreferences() {
       return readPrefs();
     },
@@ -564,7 +740,8 @@ const tauriAdapter: DewdropAdapter = {
     await invoke("delete_task", { id });
   },
   deleteFutureOccurrences: (id) => invoke<Task[]>("delete_future_occurrences", { id }),
-  restoreTask: (task, subtasks) => invoke<Task[]>("restore_task", { task, subtasks }),
+  restoreTask: (task, subtasks, tagIds) =>
+    invoke<Task[]>("restore_task", { task, subtasks, tagIds }),
   clearCompletedTasks: (listId) => invoke<Task[]>("clear_completed_tasks", { listId }),
   reorderTasks: (listId, orderedIds) => invoke<Task[]>("reorder_tasks", { listId, orderedIds }),
   moveTaskToList: (taskId, targetListId) =>
@@ -577,6 +754,14 @@ const tauriAdapter: DewdropAdapter = {
   deleteSubtask: (id) => invoke<Subtask>("delete_subtask", { id }),
   restoreSubtask: (subtask) => invoke<Subtask[]>("restore_subtask", { subtask }),
   reorderSubtasks: (input) => invoke<Subtask[]>("reorder_subtasks", { input }),
+  listTags: () => invoke<Tag[]>("list_tags"),
+  listTaskTags: () => invoke<TaskTagLink[]>("list_task_tags"),
+  createTag: (input) => invoke<Tag>("create_tag", { input }),
+  updateTag: (input) => invoke<Tag>("update_tag", { input }),
+  deleteTag: async (id) => {
+    await invoke("delete_tag", { id });
+  },
+  setTaskTags: (input) => invoke<TaskTagLink[]>("set_task_tags", { input }),
   getPreferences: () => invoke<AppPreferences>("get_preferences"),
   updatePreferences: (input) => invoke<AppPreferences>("update_preferences", { input }),
   getGlobalShortcutStatus: () => invoke<GlobalShortcutStatus>("get_global_shortcut_status"),

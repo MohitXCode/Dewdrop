@@ -1,5 +1,6 @@
 import { useEffect, useState, type KeyboardEvent } from "react";
 import { ArrowLeft, Bell, Check, Download, FileText, RotateCcw, Upload } from "lucide-react";
+import { TagManager } from "@/features/tags/TagManager";
 import { BrandMark } from "@/components/ui/BrandMark";
 import type { NotificationPermissionState } from "@/services/dewdropService";
 import { useAppStore, type SettingsSection } from "@/stores/useAppStore";
@@ -705,6 +706,24 @@ export function SettingsPanel() {
                   void updatePreferences({ autoCompleteParentOnSubtasks: checked })
                 }
               />
+            </div>
+            <div className="border-t border-[var(--border-subtle)] pt-2">
+              <p className="mb-1 text-[10.5px] font-semibold uppercase tracking-wider text-[var(--text-muted)]">
+                Tags
+              </p>
+              <SettingToggle
+                label="Recognize hashtags while typing"
+                checked={preferences.smartHashtagsEnabled}
+                onChange={(checked) => void updatePreferences({ smartHashtagsEnabled: checked })}
+              />
+              <SettingToggle
+                label="Show tags on task rows"
+                checked={preferences.showTagsOnTasks}
+                onChange={(checked) => void updatePreferences({ showTagsOnTasks: checked })}
+              />
+              <div className="mt-2">
+                <TagManager />
+              </div>
             </div>
           </div>
         )}

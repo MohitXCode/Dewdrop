@@ -6,11 +6,13 @@ import {
   ChevronRight,
   Copy,
   FolderInput,
+  Hash,
   ListPlus,
   Pencil,
   Repeat,
   Trash2,
 } from "lucide-react";
+import { TagPicker } from "@/features/tags/TagPicker";
 import { useAppStore } from "@/stores/useAppStore";
 import type { RecurrenceKind, RecurrenceRule, Task, TaskPriority } from "@/types/task";
 import {
@@ -30,7 +32,7 @@ interface TaskContextMenuProps {
   onClose: () => void;
 }
 
-type MenuSection = "main" | "reminder" | "recurrence";
+type MenuSection = "main" | "reminder" | "recurrence" | "tags";
 
 const PRIORITY_OPTIONS: { value: TaskPriority; label: string; colorVar?: string }[] = [
   { value: "none", label: "None" },
@@ -383,6 +385,23 @@ export function TaskContextMenu({ task, anchorX, anchorY, onEdit, onClose }: Tas
         </div>
       )}
 
+      {section === "tags" && (
+        <div className="space-y-1.5 p-1">
+          <div className="flex items-center gap-1.5 pb-0.5">
+            <button
+              type="button"
+              onClick={() => setSection("main")}
+              aria-label="Back to task actions"
+              className="dewdrop-focus rounded p-0.5 hover:bg-white/10"
+            >
+              <ArrowLeft className="h-3.5 w-3.5" aria-hidden="true" />
+            </button>
+            <span className="text-[11.5px] font-semibold">Manage tags</span>
+          </div>
+          <TagPicker taskId={task.id} onClose={onClose} />
+        </div>
+      )}
+
       {section === "main" && (
         <>
           <button
@@ -410,6 +429,19 @@ export function TaskContextMenu({ task, anchorX, anchorY, onEdit, onClose }: Tas
           >
             <ListPlus className="h-3.5 w-3.5 opacity-80" aria-hidden="true" />
             Add subtask
+          </button>
+
+          <button
+            type="button"
+            role="menuitem"
+            onClick={() => setSection("tags")}
+            className="dewdrop-focus flex w-full items-center justify-between gap-2 rounded-[var(--radius-sm)] px-2 py-1.5 text-left hover:bg-white/10"
+          >
+            <span className="flex items-center gap-2">
+              <Hash className="h-3.5 w-3.5 opacity-80" aria-hidden="true" />
+              Manage tags
+            </span>
+            <ChevronRight className="h-3.5 w-3.5 opacity-60" aria-hidden="true" />
           </button>
 
           {/* Priority */}

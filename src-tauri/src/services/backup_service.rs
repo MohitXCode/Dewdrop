@@ -1,4 +1,4 @@
-use std::collections::HashSet;
+use std::collections::{HashMap, HashSet};
 use std::path::Path;
 use std::time::{SystemTime, UNIX_EPOCH};
 
@@ -10,8 +10,11 @@ use crate::models::error::{AppError, AppResult};
 use crate::models::list::TaskList;
 use crate::models::preferences::{AppPreferences, UpdatePreferencesInput};
 use crate::models::subtask::Subtask;
+use crate::models::tag::{Tag, TaskTagLink};
 use crate::models::task::{Task, TaskPriority};
-use crate::services::{list_service, preferences_service, subtask_service, task_service};
+use crate::services::{
+    list_service, preferences_service, subtask_service, tag_service, task_service,
+};
 
 pub const BACKUP_SCHEMA_VERSION: u32 = 1;
 
@@ -25,6 +28,10 @@ pub struct BackupPayload {
     pub tasks: Vec<Task>,
     #[serde(default)]
     pub subtasks: Vec<Subtask>,
+    #[serde(default)]
+    pub tags: Vec<Tag>,
+    #[serde(default)]
+    pub task_tags: Vec<TaskTagLink>,
     pub preferences: Option<AppPreferences>,
 }
 
@@ -67,6 +74,8 @@ pub fn build_backup_payload(db: &Database, app_version: &str) -> AppResult<Backu
     let lists = list_service::list_lists(db)?;
     let tasks = task_service::list_tasks(db)?;
     let subtasks = subtask_service::list_subtasks(db, None)?;
+    let tags = tag_service::list_tags(db)?;
+    let task_tags = tag_service::list_task_tags(db)?;
     let preferences = preferences_service::get_preferences(db)?;
     Ok(BackupPayload {
         schema_version: BACKUP_SCHEMA_VERSION,
@@ -75,6 +84,8 @@ pub fn build_backup_payload(db: &Database, app_version: &str) -> AppResult<Backu
         lists,
         tasks,
         subtasks,
+        tags,
+        task_tags,
         preferences: Some(preferences),
     })
 }
@@ -88,6 +99,12 @@ pub fn export_markdown(db: &Database) -> AppResult<String> {
     let lists = list_service::list_lists(db)?;
     let tasks = task_service::list_tasks(db)?;
     let subtasks = subtask_service::list_subtasks(db, None)?;
+    let tags = tag_service::list_tags(db)?;
+    let task_tags = tag_service::list_task_tags(db)?;
+    let tag_names: HashMap<&str, &str> = tags
+        .iter()
+        .map(|t| (t.id.as_str(), t.name.as_str()))
+        .collect();
 
     let mut out = String::from("# Dewdrop Tasks\n\n");
     for list in lists {
@@ -109,8 +126,14 @@ pub fn export_markdown(db: &Database) -> AppResult<String> {
                 Some(d) => format!(" (due {d})"),
                 None => String::new(),
             };
+            let hashtags: String = task_tags
+                .iter()
+                .filter(|l| l.task_id == task.id)
+                .filter_map(|l| tag_names.get(l.tag_id.as_str()))
+                .map(|n| format!(" #{n}"))
+                .collect();
             out.push_str(&format!(
-                "- [{check}] {}{priority_tag}{due_tag}\n",
+                "- [{check}] {}{priority_tag}{due_tag}{hashtags}\n",
                 task.title
             ));
             for sub in subtasks.iter().filter(|s| s.task_id == task.id) {
@@ -207,6 +230,42 @@ pub fn parse_and_validate_backup(raw: &str) -> AppResult<BackupPayload> {
         subtask.title = task_service::validate_title(&subtask.title)?;
     }
 
+    let mut tag_ids = HashSet::new();
+    let mut tag_norms = HashSet::new();
+    for tag in &mut payload.tags {
+        if tag.id.trim().is_empty() {
+            return Err(AppError::Validation("Backup tag has an empty ID".into()));
+        }
+        if !tag_ids.insert(tag.id.clone()) {
+            return Err(AppError::Validation(format!(
+                "Backup contains duplicate tag ID {}",
+                tag.id
+            )));
+        }
+        let (display, norm) = tag_service::validate_tag_name(&tag.name)?;
+        if !tag_norms.insert(norm) {
+            return Err(AppError::Validation(format!(
+                "Backup contains duplicate tag name #{display}"
+            )));
+        }
+        tag.name = display;
+    }
+
+    for link in &payload.task_tags {
+        if !task_ids.contains(&link.task_id) {
+            return Err(AppError::Validation(format!(
+                "Backup task-tag references missing task {}",
+                link.task_id
+            )));
+        }
+        if !tag_ids.contains(&link.tag_id) {
+            return Err(AppError::Validation(format!(
+                "Backup task-tag references missing tag {}",
+                link.tag_id
+            )));
+        }
+    }
+
     Ok(payload)
 }
 
@@ -270,6 +329,8 @@ pub fn import_backup_from_str_with_options(
 
     let (lists_imported, tasks_imported) = match mode {
         ImportMode::Replace => {
+            tx.execute("DELETE FROM task_tags", [])?;
+            tx.execute("DELETE FROM tags", [])?;
             tx.execute("DELETE FROM tasks", [])?;
             tx.execute("DELETE FROM lists", [])?;
 
@@ -334,6 +395,27 @@ pub fn import_backup_from_str_with_options(
                         now,
                         subtask.completed_at
                     ],
+                )?;
+            }
+
+            for tag in &payload.tags {
+                tx.execute(
+                    "INSERT INTO tags (id, name, normalized_name, color, created_at, updated_at) VALUES (?1, ?2, ?3, ?4, ?5, ?6)",
+                    params![
+                        tag.id,
+                        tag.name,
+                        tag.name.to_lowercase(),
+                        tag.color.as_str(),
+                        tag.created_at,
+                        now
+                    ],
+                )?;
+            }
+
+            for link in &payload.task_tags {
+                tx.execute(
+                    "INSERT OR IGNORE INTO task_tags (task_id, tag_id, created_at) VALUES (?1, ?2, ?3)",
+                    params![link.task_id, link.tag_id, now],
                 )?;
             }
 
@@ -450,6 +532,50 @@ pub fn import_backup_from_str_with_options(
                         ],
                     )?;
                 }
+            }
+
+            let mut tag_id_remap: HashMap<String, String> = HashMap::new();
+            for tag in &payload.tags {
+                let norm = tag.name.to_lowercase();
+                let existing_id: Option<String> = tx
+                    .query_row(
+                        "SELECT id FROM tags WHERE normalized_name = ?1",
+                        [&norm],
+                        |row| row.get(0),
+                    )
+                    .ok();
+                if let Some(eid) = existing_id {
+                    tag_id_remap.insert(tag.id.clone(), eid);
+                } else {
+                    tx.execute(
+                        "INSERT INTO tags (id, name, normalized_name, color, created_at, updated_at) VALUES (?1, ?2, ?3, ?4, ?5, ?6)",
+                        params![
+                            tag.id,
+                            tag.name,
+                            norm,
+                            tag.color.as_str(),
+                            tag.created_at,
+                            now
+                        ],
+                    )?;
+                    tag_id_remap.insert(tag.id.clone(), tag.id.clone());
+                }
+            }
+
+            for link in &payload.task_tags {
+                let resolved_tag_id = tag_id_remap
+                    .get(&link.tag_id)
+                    .cloned()
+                    .unwrap_or_else(|| link.tag_id.clone());
+                tx.execute(
+                    "
+                    INSERT OR IGNORE INTO task_tags (task_id, tag_id, created_at)
+                    SELECT ?1, ?2, ?3
+                    WHERE EXISTS(SELECT 1 FROM tasks WHERE id = ?1)
+                      AND EXISTS(SELECT 1 FROM tags WHERE id = ?2)
+                    ",
+                    params![link.task_id, resolved_tag_id, now],
+                )?;
             }
 
             (inserted_lists, inserted_tasks)

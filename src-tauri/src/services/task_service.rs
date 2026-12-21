@@ -141,6 +141,35 @@ pub fn create_task(db: &Database, input: CreateTaskInput) -> AppResult<Task> {
         Some(rule) => Some(validate_recurrence_rule(&rule)?),
         None => None,
     };
+    let requested_id = input
+        .id
+        .as_deref()
+        .map(str::trim)
+        .filter(|s| !s.is_empty())
+        .map(ToOwned::to_owned);
+
+    let mut validated_tag_names: Vec<(String, String)> = Vec::new();
+    let mut seen_norm_names = std::collections::HashSet::new();
+    if let Some(raw_names) = input.tag_names {
+        for raw in raw_names {
+            let (display, normalized) = crate::services::tag_service::validate_tag_name(&raw)?;
+            if seen_norm_names.insert(normalized.clone()) {
+                validated_tag_names.push((display, normalized));
+            }
+        }
+    }
+
+    let mut unique_tag_ids: Vec<String> = Vec::new();
+    let mut seen_tag_ids = std::collections::HashSet::new();
+    if let Some(raw_ids) = input.tag_ids {
+        for raw in raw_ids {
+            let tid = raw.trim().to_string();
+            if !tid.is_empty() && seen_tag_ids.insert(tid.clone()) {
+                unique_tag_ids.push(tid);
+            }
+        }
+    }
+
     let recurrence_series_id = recurrence_rule.as_ref().map(|_| Uuid::new_v4().to_string());
     let recurrence_json = recurrence_rule
         .as_ref()
@@ -148,10 +177,24 @@ pub fn create_task(db: &Database, input: CreateTaskInput) -> AppResult<Task> {
         .transpose()?;
 
     let now = now_unix_millis()?;
-    let id = Uuid::new_v4().to_string();
+    let id = requested_id
+        .clone()
+        .unwrap_or_else(|| Uuid::new_v4().to_string());
 
-    let conn = db.lock()?;
-    let list_exists: bool = conn.query_row(
+    let mut conn = db.lock()?;
+    let tx = conn.transaction()?;
+
+    if let Some(ref client_id) = requested_id {
+        let select_sql = format!("SELECT {TASK_COLUMNS} FROM tasks WHERE id = ?1");
+        if let Some(existing) = tx
+            .query_row(&select_sql, [client_id], map_task_row)
+            .optional()?
+        {
+            return Ok(existing);
+        }
+    }
+
+    let list_exists: bool = tx.query_row(
         "SELECT EXISTS(SELECT 1 FROM lists WHERE id = ?1)",
         [&list_id],
         |row| row.get(0),
@@ -160,13 +203,24 @@ pub fn create_task(db: &Database, input: CreateTaskInput) -> AppResult<Task> {
         return Err(AppError::NotFound(format!("List {list_id}")));
     }
 
-    let next_position: i64 = conn.query_row(
+    for tid in &unique_tag_ids {
+        let exists: bool = tx.query_row(
+            "SELECT EXISTS(SELECT 1 FROM tags WHERE id = ?1)",
+            [tid],
+            |row| row.get(0),
+        )?;
+        if !exists {
+            return Err(AppError::NotFound(format!("Tag {tid}")));
+        }
+    }
+
+    let next_position: i64 = tx.query_row(
         "SELECT COALESCE(MAX(position), -1) + 1 FROM tasks WHERE list_id = ?1",
         [&list_id],
         |row| row.get(0),
     )?;
 
-    conn.execute(
+    tx.execute(
         "
         INSERT INTO tasks (
             id, list_id, title, completed, priority, due_date,
@@ -189,6 +243,48 @@ pub fn create_task(db: &Database, input: CreateTaskInput) -> AppResult<Task> {
             now
         ],
     )?;
+
+    let mut assigned_tag_ids = unique_tag_ids;
+    for (display_name, normalized_name) in validated_tag_names {
+        let existing_tag_id: Option<String> = tx
+            .query_row(
+                "SELECT id FROM tags WHERE normalized_name = ?1",
+                [&normalized_name],
+                |row| row.get(0),
+            )
+            .optional()?;
+        let tag_id = match existing_tag_id {
+            Some(found) => found,
+            None => {
+                let new_tag_id = Uuid::new_v4().to_string();
+                tx.execute(
+                    "
+                    INSERT INTO tags (id, name, normalized_name, color, created_at, updated_at)
+                    VALUES (?1, ?2, ?3, ?4, ?5, ?6)
+                    ",
+                    params![
+                        new_tag_id,
+                        display_name,
+                        normalized_name,
+                        crate::models::tag::TagColor::default().as_str(),
+                        now,
+                        now
+                    ],
+                )?;
+                new_tag_id
+            }
+        };
+        assigned_tag_ids.push(tag_id);
+    }
+
+    for tag_id in &assigned_tag_ids {
+        tx.execute(
+            "INSERT OR IGNORE INTO task_tags (task_id, tag_id, created_at) VALUES (?1, ?2, ?3)",
+            params![id, tag_id, now],
+        )?;
+    }
+
+    tx.commit()?;
 
     Ok(Task {
         id,
@@ -384,6 +480,12 @@ pub(crate) fn update_task_with_auto_flag(
                         true,
                         task.updated_at,
                     )?;
+                    crate::services::tag_service::clone_task_tags_tx(
+                        &tx,
+                        &task.id,
+                        &next_id,
+                        task.updated_at,
+                    )?;
 
                     next_occurrence = Some(Task {
                         id: next_id,
@@ -452,10 +554,20 @@ pub fn restore_task(db: &Database, task: Task) -> AppResult<Vec<Task>> {
     restore_task_with_subtasks(db, task, Vec::new())
 }
 
+#[cfg(test)]
 pub fn restore_task_with_subtasks(
     db: &Database,
     task: Task,
     subtasks: Vec<crate::models::subtask::Subtask>,
+) -> AppResult<Vec<Task>> {
+    restore_task_full(db, task, subtasks, Vec::new())
+}
+
+pub fn restore_task_full(
+    db: &Database,
+    task: Task,
+    subtasks: Vec<crate::models::subtask::Subtask>,
+    tag_ids: Vec<String>,
 ) -> AppResult<Vec<Task>> {
     let title = validate_title(&task.title)?;
     let due_date = match task.due_date {
@@ -523,6 +635,10 @@ pub fn restore_task_with_subtasks(
             sub.task_id = task.id.clone();
         }
         crate::services::subtask_service::restore_subtasks_tx(&tx, &owned, now)?;
+    }
+
+    if !tag_ids.is_empty() {
+        crate::services::tag_service::restore_task_tags_tx(&tx, &task.id, &tag_ids, now)?;
     }
 
     tx.commit()?;
@@ -1015,6 +1131,7 @@ mod tests {
                 due_date: Some("2026-12-20".into()),
                 reminder_at: Some(1_797_753_600_000),
                 recurrence_rule: Some(rule),
+                ..Default::default()
             },
         )
         .expect("create recurring");
@@ -1060,5 +1177,135 @@ mod tests {
         let remaining = delete_future_occurrences(&db, &next.id).expect("delete future");
         assert_eq!(remaining.len(), 1);
         assert_eq!(remaining[0].id, first.id);
+    }
+
+    #[test]
+    fn creates_task_and_tags_atomically_and_rolls_back_on_error() {
+        let db = Database::open_in_memory().expect("db");
+        let existing_tag = crate::services::tag_service::create_tag(
+            &db,
+            crate::models::tag::CreateTagInput {
+                name: "Work".into(),
+                color: None,
+            },
+        )
+        .expect("existing tag");
+
+        // Invalid tag name rolls back before creating task or new tags.
+        let bad = create_task(
+            &db,
+            CreateTaskInput {
+                title: "Should rollback".into(),
+                tag_names: Some(vec!["valid".into(), "bad tag with spaces".into()]),
+                ..Default::default()
+            },
+        );
+        assert!(bad.is_err());
+        assert!(list_tasks(&db).expect("tasks").is_empty());
+        assert_eq!(
+            crate::services::tag_service::list_tags(&db)
+                .expect("tags")
+                .len(),
+            1
+        );
+
+        // Nonexistent tag ID rolls back before creating task or new tags.
+        let bad_id = create_task(
+            &db,
+            CreateTaskInput {
+                title: "Should rollback id".into(),
+                tag_ids: Some(vec!["missing-tag-id".into()]),
+                tag_names: Some(vec!["newtag".into()]),
+                ..Default::default()
+            },
+        );
+        assert!(bad_id.is_err());
+        assert!(list_tasks(&db).expect("tasks").is_empty());
+        assert_eq!(
+            crate::services::tag_service::list_tags(&db)
+                .expect("tags")
+                .len(),
+            1
+        );
+
+        // Successful atomic creation reuses normalized existing tag and creates missing tag.
+        let client_id = "11111111-1111-4111-8111-111111111111".to_string();
+        let created = create_task(
+            &db,
+            CreateTaskInput {
+                id: Some(client_id.clone()),
+                title: "Plan release".into(),
+                tag_names: Some(vec!["work".into(), "Launch".into(), "launch".into()]),
+                ..Default::default()
+            },
+        )
+        .expect("atomic create");
+        assert_eq!(created.id, client_id);
+        let tags = crate::services::tag_service::list_tags(&db).expect("tags");
+        assert_eq!(tags.len(), 2);
+        let links = crate::services::tag_service::list_task_tags(&db).expect("links");
+        assert_eq!(links.len(), 2);
+        assert!(links
+            .iter()
+            .any(|l| l.task_id == created.id && l.tag_id == existing_tag.id));
+
+        // Retrying with the same client id is idempotent (no duplicate task or links).
+        let retry = create_task(
+            &db,
+            CreateTaskInput {
+                id: Some(client_id),
+                title: "Plan release".into(),
+                tag_names: Some(vec!["work".into(), "Launch".into()]),
+                ..Default::default()
+            },
+        )
+        .expect("retry");
+        assert_eq!(retry.id, created.id);
+        assert_eq!(list_tasks(&db).expect("tasks").len(), 1);
+        assert_eq!(
+            crate::services::tag_service::list_task_tags(&db)
+                .expect("links")
+                .len(),
+            2
+        );
+    }
+
+    #[test]
+    fn handles_1000_tasks_with_5_tags_each() {
+        let db = Database::open_in_memory().expect("db");
+        let start = std::time::Instant::now();
+        let mut tag_ids = Vec::new();
+        for i in 0..5 {
+            let t = crate::services::tag_service::create_tag(
+                &db,
+                crate::models::tag::CreateTagInput {
+                    name: format!("tag{i}"),
+                    color: None,
+                },
+            )
+            .expect("tag");
+            tag_ids.push(t.id);
+        }
+        for i in 0..1000 {
+            create_task(
+                &db,
+                CreateTaskInput {
+                    title: format!("Benchmark task {i}"),
+                    tag_ids: Some(tag_ids.clone()),
+                    ..Default::default()
+                },
+            )
+            .expect("bench task");
+        }
+        let elapsed = start.elapsed();
+        assert_eq!(list_tasks(&db).expect("tasks").len(), 1000);
+        assert_eq!(
+            crate::services::tag_service::list_task_tags(&db)
+                .expect("links")
+                .len(),
+            5000
+        );
+        // Generous sanity bound; actual timing printed with --nocapture
+        assert!(elapsed.as_secs() < 30, "1000x5 took {:?}", elapsed);
     }
 }

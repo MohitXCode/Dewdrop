@@ -13,6 +13,7 @@ import {
   type UpdatePreferencesInput,
 } from "@/types/preferences";
 import type { Subtask } from "@/types/subtask";
+import type { Tag, TagColor, TaskTagLink } from "@/types/tag";
 import type { RecurrenceRule, Task, TaskPriority, UpdateTaskInput } from "@/types/task";
 import { applyVisualPreferences } from "@/utils/theme";
 
@@ -28,6 +29,7 @@ export interface AddTaskOptions {
   dueDate?: string | null;
   reminderAt?: number | null;
   recurrenceRule?: RecurrenceRule | null;
+  tagNames?: string[];
 }
 
 export type SettingsSection = "appearance" | "general" | "tasks" | "reminders" | "data" | "about";
@@ -36,6 +38,8 @@ export interface AppState {
   lists: TaskListModel[];
   tasks: Task[];
   subtasks: Subtask[];
+  tags: Tag[];
+  taskTags: TaskTagLink[];
   preferences: AppPreferences;
   shortcutStatus: GlobalShortcutStatus | null;
   isLoading: boolean;
@@ -46,8 +50,13 @@ export interface AppState {
   isSearchOpen: boolean;
   searchQuery: string;
   searchFilter: SearchFilter;
+  searchTagIds: string[];
+  searchTagMatchMode: "any" | "all";
+  searchUntaggedOnly: boolean;
+  searchHasSubtasksOnly: boolean;
   lastDeletedTask: Task | null;
   lastDeletedTaskSubtasks: Subtask[];
+  lastDeletedTaskTagIds: string[];
   lastDeletedSubtask: Subtask | null;
   addingSubtaskForTaskId: string | null;
   initialize: () => Promise<void>;
@@ -85,6 +94,16 @@ export interface AppState {
   dismissUndoSubtask: () => void;
   moveSubtask: (taskId: string, subtaskId: string, direction: "up" | "down") => Promise<void>;
   reorderSubtaskIds: (taskId: string, orderedIds: string[]) => Promise<void>;
+  createTag: (name: string, color?: TagColor) => Promise<Tag | null>;
+  updateTag: (id: string, name?: string, color?: TagColor) => Promise<boolean>;
+  deleteTag: (id: string) => Promise<void>;
+  setTaskTags: (taskId: string, tagIds: string[]) => Promise<void>;
+  clickTagFilter: (tagId: string) => void;
+  toggleSearchTag: (tagId: string) => void;
+  setSearchTagMatchMode: (mode: "any" | "all") => void;
+  setSearchUntaggedOnly: (enabled: boolean) => void;
+  setSearchHasSubtasksOnly: (enabled: boolean) => void;
+  clearSearchFilters: () => void;
   clearCompleted: () => Promise<void>;
   moveTask: (id: string, direction: "up" | "down") => Promise<void>;
   reorderTaskIds: (orderedIds: string[]) => Promise<void>;
@@ -119,6 +138,8 @@ export function createAppStore(adapter: DewdropAdapter = getDewdropAdapter()) {
     lists: [],
     tasks: [],
     subtasks: [],
+    tags: [],
+    taskTags: [],
     preferences: { ...DEFAULT_PREFERENCES },
     shortcutStatus: null,
     isLoading: true,
@@ -129,21 +150,29 @@ export function createAppStore(adapter: DewdropAdapter = getDewdropAdapter()) {
     isSearchOpen: false,
     searchQuery: "",
     searchFilter: "all",
+    searchTagIds: [],
+    searchTagMatchMode: "any",
+    searchUntaggedOnly: false,
+    searchHasSubtasksOnly: false,
     lastDeletedTask: null,
     lastDeletedTaskSubtasks: [],
+    lastDeletedTaskTagIds: [],
     lastDeletedSubtask: null,
     addingSubtaskForTaskId: null,
 
     async initialize() {
       set({ isLoading: true, error: null });
       try {
-        const [lists, tasks, subtasks, preferences, shortcutStatus] = await Promise.all([
-          adapter.listLists(),
-          adapter.listTasks(),
-          adapter.listSubtasks(),
-          adapter.getPreferences(),
-          adapter.getGlobalShortcutStatus().catch(() => null),
-        ]);
+        const [lists, tasks, subtasks, tags, taskTags, preferences, shortcutStatus] =
+          await Promise.all([
+            adapter.listLists(),
+            adapter.listTasks(),
+            adapter.listSubtasks(),
+            adapter.listTags(),
+            adapter.listTaskTags(),
+            adapter.getPreferences(),
+            adapter.getGlobalShortcutStatus().catch(() => null),
+          ]);
         const validSelected = lists.some((l) => l.id === preferences.selectedListId)
           ? preferences.selectedListId
           : (lists[0]?.id ?? "default");
@@ -156,6 +185,8 @@ export function createAppStore(adapter: DewdropAdapter = getDewdropAdapter()) {
           lists,
           tasks,
           subtasks,
+          tags,
+          taskTags,
           preferences: normalizedPrefs,
           shortcutStatus,
           isLoading: false,
@@ -180,7 +211,14 @@ export function createAppStore(adapter: DewdropAdapter = getDewdropAdapter()) {
     },
 
     closeSearch() {
-      set({ isSearchOpen: false, searchQuery: "", searchFilter: "all" });
+      set({
+        isSearchOpen: false,
+        searchQuery: "",
+        searchFilter: "all",
+        searchTagIds: [],
+        searchUntaggedOnly: false,
+        searchHasSubtasksOnly: false,
+      });
     },
 
     setSearchQuery(query: string) {
@@ -255,8 +293,21 @@ export function createAppStore(adapter: DewdropAdapter = getDewdropAdapter()) {
           dueDate: options?.dueDate,
           reminderAt: options?.reminderAt,
           recurrenceRule: options?.recurrenceRule,
+          tagNames: options?.tagNames,
         });
-        set((state) => ({ tasks: [...state.tasks, created], error: null }));
+        let nextTags = get().tags;
+        let nextLinks = get().taskTags;
+        if (options?.tagNames && options.tagNames.length > 0) {
+          [nextTags, nextLinks] = await Promise.all([adapter.listTags(), adapter.listTaskTags()]);
+        }
+        set((state) => ({
+          tasks: state.tasks.some((t) => t.id === created.id)
+            ? state.tasks
+            : [...state.tasks, created],
+          tags: nextTags,
+          taskTags: nextLinks,
+          error: null,
+        }));
         return true;
       } catch (error) {
         set({ error: getErrorMessage(error) });
@@ -274,6 +325,7 @@ export function createAppStore(adapter: DewdropAdapter = getDewdropAdapter()) {
       try {
         const outcome = await adapter.updateTask(input);
         const refreshedSubtasks = outcome.nextOccurrence ? await adapter.listSubtasks() : null;
+        const refreshedLinks = outcome.nextOccurrence ? await adapter.listTaskTags() : null;
         set((state) => {
           const updatedList = state.tasks.map((task) =>
             task.id === input.id ? outcome.task : task,
@@ -287,6 +339,7 @@ export function createAppStore(adapter: DewdropAdapter = getDewdropAdapter()) {
           return {
             tasks: updatedList,
             subtasks: refreshedSubtasks ?? state.subtasks,
+            taskTags: refreshedLinks ?? state.taskTags,
             error: null,
           };
         });
@@ -378,13 +431,20 @@ export function createAppStore(adapter: DewdropAdapter = getDewdropAdapter()) {
     async removeTask(id: string) {
       const deleted = get().tasks.find((task) => task.id === id) ?? null;
       const deletedSubs = get().subtasks.filter((s) => s.taskId === id);
+      const deletedTagIds = get()
+        .taskTags.filter((l) => l.taskId === id)
+        .map((l) => l.tagId);
       try {
         await adapter.deleteTask(id);
+        const refreshedTags = deletedTagIds.length > 0 ? await adapter.listTags() : get().tags;
         set((state) => ({
           tasks: state.tasks.filter((task) => task.id !== id),
           subtasks: state.subtasks.filter((s) => s.taskId !== id),
+          taskTags: state.taskTags.filter((l) => l.taskId !== id),
+          tags: refreshedTags,
           lastDeletedTask: deleted,
           lastDeletedTaskSubtasks: deletedSubs,
+          lastDeletedTaskTagIds: deletedTagIds,
           addingSubtaskForTaskId:
             state.addingSubtaskForTaskId === id ? null : state.addingSubtaskForTaskId,
           error: null,
@@ -414,14 +474,22 @@ export function createAppStore(adapter: DewdropAdapter = getDewdropAdapter()) {
       const target = get().lastDeletedTask;
       if (!target) return;
       const savedSubs = get().lastDeletedTaskSubtasks;
+      const savedTagIds = get().lastDeletedTaskTagIds;
       try {
-        const restored = await adapter.restoreTask(target, savedSubs);
-        const subtasks = await adapter.listSubtasks();
+        const restored = await adapter.restoreTask(target, savedSubs, savedTagIds);
+        const [subtasks, taskTags, tags] = await Promise.all([
+          adapter.listSubtasks(),
+          adapter.listTaskTags(),
+          adapter.listTags(),
+        ]);
         set({
           tasks: restored,
           subtasks,
+          taskTags,
+          tags,
           lastDeletedTask: null,
           lastDeletedTaskSubtasks: [],
+          lastDeletedTaskTagIds: [],
           error: null,
         });
       } catch (error) {
@@ -430,7 +498,7 @@ export function createAppStore(adapter: DewdropAdapter = getDewdropAdapter()) {
     },
 
     dismissUndo() {
-      set({ lastDeletedTask: null, lastDeletedTaskSubtasks: [] });
+      set({ lastDeletedTask: null, lastDeletedTaskSubtasks: [], lastDeletedTaskTagIds: [] });
     },
 
     async startAddingSubtask(taskId: string) {
@@ -577,6 +645,98 @@ export function createAppStore(adapter: DewdropAdapter = getDewdropAdapter()) {
       } catch (error) {
         set({ error: getErrorMessage(error) });
       }
+    },
+
+    async createTag(name: string, color?: TagColor) {
+      try {
+        const created = await adapter.createTag({ name, color });
+        const tags = await adapter.listTags();
+        set({ tags, error: null });
+        return created;
+      } catch (error) {
+        set({ error: getErrorMessage(error) });
+        return null;
+      }
+    },
+
+    async updateTag(id: string, name?: string, color?: TagColor) {
+      try {
+        await adapter.updateTag({ id, name, color });
+        const tags = await adapter.listTags();
+        set({ tags, error: null });
+        return true;
+      } catch (error) {
+        set({ error: getErrorMessage(error) });
+        return false;
+      }
+    },
+
+    async deleteTag(id: string) {
+      try {
+        await adapter.deleteTag(id);
+        const [tags, taskTags] = await Promise.all([adapter.listTags(), adapter.listTaskTags()]);
+        set((state) => ({
+          tags,
+          taskTags,
+          searchTagIds: state.searchTagIds.filter((tid) => tid !== id),
+          error: null,
+        }));
+      } catch (error) {
+        set({ error: getErrorMessage(error) });
+      }
+    },
+
+    async setTaskTags(taskId: string, tagIds: string[]) {
+      try {
+        const taskTags = await adapter.setTaskTags({ taskId, tagIds });
+        const tags = await adapter.listTags();
+        set({ taskTags, tags, error: null });
+      } catch (error) {
+        set({ error: getErrorMessage(error) });
+      }
+    },
+
+    clickTagFilter(tagId: string) {
+      set({
+        isSettingsOpen: false,
+        isSearchOpen: true,
+        searchTagIds: [tagId],
+        searchUntaggedOnly: false,
+      });
+    },
+
+    toggleSearchTag(tagId: string) {
+      set((state) => {
+        const exists = state.searchTagIds.includes(tagId);
+        return {
+          searchUntaggedOnly: false,
+          searchTagIds: exists
+            ? state.searchTagIds.filter((id) => id !== tagId)
+            : [...state.searchTagIds, tagId],
+        };
+      });
+    },
+
+    setSearchTagMatchMode(mode: "any" | "all") {
+      set({ searchTagMatchMode: mode });
+    },
+
+    setSearchUntaggedOnly(enabled: boolean) {
+      set({ searchUntaggedOnly: enabled, searchTagIds: enabled ? [] : get().searchTagIds });
+    },
+
+    setSearchHasSubtasksOnly(enabled: boolean) {
+      set({ searchHasSubtasksOnly: enabled });
+    },
+
+    clearSearchFilters() {
+      set({
+        searchQuery: "",
+        searchFilter: "all",
+        searchTagIds: [],
+        searchUntaggedOnly: false,
+        searchHasSubtasksOnly: false,
+      });
     },
 
     async clearCompleted() {

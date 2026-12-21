@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState, type FormEvent, type KeyboardEvent } from "react";
-import { Bell, Calendar, Plus, Repeat, X } from "lucide-react";
+import { Bell, Calendar, Hash, Plus, Repeat, X } from "lucide-react";
+import { TagAutocomplete, type AutocompleteOption } from "@/features/tags/TagAutocomplete";
 import { useAppStore } from "@/stores/useAppStore";
 import {
   formatDueDateLabel,
@@ -7,6 +8,7 @@ import {
   formatReminderLabel,
   getQuickDueDate,
 } from "@/utils/dates";
+import { getActiveHashtagQuery, parseHashtags } from "@/utils/hashtagParse";
 import { parseSmartTaskInput } from "@/utils/smartParse";
 
 export function TaskComposer() {
@@ -15,10 +17,15 @@ export function TaskComposer() {
   const [dismissedDue, setDismissedDue] = useState(false);
   const [dismissedReminder, setDismissedReminder] = useState(false);
   const [dismissedRecurrence, setDismissedRecurrence] = useState(false);
+  const [dismissedTags, setDismissedTags] = useState<string[]>([]);
+  const [acQuery, setAcQuery] = useState<string | null>(null);
+  const [acIndex, setAcIndex] = useState(0);
 
   const inputRef = useRef<HTMLInputElement>(null);
   const addTask = useAppStore((state) => state.addTask);
+  const tags = useAppStore((state) => state.tags);
   const smartParsingEnabled = useAppStore((state) => state.preferences.smartParsingEnabled);
+  const smartHashtagsEnabled = useAppStore((state) => state.preferences.smartHashtagsEnabled);
   const defaultReminderTime = useAppStore((state) => state.preferences.defaultReminderTime);
   const activeSmartView = useAppStore((state) => state.activeSmartView);
 
@@ -34,13 +41,42 @@ export function TaskComposer() {
     return () => window.removeEventListener("keydown", handleGlobalKeyDown);
   }, []);
 
-  const parsed = useMemo(() => {
-    if (!smartParsingEnabled || !title.trim()) {
+  const hashtagParsed = useMemo(() => {
+    if (!smartHashtagsEnabled || !title.trim()) {
       return null;
     }
-    const result = parseSmartTaskInput(title, defaultReminderTime);
+    const res = parseHashtags(title);
+    return res.tags.length > 0 ? res : null;
+  }, [smartHashtagsEnabled, title]);
+
+  const activeTagNames = useMemo(() => {
+    if (!hashtagParsed || keepOriginal) return [];
+    const dismissed = new Set(dismissedTags.map((t) => t.toLowerCase()));
+    return hashtagParsed.tags.filter((t) => !dismissed.has(t.toLowerCase()));
+  }, [hashtagParsed, keepOriginal, dismissedTags]);
+
+  const parsed = useMemo(() => {
+    const baseText = activeTagNames.length > 0 && hashtagParsed ? hashtagParsed.cleanTitle : title;
+    if (!smartParsingEnabled || !baseText.trim()) {
+      return null;
+    }
+    const result = parseSmartTaskInput(baseText, defaultReminderTime);
     return result.hasMatches ? result : null;
-  }, [smartParsingEnabled, title, defaultReminderTime]);
+  }, [smartParsingEnabled, title, hashtagParsed, activeTagNames.length, defaultReminderTime]);
+
+  const autocompleteOptions = useMemo<AutocompleteOption[]>(() => {
+    if (!smartHashtagsEnabled || acQuery === null) return [];
+    const q = acQuery.toLowerCase();
+    const matches = tags
+      .filter((t) => !q || t.name.toLowerCase().includes(q))
+      .slice(0, 6)
+      .map<AutocompleteOption>((tag) => ({ kind: "existing", name: tag.name, tag }));
+    const exact = q.length > 0 && tags.some((t) => t.name.toLowerCase() === q);
+    if (acQuery.length > 0 && !exact && /[\p{L}]/u.test(acQuery)) {
+      matches.push({ kind: "create", name: acQuery });
+    }
+    return matches;
+  }, [smartHashtagsEnabled, acQuery, tags]);
 
   const effectiveDueDate =
     !keepOriginal && !dismissedDue && parsed?.dueDate
@@ -61,19 +97,43 @@ export function TaskComposer() {
     setDismissedDue(false);
     setDismissedReminder(false);
     setDismissedRecurrence(false);
+    setDismissedTags([]);
+    setAcQuery(null);
+    setAcIndex(0);
+  };
+
+  const applyAutocomplete = (option: AutocompleteOption) => {
+    const input = inputRef.current;
+    const cursor = input?.selectionStart ?? title.length;
+    const before = title.slice(0, cursor);
+    const after = title.slice(cursor);
+    const replacedBefore = before.replace(/(^|\s)#[\p{L}\p{N}_-]*$/u, `$1#${option.name} `);
+    const nextTitle = `${replacedBefore}${after}`;
+    setTitle(nextTitle);
+    setAcQuery(null);
+    setAcIndex(0);
+    requestAnimationFrame(() => {
+      input?.focus();
+      input?.setSelectionRange(replacedBefore.length, replacedBefore.length);
+    });
   };
 
   const handleSubmit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
-    const useClean =
+    const useDateClean =
       parsed &&
       !keepOriginal &&
       (effectiveDueDate !== null || effectiveReminderAt !== null || effectiveRecurrence !== null);
-    const submitTitle = useClean ? parsed.cleanTitle : title;
+    const submitTitle = useDateClean
+      ? parsed.cleanTitle
+      : activeTagNames.length > 0 && hashtagParsed && !keepOriginal
+        ? hashtagParsed.cleanTitle
+        : title;
     const created = await addTask(submitTitle, {
       dueDate: effectiveDueDate,
       reminderAt: effectiveReminderAt,
       recurrenceRule: effectiveRecurrence,
+      tagNames: activeTagNames,
     });
     if (created) {
       setTitle("");
@@ -83,6 +143,31 @@ export function TaskComposer() {
   };
 
   const handleKeyDown = (event: KeyboardEvent<HTMLInputElement>) => {
+    if (autocompleteOptions.length > 0) {
+      if (event.key === "ArrowDown") {
+        event.preventDefault();
+        setAcIndex((prev) => (prev + 1) % autocompleteOptions.length);
+        return;
+      }
+      if (event.key === "ArrowUp") {
+        event.preventDefault();
+        setAcIndex((prev) => (prev - 1 + autocompleteOptions.length) % autocompleteOptions.length);
+        return;
+      }
+      if (event.key === "Enter") {
+        const picked = autocompleteOptions[acIndex];
+        if (picked) {
+          event.preventDefault();
+          applyAutocomplete(picked);
+          return;
+        }
+      }
+      if (event.key === "Escape") {
+        event.preventDefault();
+        setAcQuery(null);
+        return;
+      }
+    }
     if (event.key === "Escape") {
       setTitle("");
       resetPreviewFlags();
@@ -91,14 +176,15 @@ export function TaskComposer() {
   };
 
   const showPreview =
-    parsed !== null &&
     !keepOriginal &&
-    ((!dismissedDue && parsed.dueDate !== null) ||
-      (!dismissedReminder && parsed.reminderAt !== null) ||
-      (!dismissedRecurrence && parsed.recurrenceRule !== null));
+    ((parsed !== null &&
+      ((!dismissedDue && parsed.dueDate !== null) ||
+        (!dismissedReminder && parsed.reminderAt !== null) ||
+        (!dismissedRecurrence && parsed.recurrenceRule !== null))) ||
+      activeTagNames.length > 0);
 
   return (
-    <form onSubmit={(event) => void handleSubmit(event)} className="px-4 pb-2.5">
+    <form onSubmit={(event) => void handleSubmit(event)} className="relative px-4 pb-2.5">
       <label htmlFor="new-task-input" className="sr-only">
         Add a new task
       </label>
@@ -108,26 +194,45 @@ export function TaskComposer() {
           id="new-task-input"
           ref={inputRef}
           type="text"
+          role="combobox"
+          aria-expanded={autocompleteOptions.length > 0}
+          aria-autocomplete="list"
           value={title}
           onChange={(event) => {
-            setTitle(event.target.value);
-            if (!event.target.value.trim()) {
+            const val = event.target.value;
+            setTitle(val);
+            if (!val.trim()) {
               resetPreviewFlags();
+              return;
             }
+            const nextQuery = getActiveHashtagQuery(val, event.target.selectionStart ?? val.length);
+            setAcQuery(nextQuery);
+            setAcIndex(0);
           }}
           onKeyDown={handleKeyDown}
+          onBlur={() => setAcQuery(null)}
           maxLength={280}
           placeholder="Add a task..."
           className="w-full bg-transparent text-[length:var(--font-size-task)] text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:outline-none"
         />
       </div>
 
-      {showPreview && parsed && (
+      {autocompleteOptions.length > 0 && (
+        <div className="relative px-0">
+          <TagAutocomplete
+            options={autocompleteOptions}
+            highlightedIndex={acIndex}
+            onSelect={applyAutocomplete}
+          />
+        </div>
+      )}
+
+      {showPreview && (
         <div
-          aria-label="Detected schedule metadata"
+          aria-label="Detected task metadata"
           className="mt-1.5 flex flex-wrap items-center gap-1.5 px-1"
         >
-          {!dismissedDue && parsed.dueDate && (
+          {parsed && !dismissedDue && parsed.dueDate && (
             <span className="inline-flex items-center gap-1 rounded-full bg-[var(--accent-soft)] px-2 py-0.5 text-[10.5px] font-medium text-[var(--accent-primary)]">
               <Calendar className="h-2.5 w-2.5" aria-hidden="true" />
               {formatDueDateLabel(parsed.dueDate).label}
@@ -142,7 +247,7 @@ export function TaskComposer() {
             </span>
           )}
 
-          {!dismissedReminder && parsed.reminderAt && (
+          {parsed && !dismissedReminder && parsed.reminderAt && (
             <span className="inline-flex items-center gap-1 rounded-full bg-[var(--accent-soft)] px-2 py-0.5 text-[10.5px] font-medium text-[var(--accent-primary)]">
               <Bell className="h-2.5 w-2.5" aria-hidden="true" />
               {formatReminderLabel(parsed.reminderAt)}
@@ -157,7 +262,7 @@ export function TaskComposer() {
             </span>
           )}
 
-          {!dismissedRecurrence && parsed.recurrenceRule && (
+          {parsed && !dismissedRecurrence && parsed.recurrenceRule && (
             <span className="inline-flex items-center gap-1 rounded-full bg-[var(--accent-soft)] px-2 py-0.5 text-[10.5px] font-medium text-[var(--accent-primary)]">
               <Repeat className="h-2.5 w-2.5" aria-hidden="true" />
               {formatRecurrenceLabel(parsed.recurrenceRule)}
@@ -171,6 +276,24 @@ export function TaskComposer() {
               </button>
             </span>
           )}
+
+          {activeTagNames.map((tagName) => (
+            <span
+              key={tagName}
+              className="inline-flex items-center gap-1 rounded-full bg-[var(--accent-soft)] px-2 py-0.5 text-[10.5px] font-medium text-[var(--accent-primary)]"
+            >
+              <Hash className="h-2.5 w-2.5" aria-hidden="true" />
+              {tagName}
+              <button
+                type="button"
+                aria-label={`Remove detected tag ${tagName}`}
+                onClick={() => setDismissedTags((prev) => [...prev, tagName])}
+                className="ml-0.5 hover:opacity-75"
+              >
+                <X className="h-2.5 w-2.5" aria-hidden="true" />
+              </button>
+            </span>
+          ))}
 
           <button
             type="button"

@@ -4,9 +4,12 @@ import { BrandMark } from "@/components/ui/BrandMark";
 import { TaskItem } from "@/features/tasks/TaskItem";
 import { useAppStore, type SearchFilter, type SmartViewId } from "@/stores/useAppStore";
 import type { Subtask } from "@/types/subtask";
+import type { Tag } from "@/types/tag";
 import type { Task } from "@/types/task";
+import { parseHashtags } from "@/utils/hashtagParse";
 
 const EMPTY_SUBTASKS: Subtask[] = [];
+const EMPTY_TAGS: Tag[] = [];
 import { formatLocalIsoDate } from "@/utils/dates";
 
 const PRIORITY_WEIGHT: Record<Task["priority"], number> = {
@@ -75,15 +78,22 @@ function buildDisplayTasks(
 export function TaskList() {
   const tasks = useAppStore((state) => state.tasks);
   const subtasks = useAppStore((state) => state.subtasks);
+  const tags = useAppStore((state) => state.tags);
+  const taskTags = useAppStore((state) => state.taskTags);
   const selectedListId = useAppStore((state) => state.preferences.selectedListId);
   const activeSmartView = useAppStore((state) => state.activeSmartView);
   const isSearchOpen = useAppStore((state) => state.isSearchOpen);
   const searchQuery = useAppStore((state) => state.searchQuery);
   const searchFilter = useAppStore((state) => state.searchFilter);
+  const searchTagIds = useAppStore((state) => state.searchTagIds);
+  const searchTagMatchMode = useAppStore((state) => state.searchTagMatchMode);
+  const searchUntaggedOnly = useAppStore((state) => state.searchUntaggedOnly);
+  const searchHasSubtasksOnly = useAppStore((state) => state.searchHasSubtasksOnly);
   const showCompleted = useAppStore((state) => state.preferences.showCompleted);
   const moveCompletedToBottom = useAppStore((state) => state.preferences.moveCompletedToBottom);
   const sortByPriority = useAppStore((state) => state.preferences.sortByPriority);
   const showSubtaskProgress = useAppStore((state) => state.preferences.showSubtaskProgress);
+  const showTagsOnTasks = useAppStore((state) => state.preferences.showTagsOnTasks);
   const expandedTaskIds = useAppStore((state) => state.preferences.expandedTaskIds);
   const addingSubtaskForTaskId = useAppStore((state) => state.addingSubtaskForTaskId);
   const isLoading = useAppStore((state) => state.isLoading);
@@ -116,9 +126,28 @@ export function TaskList() {
     return map;
   }, [subtasks]);
 
+  const tagsByTask = useMemo(() => {
+    const tagById = new Map(tags.map((t) => [t.id, t]));
+    const map = new Map<string, Tag[]>();
+    for (const link of taskTags) {
+      const tag = tagById.get(link.tagId);
+      if (!tag) continue;
+      const bucket = map.get(link.taskId);
+      if (bucket) bucket.push(tag);
+      else map.set(link.taskId, [tag]);
+    }
+    return map;
+  }, [tags, taskTags]);
+
   const expandedSet = useMemo(() => new Set(expandedTaskIds), [expandedTaskIds]);
 
-  const trimmedSearchQuery = isSearchOpen ? searchQuery.trim().toLowerCase() : "";
+  const parsedSearch = useMemo(
+    () => (isSearchOpen ? parseHashtags(searchQuery) : { cleanTitle: "", tags: [] }),
+    [isSearchOpen, searchQuery],
+  );
+  const trimmedSearchQuery = isSearchOpen
+    ? (parsedSearch.tags.length > 0 ? parsedSearch.cleanTitle : searchQuery).trim().toLowerCase()
+    : "";
 
   const subtaskMatchTaskIds = useMemo(() => {
     const set = new Set<string>();
@@ -134,6 +163,24 @@ export function TaskList() {
   const listTasks = useMemo(() => {
     if (isSearchOpen) {
       return tasks.filter((task) => {
+        const assigned = tagsByTask.get(task.id) ?? EMPTY_TAGS;
+        if (searchUntaggedOnly && assigned.length > 0) return false;
+        if (searchHasSubtasksOnly && !(subtasksByTask.get(task.id)?.length ?? 0)) return false;
+
+        if (searchTagIds.length > 0) {
+          const assignedIds = new Set(assigned.map((t) => t.id));
+          const ok =
+            searchTagMatchMode === "all"
+              ? searchTagIds.every((id) => assignedIds.has(id))
+              : searchTagIds.some((id) => assignedIds.has(id));
+          if (!ok) return false;
+        }
+
+        if (parsedSearch.tags.length > 0) {
+          const assignedNames = new Set(assigned.map((t) => t.name.toLowerCase()));
+          if (!parsedSearch.tags.every((n) => assignedNames.has(n.toLowerCase()))) return false;
+        }
+
         if (
           trimmedSearchQuery &&
           !task.title.toLowerCase().includes(trimmedSearchQuery) &&
@@ -150,12 +197,19 @@ export function TaskList() {
     return tasks.filter((task) => task.listId === selectedListId);
   }, [
     tasks,
+    tagsByTask,
+    subtasksByTask,
     selectedListId,
     activeSmartView,
     isSearchOpen,
+    parsedSearch.tags,
     trimmedSearchQuery,
     subtaskMatchTaskIds,
     searchFilter,
+    searchTagIds,
+    searchTagMatchMode,
+    searchUntaggedOnly,
+    searchHasSubtasksOnly,
     todayIso,
   ]);
 
@@ -307,6 +361,8 @@ export function TaskList() {
                 key={task.id}
                 task={task}
                 subtasks={subtasksByTask.get(task.id) ?? EMPTY_SUBTASKS}
+                taskTags={tagsByTask.get(task.id) ?? EMPTY_TAGS}
+                showTags={showTagsOnTasks}
                 isExpanded={expandedSet.has(task.id)}
                 showSubtaskProgress={showSubtaskProgress}
                 isAddingSubtask={addingSubtaskForTaskId === task.id}
