@@ -9,15 +9,16 @@ use uuid::Uuid;
 use crate::database::Database;
 use crate::models::error::{AppError, AppResult};
 use crate::models::time_tracking::{
-    ActiveStopwatchSnapshot, AddManualTimeInput, HistoryItem, StartStopwatchInput, TaskTimeHistory,
-    TaskTimeTotal, TimeEntry, TimeEntrySource, TimeEntryStatus, UpdateTimeEntryInput,
-    MAX_DURATION_MS, MAX_ESTIMATE_MS, MAX_TIME_ENTRY_NOTES_CHARS, MIN_ESTIMATE_MS,
+    ActiveStopwatchSnapshot, AddManualTimeInput, HistoryItem, TaskTimeHistory, TaskTimeTotal,
+    TimeEntry, TimeEntrySource, TimeEntryStatus, UpdateTimeEntryInput, MAX_DURATION_MS,
+    MAX_ESTIMATE_MS, MAX_TIME_ENTRY_NOTES_CHARS, MIN_ESTIMATE_MS,
 };
 use crate::services::preferences_service;
 
 /// Only short unmonitored restart gaps (<= 2 min) continue automatically.
 /// Larger gaps recover in `paused` state using confirmed persisted time only.
 pub const MAX_TRUSTED_WALL_GAP_MS: i64 = 120_000;
+pub const CHECKPOINT_INTERVAL_SECS: u64 = 60;
 const FUTURE_CLOCK_TOLERANCE_MS: i64 = 60_000;
 
 fn now_unix_millis() -> AppResult<i64> {
@@ -92,6 +93,104 @@ impl TimeTrackingEngine {
             anchor: Arc::new(Mutex::new(None)),
             uncertain_gap_ms: Arc::new(Mutex::new(None)),
         }
+    }
+
+    pub(crate) fn apply_started_anchor(&self, entry_id: String) {
+        if let Ok(mut guard) = self.anchor.lock() {
+            *guard = Some(RunningAnchor {
+                entry_id,
+                base_elapsed_ms: 0,
+                started_instant: Instant::now(),
+            });
+        }
+        if let Ok(mut gap) = self.uncertain_gap_ms.lock() {
+            *gap = None;
+        }
+    }
+
+    pub(crate) fn apply_stopped_anchor(&self) {
+        if let Ok(mut guard) = self.anchor.lock() {
+            *guard = None;
+        }
+        if let Ok(mut gap) = self.uncertain_gap_ms.lock() {
+            *gap = None;
+        }
+    }
+
+    /// Persists confirmed elapsed time for an actively running stopwatch WITHOUT changing status.
+    /// Never revives a paused or stopped session because the UPDATE filters `status = 'running'`.
+    pub fn checkpoint_running(&self, db: &Database, now_ms: i64) -> AppResult<bool> {
+        let Some(entry) = load_active_entry(db)? else {
+            return Ok(false);
+        };
+        if entry.status != TimeEntryStatus::Running {
+            return Ok(false);
+        }
+        let elapsed = self.current_elapsed_for_entry(&entry, now_ms);
+        let conn = db.lock()?;
+        let updated = conn.execute(
+            "
+            UPDATE time_entries
+            SET duration_ms = ?1, last_state_change_at = ?2, updated_at = ?2
+            WHERE id = ?3 AND status = 'running'
+            ",
+            params![elapsed, now_ms, entry.id],
+        )?;
+        Ok(updated > 0)
+    }
+
+    /// Spawns a lightweight background worker that checkpoints elapsed time every 60 seconds.
+    pub fn start_checkpoint_worker(&self, db_path: std::path::PathBuf) -> AppResult<()> {
+        let engine = self.clone();
+        std::thread::Builder::new()
+            .name("dewdrop-time-checkpoint".into())
+            .spawn(move || {
+                let db = match Database::open(&db_path) {
+                    Ok(db) => db,
+                    Err(err) => {
+                        eprintln!("Dewdrop time checkpoint failed to open database: {err}");
+                        return;
+                    }
+                };
+                loop {
+                    std::thread::sleep(std::time::Duration::from_secs(CHECKPOINT_INTERVAL_SECS));
+                    if let Ok(now) = now_unix_millis() {
+                        if let Err(err) = engine.checkpoint_running(&db, now) {
+                            eprintln!("Dewdrop time checkpoint error: {err}");
+                        }
+                    }
+                }
+            })
+            .map(|_| ())
+            .map_err(|err| AppError::Window(format!("Failed to start checkpoint worker: {err}")))
+    }
+
+    pub(crate) fn stop_active_in_tx(
+        &self,
+        tx: &rusqlite::Transaction<'_>,
+        now_ms: i64,
+    ) -> AppResult<bool> {
+        if let Some(existing) = load_active_entry_in_tx(tx)? {
+            let elapsed = self.current_elapsed_for_entry(&existing, now_ms);
+            let paused = if existing.status == TimeEntryStatus::Paused {
+                existing
+                    .paused_duration_ms
+                    .saturating_add((now_ms - existing.last_state_change_at).max(0))
+            } else {
+                existing.paused_duration_ms
+            };
+            tx.execute(
+                "
+                UPDATE time_entries
+                SET status = 'completed', duration_ms = ?1, paused_duration_ms = ?2,
+                    ended_at = ?3, last_state_change_at = ?3, updated_at = ?3
+                WHERE id = ?4 AND status IN ('running', 'paused')
+                ",
+                params![elapsed, paused, now_ms, existing.id],
+            )?;
+            return Ok(true);
+        }
+        Ok(false)
     }
 
     pub fn recover_on_startup(&self, db: &Database) -> AppResult<ActiveStopwatchSnapshot> {
@@ -202,10 +301,11 @@ impl TimeTrackingEngine {
 
     /// Starts tracking a task. Any existing active stopwatch is atomically stopped and saved first.
     /// Never silently discards recorded time.
+    #[cfg(test)]
     pub fn start_stopwatch(
         &self,
         db: &Database,
-        input: StartStopwatchInput,
+        input: crate::models::time_tracking::StartStopwatchInput,
     ) -> AppResult<ActiveStopwatchSnapshot> {
         let tid = input.task_id.trim();
         if tid.is_empty() {
@@ -360,6 +460,40 @@ impl TimeTrackingEngine {
         }
         self.get_snapshot(db)
     }
+}
+
+pub(crate) fn insert_stopwatch_row_in_tx(
+    tx: &rusqlite::Transaction<'_>,
+    task_id: &str,
+    now_ms: i64,
+) -> AppResult<String> {
+    let tid = task_id.trim();
+    if tid.is_empty() {
+        return Err(AppError::Validation(
+            "Task ID is required to start tracking.".into(),
+        ));
+    }
+    let task_row: Option<(String, String)> = tx
+        .query_row("SELECT id, title FROM tasks WHERE id = ?1", [tid], |row| {
+            Ok((row.get(0)?, row.get(1)?))
+        })
+        .optional()?;
+    let (resolved_task_id, resolved_title) =
+        task_row.ok_or_else(|| AppError::NotFound("Task not found.".into()))?;
+
+    let id = Uuid::new_v4().to_string();
+    tx.execute(
+        "
+        INSERT INTO time_entries (
+            id, task_id, task_title_snapshot, source, started_at, ended_at,
+            duration_ms, paused_duration_ms, status, notes, last_state_change_at,
+            created_at, updated_at
+        )
+        VALUES (?1, ?2, ?3, 'stopwatch', ?4, NULL, 0, 0, 'running', NULL, ?4, ?4, ?4)
+        ",
+        params![id, resolved_task_id, resolved_title, now_ms],
+    )?;
+    Ok(id)
 }
 
 pub fn emit_stopwatch_snapshot(app: &AppHandle, snapshot: &ActiveStopwatchSnapshot) {
@@ -885,6 +1019,7 @@ pub fn get_task_time_history(db: &Database, task_id: &str) -> AppResult<TaskTime
 mod tests {
     use super::*;
     use crate::models::task::CreateTaskInput;
+    use crate::models::time_tracking::StartStopwatchInput;
     use crate::services::task_service;
 
     #[test]
@@ -1204,6 +1339,61 @@ mod tests {
         let elapsed_ms = started.elapsed().as_millis();
         assert_eq!(totals.len(), 500);
         assert!(totals.iter().all(|t| t.total_ms == 1_200_000));
-        assert!(elapsed_ms < 500, "aggregation too slow: {elapsed_ms}ms");
+        let total_ms = elapsed_ms;
+        assert!(elapsed_ms < 500, "aggregation too slow: {total_ms}ms");
+    }
+
+    #[test]
+    fn checkpoint_preserves_45m_work_excludes_offline_gap_and_never_revives_stopped() {
+        let db = Database::open_in_memory().expect("db");
+        let engine = TimeTrackingEngine::new();
+        let now = now_unix_millis().expect("now");
+        let start = now - 4 * 3_600_000; // 4 hours ago
+        let last_checkpoint = now - 3 * 3_600_000 - 15 * 60_000; // 45m after start, 3h15m ago
+
+        {
+            let conn = db.lock().expect("lock");
+            // Scenario A: Tracked 45m (checkpointed), then crashed & reopened 3h15m later.
+            conn.execute(
+                "INSERT INTO time_entries VALUES ('chk-45', NULL, 'Long task', 'stopwatch', ?1, NULL, 2700000, 0, 'running', NULL, ?2, ?1, ?2)",
+                params![start, last_checkpoint],
+            )
+            .expect("insert");
+        }
+
+        let rec = engine.recover_on_startup(&db).expect("recover");
+        assert_eq!(rec.status, "paused");
+        assert_eq!(rec.elapsed_ms, 2_700_000); // exact 45m preserved!
+        assert!(rec.uncertain_gap_ms.expect("gap") >= 3 * 3_600_000);
+
+        // Checkpoint must NEVER revive a stopped/completed session.
+        let stopped = engine.stop_stopwatch(&db).expect("stop");
+        assert_eq!(stopped.status, "idle");
+        assert!(!engine
+            .checkpoint_running(&db, now)
+            .expect("checkpoint after stop"));
+        let all = list_all_time_entries(&db, None).expect("all");
+        assert_eq!(all[0].status, TimeEntryStatus::Completed);
+        assert_eq!(all[0].duration_ms, 2_700_000);
+    }
+
+    #[test]
+    fn paused_session_preserves_30m_across_restart_and_never_credits_offline_time() {
+        let db = Database::open_in_memory().expect("db");
+        let engine = TimeTrackingEngine::new();
+        let now = now_unix_millis().expect("now");
+        let earlier = now - 5 * 3_600_000;
+        {
+            let conn = db.lock().expect("lock");
+            conn.execute(
+                "INSERT INTO time_entries VALUES ('p-30', NULL, 'Paused task', 'stopwatch', ?1, NULL, 1800000, 60000, 'paused', NULL, ?1, ?1, ?1)",
+                params![earlier],
+            )
+            .expect("insert");
+        }
+        let rec = engine.recover_on_startup(&db).expect("recover");
+        assert_eq!(rec.status, "paused");
+        assert_eq!(rec.elapsed_ms, 1_800_000); // exact 30m preserved!
+        assert_eq!(rec.uncertain_gap_ms, None);
     }
 }

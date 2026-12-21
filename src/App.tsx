@@ -107,6 +107,13 @@ export function App() {
         if (!cancelled) appStore.getState().receiveStopwatchEvent(event.payload);
       }),
     );
+    track(
+      listen<{ taskId: string }>("dewdrop://open-time-history", (event) => {
+        if (!cancelled && event.payload.taskId) {
+          void appStore.getState().openTimeHistory(event.payload.taskId);
+        }
+      }),
+    );
     return () => {
       cancelled = true;
       for (const unlisten of unlisteners) {

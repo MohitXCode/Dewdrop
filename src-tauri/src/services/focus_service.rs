@@ -241,7 +241,7 @@ impl FocusEngine {
         self.get_snapshot(db)
     }
 
-    fn current_elapsed_for_session(&self, session: &FocusSession, now_ms: i64) -> i64 {
+    pub(crate) fn current_elapsed_for_session(&self, session: &FocusSession, now_ms: i64) -> i64 {
         if session.status != FocusSessionStatus::Running {
             return session
                 .actual_focused_ms
@@ -329,6 +329,115 @@ impl FocusEngine {
         })
     }
 
+    pub(crate) fn runtime_defaults(&self) -> AppResult<(FocusSessionType, u32)> {
+        let guard = self
+            .runtime
+            .lock()
+            .map_err(|err| AppError::Lock(err.to_string()))?;
+        Ok((guard.session_type, guard.cycle_position.max(1)))
+    }
+
+    pub(crate) fn apply_started_anchor(&self, id: String, session_type: FocusSessionType) {
+        if let Ok(mut guard) = self.runtime.lock() {
+            guard.session_type = session_type;
+            guard.last_completed_type = None;
+            guard.anchor = Some(RunningTimerAnchor {
+                session_id: id,
+                base_elapsed_ms: 0,
+                started_instant: Instant::now(),
+            });
+        }
+        self.notify();
+    }
+
+    pub(crate) fn apply_ended_anchor(&self) {
+        if let Ok(mut guard) = self.runtime.lock() {
+            guard.anchor = None;
+            guard.session_type = FocusSessionType::Focus;
+            guard.last_completed_type = None;
+        }
+        self.notify();
+    }
+
+    /// Ends any active focus session inside an existing SQLite transaction.
+    pub(crate) fn end_active_in_tx(
+        &self,
+        tx: &rusqlite::Transaction<'_>,
+        now_ms: i64,
+    ) -> AppResult<bool> {
+        let existing: Option<FocusSession> = tx
+            .query_row(
+                "
+                SELECT id, task_id, task_title_snapshot, session_type,
+                       planned_duration_ms, actual_focused_ms, paused_duration_ms,
+                       cycle_position, status, started_at, ended_at, last_state_change_at, updated_at
+                FROM focus_sessions
+                WHERE status IN ('running', 'paused')
+                ORDER BY updated_at DESC
+                LIMIT 1
+                ",
+                [],
+                map_session_row,
+            )
+            .optional()?;
+        if let Some(session) = existing {
+            let elapsed = self.current_elapsed_for_session(&session, now_ms);
+            let paused = if session.status == FocusSessionStatus::Paused {
+                session
+                    .paused_duration_ms
+                    .saturating_add((now_ms - session.last_state_change_at).max(0))
+            } else {
+                session.paused_duration_ms
+            };
+            tx.execute(
+                "
+                UPDATE focus_sessions
+                SET status = 'cancelled', actual_focused_ms = ?1, paused_duration_ms = ?2,
+                    ended_at = ?3, last_state_change_at = ?3, updated_at = ?3
+                WHERE id = ?4 AND status IN ('running', 'paused')
+                ",
+                params![elapsed, paused, now_ms, session.id],
+            )?;
+            return Ok(true);
+        }
+        Ok(false)
+    }
+
+    /// Atomically starts a Focus session only when no Focus session AND no stopwatch are active.
+    pub(crate) fn auto_start_if_no_conflict(
+        &self,
+        db: &Database,
+        input: StartFocusInput,
+    ) -> AppResult<bool> {
+        let now = now_unix_millis()?;
+        let prefs = preferences_service::get_preferences(db)?;
+        let (default_type, cycle_position) = self.runtime_defaults()?;
+        let session_type = input.session_type.unwrap_or(default_type);
+        let planned_ms = duration_ms_for_type(session_type, &prefs);
+
+        let mut conn = db.lock()?;
+        let tx = conn.transaction()?;
+        let sw_active: bool = tx.query_row(
+            "SELECT EXISTS(SELECT 1 FROM time_entries WHERE status IN ('running', 'paused'))",
+            [],
+            |row| row.get(0),
+        )?;
+        let focus_active: bool = tx.query_row(
+            "SELECT EXISTS(SELECT 1 FROM focus_sessions WHERE status IN ('running', 'paused'))",
+            [],
+            |row| row.get(0),
+        )?;
+        if sw_active || focus_active {
+            return Ok(false);
+        }
+        let id =
+            insert_focus_row_in_tx(&tx, &input, session_type, planned_ms, cycle_position, now)?;
+        tx.commit()?;
+        drop(conn);
+        self.apply_started_anchor(id, session_type);
+        Ok(true)
+    }
+
     pub fn start_session(
         &self,
         db: &Database,
@@ -339,6 +448,7 @@ impl FocusEngine {
 
     /// Atomically starts a new session only if no `running` or `paused` session exists.
     /// Used by automatic transitions so they never cancel a newer manual session.
+    #[cfg(test)]
     pub fn start_session_if_idle(
         &self,
         db: &Database,
@@ -650,15 +760,17 @@ impl FocusEngine {
                 prefs.focus_auto_start_breaks
             }
         };
-        if should_auto_start {
-            return self.start_session_if_idle(
+        if should_auto_start
+            && self.auto_start_if_no_conflict(
                 db,
                 StartFocusInput {
                     task_id: cur_task_id,
                     task_title: cur_task_title,
                     session_type: Some(next_type),
                 },
-            );
+            )?
+        {
+            return self.get_snapshot(db);
         }
 
         self.notify();
@@ -759,19 +871,17 @@ impl FocusEngine {
             }),
         );
 
-        // Atomically start next session only if idle and no stopwatch is active.
-        let stopwatch_active =
-            crate::services::timer_coordinator::TimerCoordinator::has_active_stopwatch(db)
-                .unwrap_or(false);
-        let snapshot = if should_auto_start && !stopwatch_active {
-            self.start_session_if_idle(
+        // Atomically check for conflicting active stopwatch or focus session in one transaction.
+        let snapshot = if should_auto_start {
+            let _ = self.auto_start_if_no_conflict(
                 db,
                 StartFocusInput {
                     task_id: session.task_id,
                     task_title: session.task_title_snapshot,
                     session_type: Some(next_type),
                 },
-            )?
+            )?;
+            self.get_snapshot(db)?
         } else {
             self.get_snapshot(db)?
         };
@@ -779,6 +889,60 @@ impl FocusEngine {
         emit_focus_snapshot(app, &snapshot);
         Ok(None)
     }
+}
+
+pub(crate) fn insert_focus_row_in_tx(
+    tx: &rusqlite::Transaction<'_>,
+    input: &StartFocusInput,
+    session_type: FocusSessionType,
+    planned_ms: i64,
+    cycle_position: u32,
+    now_ms: i64,
+) -> AppResult<String> {
+    let (resolved_task_id, resolved_title) = match input.task_id {
+        Some(ref tid) if !tid.trim().is_empty() => {
+            let found: Option<(String, String)> = tx
+                .query_row(
+                    "SELECT id, title FROM tasks WHERE id = ?1",
+                    [tid.trim()],
+                    |row| Ok((row.get(0)?, row.get(1)?)),
+                )
+                .optional()?;
+            match found {
+                Some((id, title)) => (Some(id), Some(title)),
+                None => (
+                    None,
+                    input.task_title.clone().filter(|s| !s.trim().is_empty()),
+                ),
+            }
+        }
+        _ => (
+            None,
+            input.task_title.clone().filter(|s| !s.trim().is_empty()),
+        ),
+    };
+
+    let id = Uuid::new_v4().to_string();
+    tx.execute(
+        "
+        INSERT INTO focus_sessions (
+            id, task_id, task_title_snapshot, session_type,
+            planned_duration_ms, actual_focused_ms, paused_duration_ms,
+            cycle_position, status, started_at, ended_at, last_state_change_at, updated_at
+        )
+        VALUES (?1, ?2, ?3, ?4, ?5, 0, 0, ?6, 'running', ?7, NULL, ?7, ?7)
+        ",
+        params![
+            id,
+            resolved_task_id,
+            resolved_title,
+            session_type.as_str(),
+            planned_ms,
+            cycle_position,
+            now_ms
+        ],
+    )?;
+    Ok(id)
 }
 
 pub fn emit_focus_snapshot(app: &AppHandle, snapshot: &FocusTimerSnapshot) {
