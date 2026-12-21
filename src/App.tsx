@@ -95,7 +95,7 @@ export function App() {
     );
     track(
       listen<FocusTimerSnapshot>("dewdrop://focus-state", (event) => {
-        if (!cancelled) appStore.setState({ focusState: event.payload });
+        if (!cancelled) appStore.getState().receiveFocusEvent(event.payload);
       }),
     );
     return () => {

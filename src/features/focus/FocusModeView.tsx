@@ -9,6 +9,9 @@ const RING_CIRCUMFERENCE = 2 * Math.PI * RING_RADIUS;
 
 export function FocusModeView() {
   const focusState = useAppStore((s) => s.focusState);
+  const pendingFocusReplacement = useAppStore((s) => s.pendingFocusReplacement);
+  const confirmFocusReplacement = useAppStore((s) => s.confirmFocusReplacement);
+  const cancelFocusReplacement = useAppStore((s) => s.cancelFocusReplacement);
   const closeFocus = useAppStore((s) => s.closeFocus);
   const startFocus = useAppStore((s) => s.startFocus);
   const pauseFocus = useAppStore((s) => s.pauseFocus);
@@ -145,7 +148,37 @@ export function FocusModeView() {
 
       {/* Bottom controls */}
       <div className="flex w-full flex-col items-center gap-2 pb-1">
-        {confirmEnd ? (
+        {pendingFocusReplacement ? (
+          <div
+            role="alertdialog"
+            aria-label="Replace active focus session"
+            className="flex w-full max-w-[270px] flex-col gap-1.5 rounded-[var(--radius-sm)] border border-[var(--border-subtle)] bg-[var(--surface-hover)] px-3 py-2 text-center text-[11.5px]"
+          >
+            <span className="text-[var(--text-primary)]">
+              Switch focus to{" "}
+              <strong className="font-semibold">
+                {pendingFocusReplacement.taskTitle || "another task"}
+              </strong>
+              ? Elapsed time will be saved.
+            </span>
+            <div className="flex items-center justify-center gap-2">
+              <button
+                type="button"
+                onClick={() => void confirmFocusReplacement()}
+                className="dewdrop-focus rounded bg-[var(--accent-primary)] px-2.5 py-0.5 font-medium text-[var(--accent-contrast)] hover:opacity-90"
+              >
+                Switch
+              </button>
+              <button
+                type="button"
+                onClick={cancelFocusReplacement}
+                className="dewdrop-focus rounded px-2 py-0.5 text-[var(--text-secondary)] hover:bg-[var(--surface-row)]"
+              >
+                Keep current
+              </button>
+            </div>
+          </div>
+        ) : confirmEnd ? (
           <div className="flex items-center gap-2 rounded-[var(--radius-sm)] border border-[var(--border-subtle)] bg-[var(--surface-hover)] px-3 py-1.5 text-[11.5px]">
             <span className="text-[var(--text-primary)]">End session?</span>
             <button

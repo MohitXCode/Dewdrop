@@ -54,6 +54,9 @@ export interface AppState {
   isSettingsOpen: boolean;
   isFocusOpen: boolean;
   focusState: FocusTimerSnapshot;
+  focusStateReceivedAt: number;
+  pendingFocusReplacement: StartFocusInput | null;
+  isFocusCommandInFlight: boolean;
   settingsSection: SettingsSection;
   activeSmartView: SmartViewId | null;
   isSearchOpen: boolean;
@@ -128,7 +131,10 @@ export interface AppState {
   toggleSettings: () => void;
   openFocus: () => void;
   closeFocus: () => void;
+  receiveFocusEvent: (snapshot: FocusTimerSnapshot) => void;
   startFocus: (input?: StartFocusInput) => Promise<void>;
+  confirmFocusReplacement: () => Promise<void>;
+  cancelFocusReplacement: () => void;
   pauseFocus: () => Promise<void>;
   resumeFocus: () => Promise<void>;
   restartFocus: () => Promise<void>;
@@ -170,6 +176,9 @@ export function createAppStore(adapter: DewdropAdapter = getDewdropAdapter()) {
     isSettingsOpen: false,
     isFocusOpen: false,
     focusState: { ...DEFAULT_FOCUS_SNAPSHOT },
+    focusStateReceivedAt: 0,
+    pendingFocusReplacement: null,
+    isFocusCommandInFlight: false,
     settingsSection: "appearance",
     activeSmartView: null,
     isSearchOpen: false,
@@ -227,6 +236,7 @@ export function createAppStore(adapter: DewdropAdapter = getDewdropAdapter()) {
           shortcutStatus,
           quickCaptureShortcutStatus,
           focusState,
+          focusStateReceivedAt: typeof performance !== "undefined" ? performance.now() : Date.now(),
           isLoading: false,
         });
       } catch (error) {
@@ -930,69 +940,186 @@ export function createAppStore(adapter: DewdropAdapter = getDewdropAdapter()) {
     },
 
     closeFocus() {
-      set({ isFocusOpen: false });
+      set({ isFocusOpen: false, pendingFocusReplacement: null });
+    },
+
+    receiveFocusEvent(snapshot: FocusTimerSnapshot) {
+      const current = get().focusState;
+      // Ignore strictly out-of-order push events for the same active session.
+      if (
+        snapshot.serverTimeMs > 0 &&
+        current.serverTimeMs > 0 &&
+        snapshot.activeSessionId === current.activeSessionId &&
+        snapshot.serverTimeMs < current.serverTimeMs
+      ) {
+        return;
+      }
+      set({
+        focusState: snapshot,
+        focusStateReceivedAt: typeof performance !== "undefined" ? performance.now() : Date.now(),
+      });
     },
 
     async refreshFocusState() {
       try {
         const focusState = await adapter.getFocusState();
-        set({ focusState });
+        set({
+          focusState,
+          focusStateReceivedAt: typeof performance !== "undefined" ? performance.now() : Date.now(),
+        });
       } catch {
         // Keep last known snapshot on transient IPC failure.
       }
     },
 
     async startFocus(input?: StartFocusInput) {
+      if (get().isFocusCommandInFlight) return;
+      const current = get().focusState;
+      const isActive = current.status === "running" || current.status === "paused";
+
+      if (isActive && input?.taskId) {
+        if (input.taskId === current.taskId) {
+          // Clicking Start Focus on the already active task simply reopens its timer.
+          set({ isFocusOpen: true, isSettingsOpen: false, pendingFocusReplacement: null });
+          return;
+        }
+        // Switching to a different task asks for confirmation before replacing the session.
+        set({
+          isFocusOpen: true,
+          isSettingsOpen: false,
+          pendingFocusReplacement: input,
+        });
+        return;
+      }
+
+      set({ isFocusCommandInFlight: true });
       try {
         const focusState = await adapter.startFocus(input);
-        set({ focusState, isFocusOpen: true, isSettingsOpen: false, error: null });
+        set({
+          focusState,
+          focusStateReceivedAt: typeof performance !== "undefined" ? performance.now() : Date.now(),
+          isFocusOpen: true,
+          isSettingsOpen: false,
+          pendingFocusReplacement: null,
+          error: null,
+        });
       } catch (error) {
         set({ error: getErrorMessage(error) });
+      } finally {
+        set({ isFocusCommandInFlight: false });
       }
     },
 
-    async pauseFocus() {
+    async confirmFocusReplacement() {
+      const pending = get().pendingFocusReplacement;
+      if (!pending || get().isFocusCommandInFlight) return;
+      set({ isFocusCommandInFlight: true });
       try {
-        const focusState = await adapter.pauseFocus();
-        set({ focusState, error: null });
+        const focusState = await adapter.startFocus(pending);
+        set({
+          focusState,
+          focusStateReceivedAt: typeof performance !== "undefined" ? performance.now() : Date.now(),
+          isFocusOpen: true,
+          isSettingsOpen: false,
+          pendingFocusReplacement: null,
+          error: null,
+        });
       } catch (error) {
         set({ error: getErrorMessage(error) });
+      } finally {
+        set({ isFocusCommandInFlight: false });
+      }
+    },
+
+    cancelFocusReplacement() {
+      set({ pendingFocusReplacement: null });
+    },
+
+    async pauseFocus() {
+      if (get().isFocusCommandInFlight) return;
+      set({ isFocusCommandInFlight: true });
+      try {
+        const focusState = await adapter.pauseFocus();
+        set({
+          focusState,
+          focusStateReceivedAt: typeof performance !== "undefined" ? performance.now() : Date.now(),
+          error: null,
+        });
+      } catch (error) {
+        set({ error: getErrorMessage(error) });
+      } finally {
+        set({ isFocusCommandInFlight: false });
       }
     },
 
     async resumeFocus() {
+      if (get().isFocusCommandInFlight) return;
+      set({ isFocusCommandInFlight: true });
       try {
         const focusState = await adapter.resumeFocus();
-        set({ focusState, error: null });
+        set({
+          focusState,
+          focusStateReceivedAt: typeof performance !== "undefined" ? performance.now() : Date.now(),
+          error: null,
+        });
       } catch (error) {
         set({ error: getErrorMessage(error) });
+      } finally {
+        set({ isFocusCommandInFlight: false });
       }
     },
 
     async restartFocus() {
+      if (get().isFocusCommandInFlight) return;
+      set({ isFocusCommandInFlight: true });
       try {
         const focusState = await adapter.restartFocus();
-        set({ focusState, error: null });
+        set({
+          focusState,
+          focusStateReceivedAt: typeof performance !== "undefined" ? performance.now() : Date.now(),
+          pendingFocusReplacement: null,
+          error: null,
+        });
       } catch (error) {
         set({ error: getErrorMessage(error) });
+      } finally {
+        set({ isFocusCommandInFlight: false });
       }
     },
 
     async skipFocus() {
+      if (get().isFocusCommandInFlight) return;
+      set({ isFocusCommandInFlight: true });
       try {
         const focusState = await adapter.skipFocus();
-        set({ focusState, error: null });
+        set({
+          focusState,
+          focusStateReceivedAt: typeof performance !== "undefined" ? performance.now() : Date.now(),
+          pendingFocusReplacement: null,
+          error: null,
+        });
       } catch (error) {
         set({ error: getErrorMessage(error) });
+      } finally {
+        set({ isFocusCommandInFlight: false });
       }
     },
 
     async endFocus() {
+      if (get().isFocusCommandInFlight) return;
+      set({ isFocusCommandInFlight: true });
       try {
         const focusState = await adapter.endFocus();
-        set({ focusState, error: null });
+        set({
+          focusState,
+          focusStateReceivedAt: typeof performance !== "undefined" ? performance.now() : Date.now(),
+          pendingFocusReplacement: null,
+          error: null,
+        });
       } catch (error) {
         set({ error: getErrorMessage(error) });
+      } finally {
+        set({ isFocusCommandInFlight: false });
       }
     },
 
