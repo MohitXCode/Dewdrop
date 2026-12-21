@@ -37,7 +37,13 @@ import type { AppPreferences } from "@/types/preferences";
 import { formatDurationCompact } from "@/utils/duration";
 import { applyVisualPreferences } from "@/utils/theme";
 
-const MS_DAY = 86_400_000;
+import {
+  addCalendarDays,
+  computeCalendarRange,
+  diffCalendarDays,
+  startOfLocalDate,
+  toIsoLocalDate,
+} from "@/features/insights/dateRanges";
 const SHORT_MONTHS = [
   "Jan",
   "Feb",
@@ -52,96 +58,6 @@ const SHORT_MONTHS = [
   "Nov",
   "Dec",
 ];
-
-function startOfLocalDay(d: Date): number {
-  return new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime();
-}
-
-function toIsoDate(ms: number): string {
-  const d = new Date(ms);
-  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
-}
-
-function computeRange(
-  preset: DateRangePreset,
-  shiftPeriods: number,
-  customStart: string,
-  customEnd: string,
-): { startMs: number; endMs: number; defaultGroupBy: "day" | "week" | "month"; label: string } {
-  const now = new Date();
-  const todayStart = startOfLocalDay(now);
-
-  if (preset === "custom" && customStart && customEnd) {
-    const s = new Date(`${customStart}T00:00:00`).getTime();
-    const e = new Date(`${customEnd}T00:00:00`).getTime() + MS_DAY;
-    const spanDays = Math.max(1, Math.round((e - s) / MS_DAY));
-    return {
-      startMs: s,
-      endMs: e > s ? e : s + MS_DAY,
-      defaultGroupBy: spanDays > 120 ? "month" : spanDays > 35 ? "week" : "day",
-      label: `${formatShortDate(customStart)} – ${formatShortDate(customEnd)}`,
-    };
-  }
-
-  let start: number;
-  let end: number;
-  const defaultGroupBy: "day" | "week" | "month" = "day";
-  let label: string;
-
-  switch (preset) {
-    case "today":
-      start = todayStart + shiftPeriods * MS_DAY;
-      end = start + MS_DAY;
-      label = shiftPeriods === 0 ? "Today" : formatFullDate(toIsoDate(start));
-      break;
-    case "yesterday":
-      start = todayStart + (shiftPeriods - 1) * MS_DAY;
-      end = start + MS_DAY;
-      label = shiftPeriods === 0 ? "Yesterday" : formatFullDate(toIsoDate(start));
-      break;
-    case "thisWeek": {
-      const dow = (now.getDay() + 6) % 7;
-      start = todayStart - dow * MS_DAY + shiftPeriods * 7 * MS_DAY;
-      end = start + 7 * MS_DAY;
-      label = shiftPeriods === 0 ? "This week" : `${formatShortDate(toIsoDate(start))} (week)`;
-      break;
-    }
-    case "lastWeek": {
-      const dow = (now.getDay() + 6) % 7;
-      start = todayStart - (dow + 7) * MS_DAY + shiftPeriods * 7 * MS_DAY;
-      end = start + 7 * MS_DAY;
-      label = shiftPeriods === 0 ? "Last week" : `${formatShortDate(toIsoDate(start))} (week)`;
-      break;
-    }
-    case "thisMonth": {
-      const m = new Date(now.getFullYear(), now.getMonth() + shiftPeriods, 1);
-      const next = new Date(now.getFullYear(), now.getMonth() + shiftPeriods + 1, 1);
-      start = m.getTime();
-      end = next.getTime();
-      label = m.toLocaleDateString(undefined, { month: "long", year: "numeric" });
-      break;
-    }
-    case "lastMonth": {
-      const m = new Date(now.getFullYear(), now.getMonth() + shiftPeriods - 1, 1);
-      const next = new Date(now.getFullYear(), now.getMonth() + shiftPeriods, 1);
-      start = m.getTime();
-      end = next.getTime();
-      label = m.toLocaleDateString(undefined, { month: "long", year: "numeric" });
-      break;
-    }
-    case "last30":
-    default:
-      end = todayStart + MS_DAY + shiftPeriods * 30 * MS_DAY;
-      start = end - 30 * MS_DAY;
-      label =
-        shiftPeriods === 0
-          ? "Last 30 days"
-          : `${formatShortDate(toIsoDate(start))} – ${formatShortDate(toIsoDate(end - 1))}`;
-      break;
-  }
-
-  return { startMs: start, endMs: end, defaultGroupBy, label };
-}
 
 function niceAxisMax(rawMax: number): number {
   if (rawMax <= 0) return 3_600_000;
@@ -163,8 +79,10 @@ export function InsightsApp() {
   const [groupByOverride, setGroupByOverride] = useState<"auto" | "day" | "week" | "month">("auto");
   const [stackedMode, setStackedMode] = useState(false);
   const [shift, setShift] = useState(0);
-  const [customStart, setCustomStart] = useState(() => toIsoDate(Date.now() - 14 * MS_DAY));
-  const [customEnd, setCustomEnd] = useState(() => toIsoDate(Date.now()));
+  const [customStart, setCustomStart] = useState(() =>
+    toIsoLocalDate(addCalendarDays(new Date(), -14)),
+  );
+  const [customEnd, setCustomEnd] = useState(() => toIsoLocalDate(new Date()));
   const [heatmapMetric, setHeatmapMetric] = useState<"time" | "tasks" | "focus">("time");
   const [heatmapWeeks, setHeatmapWeeks] = useState<12 | 26 | 52>(12);
   const [csvKind, setCsvKind] = useState<CsvExportKind>("daily_summary");
@@ -174,18 +92,17 @@ export function InsightsApp() {
   const [error, setError] = useState<string | null>(null);
 
   const range = useMemo(
-    () => computeRange(preset, shift, customStart, customEnd),
+    () => computeCalendarRange(preset, shift, customStart, customEnd),
     [preset, shift, customStart, customEnd],
   );
   const effectiveGroupBy = groupByOverride === "auto" ? range.defaultGroupBy : groupByOverride;
 
   const buildQuery = useCallback((): InsightsQuery => {
-    const span = range.endMs - range.startMs;
     return {
       startMs: range.startMs,
       endMs: range.endMs,
-      prevStartMs: range.startMs - span,
-      prevEndMs: range.startMs,
+      prevStartMs: range.prevStartMs,
+      prevEndMs: range.prevEndMs,
       groupBy: effectiveGroupBy,
     };
   }, [range, effectiveGroupBy]);
@@ -1151,14 +1068,13 @@ function HeatmapGrid({
 }) {
   const [hoverLabel, setHoverLabel] = useState<string | null>(null);
   const byDate = useMemo(() => new Map(days.map((d) => [d.date, d])), [days]);
-  const [todayIso] = useState(() => toIsoDate(Date.now()));
+  const [todayIso] = useState(() => toIsoLocalDate(new Date()));
 
   const { columns, monthHeaders } = useMemo(() => {
-    const today = new Date();
-    today.setHours(0, 0, 0, 0);
-    // Align end to the end of the current week (Saturday) for crisp weekday rows (Sun–Sat).
-    const start = new Date(today.getTime() - (weeks * 7 - 1) * MS_DAY);
-    start.setDate(start.getDate() - start.getDay());
+    const today = startOfLocalDate(new Date());
+    // Align start to Sunday of the earliest displayed week using local calendar math (DST-safe).
+    const rawStart = addCalendarDays(today, -(weeks * 7 - 1));
+    const start = addCalendarDays(rawStart, -rawStart.getDay());
 
     const cols: {
       date: string;
@@ -1171,13 +1087,13 @@ function HeatmapGrid({
     let lastMonth = -1;
     let lastHeaderCol = -99;
 
-    const totalCols = Math.ceil((Math.floor((today.getTime() - start.getTime()) / MS_DAY) + 1) / 7);
+    const totalCols = Math.ceil((diffCalendarDays(start, today) + 1) / 7);
     for (let c = 0; c < totalCols; c++) {
       const col = [];
       let monthShown = false;
       for (let r = 0; r < 7; r++) {
-        const d = new Date(start.getTime() + (c * 7 + r) * MS_DAY);
-        const iso = toIsoDate(d.getTime());
+        const d = addCalendarDays(start, c * 7 + r);
+        const iso = toIsoLocalDate(d);
         const future = d.getTime() > today.getTime();
         const hit = byDate.get(iso);
         const value =

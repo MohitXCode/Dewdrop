@@ -10,6 +10,7 @@ if (isQuickCapture) {
 }
 const App = lazy(() => import("@/App"));
 const QuickCaptureApp = lazy(() => import("@/features/quick-capture/QuickCaptureApp"));
+// eslint-disable-next-line react-refresh/only-export-components -- entry point lazy route
 const InsightsApp = lazy(() => import("@/features/insights/InsightsApp"));
 
 const rootElement = document.getElementById("root");
