@@ -14,7 +14,16 @@ SQLite runs with `PRAGMA foreign_keys = ON`, `PRAGMA journal_mode = WAL`, `PRAGM
 
 > In browser-only preview mode (`pnpm dev` outside Tauri), data is stored in `window.localStorage` under `dewdrop.preview.*` keys.
 
-## Current Schema (Migrations `001`–`004`)
+## Current Schema (Migrations `001`–`005`)
+
+### `tags` & `task_tags` (`005_tags.sql`)
+
+| Table       | Columns                                                                                                        | Notes                                                                 |
+| ----------- | -------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------- |
+| `tags`      | `id`, `name`, `normalized_name` (`UNIQUE`), `color`, `created_at`, `updated_at`                                | Case-insensitive unique names; usage counts derived via `LEFT JOIN`.  |
+| `task_tags` | `task_id` (`REFERENCES tasks ON DELETE CASCADE`), `tag_id` (`REFERENCES tags ON DELETE CASCADE`), `created_at` | Composite PK `(task_id, tag_id)`; deleting a tag never deletes tasks. |
+
+Indexed by `idx_task_tags_tag_id` and `idx_task_tags_task_id`.
 
 ### `subtasks` (`004_subtasks.sql`)
 
