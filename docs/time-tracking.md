@@ -7,14 +7,23 @@ Dewdrop includes a lightweight, local-first task time tracking system designed t
 Recorded productive time comes from three sources:
 
 1. **Stopwatch sessions (`time_entries`, `source = 'stopwatch'`):** User-controlled start, pause, resume, stop, and switch tracking.
-2. **Manual historical entries (`time_entries`, `source = 'manual'`):** Logged retroactively with optional notes.
+2. **Manual historical entries (`time_entries`, `source = 'manual'`):** Logged retroactively with date, optional start time, Today/Yesterday shortcuts, and optional notes.
 3. **Task-linked Pomodoro focus sessions (`focus_sessions`, `session_type = 'focus'`):** Kept authoritative inside `focus_sessions` — **never copied into `time_entries`** to prevent duplicate records and double counting.
 
 - **Breaks and paused durations are excluded** from productive totals.
-- **Interrupted sessions:** Genuinely elapsed focus time (`actual_focused_ms > 0`) from cancelled/interrupted focus sessions is included.
-- **Single active productive timer:** A partial unique index (`idx_time_entries_single_active`) allows at most one active (`running`/`paused`) stopwatch at a time, and starting a stopwatch atomically saves/ends any active Focus session (and vice versa).
-- **Restart recovery & clock safety:** Active stopwatches anchor to `std::time::Instant` in process. On restart, elapsed deltas clamp to `[0, 12h]` (`MAX_UNMONITORED_WALL_GAP_MS`) so exiting Dewdrop for days never adds runaway time.
+- **Interrupted sessions:** Genuinely elapsed focus time (`actual_focused_ms > 0`) from cancelled/interrupted focus sessions is included when enabled.
+- **Atomic timer coordination:** `TimerCoordinator` (`src-tauri/src/services/timer_coordinator.rs`) serializes all cross-timer transitions between Focus Mode and the task stopwatch. Starting a stopwatch validates the target task before ending any active Focus session, so a failed start preserves the existing timer intact. Automatic Pomodoro transitions never override an active stopwatch.
+- **Single active productive timer:** Partial unique indexes (`idx_time_entries_single_active`, `idx_focus_sessions_single_active`) enforce at most one active session in SQLite.
+- **Overlap & future validation:** Manual historical entries and edits reject future timestamps (beyond a 60s clock-skew tolerance) and overlapping intervals against existing completed `time_entries` and task-linked `focus_sessions`.
+- **Delete & undo:** Deleting a completed time entry surfaces an undo toast backed by `restore_time_entry`, preventing accidental silent loss of recorded work.
 - **Task deletion safety:** Deleting a task sets `time_entries.task_id` to `NULL` while preserving `task_title_snapshot` and the recorded entry.
+
+## Safe Restart & Sleep Recovery Policy
+
+- Active stopwatches anchor to `std::time::Instant` in process (no per-second SQLite writes).
+- On restart after an unexpected exit or sleep:
+  - Short gaps (`<= 2 minutes`) resume from the persisted duration plus the gap.
+  - Larger gaps (`> 2 minutes`) or backward system-clock shifts recover the session in **`paused` state** using only the last confirmed persisted `duration_ms`. Dewdrop never automatically credits hours of unverified offline activity.
 
 ## Estimates
 
