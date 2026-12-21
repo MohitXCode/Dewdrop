@@ -1,6 +1,7 @@
 import { useEffect, useState, type KeyboardEvent } from "react";
 import { ArrowLeft, Bell, Check, Download, FileText, RotateCcw, Upload } from "lucide-react";
 import { TagManager } from "@/features/tags/TagManager";
+import { WidgetManagerSection } from "@/features/widgets/WidgetManagerSection";
 import { BrandMark } from "@/components/ui/BrandMark";
 import type { NotificationPermissionState } from "@/services/dewdropService";
 import { appStore, useAppStore, type SettingsSection } from "@/stores/useAppStore";
@@ -37,6 +38,7 @@ function formatKeyCombo(event: KeyboardEvent<HTMLInputElement>): string | null {
 const SETTINGS_TABS: { id: SettingsSection; label: string }[] = [
   { id: "appearance", label: "Appearance" },
   { id: "general", label: "General" },
+  { id: "widgets", label: "Widgets" },
   { id: "tasks", label: "Tasks" },
   { id: "reminders", label: "Reminders" },
   { id: "focus", label: "Focus" },
@@ -1284,6 +1286,8 @@ export function SettingsPanel() {
             )}
           </div>
         )}
+
+        {settingsSection === "widgets" && <WidgetManagerSection />}
 
         {settingsSection === "about" && (
           <div

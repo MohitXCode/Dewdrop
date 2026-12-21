@@ -47,7 +47,15 @@ export interface AddTaskOptions {
 }
 
 export type SettingsSection =
-  "appearance" | "general" | "tasks" | "reminders" | "focus" | "time" | "data" | "about";
+  | "appearance"
+  | "general"
+  | "widgets"
+  | "tasks"
+  | "reminders"
+  | "focus"
+  | "time"
+  | "data"
+  | "about";
 
 export interface AppState {
   lists: TaskListModel[];
