@@ -80,12 +80,15 @@ pub struct Task {
 #[derive(Debug, Clone, Deserialize, Default)]
 #[serde(rename_all = "camelCase")]
 pub struct CreateTaskInput {
+    pub id: Option<String>,
     pub list_id: Option<String>,
     pub title: String,
     pub priority: Option<TaskPriority>,
     pub due_date: Option<String>,
     pub reminder_at: Option<i64>,
     pub recurrence_rule: Option<RecurrenceRule>,
+    pub tag_names: Option<Vec<String>>,
+    pub tag_ids: Option<Vec<String>>,
 }
 
 #[derive(Debug, Clone, Deserialize, Default)]

@@ -293,25 +293,17 @@ export function createAppStore(adapter: DewdropAdapter = getDewdropAdapter()) {
           dueDate: options?.dueDate,
           reminderAt: options?.reminderAt,
           recurrenceRule: options?.recurrenceRule,
+          tagNames: options?.tagNames,
         });
         let nextTags = get().tags;
         let nextLinks = get().taskTags;
         if (options?.tagNames && options.tagNames.length > 0) {
-          const assignedIds: string[] = [];
-          for (const rawName of options.tagNames) {
-            const norm = rawName.toLowerCase();
-            let match = nextTags.find((t) => t.name.toLowerCase() === norm);
-            if (!match) {
-              match = await adapter.createTag({ name: rawName });
-              nextTags = [...nextTags, match];
-            }
-            assignedIds.push(match.id);
-          }
-          nextLinks = await adapter.setTaskTags({ taskId: created.id, tagIds: assignedIds });
-          nextTags = await adapter.listTags();
+          [nextTags, nextLinks] = await Promise.all([adapter.listTags(), adapter.listTaskTags()]);
         }
         set((state) => ({
-          tasks: [...state.tasks, created],
+          tasks: state.tasks.some((t) => t.id === created.id)
+            ? state.tasks
+            : [...state.tasks, created],
           tags: nextTags,
           taskTags: nextLinks,
           error: null,

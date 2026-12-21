@@ -195,12 +195,44 @@ function createLocalPreviewAdapter(): DewdropAdapter {
       const listId = input.listId ?? "default";
       const tasks = readTasks();
       const now = Date.now();
+      const existing = input.id ? tasks.find((item) => item.id === input.id) : undefined;
+      if (existing) return existing;
+
+      // Validate tag names & IDs before mutating storage
+      const validatedTagNames: { display: string; norm: string }[] = [];
+      const seenNorm = new Set<string>();
+      for (const raw of input.tagNames ?? []) {
+        const display = raw.trim().replace(/^#+/, "").trim();
+        if (!display) throw new Error("Tag name cannot be empty");
+        if (/\s/.test(display)) throw new Error("Tag name cannot contain spaces");
+        if (display.length > 32) throw new Error("Tag name cannot exceed 32 characters");
+        const norm = display.toLowerCase();
+        if (!seenNorm.has(norm)) {
+          seenNorm.add(norm);
+          validatedTagNames.push({ display, norm });
+        }
+      }
+
+      const rawTags = window.localStorage.getItem(STORAGE_TAGS_KEY);
+      const tags = rawTags ? (JSON.parse(rawTags) as Tag[]) : [];
+      const rawLinks = window.localStorage.getItem(STORAGE_TASK_TAGS_KEY);
+      const links = rawLinks ? (JSON.parse(rawLinks) as TaskTagLink[]) : [];
+
+      const uniqueTagIds = [
+        ...new Set((input.tagIds ?? []).map((id) => id.trim()).filter(Boolean)),
+      ];
+      for (const tid of uniqueTagIds) {
+        if (!tags.some((t) => t.id === tid)) {
+          throw new Error(`Tag ${tid} not found`);
+        }
+      }
+
       const nextPosition =
         tasks
           .filter((t) => t.listId === listId)
           .reduce((max, item) => Math.max(max, item.position), -1) + 1;
       const task: Task = {
-        id: crypto.randomUUID(),
+        id: input.id?.trim() || crypto.randomUUID(),
         listId,
         title,
         completed: false,
@@ -214,7 +246,31 @@ function createLocalPreviewAdapter(): DewdropAdapter {
         createdAt: now,
         updatedAt: now,
       };
+
+      const nextTags = [...tags];
+      const assignedIds = [...uniqueTagIds];
+      for (const { display, norm } of validatedTagNames) {
+        let match = nextTags.find((t) => t.name.toLowerCase() === norm);
+        if (!match) {
+          match = {
+            id: crypto.randomUUID(),
+            name: display,
+            color: "sage",
+            usageCount: 0,
+            createdAt: now,
+            updatedAt: now,
+          };
+          nextTags.push(match);
+        }
+        if (!assignedIds.includes(match.id)) assignedIds.push(match.id);
+      }
+
       writeTasks([...tasks, task]);
+      if (assignedIds.length > 0) {
+        const nextLinks = [...links, ...assignedIds.map((tagId) => ({ taskId: task.id, tagId }))];
+        window.localStorage.setItem(STORAGE_TAGS_KEY, JSON.stringify(nextTags));
+        window.localStorage.setItem(STORAGE_TASK_TAGS_KEY, JSON.stringify(nextLinks));
+      }
       return task;
     },
     async updateTask(input) {
