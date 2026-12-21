@@ -70,8 +70,8 @@ export function FocusModeView() {
       {/* Center: Circular SVG progress ring + countdown */}
       <div className="flex min-h-0 flex-1 flex-col items-center justify-center gap-2 py-1">
         <div
-          className="relative flex items-center justify-center"
-          style={{ width: "clamp(116px, 38vh, 156px)", height: "clamp(116px, 38vh, 156px)" }}
+          className="relative flex shrink-0 items-center justify-center"
+          style={{ width: "clamp(108px, 34vh, 156px)", height: "clamp(108px, 34vh, 156px)" }}
         >
           <svg viewBox="0 0 156 156" className="h-full w-full -rotate-90" aria-hidden="true">
             <circle
@@ -109,11 +109,11 @@ export function FocusModeView() {
 
         {/* Active task title or subtle prompt */}
         {focusState.taskTitle ? (
-          <p className="line-clamp-2 max-w-[240px] text-center text-[12.5px] font-medium leading-snug text-[var(--text-secondary)]">
+          <p className="line-clamp-2 max-w-[240px] shrink-0 text-center text-[12px] font-medium leading-snug text-[var(--text-secondary)]">
             {focusState.taskTitle}
           </p>
         ) : (
-          <p className="text-[11.5px] text-[var(--text-muted)]">
+          <p className="shrink-0 text-[11.5px] text-[var(--text-muted)]">
             {focusState.lastCompletedType
               ? `${getFocusTypeLabel(focusState.lastCompletedType)} complete`
               : "Standalone session"}
