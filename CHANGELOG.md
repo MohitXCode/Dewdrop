@@ -9,6 +9,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- **Task Time Tracking** (`007_time_tracking.sql`) with `time_entries` table, nullable `tasks.estimated_duration_ms`, partial unique index `idx_time_entries_single_active`, authoritative Rust `TimeTrackingEngine` (monotonic `Instant` timing, restart recovery clamped to `[0, 12h]`), mutual exclusion with Focus Mode so Pomodoro and stopwatch timers never double-count, and `focus_sessions` remaining authoritative for Pomodoro time.
+- Task stopwatch (`CompactTrackingBar`), task-level **Time & Estimate** panel (`TimeHistoryPanel` with manual entry logging, editing, deletion, estimate editor with progress & over-estimate state), **Track Time** / **Time & Estimate** task context menu actions, subtle tracked-time indicator on task rows, **Settings → Time** preferences, tray tracking status label, and backward-compatible `timeEntries` JSON backup export/restore.
 - **Pomodoro Focus Mode** (`006_focus_sessions.sql`) with authoritative Rust `FocusEngine` (monotonic `Instant` timing, restart recovery with backward-clock clamping, single active timer invariant, and `Condvar` completion worker with native Windows notifications and independent sound toggle).
 - Focus Mode UI (`FocusModeView` circular SVG progress ring, `tabular-nums` countdown, cycle progress dots, end-session confirmation, `CompactFocusBar` when returning to tasks, `Timer` header toggle, **Start Focus** task context menu action, and **Settings → Focus** controls).
 - System tray Focus status and `Start`/`Pause`/`Resume`/`End Focus Session` controls, plus backward-compatible `focusSessions` JSON backup export/restore (`task_id` set to `NULL` on task deletion while preserving `task_title_snapshot`).
