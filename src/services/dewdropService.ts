@@ -8,6 +8,13 @@ import {
   type GlobalShortcutStatus,
   type UpdatePreferencesInput,
 } from "@/types/preferences";
+import type {
+  CreateSubtaskInput,
+  ReorderSubtasksInput,
+  Subtask,
+  ToggleSubtaskOutcome,
+  UpdateSubtaskInput,
+} from "@/types/subtask";
 import type { CreateTaskInput, Task, UpdateTaskInput, UpdateTaskOutcome } from "@/types/task";
 
 export type NotificationPermissionState = "granted" | "prompt" | "denied" | "unsupported";
@@ -22,10 +29,17 @@ export interface DewdropAdapter {
   updateTask(input: UpdateTaskInput): Promise<UpdateTaskOutcome>;
   deleteTask(id: string): Promise<void>;
   deleteFutureOccurrences(id: string): Promise<Task[]>;
-  restoreTask(task: Task): Promise<Task[]>;
+  restoreTask(task: Task, subtasks?: Subtask[]): Promise<Task[]>;
   clearCompletedTasks(listId?: string): Promise<Task[]>;
   reorderTasks(listId: string, orderedIds: string[]): Promise<Task[]>;
   moveTaskToList(taskId: string, targetListId: string): Promise<Task[]>;
+  listSubtasks(taskId?: string): Promise<Subtask[]>;
+  createSubtask(input: CreateSubtaskInput): Promise<Subtask>;
+  updateSubtask(input: UpdateSubtaskInput): Promise<Subtask>;
+  toggleSubtask(id: string, completed: boolean): Promise<ToggleSubtaskOutcome>;
+  deleteSubtask(id: string): Promise<Subtask>;
+  restoreSubtask(subtask: Subtask): Promise<Subtask[]>;
+  reorderSubtasks(input: ReorderSubtasksInput): Promise<Subtask[]>;
   getPreferences(): Promise<AppPreferences>;
   updatePreferences(input: UpdatePreferencesInput): Promise<AppPreferences>;
   getGlobalShortcutStatus(): Promise<GlobalShortcutStatus>;
@@ -46,6 +60,7 @@ export interface DewdropAdapter {
 
 const STORAGE_LISTS_KEY = "dewdrop.preview.lists";
 const STORAGE_TASKS_KEY = "dewdrop.preview.tasks";
+const STORAGE_SUBTASKS_KEY = "dewdrop.preview.subtasks";
 const STORAGE_PREFS_KEY = "dewdrop.preview.preferences";
 
 export function isTauriRuntime(): boolean {
@@ -232,6 +247,16 @@ function createLocalPreviewAdapter(): DewdropAdapter {
     },
     async deleteTask(id) {
       writeTasks(readTasks().filter((item) => item.id !== id));
+      try {
+        const raw = window.localStorage.getItem(STORAGE_SUBTASKS_KEY);
+        const subs = raw ? (JSON.parse(raw) as Subtask[]) : [];
+        window.localStorage.setItem(
+          STORAGE_SUBTASKS_KEY,
+          JSON.stringify(subs.filter((s) => s.taskId !== id)),
+        );
+      } catch {
+        // ignore
+      }
     },
     async deleteFutureOccurrences(id) {
       const tasks = readTasks();
@@ -245,7 +270,7 @@ function createLocalPreviewAdapter(): DewdropAdapter {
       writeTasks(remaining);
       return remaining;
     },
-    async restoreTask(task) {
+    async restoreTask(task, subtasks = []) {
       const tasks = readTasks();
       const inList = tasks.filter((t) => t.listId === task.listId);
       const other = tasks.filter((t) => t.listId !== task.listId);
@@ -255,6 +280,22 @@ function createLocalPreviewAdapter(): DewdropAdapter {
       const reindexed = nextInList.map((item, idx) => ({ ...item, position: idx }));
       const all = [...other, ...reindexed];
       writeTasks(all);
+      if (subtasks.length > 0) {
+        try {
+          const raw = window.localStorage.getItem(STORAGE_SUBTASKS_KEY);
+          const existing = raw ? (JSON.parse(raw) as Subtask[]) : [];
+          const existingIds = new Set(existing.map((s) => s.id));
+          const merged = [
+            ...existing,
+            ...subtasks
+              .filter((s) => !existingIds.has(s.id))
+              .map((s) => ({ ...s, taskId: task.id })),
+          ];
+          window.localStorage.setItem(STORAGE_SUBTASKS_KEY, JSON.stringify(merged));
+        } catch {
+          // ignore
+        }
+      }
       return all;
     },
     async clearCompletedTasks(listId = "default") {
@@ -295,6 +336,158 @@ function createLocalPreviewAdapter(): DewdropAdapter {
           : t,
       );
       writeTasks(updated);
+      return updated;
+    },
+    async listSubtasks(taskId) {
+      try {
+        const raw = window.localStorage.getItem(STORAGE_SUBTASKS_KEY);
+        const subs = raw ? (JSON.parse(raw) as Subtask[]) : [];
+        const filtered = taskId ? subs.filter((s) => s.taskId === taskId) : subs;
+        return filtered.sort((a, b) => a.position - b.position || a.createdAt - b.createdAt);
+      } catch {
+        return [];
+      }
+    },
+    async createSubtask(input) {
+      const title = input.title.trim().replace(/\s+/g, " ");
+      if (!title) throw new Error("Subtask title cannot be empty");
+      const raw = window.localStorage.getItem(STORAGE_SUBTASKS_KEY);
+      const subs = raw ? (JSON.parse(raw) as Subtask[]) : [];
+      const siblingMax = subs
+        .filter((s) => s.taskId === input.taskId)
+        .reduce((acc, s) => Math.max(acc, s.position), -1);
+      const now = Date.now();
+      const created: Subtask = {
+        id: crypto.randomUUID(),
+        taskId: input.taskId,
+        title,
+        completed: false,
+        position: siblingMax + 1,
+        createdAt: now,
+        updatedAt: now,
+        completedAt: null,
+      };
+      window.localStorage.setItem(STORAGE_SUBTASKS_KEY, JSON.stringify([...subs, created]));
+      return created;
+    },
+    async updateSubtask(input) {
+      const raw = window.localStorage.getItem(STORAGE_SUBTASKS_KEY);
+      const subs = raw ? (JSON.parse(raw) as Subtask[]) : [];
+      const idx = subs.findIndex((s) => s.id === input.id);
+      if (idx === -1) throw new Error(`Subtask ${input.id} not found`);
+      const existing = subs[idx];
+      if (!existing) throw new Error(`Subtask ${input.id} not found`);
+      const now = Date.now();
+      const nextTitle =
+        input.title !== undefined ? input.title.trim().replace(/\s+/g, " ") : existing.title;
+      if (!nextTitle) throw new Error("Subtask title cannot be empty");
+      const nextCompleted = input.completed ?? existing.completed;
+      const updated: Subtask = {
+        ...existing,
+        title: nextTitle,
+        completed: nextCompleted,
+        completedAt: nextCompleted ? (existing.completedAt ?? now) : null,
+        updatedAt: now,
+      };
+      const nextSubs = [...subs];
+      nextSubs[idx] = updated;
+      window.localStorage.setItem(STORAGE_SUBTASKS_KEY, JSON.stringify(nextSubs));
+      return updated;
+    },
+    async toggleSubtask(id, completed) {
+      const raw = window.localStorage.getItem(STORAGE_SUBTASKS_KEY);
+      const subs = raw ? (JSON.parse(raw) as Subtask[]) : [];
+      const idx = subs.findIndex((s) => s.id === id);
+      if (idx === -1) throw new Error(`Subtask ${id} not found`);
+      const existing = subs[idx];
+      if (!existing) throw new Error(`Subtask ${id} not found`);
+      const now = Date.now();
+      const updated: Subtask = {
+        ...existing,
+        completed,
+        completedAt: completed ? now : null,
+        updatedAt: now,
+      };
+      const nextSubs = [...subs];
+      nextSubs[idx] = updated;
+      window.localStorage.setItem(STORAGE_SUBTASKS_KEY, JSON.stringify(nextSubs));
+
+      const prefs = readPrefs();
+      if (!prefs.autoCompleteParentOnSubtasks) {
+        return {
+          subtask: updated,
+          parentTask: null,
+          parentAutoChanged: false,
+          nextOccurrence: null,
+        };
+      }
+      const siblings = nextSubs.filter((s) => s.taskId === updated.taskId);
+      const allDone = siblings.length > 0 && siblings.every((s) => s.completed);
+      const tasks = readTasks();
+      const parent = tasks.find((t) => t.id === updated.taskId);
+      if (parent && completed && allDone && !parent.completed) {
+        const nextParent = { ...parent, completed: true, updatedAt: now };
+        writeTasks(tasks.map((t) => (t.id === parent.id ? nextParent : t)));
+        return {
+          subtask: updated,
+          parentTask: nextParent,
+          parentAutoChanged: true,
+          nextOccurrence: null,
+        };
+      }
+      if (parent && !completed && parent.completed) {
+        const nextParent = { ...parent, completed: false, updatedAt: now };
+        writeTasks(tasks.map((t) => (t.id === parent.id ? nextParent : t)));
+        return {
+          subtask: updated,
+          parentTask: nextParent,
+          parentAutoChanged: true,
+          nextOccurrence: null,
+        };
+      }
+      return { subtask: updated, parentTask: null, parentAutoChanged: false, nextOccurrence: null };
+    },
+    async deleteSubtask(id) {
+      const raw = window.localStorage.getItem(STORAGE_SUBTASKS_KEY);
+      const subs = raw ? (JSON.parse(raw) as Subtask[]) : [];
+      const target = subs.find((s) => s.id === id);
+      if (!target) throw new Error(`Subtask ${id} not found`);
+      const rest = subs.filter((s) => s.id !== id);
+      let pos = 0;
+      const reindexed = rest.map((s) =>
+        s.taskId === target.taskId ? { ...s, position: pos++ } : s,
+      );
+      window.localStorage.setItem(STORAGE_SUBTASKS_KEY, JSON.stringify(reindexed));
+      return target;
+    },
+    async restoreSubtask(subtask) {
+      const raw = window.localStorage.getItem(STORAGE_SUBTASKS_KEY);
+      const subs = raw ? (JSON.parse(raw) as Subtask[]) : [];
+      const targetPos = Math.max(0, subtask.position);
+      const shifted = subs.map((s) =>
+        s.taskId === subtask.taskId && s.position >= targetPos
+          ? { ...s, position: s.position + 1 }
+          : s,
+      );
+      const next = [...shifted, { ...subtask, position: targetPos, updatedAt: Date.now() }];
+      window.localStorage.setItem(STORAGE_SUBTASKS_KEY, JSON.stringify(next));
+      return next
+        .filter((s) => s.taskId === subtask.taskId)
+        .sort((a, b) => a.position - b.position || a.createdAt - b.createdAt);
+    },
+    async reorderSubtasks(input) {
+      const raw = window.localStorage.getItem(STORAGE_SUBTASKS_KEY);
+      const subs = raw ? (JSON.parse(raw) as Subtask[]) : [];
+      const byId = new Map(subs.map((s) => [s.id, s]));
+      const now = Date.now();
+      const updated = input.orderedIds
+        .map((id, idx) => {
+          const item = byId.get(id);
+          return item ? { ...item, position: idx, updatedAt: now } : null;
+        })
+        .filter((item): item is Subtask => item !== null);
+      const others = subs.filter((s) => s.taskId !== input.taskId);
+      window.localStorage.setItem(STORAGE_SUBTASKS_KEY, JSON.stringify([...others, ...updated]));
       return updated;
     },
     async getPreferences() {
@@ -371,11 +564,19 @@ const tauriAdapter: DewdropAdapter = {
     await invoke("delete_task", { id });
   },
   deleteFutureOccurrences: (id) => invoke<Task[]>("delete_future_occurrences", { id }),
-  restoreTask: (task) => invoke<Task[]>("restore_task", { task }),
+  restoreTask: (task, subtasks) => invoke<Task[]>("restore_task", { task, subtasks }),
   clearCompletedTasks: (listId) => invoke<Task[]>("clear_completed_tasks", { listId }),
   reorderTasks: (listId, orderedIds) => invoke<Task[]>("reorder_tasks", { listId, orderedIds }),
   moveTaskToList: (taskId, targetListId) =>
     invoke<Task[]>("move_task_to_list", { taskId, targetListId }),
+  listSubtasks: (taskId) => invoke<Subtask[]>("list_subtasks", { taskId }),
+  createSubtask: (input) => invoke<Subtask>("create_subtask", { input }),
+  updateSubtask: (input) => invoke<Subtask>("update_subtask", { input }),
+  toggleSubtask: (id, completed) =>
+    invoke<ToggleSubtaskOutcome>("toggle_subtask", { id, completed }),
+  deleteSubtask: (id) => invoke<Subtask>("delete_subtask", { id }),
+  restoreSubtask: (subtask) => invoke<Subtask[]>("restore_subtask", { subtask }),
+  reorderSubtasks: (input) => invoke<Subtask[]>("reorder_subtasks", { input }),
   getPreferences: () => invoke<AppPreferences>("get_preferences"),
   updatePreferences: (input) => invoke<AppPreferences>("update_preferences", { input }),
   getGlobalShortcutStatus: () => invoke<GlobalShortcutStatus>("get_global_shortcut_status"),

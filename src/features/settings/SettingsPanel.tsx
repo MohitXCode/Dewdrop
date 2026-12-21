@@ -689,6 +689,23 @@ export function SettingsPanel() {
               checked={preferences.smartParsingEnabled}
               onChange={(checked) => void updatePreferences({ smartParsingEnabled: checked })}
             />
+            <div className="border-t border-[var(--border-subtle)] pt-2">
+              <p className="mb-1 text-[10.5px] font-semibold uppercase tracking-wider text-[var(--text-muted)]">
+                Subtasks
+              </p>
+              <SettingToggle
+                label="Show progress bars"
+                checked={preferences.showSubtaskProgress}
+                onChange={(checked) => void updatePreferences({ showSubtaskProgress: checked })}
+              />
+              <SettingToggle
+                label="Automatically complete parent tasks"
+                checked={preferences.autoCompleteParentOnSubtasks}
+                onChange={(checked) =>
+                  void updatePreferences({ autoCompleteParentOnSubtasks: checked })
+                }
+              />
+            </div>
           </div>
         )}
 

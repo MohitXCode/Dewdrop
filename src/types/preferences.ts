@@ -45,6 +45,9 @@ export interface AppPreferences {
   missedReminderBehavior: MissedReminderBehavior;
   showTaskTitleInNotifications: boolean;
   smartParsingEnabled: boolean;
+  autoCompleteParentOnSubtasks: boolean;
+  showSubtaskProgress: boolean;
+  expandedTaskIds: string[];
   windowX: number | null;
   windowY: number | null;
   windowWidth: number;
@@ -97,6 +100,9 @@ export interface UpdatePreferencesInput {
   missedReminderBehavior?: MissedReminderBehavior;
   showTaskTitleInNotifications?: boolean;
   smartParsingEnabled?: boolean;
+  autoCompleteParentOnSubtasks?: boolean;
+  showSubtaskProgress?: boolean;
+  expandedTaskIds?: string[];
   windowX?: number;
   windowY?: number;
   windowWidth?: number;
@@ -140,6 +146,9 @@ export const DEFAULT_PREFERENCES: AppPreferences = {
   missedReminderBehavior: "notifyOnce",
   showTaskTitleInNotifications: true,
   smartParsingEnabled: true,
+  autoCompleteParentOnSubtasks: false,
+  showSubtaskProgress: true,
+  expandedTaskIds: [],
   windowX: null,
   windowY: null,
   windowWidth: 320,

@@ -12,6 +12,7 @@ import {
   type GlobalShortcutStatus,
   type UpdatePreferencesInput,
 } from "@/types/preferences";
+import type { Subtask } from "@/types/subtask";
 import type { RecurrenceRule, Task, TaskPriority, UpdateTaskInput } from "@/types/task";
 import { applyVisualPreferences } from "@/utils/theme";
 
@@ -34,6 +35,7 @@ export type SettingsSection = "appearance" | "general" | "tasks" | "reminders" |
 export interface AppState {
   lists: TaskListModel[];
   tasks: Task[];
+  subtasks: Subtask[];
   preferences: AppPreferences;
   shortcutStatus: GlobalShortcutStatus | null;
   isLoading: boolean;
@@ -45,6 +47,9 @@ export interface AppState {
   searchQuery: string;
   searchFilter: SearchFilter;
   lastDeletedTask: Task | null;
+  lastDeletedTaskSubtasks: Subtask[];
+  lastDeletedSubtask: Subtask | null;
+  addingSubtaskForTaskId: string | null;
   initialize: () => Promise<void>;
   selectList: (listId: string) => Promise<void>;
   selectSmartView: (view: SmartViewId | null) => void;
@@ -69,6 +74,17 @@ export interface AppState {
   removeFutureOccurrences: (id: string) => Promise<void>;
   undoDelete: () => Promise<void>;
   dismissUndo: () => void;
+  startAddingSubtask: (taskId: string) => Promise<void>;
+  stopAddingSubtask: () => void;
+  toggleTaskExpanded: (taskId: string) => Promise<void>;
+  addSubtask: (taskId: string, title: string) => Promise<boolean>;
+  renameSubtask: (id: string, title: string) => Promise<boolean>;
+  toggleSubtask: (id: string) => Promise<void>;
+  removeSubtask: (id: string) => Promise<void>;
+  undoDeleteSubtask: () => Promise<void>;
+  dismissUndoSubtask: () => void;
+  moveSubtask: (taskId: string, subtaskId: string, direction: "up" | "down") => Promise<void>;
+  reorderSubtaskIds: (taskId: string, orderedIds: string[]) => Promise<void>;
   clearCompleted: () => Promise<void>;
   moveTask: (id: string, direction: "up" | "down") => Promise<void>;
   reorderTaskIds: (orderedIds: string[]) => Promise<void>;
@@ -102,6 +118,7 @@ export function createAppStore(adapter: DewdropAdapter = getDewdropAdapter()) {
   return createStore<AppState>((set, get) => ({
     lists: [],
     tasks: [],
+    subtasks: [],
     preferences: { ...DEFAULT_PREFERENCES },
     shortcutStatus: null,
     isLoading: true,
@@ -113,13 +130,17 @@ export function createAppStore(adapter: DewdropAdapter = getDewdropAdapter()) {
     searchQuery: "",
     searchFilter: "all",
     lastDeletedTask: null,
+    lastDeletedTaskSubtasks: [],
+    lastDeletedSubtask: null,
+    addingSubtaskForTaskId: null,
 
     async initialize() {
       set({ isLoading: true, error: null });
       try {
-        const [lists, tasks, preferences, shortcutStatus] = await Promise.all([
+        const [lists, tasks, subtasks, preferences, shortcutStatus] = await Promise.all([
           adapter.listLists(),
           adapter.listTasks(),
+          adapter.listSubtasks(),
           adapter.getPreferences(),
           adapter.getGlobalShortcutStatus().catch(() => null),
         ]);
@@ -131,7 +152,14 @@ export function createAppStore(adapter: DewdropAdapter = getDewdropAdapter()) {
             ? preferences
             : { ...preferences, selectedListId: validSelected };
         applyVisualPreferences(normalizedPrefs);
-        set({ lists, tasks, preferences: normalizedPrefs, shortcutStatus, isLoading: false });
+        set({
+          lists,
+          tasks,
+          subtasks,
+          preferences: normalizedPrefs,
+          shortcutStatus,
+          isLoading: false,
+        });
       } catch (error) {
         set({ isLoading: false, error: getErrorMessage(error) });
       }
@@ -245,6 +273,7 @@ export function createAppStore(adapter: DewdropAdapter = getDewdropAdapter()) {
     async updateTaskDetails(input: UpdateTaskInput) {
       try {
         const outcome = await adapter.updateTask(input);
+        const refreshedSubtasks = outcome.nextOccurrence ? await adapter.listSubtasks() : null;
         set((state) => {
           const updatedList = state.tasks.map((task) =>
             task.id === input.id ? outcome.task : task,
@@ -255,7 +284,11 @@ export function createAppStore(adapter: DewdropAdapter = getDewdropAdapter()) {
           ) {
             updatedList.push(outcome.nextOccurrence);
           }
-          return { tasks: updatedList, error: null };
+          return {
+            tasks: updatedList,
+            subtasks: refreshedSubtasks ?? state.subtasks,
+            error: null,
+          };
         });
         return true;
       } catch (error) {
@@ -310,7 +343,24 @@ export function createAppStore(adapter: DewdropAdapter = getDewdropAdapter()) {
           reminderAt: target.reminderAt,
           recurrenceRule: target.recurrenceRule,
         });
-        set((state) => ({ tasks: [...state.tasks, created], error: null }));
+        const sourceSubtasks = get()
+          .subtasks.filter((s) => s.taskId === target.id)
+          .sort((a, b) => a.position - b.position || a.createdAt - b.createdAt);
+        const clonedSubtasks: Subtask[] = [];
+        for (const sub of sourceSubtasks) {
+          const cloned = await adapter.createSubtask({ taskId: created.id, title: sub.title });
+          if (sub.completed) {
+            const done = await adapter.updateSubtask({ id: cloned.id, completed: true });
+            clonedSubtasks.push(done);
+          } else {
+            clonedSubtasks.push(cloned);
+          }
+        }
+        set((state) => ({
+          tasks: [...state.tasks, created],
+          subtasks: [...state.subtasks, ...clonedSubtasks],
+          error: null,
+        }));
       } catch (error) {
         set({ error: getErrorMessage(error) });
       }
@@ -327,11 +377,16 @@ export function createAppStore(adapter: DewdropAdapter = getDewdropAdapter()) {
 
     async removeTask(id: string) {
       const deleted = get().tasks.find((task) => task.id === id) ?? null;
+      const deletedSubs = get().subtasks.filter((s) => s.taskId === id);
       try {
         await adapter.deleteTask(id);
         set((state) => ({
           tasks: state.tasks.filter((task) => task.id !== id),
+          subtasks: state.subtasks.filter((s) => s.taskId !== id),
           lastDeletedTask: deleted,
+          lastDeletedTaskSubtasks: deletedSubs,
+          addingSubtaskForTaskId:
+            state.addingSubtaskForTaskId === id ? null : state.addingSubtaskForTaskId,
           error: null,
         }));
       } catch (error) {
@@ -342,7 +397,14 @@ export function createAppStore(adapter: DewdropAdapter = getDewdropAdapter()) {
     async removeFutureOccurrences(id: string) {
       try {
         const remaining = await adapter.deleteFutureOccurrences(id);
-        set({ tasks: remaining, lastDeletedTask: null, error: null });
+        const remainingIds = new Set(remaining.map((t) => t.id));
+        set((state) => ({
+          tasks: remaining,
+          subtasks: state.subtasks.filter((s) => remainingIds.has(s.taskId)),
+          lastDeletedTask: null,
+          lastDeletedTaskSubtasks: [],
+          error: null,
+        }));
       } catch (error) {
         set({ error: getErrorMessage(error) });
       }
@@ -351,16 +413,170 @@ export function createAppStore(adapter: DewdropAdapter = getDewdropAdapter()) {
     async undoDelete() {
       const target = get().lastDeletedTask;
       if (!target) return;
+      const savedSubs = get().lastDeletedTaskSubtasks;
       try {
-        const restored = await adapter.restoreTask(target);
-        set({ tasks: restored, lastDeletedTask: null, error: null });
+        const restored = await adapter.restoreTask(target, savedSubs);
+        const subtasks = await adapter.listSubtasks();
+        set({
+          tasks: restored,
+          subtasks,
+          lastDeletedTask: null,
+          lastDeletedTaskSubtasks: [],
+          error: null,
+        });
       } catch (error) {
         set({ error: getErrorMessage(error) });
       }
     },
 
     dismissUndo() {
-      set({ lastDeletedTask: null });
+      set({ lastDeletedTask: null, lastDeletedTaskSubtasks: [] });
+    },
+
+    async startAddingSubtask(taskId: string) {
+      const expanded = get().preferences.expandedTaskIds;
+      set({ addingSubtaskForTaskId: taskId });
+      if (!expanded.includes(taskId)) {
+        await get().updatePreferences({ expandedTaskIds: [...expanded, taskId] });
+      }
+    },
+
+    stopAddingSubtask() {
+      set({ addingSubtaskForTaskId: null });
+    },
+
+    async toggleTaskExpanded(taskId: string) {
+      const current = get().preferences.expandedTaskIds;
+      const next = current.includes(taskId)
+        ? current.filter((id) => id !== taskId)
+        : [...current, taskId];
+      await get().updatePreferences({ expandedTaskIds: next });
+    },
+
+    async addSubtask(taskId: string, title: string) {
+      const normalized = title.trim().replace(/\s+/g, " ");
+      if (!normalized) return false;
+      try {
+        const created = await adapter.createSubtask({ taskId, title: normalized });
+        const expanded = get().preferences.expandedTaskIds;
+        set((state) => ({ subtasks: [...state.subtasks, created], error: null }));
+        if (!expanded.includes(taskId)) {
+          await get().updatePreferences({ expandedTaskIds: [...expanded, taskId] });
+        }
+        return true;
+      } catch (error) {
+        set({ error: getErrorMessage(error) });
+        return false;
+      }
+    },
+
+    async renameSubtask(id: string, title: string) {
+      const normalized = title.trim().replace(/\s+/g, " ");
+      if (!normalized) return false;
+      try {
+        const updated = await adapter.updateSubtask({ id, title: normalized });
+        set((state) => ({
+          subtasks: state.subtasks.map((s) => (s.id === id ? updated : s)),
+          error: null,
+        }));
+        return true;
+      } catch (error) {
+        set({ error: getErrorMessage(error) });
+        return false;
+      }
+    },
+
+    async toggleSubtask(id: string) {
+      const target = get().subtasks.find((s) => s.id === id);
+      if (!target) return;
+      try {
+        const outcome = await adapter.toggleSubtask(id, !target.completed);
+        let nextTasks = get().tasks;
+        if (outcome.parentTask) {
+          nextTasks = nextTasks.map((t) =>
+            t.id === outcome.parentTask?.id ? outcome.parentTask : t,
+          );
+        }
+        if (outcome.nextOccurrence) {
+          const exists = nextTasks.some((t) => t.id === outcome.nextOccurrence?.id);
+          if (!exists) {
+            nextTasks = [...nextTasks, outcome.nextOccurrence];
+          }
+          const refreshedSubtasks = await adapter.listSubtasks();
+          set({ tasks: nextTasks, subtasks: refreshedSubtasks, error: null });
+          return;
+        }
+        set((state) => ({
+          tasks: nextTasks,
+          subtasks: state.subtasks.map((s) => (s.id === id ? outcome.subtask : s)),
+          error: null,
+        }));
+      } catch (error) {
+        set({ error: getErrorMessage(error) });
+      }
+    },
+
+    async removeSubtask(id: string) {
+      try {
+        const deleted = await adapter.deleteSubtask(id);
+        const remaining = await adapter.listSubtasks(deleted.taskId);
+        set((state) => ({
+          subtasks: [...state.subtasks.filter((s) => s.taskId !== deleted.taskId), ...remaining],
+          lastDeletedSubtask: deleted,
+          error: null,
+        }));
+      } catch (error) {
+        set({ error: getErrorMessage(error) });
+      }
+    },
+
+    async undoDeleteSubtask() {
+      const target = get().lastDeletedSubtask;
+      if (!target) return;
+      try {
+        const restored = await adapter.restoreSubtask(target);
+        set((state) => ({
+          subtasks: [...state.subtasks.filter((s) => s.taskId !== target.taskId), ...restored],
+          lastDeletedSubtask: null,
+          error: null,
+        }));
+      } catch (error) {
+        set({ error: getErrorMessage(error) });
+      }
+    },
+
+    dismissUndoSubtask() {
+      set({ lastDeletedSubtask: null });
+    },
+
+    async moveSubtask(taskId: string, subtaskId: string, direction: "up" | "down") {
+      const siblings = get()
+        .subtasks.filter((s) => s.taskId === taskId)
+        .sort((a, b) => a.position - b.position || a.createdAt - b.createdAt);
+      const index = siblings.findIndex((s) => s.id === subtaskId);
+      if (index === -1) return;
+      const targetIndex = direction === "up" ? index - 1 : index + 1;
+      if (targetIndex < 0 || targetIndex >= siblings.length) return;
+      const reordered = [...siblings];
+      const [moved] = reordered.splice(index, 1);
+      if (!moved) return;
+      reordered.splice(targetIndex, 0, moved);
+      await get().reorderSubtaskIds(
+        taskId,
+        reordered.map((s) => s.id),
+      );
+    },
+
+    async reorderSubtaskIds(taskId: string, orderedIds: string[]) {
+      try {
+        const saved = await adapter.reorderSubtasks({ taskId, orderedIds });
+        set((state) => ({
+          subtasks: [...state.subtasks.filter((s) => s.taskId !== taskId), ...saved],
+          error: null,
+        }));
+      } catch (error) {
+        set({ error: getErrorMessage(error) });
+      }
     },
 
     async clearCompleted() {
