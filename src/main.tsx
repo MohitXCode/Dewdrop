@@ -3,12 +3,14 @@ import { createRoot } from "react-dom/client";
 import "@/styles/global.css";
 
 const isQuickCapture = window.location.search.includes("view=quick-capture");
+const isInsights = window.location.search.includes("view=insights");
 if (isQuickCapture) {
   document.documentElement.style.overflow = "hidden";
   document.body.style.overflow = "hidden";
 }
 const App = lazy(() => import("@/App"));
 const QuickCaptureApp = lazy(() => import("@/features/quick-capture/QuickCaptureApp"));
+const InsightsApp = lazy(() => import("@/features/insights/InsightsApp"));
 
 const rootElement = document.getElementById("root");
 
@@ -18,6 +20,8 @@ if (!rootElement) {
 
 createRoot(rootElement).render(
   <StrictMode>
-    <Suspense fallback={null}>{isQuickCapture ? <QuickCaptureApp /> : <App />}</Suspense>
+    <Suspense fallback={null}>
+      {isQuickCapture ? <QuickCaptureApp /> : isInsights ? <InsightsApp /> : <App />}
+    </Suspense>
   </StrictMode>,
 );

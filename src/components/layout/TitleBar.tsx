@@ -8,6 +8,7 @@ import {
 } from "react";
 import {
   AlertCircle,
+  BarChart3,
   Calendar,
   CalendarClock,
   Check,
@@ -22,8 +23,10 @@ import {
   Trash2,
   X,
 } from "lucide-react";
+import { invoke } from "@tauri-apps/api/core";
 import { BrandMark } from "@/components/ui/BrandMark";
 import { IconButton } from "@/components/ui/IconButton";
+import { isTauriRuntime } from "@/services/dewdropService";
 import { appStore, useAppStore, type SmartViewId } from "@/stores/useAppStore";
 import { formatLocalIsoDate } from "@/utils/dates";
 
@@ -411,6 +414,17 @@ export function TitleBar() {
       </div>
 
       <div className="flex shrink-0 items-center gap-0.5">
+        <IconButton
+          label="Productivity Insights"
+          onClick={() => {
+            if (isTauriRuntime()) {
+              void invoke("open_insights_window");
+            }
+          }}
+        >
+          <BarChart3 className="h-3.5 w-3.5" aria-hidden="true" />
+        </IconButton>
+
         <IconButton
           label="Focus Mode"
           active={appStore.getState().isFocusOpen}
