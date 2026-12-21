@@ -29,7 +29,7 @@ fn now_unix_millis() -> AppResult<i64> {
     Ok(duration.as_millis() as i64)
 }
 
-fn validate_title(raw: &str) -> AppResult<String> {
+pub fn validate_title(raw: &str) -> AppResult<String> {
     let normalized = raw.split_whitespace().collect::<Vec<_>>().join(" ");
     if normalized.is_empty() {
         return Err(AppError::Validation("Task title cannot be empty".into()));
@@ -338,6 +338,14 @@ pub fn update_task(db: &Database, input: UpdateTaskInput) -> AppResult<UpdateTas
                         ],
                     )?;
 
+                    crate::services::subtask_service::clone_subtasks_tx(
+                        &tx,
+                        &task.id,
+                        &next_id,
+                        true,
+                        task.updated_at,
+                    )?;
+
                     next_occurrence = Some(Task {
                         id: next_id,
                         list_id: task.list_id.clone(),
@@ -400,7 +408,16 @@ pub fn delete_future_occurrences(db: &Database, task_id: &str) -> AppResult<Vec<
     list_tasks(db)
 }
 
+#[cfg(test)]
 pub fn restore_task(db: &Database, task: Task) -> AppResult<Vec<Task>> {
+    restore_task_with_subtasks(db, task, Vec::new())
+}
+
+pub fn restore_task_with_subtasks(
+    db: &Database,
+    task: Task,
+    subtasks: Vec<crate::models::subtask::Subtask>,
+) -> AppResult<Vec<Task>> {
     let title = validate_title(&task.title)?;
     let due_date = match task.due_date {
         Some(raw) => Some(validate_due_date(&raw)?),
@@ -460,6 +477,14 @@ pub fn restore_task(db: &Database, task: Task) -> AppResult<Vec<Task>> {
             now
         ],
     )?;
+
+    if !subtasks.is_empty() {
+        let mut owned = subtasks;
+        for sub in &mut owned {
+            sub.task_id = task.id.clone();
+        }
+        crate::services::subtask_service::restore_subtasks_tx(&tx, &owned, now)?;
+    }
 
     tx.commit()?;
     drop(conn);
