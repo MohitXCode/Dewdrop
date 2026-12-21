@@ -30,6 +30,7 @@ Every AI agent working on this repository must follow these rules:
 11. **Keep the repository clean:** Never commit secrets, personal paths, or local databases. Never create stray AI summary, status, or scratch Markdown files in the repository.
 12. **Verify honestly:** Run relevant checks before finishing and never claim unverified functionality works.
 13. **Never merge or publish without authorization:** Follow the branch protection workflow below. Do not push commits, merge pull requests, tag releases, or publish artifacts unless explicitly asked.
+14. **Never touch the production database in development or QA:** Always use `pnpm dev:app` (`app.dewdrop.desktop.dev`), `pnpm qa:dev`, or `pnpm qa:build` / `pnpm qa:launch` (`app.dewdrop.desktop.qa`) for desktop testing. Never launch development or automated tests against `app.dewdrop.desktop`. Windows Tauri `app_data_dir()` ignores `$env:APPDATA` overrides.
 
 ## Directory Responsibilities
 
@@ -54,10 +55,13 @@ Every AI agent working on this repository must follow these rules:
 ## Development Commands
 
 ```bash
-pnpm dev           # Start Vite frontend dev server
-pnpm tauri dev     # Launch desktop app in development mode
+pnpm dev           # Start Vite frontend dev server (browser preview)
+pnpm dev:app       # Launch isolated Dev desktop app (app.dewdrop.desktop.dev)
+pnpm qa:dev        # Launch isolated QA desktop app in dev mode (app.dewdrop.desktop.qa)
+pnpm qa:build      # Build isolated QA release binary (src-tauri/target/qa/dewdrop-qa.exe)
+pnpm qa:launch     # Launch isolated QA release binary
 pnpm build         # Typecheck and build frontend bundle
-pnpm tauri build   # Build production desktop installers
+pnpm tauri build   # Build production desktop installers (app.dewdrop.desktop)
 pnpm lint          # Run ESLint
 pnpm format:check  # Check Prettier formatting
 pnpm typecheck     # Run TypeScript compiler check

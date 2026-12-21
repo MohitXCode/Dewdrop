@@ -20,6 +20,13 @@ Dewdrop stores preferences locally in SQLite and requires no manual configuratio
 | `selectedListId`               | Existing list ID               | `"default"`          | Remembers the last active task list                          |
 | `globalShortcutEnabled`        | `true` / `false`               | `true`               | Enables or disables the system-wide summon shortcut          |
 | `globalShortcut`               | Modifier + key                 | `"Ctrl+Shift+Space"` | Global shortcut to show, focus, or hide Dewdrop              |
+| `quickCaptureEnabled`          | `true` / `false`               | `true`               | Enables or disables the global Quick Capture shortcut        |
+| `quickCaptureShortcut`         | Modifier + key                 | `"Ctrl+Shift+A"`     | Independent shortcut to open the floating Quick Capture bar  |
+| `quickCaptureDefaultListId`    | Existing list ID / `null`      | `null` (active list) | Default destination list for Quick Capture                   |
+| `quickCaptureRememberLastList` | `true` / `false`               | `true`               | Remembers the last destination list used in Quick Capture    |
+| `quickCaptureLastListId`       | Existing list ID / `null`      | `null`               | Last destination list selected in Quick Capture              |
+| `quickCaptureKeepOpen`         | `true` / `false`               | `false`              | Keeps Quick Capture open after pressing `Enter`              |
+| `quickCapturePreserveDraft`    | `true` / `false`               | `true`               | Keeps unsaved Quick Capture text in memory when dismissed    |
 | `remindersEnabled`             | `true` / `false`               | `true`               | Enables local task reminder scheduling                       |
 | `defaultReminderTime`          | `HH:MM` (24-hour)              | `"09:00"`            | Default time used for `Tomorrow morning` presets             |
 | `reminderSoundEnabled`         | `true` / `false`               | `true`               | Requests default notification sound when supported           |

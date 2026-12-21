@@ -1,7 +1,14 @@
-import { StrictMode } from "react";
+import { StrictMode, Suspense, lazy } from "react";
 import { createRoot } from "react-dom/client";
-import { App } from "@/App";
 import "@/styles/global.css";
+
+const isQuickCapture = window.location.search.includes("view=quick-capture");
+if (isQuickCapture) {
+  document.documentElement.style.overflow = "hidden";
+  document.body.style.overflow = "hidden";
+}
+const App = lazy(() => import("@/App"));
+const QuickCaptureApp = lazy(() => import("@/features/quick-capture/QuickCaptureApp"));
 
 const rootElement = document.getElementById("root");
 
@@ -11,6 +18,6 @@ if (!rootElement) {
 
 createRoot(rootElement).render(
   <StrictMode>
-    <App />
+    <Suspense fallback={null}>{isQuickCapture ? <QuickCaptureApp /> : <App />}</Suspense>
   </StrictMode>,
 );

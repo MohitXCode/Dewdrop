@@ -126,7 +126,11 @@ export function SettingsPanel() {
   const settingsSection = useAppStore((state) => state.settingsSection);
   const setSettingsSection = useAppStore((state) => state.setSettingsSection);
   const shortcutStatus = useAppStore((state) => state.shortcutStatus);
+  const quickCaptureShortcutStatus = useAppStore((state) => state.quickCaptureShortcutStatus);
   const retryGlobalShortcut = useAppStore((state) => state.retryGlobalShortcut);
+  const retryQuickCaptureShortcut = useAppStore((state) => state.retryQuickCaptureShortcut);
+  const openQuickCapture = useAppStore((state) => state.openQuickCapture);
+  const lists = useAppStore((state) => state.lists);
   const updatePreferences = useAppStore((state) => state.updatePreferences);
   const resetAppearance = useAppStore((state) => state.resetAppearance);
   const toggleSettings = useAppStore((state) => state.toggleSettings);
@@ -140,6 +144,7 @@ export function SettingsPanel() {
   const sendTestNotification = useAppStore((state) => state.sendTestNotification);
 
   const [isCapturingShortcut, setIsCapturingShortcut] = useState(false);
+  const [isCapturingQcShortcut, setIsCapturingQcShortcut] = useState(false);
   const [hexDraft, setHexDraft] = useState(preferences.customAccentColor ?? "");
   const [hexError, setHexError] = useState<string | null>(null);
   const [backupPreview, setBackupPreview] = useState<BackupPreview | null>(null);
@@ -163,6 +168,19 @@ export function SettingsPanel() {
     if (!combo) return;
     setIsCapturingShortcut(false);
     void updatePreferences({ globalShortcut: combo });
+  };
+
+  const handleQcShortcutKeyDown = (event: KeyboardEvent<HTMLInputElement>) => {
+    if (event.key === "Escape") {
+      setIsCapturingQcShortcut(false);
+      event.currentTarget.blur();
+      return;
+    }
+    event.preventDefault();
+    const combo = formatKeyCombo(event);
+    if (!combo) return;
+    setIsCapturingQcShortcut(false);
+    void updatePreferences({ quickCaptureShortcut: combo });
   };
 
   const applyCustomHex = (raw: string) => {
@@ -664,6 +682,129 @@ export function SettingsPanel() {
                   {error}
                 </p>
               )}
+            </div>
+
+            <div className="dewdrop-surface space-y-2 p-3">
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-[11px] font-semibold uppercase tracking-wider text-[var(--text-muted)]">
+                  Quick Capture
+                </span>
+                <span
+                  className={`text-[11px] font-medium ${
+                    !preferences.quickCaptureEnabled
+                      ? "text-[var(--text-muted)]"
+                      : quickCaptureShortcutStatus?.registered !== false
+                        ? "text-[var(--accent-primary)]"
+                        : "text-[var(--danger-text)]"
+                  }`}
+                >
+                  {!preferences.quickCaptureEnabled
+                    ? "Disabled"
+                    : quickCaptureShortcutStatus?.registered === false
+                      ? quickCaptureShortcutStatus.conflict
+                        ? "Conflict"
+                        : "Not registered"
+                      : "Registered"}
+                </span>
+              </div>
+              <SettingToggle
+                label="Quick Capture shortcut"
+                checked={preferences.quickCaptureEnabled}
+                onChange={(checked) => void updatePreferences({ quickCaptureEnabled: checked })}
+              />
+              {preferences.quickCaptureEnabled && (
+                <div className="flex items-center gap-1.5">
+                  <input
+                    aria-label="Quick Capture keyboard shortcut"
+                    type="text"
+                    readOnly
+                    value={
+                      isCapturingQcShortcut ? "Press shortcut..." : preferences.quickCaptureShortcut
+                    }
+                    onFocus={() => setIsCapturingQcShortcut(true)}
+                    onBlur={() => setIsCapturingQcShortcut(false)}
+                    onKeyDown={handleQcShortcutKeyDown}
+                    className="dewdrop-focus min-w-0 flex-1 cursor-pointer rounded-[var(--radius-sm)] border border-[var(--border-subtle)] bg-[var(--surface-hover)] px-2.5 py-1 font-mono text-[11.5px] text-[var(--text-primary)]"
+                  />
+                  {quickCaptureShortcutStatus && !quickCaptureShortcutStatus.registered && (
+                    <button
+                      type="button"
+                      onClick={() => void retryQuickCaptureShortcut()}
+                      className="dewdrop-focus shrink-0 rounded-[var(--radius-sm)] border border-[var(--border-subtle)] px-2 py-1 text-[11px] font-medium text-[var(--text-primary)] hover:bg-[var(--surface-hover)]"
+                    >
+                      Retry
+                    </button>
+                  )}
+                  <button
+                    type="button"
+                    aria-label="Reset Quick Capture shortcut"
+                    title="Reset to Ctrl+Shift+A"
+                    onClick={() => void updatePreferences({ quickCaptureShortcut: "Ctrl+Shift+A" })}
+                    className="dewdrop-focus inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-[var(--radius-sm)] text-[var(--text-muted)] hover:bg-[var(--surface-hover)] hover:text-[var(--text-primary)]"
+                  >
+                    <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
+                  </button>
+                </div>
+              )}
+              {quickCaptureShortcutStatus &&
+                quickCaptureShortcutStatus.enabled &&
+                !quickCaptureShortcutStatus.registered &&
+                quickCaptureShortcutStatus.error && (
+                  <p role="alert" className="text-[11px] text-[var(--danger-text)]">
+                    {quickCaptureShortcutStatus.error}
+                  </p>
+                )}
+
+              <div className="flex items-center justify-between gap-2 pt-0.5">
+                <label htmlFor="qc-default-list" className="text-[12px] text-[var(--text-primary)]">
+                  Default list
+                </label>
+                <select
+                  id="qc-default-list"
+                  value={preferences.quickCaptureDefaultListId ?? ""}
+                  onChange={(e) =>
+                    void updatePreferences(
+                      e.target.value
+                        ? { quickCaptureDefaultListId: e.target.value }
+                        : { clearQuickCaptureDefaultListId: true },
+                    )
+                  }
+                  className="dewdrop-focus max-w-[140px] rounded-[var(--radius-sm)] border border-[var(--border-subtle)] bg-[var(--surface-hover)] px-2 py-1 text-[11.5px] text-[var(--text-primary)]"
+                >
+                  <option value="">Active list</option>
+                  {lists.map((l) => (
+                    <option key={l.id} value={l.id}>
+                      {l.name}
+                    </option>
+                  ))}
+                </select>
+              </div>
+              <SettingToggle
+                label="Remember last selected list"
+                checked={preferences.quickCaptureRememberLastList}
+                onChange={(checked) =>
+                  void updatePreferences({ quickCaptureRememberLastList: checked })
+                }
+              />
+              <SettingToggle
+                label="Keep open after saving"
+                checked={preferences.quickCaptureKeepOpen}
+                onChange={(checked) => void updatePreferences({ quickCaptureKeepOpen: checked })}
+              />
+              <SettingToggle
+                label="Preserve unsaved draft"
+                checked={preferences.quickCapturePreserveDraft}
+                onChange={(checked) =>
+                  void updatePreferences({ quickCapturePreserveDraft: checked })
+                }
+              />
+              <button
+                type="button"
+                onClick={() => void openQuickCapture()}
+                className="dewdrop-focus w-full rounded-[var(--radius-sm)] border border-[var(--border-subtle)] px-2.5 py-1.5 text-[11.5px] font-medium text-[var(--text-primary)] hover:bg-[var(--surface-hover)]"
+              >
+                Test Quick Capture
+              </button>
             </div>
           </div>
         )}

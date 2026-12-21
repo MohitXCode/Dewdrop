@@ -57,9 +57,14 @@ export interface DewdropAdapter {
   updatePreferences(input: UpdatePreferencesInput): Promise<AppPreferences>;
   getGlobalShortcutStatus(): Promise<GlobalShortcutStatus>;
   retryGlobalShortcut(): Promise<GlobalShortcutStatus>;
+  getQuickCaptureShortcutStatus(): Promise<GlobalShortcutStatus>;
+  retryQuickCaptureShortcut(): Promise<GlobalShortcutStatus>;
   getNotificationPermissionState(): Promise<NotificationPermissionState>;
   sendTestNotification(): Promise<void>;
   hideWindow(): Promise<void>;
+  openQuickCapture(): Promise<void>;
+  hideQuickCapture(restoreFocus?: boolean): Promise<void>;
+  setQuickCaptureHeight(height: number): Promise<void>;
   startWindowDrag(): Promise<void>;
   exportBackupJson(): Promise<string | null>;
   exportBackupMarkdown(): Promise<string | null>;
@@ -695,6 +700,35 @@ function createLocalPreviewAdapter(): DewdropAdapter {
         error: null,
       };
     },
+    async getQuickCaptureShortcutStatus() {
+      const prefs = readPrefs();
+      return {
+        enabled: prefs.quickCaptureEnabled,
+        shortcut: prefs.quickCaptureShortcut,
+        registered: prefs.quickCaptureEnabled,
+        conflict: false,
+        error: null,
+      };
+    },
+    async retryQuickCaptureShortcut() {
+      const prefs = readPrefs();
+      return {
+        enabled: prefs.quickCaptureEnabled,
+        shortcut: prefs.quickCaptureShortcut,
+        registered: prefs.quickCaptureEnabled,
+        conflict: false,
+        error: null,
+      };
+    },
+    async openQuickCapture() {
+      // No-op in browser preview mode.
+    },
+    async hideQuickCapture() {
+      // No-op in browser preview mode.
+    },
+    async setQuickCaptureHeight() {
+      // No-op in browser preview mode.
+    },
     async retryGlobalShortcut() {
       const prefs = readPrefs();
       return {
@@ -766,6 +800,9 @@ const tauriAdapter: DewdropAdapter = {
   updatePreferences: (input) => invoke<AppPreferences>("update_preferences", { input }),
   getGlobalShortcutStatus: () => invoke<GlobalShortcutStatus>("get_global_shortcut_status"),
   retryGlobalShortcut: () => invoke<GlobalShortcutStatus>("retry_global_shortcut"),
+  getQuickCaptureShortcutStatus: () =>
+    invoke<GlobalShortcutStatus>("get_quick_capture_shortcut_status"),
+  retryQuickCaptureShortcut: () => invoke<GlobalShortcutStatus>("retry_quick_capture_shortcut"),
   getNotificationPermissionState: () =>
     invoke<NotificationPermissionState>("get_notification_permission_state"),
   sendTestNotification: async () => {
@@ -773,6 +810,15 @@ const tauriAdapter: DewdropAdapter = {
   },
   hideWindow: async () => {
     await invoke("hide_window");
+  },
+  openQuickCapture: async () => {
+    await invoke("open_quick_capture");
+  },
+  hideQuickCapture: async (restoreFocus = true) => {
+    await invoke("hide_quick_capture", { restoreFocus });
+  },
+  setQuickCaptureHeight: async (height) => {
+    await invoke("set_quick_capture_height", { height });
   },
   startWindowDrag: () => getCurrentWindow().startDragging(),
   exportBackupJson: () => invoke<string | null>("export_backup_json"),

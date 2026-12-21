@@ -12,6 +12,7 @@ pub const DEFAULT_LIST_TITLE: &str = "Today";
 pub const DEFAULT_LIST_ID: &str = "default";
 pub const MAX_LIST_TITLE_CHARS: usize = 40;
 pub const DEFAULT_GLOBAL_SHORTCUT: &str = "Ctrl+Shift+Space";
+pub const DEFAULT_QUICK_CAPTURE_SHORTCUT: &str = "Ctrl+Shift+A";
 
 #[derive(Debug, Clone, Copy, Serialize, Deserialize, PartialEq, Eq, Default)]
 #[serde(rename_all = "camelCase")]
@@ -140,6 +141,20 @@ pub struct AppPreferences {
     pub selected_list_id: String,
     pub global_shortcut_enabled: bool,
     pub global_shortcut: String,
+    #[serde(default = "default_true_flag")]
+    pub quick_capture_enabled: bool,
+    #[serde(default = "default_quick_capture_shortcut")]
+    pub quick_capture_shortcut: String,
+    #[serde(default)]
+    pub quick_capture_default_list_id: Option<String>,
+    #[serde(default = "default_true_flag")]
+    pub quick_capture_remember_last_list: bool,
+    #[serde(default)]
+    pub quick_capture_last_list_id: Option<String>,
+    #[serde(default)]
+    pub quick_capture_keep_open: bool,
+    #[serde(default = "default_true_flag")]
+    pub quick_capture_preserve_draft: bool,
     pub list_title: String,
     pub reminders_enabled: bool,
     pub default_reminder_time: String,
@@ -170,6 +185,10 @@ pub struct AppPreferences {
 
 fn default_true_flag() -> bool {
     true
+}
+
+fn default_quick_capture_shortcut() -> String {
+    DEFAULT_QUICK_CAPTURE_SHORTCUT.to_string()
 }
 
 fn default_show_subtask_progress() -> bool {
@@ -204,6 +223,13 @@ impl Default for AppPreferences {
             selected_list_id: DEFAULT_LIST_ID.to_string(),
             global_shortcut_enabled: true,
             global_shortcut: DEFAULT_GLOBAL_SHORTCUT.to_string(),
+            quick_capture_enabled: true,
+            quick_capture_shortcut: DEFAULT_QUICK_CAPTURE_SHORTCUT.to_string(),
+            quick_capture_default_list_id: None,
+            quick_capture_remember_last_list: true,
+            quick_capture_last_list_id: None,
+            quick_capture_keep_open: false,
+            quick_capture_preserve_draft: true,
             list_title: DEFAULT_LIST_TITLE.to_string(),
             reminders_enabled: true,
             default_reminder_time: "09:00".to_string(),
@@ -257,6 +283,14 @@ pub struct UpdatePreferencesInput {
     pub selected_list_id: Option<String>,
     pub global_shortcut_enabled: Option<bool>,
     pub global_shortcut: Option<String>,
+    pub quick_capture_enabled: Option<bool>,
+    pub quick_capture_shortcut: Option<String>,
+    pub quick_capture_default_list_id: Option<String>,
+    pub clear_quick_capture_default_list_id: Option<bool>,
+    pub quick_capture_remember_last_list: Option<bool>,
+    pub quick_capture_last_list_id: Option<String>,
+    pub quick_capture_keep_open: Option<bool>,
+    pub quick_capture_preserve_draft: Option<bool>,
     pub list_title: Option<String>,
     pub reminders_enabled: Option<bool>,
     pub default_reminder_time: Option<String>,

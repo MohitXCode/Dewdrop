@@ -23,7 +23,11 @@
     "test:watch": "vitest",
     "test:rust": "cargo test --manifest-path src-tauri/Cargo.toml",
     "check": "pnpm format:check && pnpm lint && pnpm typecheck && pnpm test && pnpm test:rust",
-    "tauri": "tauri"
+    "tauri": "tauri",
+    "dev:app": "tauri dev --config src-tauri/tauri.dev.conf.json",
+    "qa:dev": "tauri dev --config src-tauri/tauri.qa.conf.json",
+    "qa:build": "tauri build --no-bundle --config src-tauri/tauri.qa.conf.json && powershell -NoProfile -Command \"New-Item -ItemType Directory -Force 'src-tauri/target/qa' | Out-Null; Copy-Item 'src-tauri/target/release/dewdrop.exe' 'src-tauri/target/qa/dewdrop-qa.exe' -Force\"",
+    "qa:launch": "powershell -NoProfile -Command \"if (-not (Test-Path 'src-tauri/target/qa/dewdrop-qa.exe')) { throw 'Run pnpm qa:build first.' }; Start-Process './src-tauri/target/qa/dewdrop-qa.exe'\""
   },
   "dependencies": {
     "@tauri-apps/api": "^2.13.0",

@@ -1,0 +1,27 @@
+{
+  "productName": "Dewdrop Dev",
+  "identifier": "app.dewdrop.desktop.dev",
+  "app": {
+    "windows": [
+      {
+        "label": "main",
+        "title": "Dewdrop (Dev)",
+        "width": 320,
+        "height": 420,
+        "minWidth": 280,
+        "minHeight": 340,
+        "decorations": false,
+        "transparent": true,
+        "dragDropEnabled": false,
+        "resizable": true,
+        "alwaysOnTop": false,
+        "skipTaskbar": false,
+        "center": true,
+        "shadow": true
+      }
+    ]
+  },
+  "bundle": {
+    "active": false
+  }
+}

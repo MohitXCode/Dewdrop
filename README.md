@@ -70,7 +70,7 @@ Prerequisites: **Node.js 22+**, **pnpm 10+**, **Rust 1.92+**, **MSVC C++ Build T
 git clone https://github.com/MohitXCode/Dewdrop.git
 cd Dewdrop
 pnpm install
-pnpm tauri dev
+pnpm dev:app
 ```
 
 Useful workspace commands:

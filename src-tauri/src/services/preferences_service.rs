@@ -6,8 +6,8 @@ use crate::database::Database;
 use crate::models::error::{AppError, AppResult};
 use crate::models::preferences::{
     AppPreferences, UpdatePreferencesInput, DEFAULT_GLOBAL_SHORTCUT, DEFAULT_LIST_ID,
-    DEFAULT_LIST_TITLE, MAX_LIST_TITLE_CHARS, MAX_OPACITY, MIN_OPACITY, MIN_WINDOW_HEIGHT,
-    MIN_WINDOW_WIDTH,
+    DEFAULT_LIST_TITLE, DEFAULT_QUICK_CAPTURE_SHORTCUT, MAX_LIST_TITLE_CHARS, MAX_OPACITY,
+    MIN_OPACITY, MIN_WINDOW_HEIGHT, MIN_WINDOW_WIDTH,
 };
 
 const PREFERENCES_KEY: &str = "app_preferences";
@@ -77,6 +77,27 @@ fn sanitize_preferences(mut prefs: AppPreferences) -> AppPreferences {
     } else {
         prefs.global_shortcut = trimmed_shortcut.to_string();
     }
+
+    let trimmed_qc_shortcut = prefs.quick_capture_shortcut.trim();
+    if trimmed_qc_shortcut.is_empty() {
+        prefs.quick_capture_shortcut = DEFAULT_QUICK_CAPTURE_SHORTCUT.to_string();
+    } else {
+        prefs.quick_capture_shortcut = trimmed_qc_shortcut.to_string();
+    }
+
+    prefs.quick_capture_default_list_id = prefs
+        .quick_capture_default_list_id
+        .as_deref()
+        .map(str::trim)
+        .filter(|s| !s.is_empty())
+        .map(ToOwned::to_owned);
+
+    prefs.quick_capture_last_list_id = prefs
+        .quick_capture_last_list_id
+        .as_deref()
+        .map(str::trim)
+        .filter(|s| !s.is_empty())
+        .map(ToOwned::to_owned);
 
     let trimmed_selected = prefs.selected_list_id.trim();
     if trimmed_selected.is_empty() {
@@ -222,6 +243,45 @@ pub fn update_preferences(
             ));
         }
         current.global_shortcut = trimmed.to_string();
+    }
+    if let Some(enabled) = input.quick_capture_enabled {
+        current.quick_capture_enabled = enabled;
+    }
+    if let Some(qc_shortcut) = input.quick_capture_shortcut {
+        let trimmed = qc_shortcut.trim();
+        if trimmed.is_empty() {
+            return Err(AppError::Validation(
+                "Quick Capture shortcut cannot be empty".into(),
+            ));
+        }
+        current.quick_capture_shortcut = trimmed.to_string();
+    }
+    if input.clear_quick_capture_default_list_id.unwrap_or(false) {
+        current.quick_capture_default_list_id = None;
+    } else if let Some(list_id) = input.quick_capture_default_list_id {
+        let trimmed = list_id.trim();
+        current.quick_capture_default_list_id = if trimmed.is_empty() {
+            None
+        } else {
+            Some(trimmed.to_string())
+        };
+    }
+    if let Some(remember) = input.quick_capture_remember_last_list {
+        current.quick_capture_remember_last_list = remember;
+    }
+    if let Some(last_list) = input.quick_capture_last_list_id {
+        let trimmed = last_list.trim();
+        current.quick_capture_last_list_id = if trimmed.is_empty() {
+            None
+        } else {
+            Some(trimmed.to_string())
+        };
+    }
+    if let Some(keep_open) = input.quick_capture_keep_open {
+        current.quick_capture_keep_open = keep_open;
+    }
+    if let Some(preserve_draft) = input.quick_capture_preserve_draft {
+        current.quick_capture_preserve_draft = preserve_draft;
     }
     if let Some(list_title) = input.list_title {
         current.list_title = validate_list_title(&list_title)?;

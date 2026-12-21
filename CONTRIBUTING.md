@@ -17,7 +17,7 @@ See [docs/development.md](./docs/development.md) for platform prerequisites (Nod
 git clone https://github.com/MohitXCode/Dewdrop.git
 cd Dewdrop
 pnpm install
-pnpm tauri dev
+pnpm dev:app
 ```
 
 ## Repository Structure
