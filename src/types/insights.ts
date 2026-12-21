@@ -3,7 +3,8 @@ export interface InsightsQuery {
   endMs: number;
   prevStartMs?: number;
   prevEndMs?: number;
-  tzOffsetMinutes: number;
+  /** Optional fixed offset override (tests only). Omit to use host OS timezone with DST. */
+  tzOffsetMinutes?: number;
   groupBy: "day" | "week" | "month";
 }
 
@@ -109,4 +110,43 @@ export function formatDelta(current: number, prev: number | null): string | null
   const pct = Math.round(((current - prev) / prev) * 100);
   if (pct === 0) return "0%";
   return pct > 0 ? `+${pct}%` : `${pct}%`;
+}
+
+const SHORT_MONTHS = [
+  "Jan",
+  "Feb",
+  "Mar",
+  "Apr",
+  "May",
+  "Jun",
+  "Jul",
+  "Aug",
+  "Sep",
+  "Oct",
+  "Nov",
+  "Dec",
+];
+
+/** Formats an ISO calendar key `YYYY-MM-DD` as a human-readable date like `Dec 5`. */
+export function formatShortDate(isoDate: string | null): string {
+  if (!isoDate) return "—";
+  const parts = isoDate.split("-");
+  if (parts.length < 3) return isoDate;
+  const monthIdx = Number(parts[1]) - 1;
+  const day = Number(parts[2]);
+  const month = SHORT_MONTHS[monthIdx];
+  if (!month || !Number.isFinite(day)) return isoDate;
+  return `${month} ${day}`;
+}
+
+/** Formats an ISO calendar key `YYYY-MM-DD` with year like `Dec 5, 2026`. */
+export function formatFullDate(isoDate: string): string {
+  const parts = isoDate.split("-");
+  if (parts.length < 3) return isoDate;
+  const year = parts[0];
+  const monthIdx = Number(parts[1]) - 1;
+  const day = Number(parts[2]);
+  const month = SHORT_MONTHS[monthIdx];
+  if (!month || !Number.isFinite(day)) return isoDate;
+  return `${month} ${day}, ${year}`;
 }
