@@ -4,11 +4,11 @@ Dewdrop uses fast, isolated tests at each architectural boundary.
 
 ## Test Layers
 
-| Layer                   | Tooling                               | Location                       | Scope                                                        |
-| ----------------------- | ------------------------------------- | ------------------------------ | ------------------------------------------------------------ |
-| Store & UI unit tests   | Vitest + React Testing Library        | `src/**/*.test.{ts,tsx}`       | Zustand store actions, loading/empty/error states            |
-| Frontend workflow tests | Vitest + Testing Library + user-event | `tests/integration/*.test.tsx` | End-to-end UI interactions against the preview adapter       |
-| Rust service & DB tests | `cargo test` + in-memory SQLite       | `src-tauri/src/services/*.rs`  | Schema migrations, validation, CRUD, reordering, preferences |
+| Layer                   | Tooling                               | Location                       | Scope                                                                                                                                    |
+| ----------------------- | ------------------------------------- | ------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------- |
+| Store & UI unit tests   | Vitest + React Testing Library        | `src/**/*.test.{ts,tsx}`       | Zustand store actions, loading/empty/error states                                                                                        |
+| Frontend workflow tests | Vitest + Testing Library + user-event | `tests/integration/*.test.tsx` | End-to-end UI interactions against the preview adapter                                                                                   |
+| Rust service & DB tests | `cargo test` + in-memory SQLite       | `src-tauri/src/services/*.rs`  | Schema migrations, validation, CRUD, reordering, preferences, Focus Mode, time tracking, atomic `TimerCoordinator` rollback, checkpoints |
 
 ## Running Tests
 

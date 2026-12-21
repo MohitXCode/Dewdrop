@@ -21,9 +21,14 @@ Recorded productive time comes from three sources:
 ## Safe Restart & Sleep Recovery Policy
 
 - Active stopwatches anchor to `std::time::Instant` in process (no per-second SQLite writes).
+- Confirmed elapsed time is checkpointed to SQLite every **60 seconds** by a lightweight background worker (`dewdrop-time-checkpoint`) using `WHERE status = 'running'` so checkpoints can never revive paused or stopped sessions, and flushed on pause, stop, and graceful exit.
 - On restart after an unexpected exit or sleep:
-  - Short gaps (`<= 2 minutes`) resume from the persisted duration plus the gap.
-  - Larger gaps (`> 2 minutes`) or backward system-clock shifts recover the session in **`paused` state** using only the last confirmed persisted `duration_ms`. Dewdrop never automatically credits hours of unverified offline activity.
+  - Short gaps (`<= 2 minutes`) resume from the persisted checkpoint plus the gap.
+  - Larger gaps (`> 2 minutes`) or backward system-clock shifts recover the session in **`paused` state** using only the last confirmed checkpointed `duration_ms`. Dewdrop never automatically credits hours of unverified offline activity.
+
+## System Tray Controls
+
+When a stopwatch is active, the Windows system tray displays live status (`Tracking: <Task> · MM:SS` or `(Paused)`) along with dedicated actions: **Open Tracked Task**, **Pause Tracking** / **Resume Tracking**, and **Stop & Save Tracking**. Starting Focus from the tray routes through `TimerCoordinator::start_focus_atomic` so it never creates conflicting timers.
 
 ## Estimates
 

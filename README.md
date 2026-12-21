@@ -47,6 +47,7 @@ Implemented in the current foundation:
 - **Local backup & restore:** Export complete JSON backups or Markdown task lists, and import backups with preview, merge/replace modes, automatic recovery snapshots, and explicit opt-in for imported reminders.
 - **Personalization & themes:** Eight curated presets (`Dewdrop`, `Midnight`, `Lavender`, `Ocean`, `Forest`, `Rose`, `Sand`, `Graphite`), Light/Dark/System modes, custom HEX accent picker, background materials (`Frosted`, `Glass`, `Solid`), corner radius, typography/size scaling, and task density (`Compact`, `Comfortable`, `Spacious`).
 - **Local SQLite persistence & desktop polish:** Forward-only SQLite migrations, `320 x 420` frameless window with Windows Acrylic/Blur backdrop, single-instance focus, position/size locking, opt-in launch at startup, and system tray controls.
+- **In development (`v0.3.0`):** Pomodoro Focus Mode and Task Time Tracking (stopwatch, estimates, historical manual entries, undo deletion, atomic cross-timer coordination, durable 60s checkpoints, and tray controls). See [docs/focus-mode.md](./docs/focus-mode.md) and [docs/time-tracking.md](./docs/time-tracking.md).
 
 ## Installation
 
