@@ -66,12 +66,13 @@ const base = import.meta.env.BASE_URL.replace(/\/?$/, "/");
           <input
             id="demo-task-input"
             type="text"
-            placeholder="Add a task..."
+            placeholder="Add a task… (try #work or #design)"
             maxlength="120"
             autocomplete="off"
           />
           <button type="submit" class="dw-add-btn">Add</button>
         </form>
+        <div class="dw-tag-filter" id="demo-tag-filter" hidden></div>
 
         <ul class="dw-list" id="demo-task-list" aria-live="polite"></ul>
 
@@ -97,24 +98,36 @@ const base = import.meta.env.BASE_URL.replace(/\/?$/, "/");
 <script define:vars={{ themes: DEWDROP_THEMES }}>
   const INITIAL_DATA = {
     today: [
-      { id: "t1", title: "Review release notes for v0.1.0", done: false, meta: "Today · High", priority: "high" },
-      { id: "t2", title: "Pick up coffee beans", done: false, meta: "5:30 PM", priority: "none" },
-      { id: "t3", title: "Reply to contributor PR feedback", done: false, meta: "Medium", priority: "medium" },
-      { id: "t4", title: "Export weekly SQLite backup", done: true, meta: "Done", priority: "none" },
+      {
+        id: "t1",
+        title: "Review release notes for v0.2.0",
+        done: false,
+        meta: "Today · High",
+        priority: "high",
+        tags: ["release", "work"],
+        subtasks: [
+          { id: "s1", title: "Verify SHA-256 checksums", done: true },
+          { id: "s2", title: "Check upgrade migration", done: false },
+        ],
+      },
+      { id: "t2", title: "Pick up coffee beans", done: false, meta: "5:30 PM", priority: "none", tags: ["personal"] },
+      { id: "t3", title: "Reply to contributor PR feedback", done: false, meta: "Medium", priority: "medium", tags: ["work"] },
+      { id: "t4", title: "Export weekly SQLite backup", done: true, meta: "Done", priority: "none", tags: ["backup"] },
     ],
     personal: [
-      { id: "p1", title: "Water balcony plants", done: false, meta: "Every 2 days", priority: "low" },
-      { id: "p2", title: "Read 20 pages before bed", done: false, meta: "Evening", priority: "none" },
+      { id: "p1", title: "Water balcony plants", done: false, meta: "Every 2 days", priority: "low", tags: ["home"] },
+      { id: "p2", title: "Read 20 pages before bed", done: false, meta: "Evening", priority: "none", tags: ["reading"] },
     ],
     work: [
-      { id: "w1", title: "Run cargo clippy and pnpm check", done: false, meta: "Today · High", priority: "high" },
-      { id: "w2", title: "Update docs/design-system.md", done: true, meta: "Done", priority: "none" },
+      { id: "w1", title: "Run cargo clippy and pnpm check", done: false, meta: "Today · High", priority: "high", tags: ["dev"] },
+      { id: "w2", title: "Update docs/design-system.md", done: true, meta: "Done", priority: "none", tags: ["docs"] },
     ],
   };
 
   let state = structuredClone(INITIAL_DATA);
   let activeList = "today";
   let activeThemeId = "dewdrop";
+  let activeTagFilter = null;
   let lastDeleted = null;
 
   const widget = document.getElementById("demo-widget");
@@ -129,6 +142,7 @@ const base = import.meta.env.BASE_URL.replace(/\/?$/, "/");
   const input = document.getElementById("demo-task-input");
   const resetBtn = document.getElementById("demo-reset-btn");
   const swatchBtns = document.querySelectorAll("[data-demo-theme]");
+  const tagFilterEl = document.getElementById("demo-tag-filter");
 
   function applyWidgetTheme() {
     if (!widget) return;
@@ -145,9 +159,31 @@ const base = import.meta.env.BASE_URL.replace(/\/?$/, "/");
 
   function render() {
     if (!taskListEl || !emptyEl || !countEl || !clearBtn || !undoBanner) return;
-    const items = state[activeList] || [];
-    const remaining = items.filter((t) => !t.done).length;
-    const hasDone = items.some((t) => t.done);
+    const allItems = state[activeList] || [];
+    const items = activeTagFilter
+      ? allItems.filter((t) => (t.tags || []).includes(activeTagFilter))
+      : allItems;
+    const remaining = allItems.filter((t) => !t.done).length;
+    const hasDone = allItems.some((t) => t.done);
+
+    if (tagFilterEl) {
+      if (activeTagFilter) {
+        tagFilterEl.hidden = false;
+        tagFilterEl.innerHTML = "";
+        const lbl = document.createElement("span");
+        lbl.textContent = `Filtered by #${activeTagFilter}`;
+        const clr = document.createElement("button");
+        clr.type = "button";
+        clr.textContent = "Clear";
+        clr.addEventListener("click", () => {
+          activeTagFilter = null;
+          render();
+        });
+        tagFilterEl.append(lbl, clr);
+      } else {
+        tagFilterEl.hidden = true;
+      }
+    }
 
     countEl.textContent = `${remaining} left`;
     clearBtn.hidden = !hasDone;
@@ -192,6 +228,57 @@ const base = import.meta.env.BASE_URL.replace(/\/?$/, "/");
         body.appendChild(metaSpan);
       }
 
+      if (item.tags && item.tags.length > 0) {
+        const tagsWrap = document.createElement("div");
+        tagsWrap.className = "dw-row-tags";
+        for (const tagName of item.tags) {
+          const pill = document.createElement("button");
+          pill.type = "button";
+          pill.className = `dw-tag-chip${activeTagFilter === tagName ? " is-active" : ""}`;
+          pill.textContent = `#${tagName}`;
+          pill.addEventListener("click", () => {
+            activeTagFilter = activeTagFilter === tagName ? null : tagName;
+            render();
+          });
+          tagsWrap.appendChild(pill);
+        }
+        body.appendChild(tagsWrap);
+      }
+
+      if (item.subtasks && item.subtasks.length > 0) {
+        const subDone = item.subtasks.filter((s) => s.done).length;
+        const pct = Math.round((subDone / item.subtasks.length) * 100);
+        const progWrap = document.createElement("div");
+        progWrap.className = "dw-sub-wrap";
+        const bar = document.createElement("div");
+        bar.className = "dw-sub-bar";
+        const fill = document.createElement("div");
+        fill.className = "dw-sub-fill";
+        fill.style.width = `${pct}%`;
+        bar.appendChild(fill);
+        const txt = document.createElement("span");
+        txt.className = "dw-sub-count";
+        txt.textContent = `${subDone}/${item.subtasks.length}`;
+        progWrap.append(bar, txt);
+        body.appendChild(progWrap);
+
+        const subList = document.createElement("div");
+        subList.className = "dw-sub-list";
+        for (const sub of item.subtasks) {
+          const sBtn = document.createElement("button");
+          sBtn.type = "button";
+          sBtn.className = `dw-sub-item${sub.done ? " is-done" : ""}`;
+          sBtn.setAttribute("aria-pressed", sub.done ? "true" : "false");
+          sBtn.textContent = `${sub.done ? "✓" : "○"} ${sub.title}`;
+          sBtn.addEventListener("click", () => {
+            sub.done = !sub.done;
+            render();
+          });
+          subList.appendChild(sBtn);
+        }
+        body.appendChild(subList);
+      }
+
       const delBtn = document.createElement("button");
       delBtn.type = "button";
       delBtn.className = "dw-del";
@@ -217,12 +304,17 @@ const base = import.meta.env.BASE_URL.replace(/\/?$/, "/");
     if (!input) return;
     const text = input.value.trim();
     if (!text) return;
+    const tagMatches = [...text.matchAll(/(?:^|\s)#([\p{L}\p{N}_-]+)/gu)].map((m) =>
+      m[1].toLowerCase(),
+    );
+    const cleanTitle = text.replace(/(?:^|\s)#[\p{L}\p{N}_-]+/gu, "").trim() || text;
     state[activeList].unshift({
       id: `demo-${Date.now()}`,
-      title: text,
+      title: cleanTitle,
       done: false,
       meta: "Just added",
       priority: "none",
+      tags: [...new Set(tagMatches)],
     });
     input.value = "";
     lastDeleted = null;
@@ -232,6 +324,7 @@ const base = import.meta.env.BASE_URL.replace(/\/?$/, "/");
 
   listSelect?.addEventListener("change", () => {
     activeList = listSelect.value;
+    activeTagFilter = null;
     lastDeleted = null;
     render();
   });
@@ -253,6 +346,7 @@ const base = import.meta.env.BASE_URL.replace(/\/?$/, "/");
   resetBtn?.addEventListener("click", () => {
     state = structuredClone(INITIAL_DATA);
     activeList = "today";
+    activeTagFilter = null;
     if (listSelect) listSelect.value = "today";
     lastDeleted = null;
     render();
@@ -627,6 +721,105 @@ const base = import.meta.env.BASE_URL.replace(/\/?$/, "/");
     font-weight: 650;
     cursor: pointer;
     padding: 0;
+  }
+
+  .dw-tag-filter {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    padding: 6px 10px;
+    border-radius: 8px;
+    background: color-mix(in srgb, var(--dw-accent) 12%, transparent);
+    color: var(--dw-text);
+    font-size: 12px;
+    font-weight: 500;
+  }
+
+  .dw-tag-filter button {
+    border: none;
+    background: transparent;
+    color: var(--dw-accent);
+    font: inherit;
+    font-weight: 650;
+    cursor: pointer;
+    padding: 0;
+  }
+
+  .dw-row-tags {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px;
+    margin-top: 4px;
+  }
+
+  .dw-tag-chip {
+    border: 1px solid color-mix(in srgb, var(--dw-accent) 28%, transparent);
+    background: color-mix(in srgb, var(--dw-accent) 10%, transparent);
+    color: var(--dw-text);
+    font-size: 11px;
+    font-weight: 500;
+    padding: 1px 7px;
+    border-radius: 999px;
+    cursor: pointer;
+    font-family: inherit;
+  }
+
+  .dw-tag-chip.is-active {
+    background: var(--dw-accent);
+    color: var(--dw-contrast);
+    border-color: var(--dw-accent);
+  }
+
+  .dw-sub-wrap {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin-top: 6px;
+  }
+
+  .dw-sub-bar {
+    flex: 1;
+    height: 4px;
+    border-radius: 999px;
+    background: color-mix(in srgb, var(--dw-muted) 22%, transparent);
+    overflow: hidden;
+  }
+
+  .dw-sub-fill {
+    height: 100%;
+    border-radius: 999px;
+    background: var(--dw-accent);
+    transition: width 160ms ease;
+  }
+
+  .dw-sub-count {
+    font-size: 11px;
+    color: var(--dw-muted);
+    font-variant-numeric: tabular-nums;
+  }
+
+  .dw-sub-list {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    margin-top: 4px;
+  }
+
+  .dw-sub-item {
+    border: none;
+    background: transparent;
+    color: var(--dw-muted);
+    font-size: 12px;
+    text-align: left;
+    padding: 2px 0;
+    cursor: pointer;
+    font-family: inherit;
+  }
+
+  .dw-sub-item.is-done {
+    text-decoration: line-through;
+    opacity: 0.72;
   }
 
   @media (max-width: 860px) {

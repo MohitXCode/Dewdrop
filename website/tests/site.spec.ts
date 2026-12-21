@@ -92,10 +92,10 @@ test.describe("Navigation, pages, and internal links", () => {
     await expect(heroDownload).toHaveText("Download for Windows");
     await expect(heroDownload).toHaveAttribute(
       "href",
-      "https://github.com/MohitXCode/Dewdrop/releases/download/v0.1.2/Dewdrop_0.1.2_x64-setup.exe",
+      "https://github.com/MohitXCode/Dewdrop/releases/download/v0.2.0/Dewdrop_0.2.0_x64-setup.exe",
     );
-    await expect(page.locator(".hero-meta")).toContainText("v0.1.2 Beta");
-    await expect(page.locator(".hero-meta")).toContainText("2.04 MiB");
+    await expect(page.locator(".hero-meta")).toContainText("v0.2.0 Beta");
+    await expect(page.locator(".hero-meta")).toContainText("2.11 MiB");
 
     // Verify favicon & Apple touch icon resolve
     for (const iconHref of [
@@ -111,11 +111,11 @@ test.describe("Navigation, pages, and internal links", () => {
     await page.locator('header .desktop-nav a[href$="installation/"]').click();
     await expect(page).toHaveURL(/\/Dewdrop\/installation\/$/);
     await expect(page.locator("h1")).toContainText("Getting Dewdrop on Windows");
-    await expect(page.locator("h2", { hasText: "Download Dewdrop v0.1.2 Beta" })).toBeVisible();
+    await expect(page.locator("h2", { hasText: "Download Dewdrop v0.2.0 Beta" })).toBeVisible();
     await expect(
-      page.locator('.release-actions a[href$="Dewdrop_0.1.2_x64-setup.exe"]'),
+      page.locator('.release-actions a[href$="Dewdrop_0.2.0_x64-setup.exe"]'),
     ).toBeVisible();
-    await expect(page.locator('a[href$="Dewdrop_0.1.2_x64_en-US.msi"]')).toBeVisible();
+    await expect(page.locator('a[href$="Dewdrop_0.2.0_x64_en-US.msi"]')).toBeVisible();
     await expect(page.locator('a[href$="checksums.txt"]')).toBeVisible();
 
     await page.locator('footer a[href$="privacy/"]').click();
@@ -253,15 +253,15 @@ test.describe("Theme showcase & FAQ", () => {
     errors.assertClean();
   });
 
-  test("expands and collapses all 12 FAQ items via click and keyboard", async ({ page }) => {
+  test("expands and collapses all 13 FAQ items via click and keyboard", async ({ page }) => {
     const errors = attachErrorListeners(page);
     await page.setViewportSize({ width: 1280, height: 900 });
     await page.goto("./#faq");
 
     const items = page.locator("#faq details.faq-item");
-    await expect(items).toHaveCount(12);
+    await expect(items).toHaveCount(13);
 
-    for (let i = 0; i < 12; i++) {
+    for (let i = 0; i < 13; i++) {
       const summary = items.nth(i).locator("summary");
       await summary.focus();
       await page.keyboard.press("Enter");

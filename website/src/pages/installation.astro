@@ -7,7 +7,7 @@ const base = import.meta.env.BASE_URL.replace(/\/?$/, "/");
 
 <BaseLayout
   title={`Installation — ${SITE.name}`}
-  description="How to build or install Dewdrop v0.1.2 Beta on Windows 10 and Windows 11."
+  description="How to build or install Dewdrop v0.2.0 Beta on Windows 10 and Windows 11."
   canonicalPath="installation/"
 >
   <section class="section page-doc">
@@ -60,9 +60,10 @@ const base = import.meta.env.BASE_URL.replace(/\/?$/, "/");
                   )}
                 </p>
                 <p class="release-meta">
-                  Upgrading from v0.1.0 or v0.1.1? Close Dewdrop and run the matching <code>.exe</code> or{" "}
-                  <code>.msi</code> installer directly over your existing installation; your tasks,
-                  lists, reminders, and preferences are preserved.
+                  Upgrading from v0.1.0, v0.1.1, or v0.1.2? Close Dewdrop and run the matching{" "}
+                  <code>.exe</code> or <code>.msi</code> installer directly over your existing
+                  installation; your tasks, lists, reminders, and preferences are preserved. We
+                  recommend exporting a JSON backup in Settings first.
                 </p>
               </div>
             ) : (
