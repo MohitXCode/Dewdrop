@@ -177,7 +177,9 @@ pub fn create_task(db: &Database, input: CreateTaskInput) -> AppResult<Task> {
         .transpose()?;
 
     let now = now_unix_millis()?;
-    let id = requested_id.clone().unwrap_or_else(|| Uuid::new_v4().to_string());
+    let id = requested_id
+        .clone()
+        .unwrap_or_else(|| Uuid::new_v4().to_string());
 
     let mut conn = db.lock()?;
     let tx = conn.transaction()?;
