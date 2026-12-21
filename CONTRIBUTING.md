@@ -32,7 +32,8 @@ pnpm tauri dev
 
 ## Branch and Commit Conventions
 
-- **Default branch:** `main`
+- **Default branch:** `main` (protected by the **`Protect main`** ruleset, ID `30091539`)
+- **Direct pushes blocked:** Never push directly to `main`, force-push `main`, or delete `main`. Always branch from an updated `main`.
 - **Branch names:** Use short descriptive prefixes such as `feature/task-filtering`, `fix/window-restore`, `docs/setup-guide`, or `chore/update-deps`.
 - **Commit messages:** Follow [Conventional Commits](https://www.conventionalcommits.org/):
   - `feat: add task priority toggle`
@@ -59,11 +60,15 @@ cargo clippy --manifest-path src-tauri/Cargo.toml --all-targets -- -D warnings
 
 ## Pull Request Process
 
-1. Fork the repository and create a branch from `main`.
-2. Make focused changes, add tests, and update `docs/` and `CHANGELOG.md` (`[Unreleased]`) when user-facing behavior or architecture changes.
+1. Start from an updated `main` branch (`git checkout main && git pull origin main`) and create a dedicated feature branch. (External contributors should fork the repository first.)
+2. Make focused changes with Conventional Commits, add tests, and update `docs/` and `CHANGELOG.md` (`[Unreleased]`) when user-facing behavior or architecture changes.
 3. Verify all checks pass locally (`pnpm check` and `clippy`).
 4. Open a pull request against `main` and complete the [Pull Request template](./.github/PULL_REQUEST_TEMPLATE.md).
-5. Maintainers review pull requests for correctness, scope, accessibility, and adherence to Dewdrop's architecture.
+5. Keep your branch up to date with `main`, resolve all outstanding review conversations, and wait for the three required status checks to pass:
+   - `Frontend Checks & Build`
+   - `Rust Checks & Tests (Windows)`
+   - `Build Windows Desktop Bundle`
+6. Never bypass or disable branch protection. Maintainers review and merge pull requests once authorized and all requirements pass.
 
 ## Community Standards
 
