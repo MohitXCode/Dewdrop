@@ -122,6 +122,22 @@ fn sanitize_preferences(mut prefs: AppPreferences) -> AppPreferences {
 
     prefs.window_width = prefs.window_width.max(MIN_WINDOW_WIDTH);
     prefs.window_height = prefs.window_height.max(MIN_WINDOW_HEIGHT);
+    prefs.focus_duration_minutes = prefs.focus_duration_minutes.clamp(
+        crate::models::focus::MIN_FOCUS_DURATION_MINUTES,
+        crate::models::focus::MAX_FOCUS_DURATION_MINUTES,
+    );
+    prefs.short_break_minutes = prefs.short_break_minutes.clamp(
+        crate::models::focus::MIN_SHORT_BREAK_MINUTES,
+        crate::models::focus::MAX_SHORT_BREAK_MINUTES,
+    );
+    prefs.long_break_minutes = prefs.long_break_minutes.clamp(
+        crate::models::focus::MIN_LONG_BREAK_MINUTES,
+        crate::models::focus::MAX_LONG_BREAK_MINUTES,
+    );
+    prefs.sessions_before_long_break = prefs.sessions_before_long_break.clamp(
+        crate::models::focus::MIN_SESSIONS_BEFORE_LONG_BREAK,
+        crate::models::focus::MAX_SESSIONS_BEFORE_LONG_BREAK,
+    );
     prefs
 }
 
@@ -282,6 +298,62 @@ pub fn update_preferences(
     }
     if let Some(preserve_draft) = input.quick_capture_preserve_draft {
         current.quick_capture_preserve_draft = preserve_draft;
+    }
+    if let Some(v) = input.focus_duration_minutes {
+        if !(crate::models::focus::MIN_FOCUS_DURATION_MINUTES
+            ..=crate::models::focus::MAX_FOCUS_DURATION_MINUTES)
+            .contains(&v)
+        {
+            return Err(AppError::Validation(
+                "Focus duration must be between 1 and 180 minutes".into(),
+            ));
+        }
+        current.focus_duration_minutes = v;
+    }
+    if let Some(v) = input.short_break_minutes {
+        if !(crate::models::focus::MIN_SHORT_BREAK_MINUTES
+            ..=crate::models::focus::MAX_SHORT_BREAK_MINUTES)
+            .contains(&v)
+        {
+            return Err(AppError::Validation(
+                "Short break duration must be between 1 and 60 minutes".into(),
+            ));
+        }
+        current.short_break_minutes = v;
+    }
+    if let Some(v) = input.long_break_minutes {
+        if !(crate::models::focus::MIN_LONG_BREAK_MINUTES
+            ..=crate::models::focus::MAX_LONG_BREAK_MINUTES)
+            .contains(&v)
+        {
+            return Err(AppError::Validation(
+                "Long break duration must be between 1 and 90 minutes".into(),
+            ));
+        }
+        current.long_break_minutes = v;
+    }
+    if let Some(v) = input.sessions_before_long_break {
+        if !(crate::models::focus::MIN_SESSIONS_BEFORE_LONG_BREAK
+            ..=crate::models::focus::MAX_SESSIONS_BEFORE_LONG_BREAK)
+            .contains(&v)
+        {
+            return Err(AppError::Validation(
+                "Sessions before long break must be between 1 and 12".into(),
+            ));
+        }
+        current.sessions_before_long_break = v;
+    }
+    if let Some(v) = input.focus_auto_start_breaks {
+        current.focus_auto_start_breaks = v;
+    }
+    if let Some(v) = input.focus_auto_start_next {
+        current.focus_auto_start_next = v;
+    }
+    if let Some(v) = input.focus_notifications_enabled {
+        current.focus_notifications_enabled = v;
+    }
+    if let Some(v) = input.focus_sound_enabled {
+        current.focus_sound_enabled = v;
     }
     if let Some(list_title) = input.list_title {
         current.list_title = validate_list_title(&list_title)?;

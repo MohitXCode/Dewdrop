@@ -5,6 +5,11 @@ import {
   type NotificationPermissionState,
 } from "@/services/dewdropService";
 import type { BackupPreview, ImportMode } from "@/types/backup";
+import {
+  DEFAULT_FOCUS_SNAPSHOT,
+  type FocusTimerSnapshot,
+  type StartFocusInput,
+} from "@/types/focus";
 import type { TaskListModel } from "@/types/list";
 import {
   DEFAULT_PREFERENCES,
@@ -32,7 +37,8 @@ export interface AddTaskOptions {
   tagNames?: string[];
 }
 
-export type SettingsSection = "appearance" | "general" | "tasks" | "reminders" | "data" | "about";
+export type SettingsSection =
+  "appearance" | "general" | "tasks" | "reminders" | "focus" | "data" | "about";
 
 export interface AppState {
   lists: TaskListModel[];
@@ -46,6 +52,11 @@ export interface AppState {
   isLoading: boolean;
   error: string | null;
   isSettingsOpen: boolean;
+  isFocusOpen: boolean;
+  focusState: FocusTimerSnapshot;
+  focusStateReceivedAt: number;
+  pendingFocusReplacement: StartFocusInput | null;
+  isFocusCommandInFlight: boolean;
   settingsSection: SettingsSection;
   activeSmartView: SmartViewId | null;
   isSearchOpen: boolean;
@@ -118,6 +129,19 @@ export interface AppState {
   getNotificationPermissionState: () => Promise<NotificationPermissionState>;
   sendTestNotification: () => Promise<void>;
   toggleSettings: () => void;
+  openFocus: () => void;
+  closeFocus: () => void;
+  receiveFocusEvent: (snapshot: FocusTimerSnapshot) => void;
+  startFocus: (input?: StartFocusInput) => Promise<void>;
+  confirmFocusReplacement: () => Promise<void>;
+  cancelFocusReplacement: () => void;
+  pauseFocus: () => Promise<void>;
+  resumeFocus: () => Promise<void>;
+  restartFocus: () => Promise<void>;
+  skipFocus: () => Promise<void>;
+  endFocus: () => Promise<void>;
+  refreshFocusState: () => Promise<void>;
+  resetFocusPreferences: () => Promise<void>;
   hideWindow: () => Promise<void>;
   startWindowDrag: () => Promise<void>;
   exportBackupJson: () => Promise<string | null>;
@@ -150,6 +174,11 @@ export function createAppStore(adapter: DewdropAdapter = getDewdropAdapter()) {
     isLoading: true,
     error: null,
     isSettingsOpen: false,
+    isFocusOpen: false,
+    focusState: { ...DEFAULT_FOCUS_SNAPSHOT },
+    focusStateReceivedAt: 0,
+    pendingFocusReplacement: null,
+    isFocusCommandInFlight: false,
     settingsSection: "appearance",
     activeSmartView: null,
     isSearchOpen: false,
@@ -177,6 +206,7 @@ export function createAppStore(adapter: DewdropAdapter = getDewdropAdapter()) {
           preferences,
           shortcutStatus,
           quickCaptureShortcutStatus,
+          focusState,
         ] = await Promise.all([
           adapter.listLists(),
           adapter.listTasks(),
@@ -186,6 +216,7 @@ export function createAppStore(adapter: DewdropAdapter = getDewdropAdapter()) {
           adapter.getPreferences(),
           adapter.getGlobalShortcutStatus().catch(() => null),
           adapter.getQuickCaptureShortcutStatus().catch(() => null),
+          adapter.getFocusState().catch(() => ({ ...DEFAULT_FOCUS_SNAPSHOT })),
         ]);
         const validSelected = lists.some((l) => l.id === preferences.selectedListId)
           ? preferences.selectedListId
@@ -204,6 +235,8 @@ export function createAppStore(adapter: DewdropAdapter = getDewdropAdapter()) {
           preferences: normalizedPrefs,
           shortcutStatus,
           quickCaptureShortcutStatus,
+          focusState,
+          focusStateReceivedAt: typeof performance !== "undefined" ? performance.now() : Date.now(),
           isLoading: false,
         });
       } catch (error) {
@@ -898,7 +931,209 @@ export function createAppStore(adapter: DewdropAdapter = getDewdropAdapter()) {
     },
 
     toggleSettings() {
-      set((state) => ({ isSettingsOpen: !state.isSettingsOpen }));
+      set((state) => ({ isSettingsOpen: !state.isSettingsOpen, isFocusOpen: false }));
+    },
+
+    openFocus() {
+      set({ isFocusOpen: true, isSettingsOpen: false });
+      void get().refreshFocusState();
+    },
+
+    closeFocus() {
+      set({ isFocusOpen: false, pendingFocusReplacement: null });
+    },
+
+    receiveFocusEvent(snapshot: FocusTimerSnapshot) {
+      const current = get().focusState;
+      // Ignore strictly out-of-order push events for the same active session.
+      if (
+        snapshot.serverTimeMs > 0 &&
+        current.serverTimeMs > 0 &&
+        snapshot.activeSessionId === current.activeSessionId &&
+        snapshot.serverTimeMs < current.serverTimeMs
+      ) {
+        return;
+      }
+      set({
+        focusState: snapshot,
+        focusStateReceivedAt: typeof performance !== "undefined" ? performance.now() : Date.now(),
+      });
+    },
+
+    async refreshFocusState() {
+      try {
+        const focusState = await adapter.getFocusState();
+        set({
+          focusState,
+          focusStateReceivedAt: typeof performance !== "undefined" ? performance.now() : Date.now(),
+        });
+      } catch {
+        // Keep last known snapshot on transient IPC failure.
+      }
+    },
+
+    async startFocus(input?: StartFocusInput) {
+      if (get().isFocusCommandInFlight) return;
+      const current = get().focusState;
+      const isActive = current.status === "running" || current.status === "paused";
+
+      if (isActive && input?.taskId) {
+        if (input.taskId === current.taskId) {
+          // Clicking Start Focus on the already active task simply reopens its timer.
+          set({ isFocusOpen: true, isSettingsOpen: false, pendingFocusReplacement: null });
+          return;
+        }
+        // Switching to a different task asks for confirmation before replacing the session.
+        set({
+          isFocusOpen: true,
+          isSettingsOpen: false,
+          pendingFocusReplacement: input,
+        });
+        return;
+      }
+
+      set({ isFocusCommandInFlight: true });
+      try {
+        const focusState = await adapter.startFocus(input);
+        set({
+          focusState,
+          focusStateReceivedAt: typeof performance !== "undefined" ? performance.now() : Date.now(),
+          isFocusOpen: true,
+          isSettingsOpen: false,
+          pendingFocusReplacement: null,
+          error: null,
+        });
+      } catch (error) {
+        set({ error: getErrorMessage(error) });
+      } finally {
+        set({ isFocusCommandInFlight: false });
+      }
+    },
+
+    async confirmFocusReplacement() {
+      const pending = get().pendingFocusReplacement;
+      if (!pending || get().isFocusCommandInFlight) return;
+      set({ isFocusCommandInFlight: true });
+      try {
+        const focusState = await adapter.startFocus(pending);
+        set({
+          focusState,
+          focusStateReceivedAt: typeof performance !== "undefined" ? performance.now() : Date.now(),
+          isFocusOpen: true,
+          isSettingsOpen: false,
+          pendingFocusReplacement: null,
+          error: null,
+        });
+      } catch (error) {
+        set({ error: getErrorMessage(error) });
+      } finally {
+        set({ isFocusCommandInFlight: false });
+      }
+    },
+
+    cancelFocusReplacement() {
+      set({ pendingFocusReplacement: null });
+    },
+
+    async pauseFocus() {
+      if (get().isFocusCommandInFlight) return;
+      set({ isFocusCommandInFlight: true });
+      try {
+        const focusState = await adapter.pauseFocus();
+        set({
+          focusState,
+          focusStateReceivedAt: typeof performance !== "undefined" ? performance.now() : Date.now(),
+          error: null,
+        });
+      } catch (error) {
+        set({ error: getErrorMessage(error) });
+      } finally {
+        set({ isFocusCommandInFlight: false });
+      }
+    },
+
+    async resumeFocus() {
+      if (get().isFocusCommandInFlight) return;
+      set({ isFocusCommandInFlight: true });
+      try {
+        const focusState = await adapter.resumeFocus();
+        set({
+          focusState,
+          focusStateReceivedAt: typeof performance !== "undefined" ? performance.now() : Date.now(),
+          error: null,
+        });
+      } catch (error) {
+        set({ error: getErrorMessage(error) });
+      } finally {
+        set({ isFocusCommandInFlight: false });
+      }
+    },
+
+    async restartFocus() {
+      if (get().isFocusCommandInFlight) return;
+      set({ isFocusCommandInFlight: true });
+      try {
+        const focusState = await adapter.restartFocus();
+        set({
+          focusState,
+          focusStateReceivedAt: typeof performance !== "undefined" ? performance.now() : Date.now(),
+          pendingFocusReplacement: null,
+          error: null,
+        });
+      } catch (error) {
+        set({ error: getErrorMessage(error) });
+      } finally {
+        set({ isFocusCommandInFlight: false });
+      }
+    },
+
+    async skipFocus() {
+      if (get().isFocusCommandInFlight) return;
+      set({ isFocusCommandInFlight: true });
+      try {
+        const focusState = await adapter.skipFocus();
+        set({
+          focusState,
+          focusStateReceivedAt: typeof performance !== "undefined" ? performance.now() : Date.now(),
+          pendingFocusReplacement: null,
+          error: null,
+        });
+      } catch (error) {
+        set({ error: getErrorMessage(error) });
+      } finally {
+        set({ isFocusCommandInFlight: false });
+      }
+    },
+
+    async endFocus() {
+      if (get().isFocusCommandInFlight) return;
+      set({ isFocusCommandInFlight: true });
+      try {
+        const focusState = await adapter.endFocus();
+        set({
+          focusState,
+          focusStateReceivedAt: typeof performance !== "undefined" ? performance.now() : Date.now(),
+          pendingFocusReplacement: null,
+          error: null,
+        });
+      } catch (error) {
+        set({ error: getErrorMessage(error) });
+      } finally {
+        set({ isFocusCommandInFlight: false });
+      }
+    },
+
+    async resetFocusPreferences() {
+      await get().updatePreferences({
+        focusDurationMinutes: DEFAULT_PREFERENCES.focusDurationMinutes,
+        shortBreakMinutes: DEFAULT_PREFERENCES.shortBreakMinutes,
+        longBreakMinutes: DEFAULT_PREFERENCES.longBreakMinutes,
+        sessionsBeforeLongBreak: DEFAULT_PREFERENCES.sessionsBeforeLongBreak,
+        focusAutoStartBreaks: DEFAULT_PREFERENCES.focusAutoStartBreaks,
+        focusAutoStartNext: DEFAULT_PREFERENCES.focusAutoStartNext,
+        focusNotificationsEnabled: DEFAULT_PREFERENCES.focusNotificationsEnabled,
+        focusSoundEnabled: DEFAULT_PREFERENCES.focusSoundEnabled,
+      });
     },
 
     async hideWindow() {

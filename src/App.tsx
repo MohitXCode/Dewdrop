@@ -1,18 +1,22 @@
 import { useEffect } from "react";
 import { listen } from "@tauri-apps/api/event";
 import { TitleBar } from "@/components/layout/TitleBar";
+import { CompactFocusBar } from "@/features/focus/CompactFocusBar";
+import { FocusModeView } from "@/features/focus/FocusModeView";
 import { SettingsPanel } from "@/features/settings/SettingsPanel";
 import { SearchBar } from "@/features/tasks/SearchBar";
 import { TaskComposer } from "@/features/tasks/TaskComposer";
 import { TaskList } from "@/features/tasks/TaskList";
 import { isTauriRuntime } from "@/services/dewdropService";
 import { appStore, useAppStore } from "@/stores/useAppStore";
+import type { FocusTimerSnapshot } from "@/types/focus";
 import type { GlobalShortcutStatus } from "@/types/preferences";
 import { applyVisualPreferences } from "@/utils/theme";
 
 export function App() {
   const initialize = useAppStore((state) => state.initialize);
   const isSettingsOpen = useAppStore((state) => state.isSettingsOpen);
+  const isFocusOpen = useAppStore((state) => state.isFocusOpen);
   const toggleSettings = useAppStore((state) => state.toggleSettings);
   const preferences = useAppStore((state) => state.preferences);
   const shortcutStatus = useAppStore((state) => state.shortcutStatus);
@@ -89,6 +93,11 @@ export function App() {
         if (!cancelled) void appStore.getState().refreshFromExternalEvent(event.payload.scope);
       }),
     );
+    track(
+      listen<FocusTimerSnapshot>("dewdrop://focus-state", (event) => {
+        if (!cancelled) appStore.getState().receiveFocusEvent(event.payload);
+      }),
+    );
     return () => {
       cancelled = true;
       for (const unlisten of unlisteners) {
@@ -108,6 +117,8 @@ export function App() {
       <TitleBar />
       {isSettingsOpen ? (
         <SettingsPanel />
+      ) : isFocusOpen ? (
+        <FocusModeView />
       ) : (
         <>
           {showShortcutWarning && (
@@ -143,6 +154,7 @@ export function App() {
               </div>
             </div>
           )}
+          <CompactFocusBar />
           <SearchBar />
           <TaskComposer />
           <TaskList />

@@ -37,6 +37,11 @@ const MIGRATIONS: &[Migration] = &[
         name: "005_tags",
         sql: include_str!("../../migrations/005_tags.sql"),
     },
+    Migration {
+        version: 6,
+        name: "006_focus_sessions",
+        sql: include_str!("../../migrations/006_focus_sessions.sql"),
+    },
 ];
 
 pub struct Database {

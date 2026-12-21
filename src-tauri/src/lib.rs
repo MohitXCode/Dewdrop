@@ -30,8 +30,55 @@ use crate::services::preferences_service;
 const DB_FILENAME: &str = "dewdrop.db";
 pub const PRODUCTION_IDENTIFIER: &str = "app.dewdrop.desktop";
 const TRAY_MENU_QUICK_CAPTURE: &str = "quick_capture";
+const TRAY_MENU_FOCUS_STATUS: &str = "focus_status";
+const TRAY_MENU_FOCUS_TOGGLE: &str = "focus_toggle";
+const TRAY_MENU_FOCUS_END: &str = "focus_end";
 const TRAY_MENU_TOGGLE: &str = "toggle_window";
 const TRAY_MENU_QUIT: &str = "quit_app";
+
+struct TrayFocusItems {
+    status: MenuItem<tauri::Wry>,
+    toggle: MenuItem<tauri::Wry>,
+    end: MenuItem<tauri::Wry>,
+}
+
+pub fn update_tray_focus_label(app: &AppHandle, snapshot: &models::focus::FocusTimerSnapshot) {
+    let Some(items) = app.try_state::<TrayFocusItems>() else {
+        return;
+    };
+    let mins = (snapshot.remaining_ms / 1000).max(0) / 60;
+    let secs = (snapshot.remaining_ms / 1000).max(0) % 60;
+    let label = match snapshot.status {
+        models::focus::FocusSessionStatus::Running => {
+            format!(
+                "{} · {:02}:{:02}",
+                snapshot.session_type.label(),
+                mins,
+                secs
+            )
+        }
+        models::focus::FocusSessionStatus::Paused => {
+            format!(
+                "{} (Paused) · {:02}:{:02}",
+                snapshot.session_type.label(),
+                mins,
+                secs
+            )
+        }
+        _ => "Focus: Idle".to_string(),
+    };
+    let _ = items.status.set_text(label);
+    let is_running = snapshot.status == models::focus::FocusSessionStatus::Running;
+    let is_paused = snapshot.status == models::focus::FocusSessionStatus::Paused;
+    let _ = items.toggle.set_text(if is_running {
+        "Pause Focus"
+    } else if is_paused {
+        "Resume Focus"
+    } else {
+        "Start Focus"
+    });
+    let _ = items.end.set_enabled(is_running || is_paused);
+}
 pub const QUICK_CAPTURE_LABEL: &str = "quick-capture";
 pub const QUICK_CAPTURE_DEFAULT_WIDTH: u32 = 560;
 pub const QUICK_CAPTURE_MIN_WIDTH: u32 = 360;
@@ -920,6 +967,27 @@ pub fn validate_db_path_for_build(
 }
 
 fn setup_tray(app: &AppHandle) -> tauri::Result<()> {
+    let focus_status_item = MenuItem::with_id(
+        app,
+        TRAY_MENU_FOCUS_STATUS,
+        "Focus: Idle",
+        false,
+        None::<&str>,
+    )?;
+    let focus_toggle_item = MenuItem::with_id(
+        app,
+        TRAY_MENU_FOCUS_TOGGLE,
+        "Start Focus",
+        true,
+        None::<&str>,
+    )?;
+    let focus_end_item = MenuItem::with_id(
+        app,
+        TRAY_MENU_FOCUS_END,
+        "End Focus Session",
+        false,
+        None::<&str>,
+    )?;
     let quick_capture_item = MenuItem::with_id(
         app,
         TRAY_MENU_QUICK_CAPTURE,
@@ -935,7 +1003,22 @@ fn setup_tray(app: &AppHandle) -> tauri::Result<()> {
         None::<&str>,
     )?;
     let quit_item = MenuItem::with_id(app, TRAY_MENU_QUIT, "Quit", true, None::<&str>)?;
-    let menu = Menu::with_items(app, &[&quick_capture_item, &toggle_item, &quit_item])?;
+    let menu = Menu::with_items(
+        app,
+        &[
+            &focus_status_item,
+            &focus_toggle_item,
+            &focus_end_item,
+            &quick_capture_item,
+            &toggle_item,
+            &quit_item,
+        ],
+    )?;
+    app.manage(TrayFocusItems {
+        status: focus_status_item,
+        toggle: focus_toggle_item,
+        end: focus_end_item,
+    });
 
     let identifier = app.config().identifier.as_str();
     let tooltip = if is_production_identifier(identifier) {
@@ -951,6 +1034,27 @@ fn setup_tray(app: &AppHandle) -> tauri::Result<()> {
         .tooltip(tooltip)
         .show_menu_on_left_click(false)
         .on_menu_event(|app, event| match event.id.as_ref() {
+            TRAY_MENU_FOCUS_TOGGLE => {
+                let db = app.state::<Database>();
+                let engine = app.state::<services::focus_service::FocusEngine>();
+                if let Ok(snap) = engine.get_snapshot(&db) {
+                    let next = match snap.status {
+                        models::focus::FocusSessionStatus::Running => engine.pause_session(&db),
+                        models::focus::FocusSessionStatus::Paused => engine.resume_session(&db),
+                        _ => engine.start_session(&db, models::focus::StartFocusInput::default()),
+                    };
+                    if let Ok(updated) = next {
+                        services::focus_service::emit_focus_snapshot(app, &updated);
+                    }
+                }
+            }
+            TRAY_MENU_FOCUS_END => {
+                let db = app.state::<Database>();
+                let engine = app.state::<services::focus_service::FocusEngine>();
+                if let Ok(updated) = engine.end_session(&db) {
+                    services::focus_service::emit_focus_snapshot(app, &updated);
+                }
+            }
             TRAY_MENU_QUICK_CAPTURE => {
                 let _ = show_quick_capture(app);
             }
@@ -1118,10 +1222,16 @@ pub fn run() {
             }
 
             let scheduler = services::reminder_scheduler::ReminderScheduler::new();
-            if let Err(err) = scheduler.start(app.handle().clone(), db_path) {
+            if let Err(err) = scheduler.start(app.handle().clone(), db_path.clone()) {
                 eprintln!("{err}");
             }
             app.manage(scheduler);
+
+            let focus_engine = services::focus_service::FocusEngine::new();
+            if let Err(err) = focus_engine.start_worker(app.handle().clone(), db_path) {
+                eprintln!("{err}");
+            }
+            app.manage(focus_engine);
 
             app.manage(db);
             setup_tray(app.handle())?;
@@ -1133,6 +1243,14 @@ pub fn run() {
             commands::backup::export_backup_markdown,
             commands::backup::pick_and_preview_backup,
             commands::backup::import_backup_file,
+            commands::focus::get_focus_state,
+            commands::focus::start_focus,
+            commands::focus::pause_focus,
+            commands::focus::resume_focus,
+            commands::focus::restart_focus,
+            commands::focus::skip_focus,
+            commands::focus::end_focus,
+            commands::focus::list_focus_sessions,
             commands::lists::list_lists,
             commands::lists::create_list,
             commands::lists::rename_list,

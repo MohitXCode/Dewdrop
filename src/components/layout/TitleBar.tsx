@@ -18,6 +18,7 @@ import {
   Pin,
   Plus,
   Settings,
+  Timer,
   Trash2,
   X,
 } from "lucide-react";
@@ -410,6 +411,18 @@ export function TitleBar() {
       </div>
 
       <div className="flex shrink-0 items-center gap-0.5">
+        <IconButton
+          label="Focus Mode"
+          active={appStore.getState().isFocusOpen}
+          onClick={() => {
+            const state = appStore.getState();
+            if (state.isFocusOpen) state.closeFocus();
+            else state.openFocus();
+          }}
+        >
+          <Timer className="h-3.5 w-3.5" aria-hidden="true" />
+        </IconButton>
+
         <IconButton
           label={alwaysOnTop ? "Unpin window" : "Pin window on top"}
           active={alwaysOnTop}

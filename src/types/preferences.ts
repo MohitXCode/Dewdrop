@@ -42,6 +42,14 @@ export interface AppPreferences {
   quickCaptureLastListId: string | null;
   quickCaptureKeepOpen: boolean;
   quickCapturePreserveDraft: boolean;
+  focusDurationMinutes: number;
+  shortBreakMinutes: number;
+  longBreakMinutes: number;
+  sessionsBeforeLongBreak: number;
+  focusAutoStartBreaks: boolean;
+  focusAutoStartNext: boolean;
+  focusNotificationsEnabled: boolean;
+  focusSoundEnabled: boolean;
   listTitle: string;
   remindersEnabled: boolean;
   defaultReminderTime: string;
@@ -107,6 +115,14 @@ export interface UpdatePreferencesInput {
   quickCaptureLastListId?: string | null;
   quickCaptureKeepOpen?: boolean;
   quickCapturePreserveDraft?: boolean;
+  focusDurationMinutes?: number;
+  shortBreakMinutes?: number;
+  longBreakMinutes?: number;
+  sessionsBeforeLongBreak?: number;
+  focusAutoStartBreaks?: boolean;
+  focusAutoStartNext?: boolean;
+  focusNotificationsEnabled?: boolean;
+  focusSoundEnabled?: boolean;
   listTitle?: string;
   remindersEnabled?: boolean;
   defaultReminderTime?: string;
@@ -162,6 +178,14 @@ export const DEFAULT_PREFERENCES: AppPreferences = {
   quickCaptureLastListId: null,
   quickCaptureKeepOpen: false,
   quickCapturePreserveDraft: true,
+  focusDurationMinutes: 25,
+  shortBreakMinutes: 5,
+  longBreakMinutes: 15,
+  sessionsBeforeLongBreak: 4,
+  focusAutoStartBreaks: false,
+  focusAutoStartNext: false,
+  focusNotificationsEnabled: true,
+  focusSoundEnabled: true,
   listTitle: "Today",
   remindersEnabled: true,
   defaultReminderTime: "09:00",

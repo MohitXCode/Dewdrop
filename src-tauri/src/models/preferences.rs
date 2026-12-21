@@ -155,6 +155,22 @@ pub struct AppPreferences {
     pub quick_capture_keep_open: bool,
     #[serde(default = "default_true_flag")]
     pub quick_capture_preserve_draft: bool,
+    #[serde(default = "default_focus_duration")]
+    pub focus_duration_minutes: u32,
+    #[serde(default = "default_short_break")]
+    pub short_break_minutes: u32,
+    #[serde(default = "default_long_break")]
+    pub long_break_minutes: u32,
+    #[serde(default = "default_sessions_before_long_break")]
+    pub sessions_before_long_break: u32,
+    #[serde(default)]
+    pub focus_auto_start_breaks: bool,
+    #[serde(default)]
+    pub focus_auto_start_next: bool,
+    #[serde(default = "default_true_flag")]
+    pub focus_notifications_enabled: bool,
+    #[serde(default = "default_true_flag")]
+    pub focus_sound_enabled: bool,
     pub list_title: String,
     pub reminders_enabled: bool,
     pub default_reminder_time: String,
@@ -195,6 +211,22 @@ fn default_show_subtask_progress() -> bool {
     true
 }
 
+fn default_focus_duration() -> u32 {
+    crate::models::focus::DEFAULT_FOCUS_DURATION_MINUTES
+}
+
+fn default_short_break() -> u32 {
+    crate::models::focus::DEFAULT_SHORT_BREAK_MINUTES
+}
+
+fn default_long_break() -> u32 {
+    crate::models::focus::DEFAULT_LONG_BREAK_MINUTES
+}
+
+fn default_sessions_before_long_break() -> u32 {
+    crate::models::focus::DEFAULT_SESSIONS_BEFORE_LONG_BREAK
+}
+
 impl Default for AppPreferences {
     fn default() -> Self {
         Self {
@@ -230,6 +262,14 @@ impl Default for AppPreferences {
             quick_capture_last_list_id: None,
             quick_capture_keep_open: false,
             quick_capture_preserve_draft: true,
+            focus_duration_minutes: crate::models::focus::DEFAULT_FOCUS_DURATION_MINUTES,
+            short_break_minutes: crate::models::focus::DEFAULT_SHORT_BREAK_MINUTES,
+            long_break_minutes: crate::models::focus::DEFAULT_LONG_BREAK_MINUTES,
+            sessions_before_long_break: crate::models::focus::DEFAULT_SESSIONS_BEFORE_LONG_BREAK,
+            focus_auto_start_breaks: false,
+            focus_auto_start_next: false,
+            focus_notifications_enabled: true,
+            focus_sound_enabled: true,
             list_title: DEFAULT_LIST_TITLE.to_string(),
             reminders_enabled: true,
             default_reminder_time: "09:00".to_string(),
@@ -291,6 +331,14 @@ pub struct UpdatePreferencesInput {
     pub quick_capture_last_list_id: Option<String>,
     pub quick_capture_keep_open: Option<bool>,
     pub quick_capture_preserve_draft: Option<bool>,
+    pub focus_duration_minutes: Option<u32>,
+    pub short_break_minutes: Option<u32>,
+    pub long_break_minutes: Option<u32>,
+    pub sessions_before_long_break: Option<u32>,
+    pub focus_auto_start_breaks: Option<bool>,
+    pub focus_auto_start_next: Option<bool>,
+    pub focus_notifications_enabled: Option<bool>,
+    pub focus_sound_enabled: Option<bool>,
     pub list_title: Option<String>,
     pub reminders_enabled: Option<bool>,
     pub default_reminder_time: Option<String>,

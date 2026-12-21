@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { createAppStore } from "@/stores/useAppStore";
 import type { DewdropAdapter } from "@/services/dewdropService";
+import { DEFAULT_FOCUS_SNAPSHOT } from "@/types/focus";
 import type { TaskListModel } from "@/types/list";
 import { DEFAULT_PREFERENCES, type AppPreferences } from "@/types/preferences";
 import type { Task } from "@/types/task";
@@ -266,6 +267,34 @@ function createMemoryAdapter(): DewdropAdapter {
     },
     async importBackupFile(_filePath, mode) {
       return { mode, listsImported: 1, tasksImported: 1, recoveryBackupPath: null };
+    },
+    async getFocusState() {
+      return { ...DEFAULT_FOCUS_SNAPSHOT };
+    },
+    async startFocus(input) {
+      return {
+        ...DEFAULT_FOCUS_SNAPSHOT,
+        activeSessionId: "focus-1",
+        taskId: input?.taskId ?? null,
+        taskTitle: input?.taskTitle ?? null,
+        sessionType: input?.sessionType ?? "focus",
+        status: "running",
+      };
+    },
+    async pauseFocus() {
+      return { ...DEFAULT_FOCUS_SNAPSHOT, activeSessionId: "focus-1", status: "paused" };
+    },
+    async resumeFocus() {
+      return { ...DEFAULT_FOCUS_SNAPSHOT, activeSessionId: "focus-1", status: "running" };
+    },
+    async restartFocus() {
+      return { ...DEFAULT_FOCUS_SNAPSHOT, activeSessionId: "focus-2", status: "running" };
+    },
+    async skipFocus() {
+      return { ...DEFAULT_FOCUS_SNAPSHOT, sessionType: "shortBreak", status: "idle" };
+    },
+    async endFocus() {
+      return { ...DEFAULT_FOCUS_SNAPSHOT, status: "idle" };
     },
   };
 }
