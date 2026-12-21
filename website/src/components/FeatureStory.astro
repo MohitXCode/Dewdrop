@@ -17,62 +17,97 @@ const base = import.meta.env.BASE_URL.replace(/\/?$/, "/");
       <!-- 1. Always within reach -->
       <article class="story-row reveal">
         <div class="story-copy">
-          <span class="story-num">01 · Always within reach</span>
-          <h3>Summon it with a keystroke, tuck it away when done.</h3>
+          <span class="story-num">01 · Global Quick Capture</span>
+          <h3>Capture a thought in seconds from anywhere.</h3>
           <p>
-            Pin Dewdrop above your active windows or toggle it from anywhere on
-            Windows with a configurable global shortcut (default
-            <kbd>Ctrl</kbd> + <kbd>Shift</kbd> + <kbd>Space</kbd>). It opens
-            directly into the task composer so you never lose focus.
+            Press <kbd>Ctrl</kbd> + <kbd>Shift</kbd> + <kbd>A</kbd> to summon a
+            lightweight floating command bar over any app—no need to open the
+            main widget. Use <kbd>Ctrl</kbd> + <kbd>Shift</kbd> + <kbd>Space</kbd>
+            to toggle the main widget independently.
           </p>
           <ul class="story-points">
-            <li>Always-on-top pin and close-to-tray behavior</li>
-            <li>Remembers window position and dimensions across restarts</li>
-            <li>Single-instance protection prevents duplicate windows</li>
+            <li>Auto-focuses input, saves on Enter, keeps open on Shift+Enter</li>
+            <li>Preserves unsaved drafts in memory and restores previous app focus</li>
+            <li>Live sync updates the main widget immediately after saving</li>
           </ul>
         </div>
         <div class="story-visual card">
           <div class="shortcut-mockup">
-            <div class="kbd-row" aria-label="Default global shortcut Ctrl Shift Space">
+            <div class="kbd-row" aria-label="Default Quick Capture shortcut Ctrl Shift A">
               <kbd class="kbd-lg">Ctrl</kbd>
               <span>+</span>
               <kbd class="kbd-lg">Shift</kbd>
               <span>+</span>
-              <kbd class="kbd-lg">Space</kbd>
+              <kbd class="kbd-lg">A</kbd>
             </div>
             <p class="mockup-caption">
-              Show, focus, or hide Dewdrop from any app. Rebind or disable in Settings.
+              Finish portfolio tomorrow at 5pm <strong>#work #design</strong> — parsed locally before saving.
             </p>
           </div>
         </div>
       </article>
 
-      <!-- 2. Capture tasks naturally -->
+      <!-- 2. Subtasks & automatic progress -->
       <article class="story-row story-row-reverse reveal">
         <div class="story-copy">
-          <span class="story-num">02 · Capture tasks naturally</span>
-          <h3>Type how you think. Keep full control.</h3>
+          <span class="story-num">02 · Subtasks &amp; progress</span>
+          <h3>Break big tasks into smaller wins.</h3>
           <p>
-            Local natural-language parsing recognizes dates, times, and
-            recurrence phrases as you type—with zero cloud AI or external APIs.
-            Detected chips can be removed with one click before saving.
+            Expand any task into a clean one-level checklist with an automatic
+            progress bar. Reorder subtasks by drag-and-drop or keyboard, undo
+            deletions, and optionally auto-complete parents when every step is done.
           </p>
           <ul class="story-points">
-            <li>100% local parsing in your browser/app process</li>
-            <li>Removable metadata chips never silently alter your text</li>
-            <li>Optional toggle to disable smart parsing anytime</li>
+            <li>Expandable checklists persisted across restarts</li>
+            <li>Subtasks clone cleanly on recurring tasks with reset status</li>
+            <li>Regular tasks without subtasks stay completely uncluttered</li>
+          </ul>
+        </div>
+        <div class="story-visual card">
+          <div class="schedule-mockup">
+            <div class="sched-item">
+              <span class="sched-dot high" aria-hidden="true"></span>
+              <div class="sched-text">
+                <strong>Launch portfolio website</strong>
+                <span>2 / 3 completed · Due Tomorrow</span>
+              </div>
+            </div>
+            <div class="sched-note">
+              ✓ Design homepage &nbsp;·&nbsp; ✓ Build frontend &nbsp;·&nbsp; ○ Publish live
+            </div>
+          </div>
+        </div>
+      </article>
+
+      <!-- 3. Tags & advanced filtering -->
+      <article class="story-row reveal">
+        <div class="story-copy">
+          <span class="story-num">03 · Tags &amp; advanced filtering</span>
+          <h3>Organize your way with color-coded tags.</h3>
+          <p>
+            Type <code>#work</code>, <code>#design</code>, or <code>#study</code>
+            inline while capturing tasks, pick from eight calm colors, and jump
+            right to matching tasks using <code>Any</code>/<code>All</code>,
+            <code>Untagged</code>, and <code>Has subtasks</code> filters inside{" "}
+            <kbd>Ctrl</kbd> + <kbd>F</kbd>.
+          </p>
+          <ul class="story-points">
+            <li>Unicode-safe hashtag parsing with autocomplete dropdown</li>
+            <li>Click any tag chip to filter immediately</li>
+            <li>Atomic SQLite transactions keep tasks and tags consistent</li>
           </ul>
         </div>
         <div class="story-visual card">
           <div class="parse-mockup">
             <div class="parse-input">
               <span class="parse-plus">+</span>
-              <span>Submit project report <strong>tomorrow at 5pm</strong></span>
+              <span>Review portfolio <strong>Friday #work #design</strong></span>
             </div>
             <div class="parse-chips">
-              <span class="chip">Due: Tomorrow</span>
-              <span class="chip">Reminder: 5:00 PM</span>
-              <span class="chip chip-muted">Keep original text ×</span>
+              <span class="chip">Due: Fri</span>
+              <span class="chip">#work</span>
+              <span class="chip">#design</span>
+              <span class="chip chip-muted">Match: Any / All</span>
             </div>
           </div>
         </div>

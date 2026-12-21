@@ -11,21 +11,21 @@ export const SITE = {
   licenseUrl: "https://github.com/MohitXCode/Dewdrop/blob/main/LICENSE",
   docsUrl: "https://github.com/MohitXCode/Dewdrop/tree/main/docs",
   releaseDownloadUrl:
-    "https://github.com/MohitXCode/Dewdrop/releases/download/v0.1.2/Dewdrop_0.1.2_x64-setup.exe" as
+    "https://github.com/MohitXCode/Dewdrop/releases/download/v0.2.0/Dewdrop_0.2.0_x64-setup.exe" as
       string | null,
   releaseExeUrl:
-    "https://github.com/MohitXCode/Dewdrop/releases/download/v0.1.2/Dewdrop_0.1.2_x64-setup.exe" as
+    "https://github.com/MohitXCode/Dewdrop/releases/download/v0.2.0/Dewdrop_0.2.0_x64-setup.exe" as
       string | null,
   releaseMsiUrl:
-    "https://github.com/MohitXCode/Dewdrop/releases/download/v0.1.2/Dewdrop_0.1.2_x64_en-US.msi" as
+    "https://github.com/MohitXCode/Dewdrop/releases/download/v0.2.0/Dewdrop_0.2.0_x64_en-US.msi" as
       string | null,
-  releaseNotesUrl: "https://github.com/MohitXCode/Dewdrop/releases/tag/v0.1.2" as string | null,
+  releaseNotesUrl: "https://github.com/MohitXCode/Dewdrop/releases/tag/v0.2.0" as string | null,
   releaseChecksumsUrl:
-    "https://github.com/MohitXCode/Dewdrop/releases/download/v0.1.2/checksums.txt" as string | null,
-  releaseExeSize: "2.04 MiB",
-  releaseMsiSize: "2.73 MiB",
+    "https://github.com/MohitXCode/Dewdrop/releases/download/v0.2.0/checksums.txt" as string | null,
+  releaseExeSize: "2.11 MiB",
+  releaseMsiSize: "2.82 MiB",
   creator: "MohitXCode",
-  version: "0.1.2",
+  version: "0.2.0",
 } as const;
 
 export interface ThemeSpec {
@@ -267,7 +267,11 @@ export const FAQ_ITEMS: { q: string; a: string }[] = [
     a: "You can report bugs, suggest improvements, refine documentation, or submit pull requests on GitHub following CONTRIBUTING.md.",
   },
   {
+    q: "What shortcuts are available?",
+    a: "Press Ctrl+Shift+Space to show, focus, or hide the main widget, Ctrl+Shift+A to open Global Quick Capture from any app, and Ctrl+F inside Dewdrop to search and filter by tags or subtasks. Both global shortcuts can be customized or disabled in Settings.",
+  },
+  {
     q: "How do I install Dewdrop?",
-    a: "Download the Windows NSIS (.exe) or MSI (.msi) installer from the Dewdrop v0.1.2 Beta release on GitHub, verify the SHA-256 checksum, and run the installer on Windows 10 or Windows 11. Existing v0.1.0 or v0.1.1 users can run the matching installer directly over their existing installation.",
+    a: "Download the Windows NSIS (.exe) or MSI (.msi) installer from the Dewdrop v0.2.0 Beta release on GitHub, verify the SHA-256 checksum, and run the installer on Windows 10 or Windows 11. Existing v0.1.0, v0.1.1, or v0.1.2 users can run the matching installer directly over their existing installation.",
   },
 ];

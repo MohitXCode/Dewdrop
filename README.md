@@ -16,7 +16,7 @@
     <img src="https://img.shields.io/badge/license-MIT-467A6B" alt="MIT License" />
   </a>
   <img src="https://img.shields.io/badge/platform-Windows%2010%20%7C%2011-334155" alt="Platform: Windows 10 and 11" />
-  <img src="https://img.shields.io/badge/release-v0.1.2%20beta-467A6B" alt="Release: v0.1.2 Beta" />
+  <img src="https://img.shields.io/badge/release-v0.2.0%20beta-467A6B" alt="Release: v0.2.0 Beta" />
 </p>
 
 ---
@@ -29,7 +29,7 @@ Dewdrop is a lightweight, local-first desktop to-do widget built with Tauri v2, 
   <img src="./docs/assets/preview-dark.png" alt="Dewdrop dark theme" width="290" />
 </p>
 
-> **Public Beta (`v0.1.2`):** Download Windows installers on the [v0.1.2 Release page](https://github.com/MohitXCode/Dewdrop/releases/tag/v0.1.2) or visit the [official website](https://mohitxcode.github.io/Dewdrop/).
+> **Public Beta (`v0.2.0`):** Download Windows installers on the [v0.2.0 Release page](https://github.com/MohitXCode/Dewdrop/releases/tag/v0.2.0) or visit the [official website](https://mohitxcode.github.io/Dewdrop/).
 
 ## Features
 
@@ -50,11 +50,11 @@ Implemented in the current foundation:
 
 ## Installation
 
-- **Windows Installer (`.exe`, recommended):** [Dewdrop_0.1.2_x64-setup.exe](https://github.com/MohitXCode/Dewdrop/releases/download/v0.1.2/Dewdrop_0.1.2_x64-setup.exe) (`2.04 MiB`)
-- **Windows MSI (`.msi`):** [Dewdrop_0.1.2_x64_en-US.msi](https://github.com/MohitXCode/Dewdrop/releases/download/v0.1.2/Dewdrop_0.1.2_x64_en-US.msi) (`2.73 MiB`)
-- **Checksums & Notes:** [v0.1.2 Release](https://github.com/MohitXCode/Dewdrop/releases/tag/v0.1.2) · [checksums.txt](https://github.com/MohitXCode/Dewdrop/releases/download/v0.1.2/checksums.txt)
+- **Windows Installer (`.exe`, recommended):** [Dewdrop_0.2.0_x64-setup.exe](https://github.com/MohitXCode/Dewdrop/releases/download/v0.2.0/Dewdrop_0.2.0_x64-setup.exe) (`2.11 MiB`)
+- **Windows MSI (`.msi`):** [Dewdrop_0.2.0_x64_en-US.msi](https://github.com/MohitXCode/Dewdrop/releases/download/v0.2.0/Dewdrop_0.2.0_x64_en-US.msi) (`2.82 MiB`)
+- **Checksums & Notes:** [v0.2.0 Release](https://github.com/MohitXCode/Dewdrop/releases/tag/v0.2.0) · [checksums.txt](https://github.com/MohitXCode/Dewdrop/releases/download/v0.2.0/checksums.txt)
 
-Dewdrop `v0.1.2` Beta is unsigned; verify SHA-256 checksums before running. Existing `v0.1.0` or `v0.1.1` users can run the matching `v0.1.2` installer directly over their existing installation to preserve tasks and preferences. See [docs/installation.md](./docs/installation.md) for system requirements, verification, and building from source.
+Dewdrop `v0.2.0` Beta is unsigned; verify SHA-256 checksums before running. Existing `v0.1.0`, `v0.1.1`, or `v0.1.2` users can run the matching `v0.2.0` installer directly over their existing installation to preserve tasks and preferences. See [docs/installation.md](./docs/installation.md) for system requirements, verification, and building from source.
 
 ## Platform Support
 
