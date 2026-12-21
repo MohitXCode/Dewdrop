@@ -489,10 +489,11 @@ export function QuickCaptureApp() {
     >
       <div
         ref={cardRef}
-        className="dewdrop-panel-enter w-full max-w-[600px] rounded-[20px] border border-[var(--border-subtle)] bg-[var(--surface-elevated)] p-4 shadow-[0_18px_48px_rgba(0,0,0,0.22)] backdrop-blur-xl"
+        style={{ backgroundColor: "rgba(var(--surface-canvas-rgb), 0.95)" }}
+        className="dewdrop-panel-enter w-full max-w-[600px] rounded-[20px] border border-[var(--border-subtle)] p-4 shadow-[0_18px_48px_rgba(0,0,0,0.22)] backdrop-blur-2xl"
       >
         {/* Top Row: Brand mark + large input + close */}
-        <div className="relative flex items-center gap-3">
+        <div className="flex items-center gap-3">
           <BrandMark size={20} variant="flat" className="shrink-0" />
           <input
             ref={inputRef}
@@ -516,7 +517,7 @@ export function QuickCaptureApp() {
             placeholder="Add a task… (e.g. Review PR tomorrow at 5pm #work)"
             aria-label="Task title"
             autoComplete="off"
-            className="dewdrop-focus min-w-0 flex-1 rounded-[var(--radius-sm)] bg-transparent py-1 text-[17.5px] font-medium text-[var(--text-primary)] placeholder:font-normal placeholder:text-[var(--text-muted)]"
+            className="min-w-0 flex-1 bg-transparent py-1 text-[17.5px] font-medium text-[var(--text-primary)] outline-none placeholder:font-normal placeholder:text-[var(--text-muted)]"
           />
           {hasRestoredDraft && text.trim().length > 0 && (
             <button
@@ -538,16 +539,18 @@ export function QuickCaptureApp() {
           >
             <X className="h-4 w-4" aria-hidden="true" />
           </button>
-          {acQuery !== null && autocompleteOptions.length > 0 && (
-            <div className="absolute top-full right-0 left-8">
-              <TagAutocomplete
-                options={autocompleteOptions}
-                highlightedIndex={acIndex}
-                onSelect={insertAutocompleteOption}
-              />
-            </div>
-          )}
         </div>
+
+        {/* Inline autocomplete list flows cleanly below input without overlapping chips/footer */}
+        {acQuery !== null && autocompleteOptions.length > 0 && (
+          <div className="pl-8">
+            <TagAutocomplete
+              options={autocompleteOptions}
+              highlightedIndex={acIndex}
+              onSelect={insertAutocompleteOption}
+            />
+          </div>
+        )}
 
         {/* Metadata chips */}
         {hasMetadata && (
