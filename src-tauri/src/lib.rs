@@ -3280,12 +3280,11 @@ mod tests {
         assert!(main.click_through);
 
         // Native failure must NOT persist click_through=false.
-        let err = recover_widget_interaction_core(
-            &db,
-            models::widget::MAIN_WIDGET_ID,
-            |_label, _ct| Err(AppError::Window("native failure".into())),
-        )
-        .unwrap_err();
+        let err =
+            recover_widget_interaction_core(&db, models::widget::MAIN_WIDGET_ID, |_label, _ct| {
+                Err(AppError::Window("native failure".into()))
+            })
+            .unwrap_err();
         assert!(err.to_string().contains("native failure"));
         let still_ct = services::widget_service::get_widget(&db, models::widget::MAIN_WIDGET_ID)
             .unwrap()
@@ -3323,12 +3322,10 @@ mod tests {
         )
         .unwrap();
 
-        assert!(
-            recover_note_interaction_core(&db, &note.id, |_label, _ct| {
-                Err(AppError::Window("ui thread busy".into()))
-            })
-            .is_err()
-        );
+        assert!(recover_note_interaction_core(&db, &note.id, |_label, _ct| {
+            Err(AppError::Window("ui thread busy".into()))
+        })
+        .is_err());
         let unchanged = services::note_service::get_note(&db, &note.id)
             .unwrap()
             .unwrap();
