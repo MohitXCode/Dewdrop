@@ -102,4 +102,37 @@ describe("WindowModeMenu", () => {
     fireEvent.click(screen.getByRole("menuitemcheckbox", { name: /Click-through/ }));
     expect(onToggle).toHaveBeenCalledWith(false);
   });
+
+  it("shows registered recovery shortcut in confirmation and disables toggle when blocked", () => {
+    window.localStorage.clear();
+    const onToggle = vi.fn();
+    const { rerender } = render(
+      <WindowModeMenu
+        mode="normal"
+        onChange={vi.fn()}
+        clickThrough={false}
+        onToggleClickThrough={onToggle}
+        recoveryShortcutLabel="Ctrl+Shift+L"
+      />,
+    );
+
+    fireEvent.click(screen.getByRole("button", { name: "Window mode: Normal" }));
+    fireEvent.click(screen.getByRole("menuitemcheckbox", { name: /Click-through/ }));
+    expect(screen.getByText(/Ctrl\+Shift\+L/)).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
+
+    rerender(
+      <WindowModeMenu
+        mode="normal"
+        onChange={vi.fn()}
+        clickThrough={false}
+        onToggleClickThrough={onToggle}
+        disabledClickThroughReason="Close Settings first"
+      />,
+    );
+    const checkbox = screen.getByRole("menuitemcheckbox", { name: /Click-through/ });
+    expect(checkbox).toBeDisabled();
+    fireEvent.click(checkbox);
+    expect(onToggle).not.toHaveBeenCalled();
+  });
 });

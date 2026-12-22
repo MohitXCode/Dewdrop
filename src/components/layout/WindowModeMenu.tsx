@@ -43,6 +43,8 @@ interface WindowModeMenuProps {
   onChange: (mode: WindowMode) => void;
   clickThrough?: boolean;
   onToggleClickThrough?: (enabled: boolean) => void;
+  recoveryShortcutLabel?: string | null;
+  disabledClickThroughReason?: string | null;
   buttonClassName?: string;
 }
 
@@ -51,6 +53,8 @@ export function WindowModeMenu({
   onChange,
   clickThrough = false,
   onToggleClickThrough,
+  recoveryShortcutLabel = null,
+  disabledClickThroughReason = null,
   buttonClassName = "h-6 w-6",
 }: WindowModeMenuProps) {
   const [open, setOpen] = useState(false);
@@ -116,6 +120,9 @@ export function WindowModeMenu({
 
   const handleClickThroughAction = () => {
     if (!onToggleClickThrough) return;
+    if (!clickThrough && disabledClickThroughReason) {
+      return;
+    }
     if (clickThrough) {
       setOpen(false);
       restoreTriggerFocus();
@@ -168,7 +175,8 @@ export function WindowModeMenu({
               </p>
               <p className="text-[10.5px] leading-relaxed text-[var(--text-muted)]">
                 Mouse clicks will pass through this window. You can restore interaction from the
-                Dewdrop system tray menu.
+                Dewdrop system tray menu
+                {recoveryShortcutLabel ? ` or by pressing ${recoveryShortcutLabel}` : ""}.
               </p>
               <div className="flex items-center justify-end gap-1.5 pt-0.5">
                 <button
@@ -248,8 +256,15 @@ export function WindowModeMenu({
                     type="button"
                     role="menuitemcheckbox"
                     aria-checked={clickThrough}
+                    aria-disabled={!clickThrough && Boolean(disabledClickThroughReason)}
+                    disabled={!clickThrough && Boolean(disabledClickThroughReason)}
+                    title={
+                      !clickThrough && disabledClickThroughReason
+                        ? disabledClickThroughReason
+                        : undefined
+                    }
                     onClick={handleClickThroughAction}
-                    className={`dewdrop-focus flex w-full items-center justify-between gap-2 rounded-[var(--radius-sm)] px-2 py-1.5 text-left transition-colors ${
+                    className={`dewdrop-focus flex w-full items-center justify-between gap-2 rounded-[var(--radius-sm)] px-2 py-1.5 text-left transition-colors disabled:cursor-not-allowed disabled:opacity-50 ${
                       clickThrough
                         ? "bg-[var(--accent-soft)] text-[var(--text-primary)]"
                         : "hover:bg-[var(--surface-hover)]"

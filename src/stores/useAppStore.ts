@@ -78,6 +78,7 @@ export interface AppState {
   globalPreferences: AppPreferences;
   shortcutStatus: GlobalShortcutStatus | null;
   quickCaptureShortcutStatus: GlobalShortcutStatus | null;
+  clickThroughShortcutStatus: GlobalShortcutStatus | null;
   isLoading: boolean;
   error: string | null;
   widgetHydrationError: string | null;
@@ -164,6 +165,7 @@ export interface AppState {
   setClickThrough: (enabled: boolean) => Promise<void>;
   retryGlobalShortcut: () => Promise<void>;
   retryQuickCaptureShortcut: () => Promise<void>;
+  retryClickThroughShortcut: () => Promise<void>;
   openQuickCapture: () => Promise<void>;
   refreshFromExternalEvent: (scope: string) => Promise<void>;
   refreshActiveWidget: () => Promise<void>;
@@ -245,6 +247,7 @@ export function createAppStore(adapter: DewdropAdapter = getDewdropAdapter()) {
     globalPreferences: { ...DEFAULT_PREFERENCES },
     shortcutStatus: null,
     quickCaptureShortcutStatus: null,
+    clickThroughShortcutStatus: null,
     isLoading: true,
     error: null,
     widgetHydrationError: null,
@@ -315,6 +318,7 @@ export function createAppStore(adapter: DewdropAdapter = getDewdropAdapter()) {
           globalPrefs,
           shortcutStatus,
           quickCaptureShortcutStatus,
+          clickThroughShortcutStatus,
           focusState,
           stopwatchState,
           totalsList,
@@ -327,6 +331,9 @@ export function createAppStore(adapter: DewdropAdapter = getDewdropAdapter()) {
           adapter.getPreferences(),
           adapter.getGlobalShortcutStatus().catch(() => null),
           adapter.getQuickCaptureShortcutStatus().catch(() => null),
+          isTauriRuntime()
+            ? invoke<GlobalShortcutStatus>("get_click_through_shortcut_status").catch(() => null)
+            : Promise.resolve(null),
           adapter.getFocusState().catch(() => ({ ...DEFAULT_FOCUS_SNAPSHOT })),
           adapter.getStopwatchState().catch(() => ({ ...DEFAULT_STOPWATCH_SNAPSHOT })),
           adapter.listTaskTimeTotals().catch(() => [] as TaskTimeTotal[]),
@@ -366,6 +373,7 @@ export function createAppStore(adapter: DewdropAdapter = getDewdropAdapter()) {
           preferences: normalizedPrefs,
           shortcutStatus,
           quickCaptureShortcutStatus,
+          clickThroughShortcutStatus,
           focusState,
           focusStateReceivedAt: typeof performance !== "undefined" ? performance.now() : Date.now(),
           stopwatchState,
@@ -985,6 +993,9 @@ export function createAppStore(adapter: DewdropAdapter = getDewdropAdapter()) {
           input.globalShortcut !== undefined || input.globalShortcutEnabled !== undefined;
         const qcShortcutChanged =
           input.quickCaptureShortcut !== undefined || input.quickCaptureEnabled !== undefined;
+        const ctShortcutChanged =
+          input.clickThroughRecoveryShortcut !== undefined ||
+          input.clickThroughRecoveryShortcutEnabled !== undefined;
         const shortcutStatus = shortcutChanged
           ? await adapter.getGlobalShortcutStatus().catch(() => get().shortcutStatus)
           : get().shortcutStatus;
@@ -993,11 +1004,18 @@ export function createAppStore(adapter: DewdropAdapter = getDewdropAdapter()) {
               .getQuickCaptureShortcutStatus()
               .catch(() => get().quickCaptureShortcutStatus)
           : get().quickCaptureShortcutStatus;
+        const clickThroughShortcutStatus =
+          ctShortcutChanged && isTauriRuntime()
+            ? await invoke<GlobalShortcutStatus>("get_click_through_shortcut_status").catch(
+                () => get().clickThroughShortcutStatus,
+              )
+            : get().clickThroughShortcutStatus;
         set({
           globalPreferences: updated,
           preferences: effective,
           shortcutStatus,
           quickCaptureShortcutStatus,
+          clickThroughShortcutStatus,
           error: null,
         });
       } catch (error) {
@@ -1065,6 +1083,18 @@ export function createAppStore(adapter: DewdropAdapter = getDewdropAdapter()) {
       try {
         const quickCaptureShortcutStatus = await adapter.retryQuickCaptureShortcut();
         set({ quickCaptureShortcutStatus, error: null });
+      } catch (error) {
+        set({ error: getErrorMessage(error) });
+      }
+    },
+
+    async retryClickThroughShortcut() {
+      if (!isTauriRuntime()) return;
+      try {
+        const clickThroughShortcutStatus = await invoke<GlobalShortcutStatus>(
+          "retry_click_through_shortcut",
+        );
+        set({ clickThroughShortcutStatus, error: null });
       } catch (error) {
         set({ error: getErrorMessage(error) });
       }

@@ -86,6 +86,9 @@ export interface AppPreferences {
   showNoteTitlesInTray?: boolean;
   newNoteShortcutEnabled?: boolean;
   newNoteShortcut?: string;
+  restoreClickThroughOnStartup?: boolean;
+  clickThroughRecoveryShortcutEnabled?: boolean;
+  clickThroughRecoveryShortcut?: string;
 }
 
 export interface GlobalShortcutStatus {
@@ -175,6 +178,9 @@ export interface UpdatePreferencesInput {
   showNoteTitlesInTray?: boolean;
   newNoteShortcutEnabled?: boolean;
   newNoteShortcut?: string;
+  restoreClickThroughOnStartup?: boolean;
+  clickThroughRecoveryShortcutEnabled?: boolean;
+  clickThroughRecoveryShortcut?: string;
 }
 
 export const DEFAULT_PREFERENCES: AppPreferences = {
@@ -253,4 +259,7 @@ export const DEFAULT_PREFERENCES: AppPreferences = {
   showNoteTitlesInTray: false,
   newNoteShortcutEnabled: false,
   newNoteShortcut: "Ctrl+Shift+N",
+  restoreClickThroughOnStartup: false,
+  clickThroughRecoveryShortcutEnabled: false,
+  clickThroughRecoveryShortcut: "Ctrl+Shift+L",
 };

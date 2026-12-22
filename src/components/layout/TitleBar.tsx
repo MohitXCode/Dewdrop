@@ -82,7 +82,12 @@ export function TitleBar() {
   const alwaysOnTop = useAppStore((state) => state.preferences.alwaysOnTop);
   const activeWidgetMode = useAppStore((state) => state.activeWidget?.windowMode);
   const activeClickThrough = useAppStore((state) => state.activeWidget?.clickThrough ?? false);
+  const clickThroughShortcutStatus = useAppStore((state) => state.clickThroughShortcutStatus);
   const windowMode = activeWidgetMode ?? (alwaysOnTop ? "always_on_top" : "normal");
+  const registeredRecoveryShortcut =
+    clickThroughShortcutStatus?.registered && clickThroughShortcutStatus.shortcut
+      ? clickThroughShortcutStatus.shortcut
+      : null;
   const lockPosition = useAppStore((state) => state.preferences.lockPosition);
   const showTaskCount = useAppStore((state) => state.preferences.showTaskCount);
   const isSettingsOpen = useAppStore((state) => state.isSettingsOpen);
@@ -477,6 +482,10 @@ export function TitleBar() {
           onChange={(m) => void setWindowMode(m)}
           clickThrough={activeClickThrough}
           onToggleClickThrough={(enabled) => void setClickThrough(enabled)}
+          recoveryShortcutLabel={registeredRecoveryShortcut}
+          disabledClickThroughReason={
+            isSettingsOpen ? "Close Settings before enabling click-through." : null
+          }
         />
 
         <IconButton

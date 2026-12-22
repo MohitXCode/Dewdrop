@@ -377,7 +377,20 @@ export default function StickyNoteApp() {
           mode={note.windowMode ?? (note.alwaysOnTop ? "always_on_top" : "normal")}
           onChange={(m) => void updateMeta({ windowMode: m, alwaysOnTop: m === "always_on_top" })}
           clickThrough={note.clickThrough ?? false}
-          onToggleClickThrough={(enabled) => void updateMeta({ clickThrough: enabled })}
+          onToggleClickThrough={async (enabled) => {
+            if (enabled) {
+              if (composingRef.current) {
+                setLoadError("Finish text composition before enabling click-through.");
+                return;
+              }
+              const ok = await flushSave();
+              if (!ok) {
+                setLoadError("Could not save pending note edits before enabling click-through.");
+                return;
+              }
+            }
+            await updateMeta({ clickThrough: enabled });
+          }}
         />
         <button
           type="button"
