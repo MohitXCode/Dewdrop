@@ -1,4 +1,39 @@
-import type { AppPreferences, ThemeMode } from "@/types/preferences";
+import type { AccentColor, AppPreferences, ThemeMode } from "@/types/preferences";
+import type { DesktopWidget } from "@/types/widget";
+
+export function resolveEffectivePreferences(
+  global: AppPreferences,
+  widget?: DesktopWidget | null,
+): AppPreferences {
+  if (!widget) return global;
+  const theme: ThemeMode =
+    widget.themeOverride === "light" ||
+    widget.themeOverride === "dark" ||
+    widget.themeOverride === "system"
+      ? widget.themeOverride
+      : global.theme;
+  let accentColor = global.accentColor;
+  let customAccentColor = global.customAccentColor;
+  if (widget.accentOverride) {
+    const trimmed = widget.accentOverride.trim();
+    if (trimmed.startsWith("#")) {
+      customAccentColor = trimmed.toUpperCase();
+    } else if (["sage", "sky", "sand", "slate"].includes(trimmed.toLowerCase())) {
+      accentColor = trimmed.toLowerCase() as AccentColor;
+      customAccentColor = null;
+    }
+  }
+  return {
+    ...global,
+    theme,
+    accentColor,
+    customAccentColor,
+    opacity: widget.opacityOverride ?? global.opacity,
+    alwaysOnTop: widget.alwaysOnTop,
+    showCompleted: widget.showCompleted,
+    selectedListId: widget.listId ?? global.selectedListId,
+  };
+}
 
 export function resolveTheme(mode: ThemeMode): "light" | "dark" {
   if (mode === "light" || mode === "dark") {

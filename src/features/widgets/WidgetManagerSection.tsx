@@ -239,6 +239,11 @@ export function WidgetManagerSection() {
                       <span className="truncate text-[12.5px] font-semibold text-[var(--text-primary)]">
                         {w.name}
                       </span>
+                      {w.id === "main" && (
+                        <span className="shrink-0 rounded-full bg-[var(--surface-hover)] px-1.5 py-0.5 text-[9.5px] font-medium text-[var(--text-muted)]">
+                          Main
+                        </span>
+                      )}
                       {w.alwaysOnTop && (
                         <Pin
                           className="h-3 w-3 shrink-0 text-[var(--accent-primary)]"
@@ -283,7 +288,7 @@ export function WidgetManagerSection() {
                     >
                       <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
                     </button>
-                    {widgets.length > 1 && (
+                    {widgets.length > 1 && w.id !== "main" && (
                       <button
                         type="button"
                         aria-label={`Remove ${w.name}`}
@@ -328,6 +333,61 @@ export function WidgetManagerSection() {
                   >
                     {w.alwaysOnTop ? "Pinned" : "Pin"}
                   </button>
+                </div>
+
+                <div className="flex flex-wrap items-center gap-1.5">
+                  <select
+                    aria-label={`Theme for ${w.name}`}
+                    value={w.themeOverride ?? ""}
+                    onChange={(e) =>
+                      void callAction("update_widget", {
+                        input: e.target.value
+                          ? { id: w.id, themeOverride: e.target.value }
+                          : { id: w.id, clearThemeOverride: true },
+                      })
+                    }
+                    className="dewdrop-focus rounded border border-[var(--border-subtle)] bg-[var(--surface-row)] px-1.5 py-0.5 text-[10.5px] text-[var(--text-primary)]"
+                  >
+                    <option value="">Theme: Global</option>
+                    <option value="light">Light</option>
+                    <option value="dark">Dark</option>
+                  </select>
+                  <select
+                    aria-label={`Accent for ${w.name}`}
+                    value={w.accentOverride ?? ""}
+                    onChange={(e) =>
+                      void callAction("update_widget", {
+                        input: e.target.value
+                          ? { id: w.id, accentOverride: e.target.value }
+                          : { id: w.id, clearAccentOverride: true },
+                      })
+                    }
+                    className="dewdrop-focus rounded border border-[var(--border-subtle)] bg-[var(--surface-row)] px-1.5 py-0.5 text-[10.5px] text-[var(--text-primary)]"
+                  >
+                    <option value="">Accent: Global</option>
+                    <option value="sage">Sage</option>
+                    <option value="sky">Sky</option>
+                    <option value="sand">Sand</option>
+                    <option value="slate">Slate</option>
+                  </select>
+                  {(w.themeOverride || w.accentOverride || w.opacityOverride !== null) && (
+                    <button
+                      type="button"
+                      onClick={() =>
+                        void callAction("update_widget", {
+                          input: {
+                            id: w.id,
+                            clearThemeOverride: true,
+                            clearAccentOverride: true,
+                            clearOpacityOverride: true,
+                          },
+                        })
+                      }
+                      className="dewdrop-focus rounded px-1.5 py-0.5 text-[10.5px] text-[var(--text-muted)] hover:bg-[var(--surface-hover)] hover:text-[var(--text-primary)]"
+                    >
+                      Reset look
+                    </button>
+                  )}
                 </div>
 
                 {confirmDeleteId === w.id && (

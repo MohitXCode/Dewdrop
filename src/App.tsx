@@ -98,6 +98,11 @@ export function App() {
       }),
     );
     track(
+      listen("dewdrop://widgets-changed", () => {
+        if (!cancelled) void appStore.getState().refreshActiveWidget();
+      }),
+    );
+    track(
       listen<FocusTimerSnapshot>("dewdrop://focus-state", (event) => {
         if (!cancelled) appStore.getState().receiveFocusEvent(event.payload);
       }),
