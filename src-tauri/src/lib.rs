@@ -79,6 +79,120 @@ struct TrayNotesMenu {
     submenu: Submenu<tauri::Wry>,
 }
 
+#[derive(Default)]
+struct PendingQuitFlush {
+    request_id: String,
+    expected: std::collections::HashSet<String>,
+    acked: std::collections::HashMap<String, bool>,
+}
+
+struct NoteFlushCoordinator {
+    state: Mutex<Option<PendingQuitFlush>>,
+}
+
+impl NoteFlushCoordinator {
+    fn new() -> Self {
+        Self {
+            state: Mutex::new(None),
+        }
+    }
+}
+
+pub fn handle_note_flush_ack(app: &AppHandle, request_id: &str, window_label: &str, ok: bool) {
+    let Some(coord) = app.try_state::<NoteFlushCoordinator>() else {
+        return;
+    };
+    let should_exit: Option<bool> = {
+        let Ok(mut guard) = coord.state.lock() else {
+            return;
+        };
+        let Some(pending) = guard.as_mut() else {
+            return;
+        };
+        if pending.request_id != request_id {
+            return;
+        }
+        pending.acked.insert(window_label.to_string(), ok);
+        if !ok {
+            let label = window_label.to_string();
+            *guard = None;
+            if let Some(win) = app.get_webview_window(&label) {
+                let _ = win.show();
+                let _ = win.set_focus();
+            }
+            return;
+        }
+        if pending
+            .expected
+            .iter()
+            .all(|l| pending.acked.contains_key(l))
+        {
+            *guard = None;
+            Some(true)
+        } else {
+            None
+        }
+    };
+    if should_exit == Some(true) {
+        app.exit(0);
+    }
+}
+
+fn request_graceful_quit(app: &AppHandle) {
+    let note_labels: Vec<String> = app
+        .webview_windows()
+        .keys()
+        .filter(|l| l.starts_with("note-"))
+        .cloned()
+        .collect();
+    if note_labels.is_empty() {
+        app.exit(0);
+        return;
+    }
+    let request_id = uuid::Uuid::new_v4().to_string();
+    if let Some(coord) = app.try_state::<NoteFlushCoordinator>() {
+        if let Ok(mut guard) = coord.state.lock() {
+            if guard.is_some() {
+                return;
+            }
+            *guard = Some(PendingQuitFlush {
+                request_id: request_id.clone(),
+                expected: note_labels.iter().cloned().collect(),
+                acked: std::collections::HashMap::new(),
+            });
+        }
+    }
+    for label in &note_labels {
+        let _ = app.emit_to(
+            label.as_str(),
+            "dewdrop://request-note-flush",
+            serde_json::json!({ "requestId": request_id, "windowLabel": label }),
+        );
+    }
+    let app_clone = app.clone();
+    let req_clone = request_id.clone();
+    std::thread::spawn(move || {
+        std::thread::sleep(Duration::from_millis(2500));
+        let Some(coord) = app_clone.try_state::<NoteFlushCoordinator>() else {
+            return;
+        };
+        let timed_out = {
+            let Ok(mut guard) = coord.state.lock() else {
+                return;
+            };
+            if guard.as_ref().is_some_and(|p| p.request_id == req_clone) {
+                *guard = None;
+                true
+            } else {
+                false
+            }
+        };
+        if timed_out {
+            app_clone.exit(0);
+        }
+    });
+}
+
 pub fn rebuild_tray_notes_menu(app: &AppHandle) {
     let Some(state) = app.try_state::<TrayNotesMenu>() else {
         return;
@@ -1670,7 +1784,7 @@ fn setup_tray(app: &AppHandle) -> tauri::Result<()> {
                 let _ = show_quick_capture(app);
             }
             TRAY_MENU_TOGGLE => toggle_main_window(app),
-            TRAY_MENU_QUIT => app.exit(0),
+            TRAY_MENU_QUIT => request_graceful_quit(app),
             id if id.starts_with(TRAY_WIDGET_PREFIX) => {
                 let widget_id = &id[TRAY_WIDGET_PREFIX.len()..];
                 let db = app.state::<Database>();
@@ -2024,6 +2138,7 @@ pub fn run() {
                 Database::open(&db_path).map_err(|err| std::io::Error::other(err.to_string()))?;
 
             app.manage(Arc::new(WindowBoundsDebouncer::new()));
+            app.manage(NoteFlushCoordinator::new());
             app.manage(PreviousForegroundWindow::default());
             app.manage(Mutex::new(RegisteredShortcuts::default()));
 
@@ -2132,6 +2247,7 @@ pub fn run() {
             commands::notes::soft_delete_note,
             commands::notes::restore_note,
             commands::notes::delete_note_permanently,
+            commands::notes::acknowledge_note_flush,
             commands::time_tracking::get_stopwatch_state,
             commands::time_tracking::start_stopwatch,
             commands::time_tracking::pause_stopwatch,

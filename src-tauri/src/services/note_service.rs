@@ -77,6 +77,22 @@ pub fn validate_font_size(raw: &str) -> AppResult<String> {
     }
 }
 
+pub fn validate_window_label(raw: &str) -> AppResult<String> {
+    let trimmed = raw.trim();
+    if trimmed.is_empty()
+        || !trimmed.starts_with("note-")
+        || trimmed.len() <= 5
+        || !trimmed
+            .chars()
+            .all(|c| c.is_ascii_alphanumeric() || c == '-' || c == '_')
+    {
+        return Err(AppError::Validation(format!(
+            "Invalid note window label '{raw}'. Note labels must start with 'note-'."
+        )));
+    }
+    Ok(trimmed.to_string())
+}
+
 pub fn validate_opacity(val: f64) -> AppResult<f64> {
     if !val.is_finite() {
         return Err(AppError::Validation(

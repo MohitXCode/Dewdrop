@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { invoke } from "@tauri-apps/api/core";
+import { listen } from "@tauri-apps/api/event";
 import { getCurrentWindow } from "@tauri-apps/api/window";
 import {
   Archive,
@@ -24,6 +25,12 @@ import {
   createNoteAutosaveController,
   type AutosaveController,
 } from "@/features/notes/noteAutosave";
+import {
+  applyFormatToRange,
+  spliceSpansText,
+  spansToText,
+  type SpanStyleKey,
+} from "@/features/notes/noteSpans";
 import {
   createEmptyNoteDocument,
   extractNotePlainText,
@@ -67,6 +74,11 @@ export default function StickyNoteApp() {
   const [convertListId, setConvertListId] = useState<string>("");
   const [convertBusy, setConvertBusy] = useState(false);
   const [activeBlockId, setActiveBlockId] = useState<string>("b-1");
+  const selectionRef = useRef<{ blockId: string; start: number; end: number }>({
+    blockId: "b-1",
+    start: 0,
+    end: 0,
+  });
 
   const revRef = useRef<number>(1);
   const composingRef = useRef(false);
@@ -167,21 +179,36 @@ export default function StickyNoteApp() {
   useEffect(() => {
     if (!isTauriRuntime()) return;
     let active = true;
-    let unlisten: (() => void) | undefined;
+    const unlisteners: (() => void)[] = [];
     void getCurrentWindow()
       .onCloseRequested(async (event) => {
+        event.preventDefault();
         const ok = await flushSave();
-        if (!ok) {
-          event.preventDefault();
+        if (ok && noteRef.current) {
+          await invoke("hide_note", { id: noteRef.current.id }).catch(() => {});
         }
       })
       .then((fn) => {
         if (!active) fn();
-        else unlisten = fn;
+        else unlisteners.push(fn);
       });
+    void listen<{ requestId: string; windowLabel: string }>(
+      "dewdrop://request-note-flush",
+      async (event) => {
+        const ok = await flushSave();
+        await invoke("acknowledge_note_flush", {
+          requestId: event.payload.requestId,
+          windowLabel: event.payload.windowLabel,
+          ok,
+        }).catch(() => {});
+      },
+    ).then((fn) => {
+      if (!active) fn();
+      else unlisteners.push(fn);
+    });
     return () => {
       active = false;
-      unlisten?.();
+      for (const u of unlisteners) u();
     };
   }, [flushSave]);
 
@@ -257,13 +284,16 @@ export default function StickyNoteApp() {
     });
   };
 
-  const toggleActiveSpanStyle = (key: "bold" | "italic" | "underline" | "strike") => {
-    updateBlock(activeBlockId, (b) => {
-      const allSet = b.spans.every((s) => Boolean(s[key]));
-      return {
-        ...b,
-        spans: b.spans.map((s) => ({ ...s, [key]: allSet ? undefined : true })),
-      };
+  const toggleActiveSpanStyle = (key: SpanStyleKey) => {
+    const sel = selectionRef.current;
+    const targetId = sel.blockId || activeBlockId;
+    updateBlock(targetId, (b) => {
+      const len = spansToText(b.spans).length;
+      if (sel.blockId === b.id && sel.end > sel.start) {
+        return { ...b, spans: applyFormatToRange(b.spans, sel.start, sel.end, key) };
+      }
+      if (len === 0) return b;
+      return { ...b, spans: applyFormatToRange(b.spans, 0, len, key) };
     });
   };
 
@@ -494,19 +524,7 @@ export default function StickyNoteApp() {
 
       <div className={`dewdrop-scroll flex-1 space-y-1 overflow-y-auto px-3 py-2.5 ${fontClass}`}>
         {doc.blocks.map((block, idx) => {
-          const text = block.spans.map((s) => s.text).join("");
-          const span0 = block.spans[0];
-          const textStyle = {
-            fontWeight: span0?.bold ? 700 : 400,
-            fontStyle: span0?.italic ? "italic" : "normal",
-            textDecoration:
-              [
-                span0?.underline ? "underline" : "",
-                span0?.strike || block.checked ? "line-through" : "",
-              ]
-                .filter(Boolean)
-                .join(" ") || "none",
-          } as const;
+          const text = spansToText(block.spans);
 
           let numberedValue = 0;
           if (block.type === "numbered") {
@@ -543,42 +561,93 @@ export default function StickyNoteApp() {
                   {numberedValue}.
                 </span>
               )}
-              <textarea
-                rows={1}
-                value={text}
-                placeholder={doc.blocks.length === 1 ? "Write a note..." : ""}
-                onFocus={() => setActiveBlockId(block.id)}
-                onCompositionStart={() => {
-                  composingRef.current = true;
-                }}
-                onCompositionEnd={() => {
-                  composingRef.current = false;
-                  scheduleSave();
-                }}
-                onChange={(e) => {
-                  const val = e.target.value;
-                  e.target.style.height = "auto";
-                  e.target.style.height = `${e.target.scrollHeight}px`;
-                  updateBlock(block.id, (b) => ({
-                    ...b,
-                    spans: [{ ...b.spans[0], text: val }],
-                  }));
-                }}
-                onKeyDown={(e) => {
-                  if (e.key === "Enter" && !e.shiftKey && !composingRef.current) {
-                    e.preventDefault();
-                    addBlock(block.type, block.id);
-                  } else if (e.key === "Backspace" && text === "" && doc.blocks.length > 1) {
-                    e.preventDefault();
-                    removeBlock(block.id);
-                  }
-                }}
-                className="min-w-0 flex-1 resize-none overflow-hidden bg-transparent outline-none placeholder:opacity-45"
-                style={{
-                  ...textStyle,
-                  opacity: block.checked ? 0.6 : 1,
-                }}
-              />
+              <div className="relative min-w-0 flex-1" style={{ opacity: block.checked ? 0.6 : 1 }}>
+                {/* Read-only mixed-span rich text layer kept in identical metrics beneath transparent textarea */}
+                <div
+                  aria-hidden="true"
+                  className="pointer-events-none min-h-[1.5em] break-words whitespace-pre-wrap"
+                >
+                  {text.length === 0 ? (
+                    <span className="opacity-45">
+                      {doc.blocks.length === 1 ? "Write a note..." : "\u200b"}
+                    </span>
+                  ) : (
+                    block.spans.map((s, sIdx) => (
+                      <span
+                        key={sIdx}
+                        style={{
+                          fontWeight: s.bold ? 700 : 400,
+                          fontStyle: s.italic ? "italic" : "normal",
+                          textDecoration:
+                            [
+                              s.underline ? "underline" : "",
+                              s.strike || block.checked ? "line-through" : "",
+                            ]
+                              .filter(Boolean)
+                              .join(" ") || "none",
+                        }}
+                      >
+                        {s.text}
+                      </span>
+                    ))
+                  )}
+                </div>
+                <textarea
+                  rows={1}
+                  aria-label={block.type === "checklist" ? "Checklist item" : "Note text"}
+                  value={text}
+                  onFocus={() => setActiveBlockId(block.id)}
+                  onSelect={(e) => {
+                    const el = e.currentTarget;
+                    selectionRef.current = {
+                      blockId: block.id,
+                      start: el.selectionStart ?? 0,
+                      end: el.selectionEnd ?? 0,
+                    };
+                  }}
+                  onCompositionStart={() => {
+                    composingRef.current = true;
+                  }}
+                  onCompositionEnd={() => {
+                    composingRef.current = false;
+                    scheduleSave();
+                  }}
+                  onChange={(e) => {
+                    const val = e.target.value;
+                    updateBlock(block.id, (b) => ({
+                      ...b,
+                      spans: spliceSpansText(b.spans, val),
+                    }));
+                  }}
+                  onKeyDown={(e) => {
+                    if ((e.ctrlKey || e.metaKey) && !e.shiftKey && !e.altKey) {
+                      const lower = e.key.toLowerCase();
+                      if (lower === "b" || lower === "i" || lower === "u") {
+                        e.preventDefault();
+                        const el = e.currentTarget;
+                        selectionRef.current = {
+                          blockId: block.id,
+                          start: el.selectionStart ?? 0,
+                          end: el.selectionEnd ?? 0,
+                        };
+                        toggleActiveSpanStyle(
+                          lower === "b" ? "bold" : lower === "i" ? "italic" : "underline",
+                        );
+                        return;
+                      }
+                    }
+                    if (e.key === "Enter" && !e.shiftKey && !composingRef.current) {
+                      e.preventDefault();
+                      addBlock(block.type, block.id);
+                    } else if (e.key === "Backspace" && text === "" && doc.blocks.length > 1) {
+                      e.preventDefault();
+                      removeBlock(block.id);
+                    }
+                  }}
+                  className="absolute inset-0 h-full w-full resize-none overflow-hidden bg-transparent text-transparent outline-none"
+                  style={{ caretColor: palette.fg }}
+                />
+              </div>
               {block.type === "checklist" && text.trim() && (
                 <button
                   type="button"

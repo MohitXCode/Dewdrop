@@ -245,3 +245,14 @@ pub async fn delete_note_permanently(
     notify_notes_changed(&app);
     Ok(())
 }
+
+#[tauri::command]
+pub fn acknowledge_note_flush(
+    app: AppHandle,
+    request_id: String,
+    window_label: String,
+    ok: bool,
+) -> AppResult<()> {
+    crate::handle_note_flush_ack(&app, &request_id, &window_label, ok);
+    Ok(())
+}

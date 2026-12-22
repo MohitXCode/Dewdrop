@@ -47,7 +47,7 @@ pub struct BackupPayload {
     #[serde(default)]
     pub desktop_widgets: Vec<DesktopWidget>,
     #[serde(default)]
-    pub sticky_notes: Vec<StickyNote>,
+    pub sticky_notes: Option<Vec<StickyNote>>,
     pub preferences: Option<AppPreferences>,
 }
 
@@ -117,7 +117,7 @@ pub fn build_backup_payload(db: &Database, app_version: &str) -> AppResult<Backu
         time_entries,
         task_completion_events,
         desktop_widgets,
-        sticky_notes,
+        sticky_notes: Some(sticky_notes),
         preferences: Some(preferences),
     })
 }
@@ -624,24 +624,23 @@ pub fn import_backup_from_str_with_options(
                 }
             }
 
-            if !payload.sticky_notes.is_empty() {
-                // Strictly validate every note before deleting existing rows in Replace mode.
+            if let Some(ref notes) = payload.sticky_notes {
+                // Modern backup (including explicit empty []): validate every note before deleting rows.
                 let mut seen_ids = HashSet::new();
                 let mut seen_note_labels = HashSet::new();
-                let mut validated_notes = Vec::with_capacity(payload.sticky_notes.len());
-                for n in &payload.sticky_notes {
+                let mut validated_notes = Vec::with_capacity(notes.len());
+                for n in notes {
                     if n.id.trim().is_empty() || !seen_ids.insert(n.id.clone()) {
                         return Err(AppError::Validation(format!(
                             "Backup contains empty or duplicate note ID '{}'.",
                             n.id
                         )));
                     }
-                    if n.window_label.trim().is_empty()
-                        || !seen_note_labels.insert(n.window_label.clone())
-                    {
+                    let valid_label = note_service::validate_window_label(&n.window_label)?;
+                    if !seen_note_labels.insert(valid_label.clone()) {
                         return Err(AppError::Validation(format!(
-                            "Backup contains empty or duplicate note window label '{}'.",
-                            n.window_label
+                            "Backup contains duplicate note window label '{}'.",
+                            valid_label
                         )));
                     }
                     let color = note_service::validate_color_preset(&n.color_preset)?;
@@ -649,11 +648,11 @@ pub fn import_backup_from_str_with_options(
                     let content_json = note_service::validate_content_json(&n.content_json)?;
                     let content_text =
                         note_service::extract_plain_text_from_validated_json(&content_json)?;
-                    validated_notes.push((n, color, font, content_json, content_text));
+                    validated_notes.push((n, valid_label, color, font, content_json, content_text));
                 }
 
                 tx.execute("DELETE FROM sticky_notes", [])?;
-                for (n, color, font, content_json, content_text) in validated_notes {
+                for (n, valid_label, color, font, content_json, content_text) in validated_notes {
                     tx.execute(
                         "
                         INSERT INTO sticky_notes (
@@ -667,7 +666,7 @@ pub fn import_backup_from_str_with_options(
                         ",
                         params![
                             n.id,
-                            n.window_label,
+                            valid_label,
                             n.title,
                             content_json,
                             content_text,
@@ -853,7 +852,8 @@ pub fn import_backup_from_str_with_options(
             }
 
             // Merge sticky notes non-destructively: NEVER delete existing notes.
-            for n in &payload.sticky_notes {
+            for n in payload.sticky_notes.as_deref().unwrap_or(&[]) {
+                let valid_label = note_service::validate_window_label(&n.window_label)?;
                 let color = note_service::validate_color_preset(&n.color_preset)?;
                 let font = note_service::validate_font_size(&n.font_size)?;
                 let content_json = note_service::validate_content_json(&n.content_json)?;
@@ -868,6 +868,7 @@ pub fn import_backup_from_str_with_options(
                     )
                     .optional()?;
 
+                let archived_i64 = if n.archived { 1_i64 } else { 0_i64 };
                 let (insert_id, insert_label, insert_title) = if let Some((
                     ex_title,
                     ex_json,
@@ -876,7 +877,6 @@ pub fn import_backup_from_str_with_options(
                     ex_deleted,
                 )) = existing
                 {
-                    let archived_i64 = if n.archived { 1_i64 } else { 0_i64 };
                     if ex_title == n.title
                         && ex_json == content_json
                         && ex_color == color
@@ -884,6 +884,18 @@ pub fn import_backup_from_str_with_options(
                         && ex_deleted == n.deleted_at
                     {
                         // Identical record: skip to avoid duplicates on repeated imports.
+                        continue;
+                    }
+                    // Also skip if a previous conflicting import already saved the exact same content.
+                    let already_imported: bool = tx.query_row(
+                        "SELECT EXISTS(
+                            SELECT 1 FROM sticky_notes
+                            WHERE content_json = ?1 AND color_preset = ?2 AND archived = ?3 AND deleted_at IS ?4
+                        )",
+                        params![content_json, color, archived_i64, n.deleted_at],
+                        |row| row.get(0),
+                    )?;
+                    if already_imported {
                         continue;
                     }
                     // Conflicting content for same ID: preserve both with a fresh UUID and window label.
@@ -899,13 +911,13 @@ pub fn import_backup_from_str_with_options(
                 } else {
                     let label_taken: bool = tx.query_row(
                         "SELECT EXISTS(SELECT 1 FROM sticky_notes WHERE window_label = ?1)",
-                        [&n.window_label],
+                        [&valid_label],
                         |row| row.get(0),
                     )?;
                     let safe_label = if label_taken {
                         format!("note-{}", uuid::Uuid::new_v4())
                     } else {
-                        n.window_label.clone()
+                        valid_label
                     };
                     (n.id.clone(), safe_label, n.title.clone())
                 };
@@ -1300,7 +1312,7 @@ mod tests {
         // Conflicting ID (same id as C, different content) keeps both versions.
         c.content_json = r#"{"version":1,"blocks":[{"id":"1","type":"paragraph","spans":[{"text":"Gamma Modified"}]}]}"#.into();
         let mut conflict_payload = build_backup_payload(&src, "0.3.0").unwrap();
-        conflict_payload.sticky_notes = vec![c];
+        conflict_payload.sticky_notes = Some(vec![c]);
         let conflict_json = serde_json::to_string(&conflict_payload).unwrap();
         import_backup_from_str(&db, &conflict_json, ImportMode::Merge, None, "0.3.0").unwrap();
         let all = note_service::list_all_notes_conn(&db.lock().unwrap()).unwrap();
@@ -1308,6 +1320,68 @@ mod tests {
         assert!(all.iter().any(|n| n.id == a.id));
         assert!(all.iter().any(|n| n.id == b.id));
         assert!(all.iter().any(|n| n.title.contains("(Imported)")));
+
+        // Re-importing the same conflicting backup must NOT create unlimited duplicate copies.
+        import_backup_from_str(&db, &conflict_json, ImportMode::Merge, None, "0.3.0").unwrap();
+        assert_eq!(
+            note_service::list_all_notes_conn(&db.lock().unwrap())
+                .unwrap()
+                .len(),
+            4
+        );
+    }
+
+    #[test]
+    fn replace_distinguishes_legacy_missing_notes_from_modern_empty_and_rejects_reserved_labels() {
+        let db = Database::open_in_memory().unwrap();
+        note_service::create_note(
+            &db,
+            crate::models::note::CreateNoteInput {
+                title: Some("Existing".into()),
+                content_json: Some(r#"{"version":1,"blocks":[{"id":"1","type":"paragraph","spans":[{"text":"Keep"}]}]}"#.into()),
+                ..Default::default()
+            },
+        )
+        .unwrap();
+
+        // Legacy backup (stickyNotes omitted) preserves existing notes on Replace.
+        let mut legacy = serde_json::to_value(build_backup_payload(&db, "0.3.0").unwrap()).unwrap();
+        legacy.as_object_mut().unwrap().remove("stickyNotes");
+        import_backup_from_str(&db, &legacy.to_string(), ImportMode::Replace, None, "0.3.0")
+            .unwrap();
+        assert_eq!(
+            note_service::list_all_notes_conn(&db.lock().unwrap())
+                .unwrap()
+                .len(),
+            1
+        );
+
+        // Reserved window label targeting main is rejected cleanly without losing notes.
+        let mut reserved = build_backup_payload(&db, "0.3.0").unwrap();
+        reserved.sticky_notes.as_mut().unwrap()[0].window_label = "main".into();
+        let reserved_json = serde_json::to_string(&reserved).unwrap();
+        assert!(
+            import_backup_from_str(&db, &reserved_json, ImportMode::Replace, None, "0.3.0")
+                .is_err()
+        );
+        assert_eq!(
+            note_service::list_all_notes_conn(&db.lock().unwrap())
+                .unwrap()
+                .len(),
+            1
+        );
+
+        // Modern backup explicitly containing stickyNotes: [] restores zero notes.
+        let mut empty_modern = build_backup_payload(&db, "0.3.0").unwrap();
+        empty_modern.sticky_notes = Some(vec![]);
+        let empty_json = serde_json::to_string(&empty_modern).unwrap();
+        import_backup_from_str(&db, &empty_json, ImportMode::Replace, None, "0.3.0").unwrap();
+        assert_eq!(
+            note_service::list_all_notes_conn(&db.lock().unwrap())
+                .unwrap()
+                .len(),
+            0
+        );
     }
 
     #[test]
@@ -1324,7 +1398,8 @@ mod tests {
         .unwrap();
 
         let mut payload = build_backup_payload(&db, "0.3.0").unwrap();
-        payload.sticky_notes[0].content_json = r#"{"version":99,"blocks":[]}"#.into();
+        payload.sticky_notes.as_mut().unwrap()[0].content_json =
+            r#"{"version":99,"blocks":[]}"#.into();
         let bad_json = serde_json::to_string(&payload).unwrap();
         assert!(
             import_backup_from_str(&db, &bad_json, ImportMode::Replace, None, "0.3.0").is_err()
