@@ -11,6 +11,7 @@ export interface DesktopWidget {
   logicalHeight: number;
   alwaysOnTop: boolean;
   windowMode?: WindowMode;
+  clickThrough?: boolean;
   visible: boolean;
   restoreOnStartup: boolean;
   themeOverride: string | null;
@@ -30,6 +31,7 @@ export interface CreateWidgetInput {
   opacityOverride?: number | null;
   alwaysOnTop?: boolean;
   windowMode?: WindowMode;
+  clickThrough?: boolean;
   visible?: boolean;
   restoreOnStartup?: boolean;
 }
@@ -41,6 +43,7 @@ export interface UpdateWidgetInput {
   clearPosition?: boolean;
   alwaysOnTop?: boolean;
   windowMode?: WindowMode;
+  clickThrough?: boolean;
   visible?: boolean;
   restoreOnStartup?: boolean;
   themeOverride?: string | null;

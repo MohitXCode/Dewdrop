@@ -161,6 +161,7 @@ export interface AppState {
   updatePreferences: (input: UpdatePreferencesInput) => Promise<void>;
   togglePin: () => Promise<void>;
   setWindowMode: (mode: WindowMode) => Promise<void>;
+  setClickThrough: (enabled: boolean) => Promise<void>;
   retryGlobalShortcut: () => Promise<void>;
   retryQuickCaptureShortcut: () => Promise<void>;
   openQuickCapture: () => Promise<void>;
@@ -1030,6 +1031,25 @@ export function createAppStore(adapter: DewdropAdapter = getDewdropAdapter()) {
         }
       }
       await get().updatePreferences({ alwaysOnTop: mode === "always_on_top" });
+    },
+
+    async setClickThrough(enabled: boolean) {
+      const activeWidget = get().activeWidget;
+      if (enabled && get().isSettingsOpen) {
+        set({ error: "Close Settings before enabling click-through." });
+        return;
+      }
+      if (!isTauriRuntime() || !activeWidget) return;
+      try {
+        const updatedWidget = await invoke<DesktopWidget>("update_widget", {
+          input: { id: activeWidget.id, clickThrough: enabled },
+        });
+        const effective = resolveEffectivePreferences(get().globalPreferences, updatedWidget);
+        applyVisualPreferences(effective);
+        set({ activeWidget: updatedWidget, preferences: effective, error: null });
+      } catch (error) {
+        set({ error: getErrorMessage(error) });
+      }
     },
 
     async retryGlobalShortcut() {

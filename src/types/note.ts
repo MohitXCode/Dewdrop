@@ -49,6 +49,7 @@ export interface StickyNote {
   opacity: number;
   alwaysOnTop: boolean;
   windowMode?: WindowMode;
+  clickThrough?: boolean;
   posX: number | null;
   posY: number | null;
   logicalWidth: number;
@@ -71,6 +72,7 @@ export interface StickyNoteSummary {
   themeOverride: "light" | "dark" | "system" | null;
   alwaysOnTop: boolean;
   windowMode?: WindowMode;
+  clickThrough?: boolean;
   visible: boolean;
   restoreOnStartup: boolean;
   archived: boolean;

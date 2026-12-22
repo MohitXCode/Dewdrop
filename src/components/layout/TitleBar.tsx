@@ -81,6 +81,7 @@ export function TitleBar() {
   const activeSmartView = useAppStore((state) => state.activeSmartView);
   const alwaysOnTop = useAppStore((state) => state.preferences.alwaysOnTop);
   const activeWidgetMode = useAppStore((state) => state.activeWidget?.windowMode);
+  const activeClickThrough = useAppStore((state) => state.activeWidget?.clickThrough ?? false);
   const windowMode = activeWidgetMode ?? (alwaysOnTop ? "always_on_top" : "normal");
   const lockPosition = useAppStore((state) => state.preferences.lockPosition);
   const showTaskCount = useAppStore((state) => state.preferences.showTaskCount);
@@ -107,6 +108,7 @@ export function TitleBar() {
   const renameList = useAppStore((state) => state.renameList);
   const deleteList = useAppStore((state) => state.deleteList);
   const setWindowMode = useAppStore((state) => state.setWindowMode);
+  const setClickThrough = useAppStore((state) => state.setClickThrough);
   const toggleSettings = useAppStore((state) => state.toggleSettings);
   const hideWindow = useAppStore((state) => state.hideWindow);
   const startWindowDrag = useAppStore((state) => state.startWindowDrag);
@@ -470,7 +472,12 @@ export function TitleBar() {
           </div>
         )}
 
-        <WindowModeMenu mode={windowMode} onChange={(m) => void setWindowMode(m)} />
+        <WindowModeMenu
+          mode={windowMode}
+          onChange={(m) => void setWindowMode(m)}
+          clickThrough={activeClickThrough}
+          onToggleClickThrough={(enabled) => void setClickThrough(enabled)}
+        />
 
         <IconButton
           label="Settings"

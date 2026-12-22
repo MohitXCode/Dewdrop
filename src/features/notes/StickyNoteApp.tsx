@@ -376,6 +376,8 @@ export default function StickyNoteApp() {
         <WindowModeMenu
           mode={note.windowMode ?? (note.alwaysOnTop ? "always_on_top" : "normal")}
           onChange={(m) => void updateMeta({ windowMode: m, alwaysOnTop: m === "always_on_top" })}
+          clickThrough={note.clickThrough ?? false}
+          onToggleClickThrough={(enabled) => void updateMeta({ clickThrough: enabled })}
         />
         <button
           type="button"

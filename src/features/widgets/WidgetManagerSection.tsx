@@ -472,6 +472,23 @@ export function WidgetManagerSection() {
                       </button>
                     );
                   })}
+                  <button
+                    type="button"
+                    title="Let mouse clicks pass through this widget (restore from system tray)"
+                    aria-pressed={Boolean(w.clickThrough)}
+                    onClick={() =>
+                      void callAction("update_widget", {
+                        input: { id: w.id, clickThrough: !w.clickThrough },
+                      })
+                    }
+                    className={`dewdrop-focus ml-auto rounded px-2 py-0.5 text-[10.5px] font-medium transition-colors ${
+                      w.clickThrough
+                        ? "bg-[var(--accent-soft)] text-[var(--accent-primary)]"
+                        : "bg-[var(--surface-hover)] text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
+                    }`}
+                  >
+                    {w.clickThrough ? "Click-through: On" : "Click-through"}
+                  </button>
                 </div>
 
                 <div className="flex flex-wrap items-center gap-1.5">
