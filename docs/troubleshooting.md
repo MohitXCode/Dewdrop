@@ -21,6 +21,14 @@ Dewdrop installs `@tauri-apps/cli` as a workspace devDependency. Run `pnpm dev:a
 
 Close Dewdrop and remove or reset saved coordinates in `%APPDATA%\app.dewdrop.desktop\dewdrop.db`, or use `Alt+Space` -> `Move` while the window is focused in the taskbar.
 
+### My widget is visible but I cannot click it
+
+Click-through Mode is enabled on that widget or Sticky Note, so mouse clicks pass through to the desktop or windows underneath. To restore normal interaction:
+
+- **System tray:** Right-click the Dewdrop tray icon and choose **Disable click-through for all windows**, **Open interactive Settings**, or the individual **Restore interaction: ...** item under **Widgets** / **Notes**.
+- **Emergency shortcut (if enabled):** Press your configured emergency recovery shortcut (default `Ctrl+Shift+L`) when enabled in **Settings → Widgets**.
+- **Restart Dewdrop:** With **Restore click-through on startup** disabled (default), restarting Dewdrop resets all windows to interactive.
+
 ### Frosted-glass blur does not render on older systems
 
 CSS `backdrop-filter` translucency depends on OS compositor and WebView2 support. Dewdrop falls back gracefully to a solid or semi-transparent slate surface using `--dewdrop-opacity`.
