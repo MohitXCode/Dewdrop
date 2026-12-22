@@ -52,6 +52,7 @@ Implemented in the current foundation:
 - **Task Links & Attachments (`v0.4.0` unreleased):** Attach reference-only website links (`http://`/`https://`), local files, and local folders via non-blocking native pickers, with file-type icons, compact overflow menus, missing-file detection and relinking, executable/script reveal protection, cross-widget sync, and backward-compatible JSON backup support. See [docs/task-attachments.md](./docs/task-attachments.md).
 - **Desktop Mode & Window Modes (`v0.4.0` unreleased):** Three mutually exclusive modes per widget and Sticky Note (**Normal**, **Always on Top**, **Desktop Mode**) using supported Win32 APIs (`HWND_BOTTOM` + `WM_WINDOWPOSCHANGING` subclass, zero `WorkerW` embedding) with a compact header dropdown and tray recovery actions. See [docs/desktop-mode.md](./docs/desktop-mode.md).
 - **Click-through Mode (`v0.4.0` unreleased):** Independent per-widget and per-Sticky-Note cursor pass-through via Tauri's `set_ignore_cursor_events`, with first-time confirmation, automatic interactive reset on startup, and one-click **Disable click-through for all windows** tray recovery. See [docs/click-through.md](./docs/click-through.md).
+- **Custom Widget Backgrounds (`v0.4.0` unreleased):** Adaptive **Settings → Appearance → Background** studio with live preview, 12 curated WCAG AA themes, Solid, 2/3-stop Linear/Radial Gradients, Glass mode with readability overlay, per-widget and Sticky Note overrides, and backup support. See [docs/custom-backgrounds.md](./docs/custom-backgrounds.md).
 
 ## Installation
 

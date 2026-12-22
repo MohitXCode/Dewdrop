@@ -14,7 +14,11 @@ SQLite runs with `PRAGMA foreign_keys = ON`, `PRAGMA journal_mode = WAL`, `PRAGM
 
 > In browser-only preview mode (`pnpm dev` outside Tauri), data is stored in `window.localStorage` under `dewdrop.preview.*` keys.
 
-## Current Schema (Migrations `001`–`013`)
+## Current Schema (Migrations `001`–`014`)
+
+### `desktop_widgets.background_config_json`, `sticky_notes.background_config_json`, & `background_assets` (`014_widget_backgrounds.sql`)
+
+Adds nullable `background_config_json TEXT DEFAULT NULL` to `desktop_widgets` and `sticky_notes` (alongside `preferences.background_config`) storing validated version-1 JSON (`Default`, `Solid`, `Gradient`, `Glass`), plus a `background_assets` table prepared for Phase 33B managed local images.
 
 ### `desktop_widgets.click_through` & `sticky_notes.click_through` (`013_click_through.sql`)
 
