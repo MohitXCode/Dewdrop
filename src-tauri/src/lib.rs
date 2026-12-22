@@ -102,12 +102,9 @@ pub fn rebuild_tray_notes_menu(app: &AppHandle) {
         }
     }
     let total = notes.len();
-    for n in notes.into_iter().take(MAX_TRAY_NOTE_ITEMS) {
-        let base_title = if n.title.trim().is_empty() {
-            "Untitled note".to_string()
-        } else {
-            n.title.trim().to_string()
-        };
+    for (idx, n) in notes.into_iter().take(MAX_TRAY_NOTE_ITEMS).enumerate() {
+        // Privacy-safe default: never expose private note titles or body text in system tray labels.
+        let base_title = format!("Sticky Note {}", idx + 1);
         let label = if n.visible {
             base_title
         } else {

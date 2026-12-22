@@ -21,6 +21,10 @@ import {
   X,
 } from "lucide-react";
 import {
+  createNoteAutosaveController,
+  type AutosaveController,
+} from "@/features/notes/noteAutosave";
+import {
   createEmptyNoteDocument,
   extractNotePlainText,
   NOTE_COLOR_LIST,
@@ -65,17 +69,53 @@ export default function StickyNoteApp() {
   const [activeBlockId, setActiveBlockId] = useState<string>("b-1");
 
   const revRef = useRef<number>(1);
-  const timerRef = useRef<number | null>(null);
-  const dirtyRef = useRef(false);
   const composingRef = useRef(false);
+  const noteRef = useRef<StickyNote | null>(null);
   const latestRef = useRef<{ title: string; doc: NoteDocument }>({
     title: "",
     doc: createEmptyNoteDocument(),
   });
+  const autosaveRef = useRef<AutosaveController<{ title: string; doc: NoteDocument }> | null>(null);
 
   useEffect(() => {
     latestRef.current = { title, doc };
   }, [title, doc]);
+
+  useEffect(() => {
+    noteRef.current = note;
+  }, [note]);
+
+  useEffect(() => {
+    const controller = createNoteAutosaveController<{ title: string; doc: NoteDocument }>({
+      debounceMs: AUTOSAVE_DEBOUNCE_MS,
+      isComposing: () => composingRef.current,
+      save: async (snapshot) => {
+        const active = noteRef.current;
+        if (!active || !isTauriRuntime()) return;
+        const saved = await invoke<StickyNote>("save_note_content", {
+          input: {
+            id: active.id,
+            title: snapshot.title,
+            contentJson: JSON.stringify(snapshot.doc),
+            contentText: extractNotePlainText(snapshot.doc),
+            contentFormatVersion: 1,
+            expectedRevision: revRef.current,
+          },
+        });
+        revRef.current = saved.revision;
+        setNote(saved);
+      },
+      onStatus: (next, err) => {
+        setSaveState(next);
+        setSaveError(err);
+      },
+    });
+    autosaveRef.current = controller;
+    return () => {
+      controller.cancelTimer();
+      autosaveRef.current = null;
+    };
+  }, []);
 
   const loadNote = useCallback(async () => {
     if (!noteId || !isTauriRuntime()) {
@@ -92,6 +132,7 @@ export default function StickyNoteApp() {
         return;
       }
       setNote(loaded);
+      noteRef.current = loaded;
       setTitle(loaded.title);
       setDoc(parseNoteDocument(loaded.contentJson));
       revRef.current = loaded.revision;
@@ -109,55 +150,47 @@ export default function StickyNoteApp() {
     return () => window.clearTimeout(id);
   }, [loadNote]);
 
-  const flushSave = useCallback(async () => {
-    if (timerRef.current !== null) {
-      window.clearTimeout(timerRef.current);
-      timerRef.current = null;
-    }
-    if (!note || !dirtyRef.current || composingRef.current || !isTauriRuntime()) return;
-    const snapshot = latestRef.current;
-    setSaveState("saving");
-    setSaveError(null);
-    try {
-      const saved = await invoke<StickyNote>("save_note_content", {
-        input: {
-          id: note.id,
-          title: snapshot.title,
-          contentJson: JSON.stringify(snapshot.doc),
-          contentText: extractNotePlainText(snapshot.doc),
-          contentFormatVersion: 1,
-          expectedRevision: revRef.current,
-        },
-      });
-      revRef.current = saved.revision;
-      setNote(saved);
-      dirtyRef.current = false;
-      setSaveState("saved");
-    } catch (err) {
-      setSaveState("error");
-      setSaveError(err instanceof Error ? err.message : String(err));
-    }
-  }, [note]);
+  const flushSave = useCallback(async (): Promise<boolean> => {
+    if (!autosaveRef.current) return true;
+    return autosaveRef.current.flush();
+  }, []);
 
-  const scheduleSave = useCallback(() => {
-    dirtyRef.current = true;
-    setSaveState("dirty");
-    if (timerRef.current !== null) {
-      window.clearTimeout(timerRef.current);
-    }
-    timerRef.current = window.setTimeout(() => {
-      void flushSave();
-    }, AUTOSAVE_DEBOUNCE_MS);
-  }, [flushSave]);
+  const scheduleSave = useCallback((nextTitle?: string, nextDoc?: NoteDocument) => {
+    const snap = {
+      title: nextTitle ?? latestRef.current.title,
+      doc: nextDoc ?? latestRef.current.doc,
+    };
+    latestRef.current = snap;
+    autosaveRef.current?.markDirty(snap);
+  }, []);
 
   useEffect(() => {
+    if (!isTauriRuntime()) return;
+    let active = true;
+    let unlisten: (() => void) | undefined;
+    void getCurrentWindow()
+      .onCloseRequested(async (event) => {
+        const ok = await flushSave();
+        if (!ok) {
+          event.preventDefault();
+        }
+      })
+      .then((fn) => {
+        if (!active) fn();
+        else unlisten = fn;
+      });
     return () => {
-      if (timerRef.current !== null) window.clearTimeout(timerRef.current);
+      active = false;
+      unlisten?.();
     };
-  }, []);
+  }, [flushSave]);
 
   const updateMeta = async (patch: Record<string, unknown>) => {
     if (!note || !isTauriRuntime()) return;
+    if (patch.archived === true) {
+      const ok = await flushSave();
+      if (!ok) return;
+    }
     try {
       const updated = await invoke<StickyNote>("update_note", {
         input: { id: note.id, ...patch },
@@ -169,18 +202,25 @@ export default function StickyNoteApp() {
   };
 
   const handleClose = async () => {
-    await flushSave();
+    const ok = await flushSave();
+    if (!ok) {
+      // Never hide a note when unsaved edits failed to persist.
+      return;
+    }
     if (note && isTauriRuntime()) {
       await invoke("hide_note", { id: note.id }).catch(() => {});
     }
   };
 
   const updateBlock = (blockId: string, updater: (b: NoteBlock) => NoteBlock) => {
-    setDoc((prev) => ({
-      ...prev,
-      blocks: prev.blocks.map((b) => (b.id === blockId ? updater(b) : b)),
-    }));
-    scheduleSave();
+    setDoc((prev) => {
+      const next = {
+        ...prev,
+        blocks: prev.blocks.map((b) => (b.id === blockId ? updater(b) : b)),
+      };
+      scheduleSave(undefined, next);
+      return next;
+    });
   };
 
   const addBlock = (type: NoteBlockType, afterId?: string) => {
@@ -191,24 +231,30 @@ export default function StickyNoteApp() {
       spans: [{ text: "" }],
     };
     setDoc((prev) => {
-      if (!afterId) return { ...prev, blocks: [...prev.blocks, newBlock] };
-      const idx = prev.blocks.findIndex((b) => b.id === afterId);
-      const next = [...prev.blocks];
-      next.splice(idx === -1 ? next.length : idx + 1, 0, newBlock);
-      return { ...prev, blocks: next };
+      const blocks = !afterId
+        ? [...prev.blocks, newBlock]
+        : (() => {
+            const idx = prev.blocks.findIndex((b) => b.id === afterId);
+            const copy = [...prev.blocks];
+            copy.splice(idx === -1 ? copy.length : idx + 1, 0, newBlock);
+            return copy;
+          })();
+      const next = { ...prev, blocks };
+      scheduleSave(undefined, next);
+      return next;
     });
     setActiveBlockId(newBlock.id);
-    scheduleSave();
   };
 
   const removeBlock = (blockId: string) => {
     setDoc((prev) => {
-      if (prev.blocks.length <= 1) {
-        return createEmptyNoteDocument();
-      }
-      return { ...prev, blocks: prev.blocks.filter((b) => b.id !== blockId) };
+      const next =
+        prev.blocks.length <= 1
+          ? createEmptyNoteDocument()
+          : { ...prev, blocks: prev.blocks.filter((b) => b.id !== blockId) };
+      scheduleSave(undefined, next);
+      return next;
     });
-    scheduleSave();
   };
 
   const toggleActiveSpanStyle = (key: "bold" | "italic" | "underline" | "strike") => {
@@ -290,8 +336,9 @@ export default function StickyNoteApp() {
           placeholder="Untitled note"
           value={title}
           onChange={(e) => {
-            setTitle(e.target.value);
-            scheduleSave();
+            const val = e.target.value;
+            setTitle(val);
+            scheduleSave(val, undefined);
           }}
           onBlur={() => void flushSave()}
           maxLength={120}
@@ -404,7 +451,9 @@ export default function StickyNoteApp() {
               role="menuitem"
               onClick={() => {
                 setShowMore(false);
-                void flushSave().then(() => invoke("duplicate_note", { id: note.id }));
+                void flushSave().then((ok) => {
+                  if (ok) void invoke("duplicate_note", { id: note.id });
+                });
               }}
               className="flex w-full items-center gap-2 rounded px-2 py-1.5 text-left hover:opacity-80"
             >
@@ -416,7 +465,9 @@ export default function StickyNoteApp() {
               role="menuitem"
               onClick={() => {
                 setShowMore(false);
-                void flushSave().then(() => updateMeta({ archived: true }));
+                void flushSave().then((ok) => {
+                  if (ok) void updateMeta({ archived: true });
+                });
               }}
               className="flex w-full items-center gap-2 rounded px-2 py-1.5 text-left hover:opacity-80"
             >
@@ -428,7 +479,9 @@ export default function StickyNoteApp() {
               role="menuitem"
               onClick={() => {
                 setShowMore(false);
-                void flushSave().then(() => invoke("soft_delete_note", { id: note.id }));
+                void flushSave().then((ok) => {
+                  if (ok) void invoke("soft_delete_note", { id: note.id });
+                });
               }}
               className="flex w-full items-center gap-2 rounded px-2 py-1.5 text-left text-red-600 hover:opacity-80"
             >

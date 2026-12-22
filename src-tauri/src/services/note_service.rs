@@ -86,6 +86,9 @@ pub fn validate_opacity(val: f64) -> AppResult<f64> {
     Ok(val.clamp(0.5, 1.0))
 }
 
+const MAX_BLOCKS: usize = 5000;
+const MAX_SPANS_PER_BLOCK: usize = 200;
+
 pub fn validate_content_json(raw: &str) -> AppResult<String> {
     if raw.len() > MAX_NOTE_CONTENT_BYTES {
         return Err(AppError::Validation(format!(
@@ -94,12 +97,129 @@ pub fn validate_content_json(raw: &str) -> AppResult<String> {
     }
     let parsed: serde_json::Value = serde_json::from_str(raw)
         .map_err(|err| AppError::Validation(format!("Invalid note document JSON: {err}")))?;
-    if !parsed.is_object() {
+    let Some(obj) = parsed.as_object() else {
         return Err(AppError::Validation(
             "Note document must be a JSON object.".into(),
         ));
+    };
+    let version = obj.get("version").and_then(|v| v.as_i64()).unwrap_or(-1);
+    if version != NOTE_CONTENT_FORMAT_VERSION {
+        return Err(AppError::Validation(format!(
+            "Unsupported note document version {version} (expected {NOTE_CONTENT_FORMAT_VERSION})."
+        )));
+    }
+    let Some(blocks) = obj.get("blocks").and_then(|b| b.as_array()) else {
+        return Err(AppError::Validation(
+            "Note document must contain a 'blocks' array.".into(),
+        ));
+    };
+    if blocks.is_empty() || blocks.len() > MAX_BLOCKS {
+        return Err(AppError::Validation(format!(
+            "Note document must contain between 1 and {MAX_BLOCKS} blocks."
+        )));
+    }
+    let mut seen_ids = std::collections::HashSet::with_capacity(blocks.len());
+    for block in blocks {
+        let Some(b) = block.as_object() else {
+            return Err(AppError::Validation(
+                "Each note block must be a JSON object.".into(),
+            ));
+        };
+        let Some(id) = b
+            .get("id")
+            .and_then(|v| v.as_str())
+            .filter(|s| !s.is_empty())
+        else {
+            return Err(AppError::Validation(
+                "Each note block must have a non-empty string 'id'.".into(),
+            ));
+        };
+        if !seen_ids.insert(id.to_string()) {
+            return Err(AppError::Validation(format!(
+                "Duplicate note block ID '{id}'."
+            )));
+        }
+        let Some(btype) = b.get("type").and_then(|v| v.as_str()) else {
+            return Err(AppError::Validation(
+                "Each note block must have a string 'type'.".into(),
+            ));
+        };
+        if !matches!(btype, "paragraph" | "bullet" | "numbered" | "checklist") {
+            return Err(AppError::Validation(format!(
+                "Unsupported note block type '{btype}'."
+            )));
+        }
+        if let Some(checked) = b.get("checked") {
+            if !checked.is_boolean() {
+                return Err(AppError::Validation(
+                    "Block 'checked' field must be a boolean.".into(),
+                ));
+            }
+        }
+        let Some(spans) = b.get("spans").and_then(|v| v.as_array()) else {
+            return Err(AppError::Validation(
+                "Each note block must contain a 'spans' array.".into(),
+            ));
+        };
+        if spans.is_empty() || spans.len() > MAX_SPANS_PER_BLOCK {
+            return Err(AppError::Validation(format!(
+                "Each note block must contain between 1 and {MAX_SPANS_PER_BLOCK} spans."
+            )));
+        }
+        for span in spans {
+            let Some(s) = span.as_object() else {
+                return Err(AppError::Validation(
+                    "Each note span must be a JSON object.".into(),
+                ));
+            };
+            if s.get("text").and_then(|v| v.as_str()).is_none() {
+                return Err(AppError::Validation(
+                    "Each note span must have a string 'text' field.".into(),
+                ));
+            }
+            for flag in ["bold", "italic", "underline", "strike"] {
+                if let Some(val) = s.get(flag) {
+                    if !val.is_boolean() {
+                        return Err(AppError::Validation(format!(
+                            "Span formatting flag '{flag}' must be a boolean."
+                        )));
+                    }
+                }
+            }
+        }
     }
     Ok(raw.to_string())
+}
+
+pub fn extract_plain_text_from_validated_json(raw: &str) -> AppResult<String> {
+    let parsed: serde_json::Value = serde_json::from_str(raw)
+        .map_err(|err| AppError::Validation(format!("Invalid note document JSON: {err}")))?;
+    let mut lines = Vec::new();
+    if let Some(blocks) = parsed.get("blocks").and_then(|v| v.as_array()) {
+        for b in blocks {
+            let btype = b
+                .get("type")
+                .and_then(|v| v.as_str())
+                .unwrap_or("paragraph");
+            let checked = b.get("checked").and_then(|v| v.as_bool()).unwrap_or(false);
+            let mut text = String::new();
+            if let Some(spans) = b.get("spans").and_then(|v| v.as_array()) {
+                for s in spans {
+                    if let Some(t) = s.get("text").and_then(|v| v.as_str()) {
+                        text.push_str(t);
+                    }
+                }
+            }
+            match btype {
+                "checklist" => {
+                    lines.push(format!("{} {text}", if checked { "[x]" } else { "[ ]" }))
+                }
+                "bullet" => lines.push(format!("• {text}")),
+                _ => lines.push(text),
+            }
+        }
+    }
+    Ok(lines.join("\n").trim().to_string())
 }
 
 fn map_note_row(row: &Row<'_>) -> rusqlite::Result<StickyNote> {
@@ -299,7 +419,7 @@ pub fn create_note(db: &Database, input: CreateNoteInput) -> AppResult<StickyNot
         .clamp(MIN_NOTE_HEIGHT, 1200);
     let now = now_unix_millis()?;
     let id = Uuid::new_v4().to_string();
-    let window_label = format!("note-{}", &id[..8]);
+    let window_label = format!("note-{id}");
 
     let conn = db.lock()?;
     conn.execute(
@@ -350,6 +470,7 @@ pub fn save_note_content(db: &Database, input: SaveNoteContentInput) -> AppResul
             "Note plain text exceeds maximum allowed size.".into(),
         ));
     }
+    let content_text = extract_plain_text_from_validated_json(&content_json)?;
     let title_opt = input
         .title
         .as_deref()
@@ -397,7 +518,7 @@ pub fn save_note_content(db: &Database, input: SaveNoteContentInput) -> AppResul
             input.id,
             next_title,
             content_json,
-            input.content_text,
+            content_text,
             version,
             next_rev,
             now
@@ -624,13 +745,37 @@ mod tests {
             &db,
             SaveNoteContentInput {
                 id: note.id.clone(),
-                content_json: r#"{"version":1,"blocks":[]}"#.into(),
+                content_json: r#"{"version":1,"blocks":[{"id":"b-1","type":"paragraph","spans":[{"text":"Stale"}]}]}"#.into(),
                 content_text: "Stale".into(),
                 expected_revision: Some(1),
                 ..Default::default()
             },
         );
         assert!(stale.is_err());
+    }
+
+    #[test]
+    fn validates_note_document_structure_and_rejects_malformed_or_unsupported_versions() {
+        assert!(validate_content_json(
+            r#"{"version":2,"blocks":[{"id":"1","type":"paragraph","spans":[{"text":"hi"}]}]}"#
+        )
+        .is_err());
+        assert!(validate_content_json(
+            r#"{"version":1,"blocks":[{"id":"1","type":"paragraph","spans":[{"text":"a"}]},{"id":"1","type":"paragraph","spans":[{"text":"b"}]}]}"#
+        )
+        .is_err());
+        assert!(validate_content_json(
+            r#"{"version":1,"blocks":[{"id":"1","type":"html","spans":[{"text":"<script>"}]}]}"#
+        )
+        .is_err());
+        assert!(validate_content_json(
+            r#"{"version":1,"blocks":[{"id":"1","type":"paragraph","spans":[{"text":123}]}]}"#
+        )
+        .is_err());
+        assert!(validate_content_json(
+            r#"{"version":1,"blocks":[{"id":"1","type":"checklist","checked":true,"spans":[{"text":"done","bold":true}]}]}"#
+        )
+        .is_ok());
     }
 
     #[test]

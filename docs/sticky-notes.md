@@ -11,9 +11,10 @@ Dewdrop supports independent, local-first sticky notes running inside the same a
 
 ## Autosave & Recovery
 
-- Edits autosave after `350 ms` of inactivity using optimistic revision checking (`expectedRevision`). Stale writes are rejected cleanly.
+- Edits autosave through a serialized queue (`createNoteAutosaveController`, `350 ms` debounce) guaranteeing at most one save in flight per note with explicit edit/saved generation tracking and optimistic revision checking (`expectedRevision`).
+- Newer edits made while a save is in flight keep the note dirty and are queued immediately after the in-flight save returns. `Saved` is never shown until the latest edit generation is persisted.
 - IME composition pauses autosave until composition finishes.
-- Closing a note flushes pending edits before hiding the window and preserving its content.
+- Closing (`X` or `Alt+F4` / `WM_CLOSE`), archiving, duplicating, or deleting waits for `flush()` to succeed and refuses to hide/discard the note if saving fails, keeping **Retry save** visible.
 - **Data loss window:** Unflushed edits in the `350 ms` debounce window could be lost only on sudden process termination (e.g., power loss). Saved edits are committed atomically to SQLite.
 
 ## Deletion, Archive & Backups
@@ -21,8 +22,10 @@ Dewdrop supports independent, local-first sticky notes running inside the same a
 - Deleting a note performs a **soft delete** (`deleted_at` timestamp), moving it to **Recently Deleted** with immediate **Undo** and hiding it from startup restoration.
 - Permanent deletion requires explicit confirmation in **Settings → Notes**.
 - Archived notes remain searchable and recoverable, and never reopen automatically on startup.
-- JSON backups include `stickyNotes` (including active, archived, and soft-deleted notes). Older backups without `stickyNotes` import cleanly. Exported backups are plain JSON and may contain private notes.
+- **Backup Merge:** Never deletes existing notes. Skips identical duplicates, preserves both versions on conflicting IDs (assigning a fresh UUID, unique full-UUID `note-<uuid>` window label, and `" (Imported)"` suffix), and rejects corrupt or unsupported note documents cleanly.
+- **Backup Replace:** Strictly validates every note document, color, font size, ID, and window label before replacing rows inside a single transaction.
+- Older backups without `stickyNotes` import cleanly without deleting existing notes. Exported backups are plain JSON and may contain private notes.
 
 ## Privacy
 
-All note content stays strictly local — no telemetry, external requests, AI services, cloud sync, or note content in diagnostic logs or system tray labels.
+All note content stays strictly local — no telemetry, external requests, AI services, cloud sync, or note content in diagnostic logs. By default, the system tray **Notes** submenu uses generic labels (`Sticky Note 1`, `Sticky Note 2 (hidden)`) and never exposes private note titles or body text.
