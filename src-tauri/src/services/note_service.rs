@@ -25,6 +25,34 @@ const VALID_COLORS: &[&str] = &[
     "inherit",
 ];
 
+use crate::models::preferences::AppPreferences;
+
+/// Applies configured note defaults to any unspecified fields on a CreateNoteInput.
+pub fn apply_default_note_prefs(
+    mut input: CreateNoteInput,
+    prefs: &AppPreferences,
+) -> CreateNoteInput {
+    input.color_preset = input
+        .color_preset
+        .or_else(|| Some(prefs.default_note_color.clone()));
+    if input.theme_override.is_none() && prefs.default_note_theme != "system" {
+        input.theme_override = Some(prefs.default_note_theme.clone());
+    }
+    input.font_size = input
+        .font_size
+        .or_else(|| Some(prefs.default_note_font_size.clone()));
+    input.logical_width = input.logical_width.or(Some(prefs.default_note_width));
+    input.logical_height = input.logical_height.or(Some(prefs.default_note_height));
+    input.opacity = input.opacity.or(Some(prefs.default_note_opacity));
+    input.always_on_top = input
+        .always_on_top
+        .or(Some(prefs.default_note_always_on_top));
+    input.restore_on_startup = input
+        .restore_on_startup
+        .or(Some(prefs.restore_open_notes_on_startup));
+    input
+}
+
 fn now_unix_millis() -> AppResult<i64> {
     let duration = SystemTime::now()
         .duration_since(UNIX_EPOCH)
@@ -1050,5 +1078,42 @@ mod tests {
         .unwrap();
         assert_eq!(search_hit.total_count, 1);
         assert_eq!(search_hit.items[0].id, "pg-0000");
+    }
+
+    #[test]
+    fn applies_configured_note_defaults_without_overriding_explicit_values() {
+        let prefs = AppPreferences {
+            default_note_color: "lavender".into(),
+            default_note_theme: "dark".into(),
+            default_note_font_size: "lg".into(),
+            default_note_width: 340,
+            default_note_height: 360,
+            default_note_opacity: 0.9,
+            default_note_always_on_top: true,
+            restore_open_notes_on_startup: false,
+            ..Default::default()
+        };
+
+        let defaulted = apply_default_note_prefs(CreateNoteInput::default(), &prefs);
+        assert_eq!(defaulted.color_preset.as_deref(), Some("lavender"));
+        assert_eq!(defaulted.theme_override.as_deref(), Some("dark"));
+        assert_eq!(defaulted.font_size.as_deref(), Some("lg"));
+        assert_eq!(defaulted.logical_width, Some(340));
+        assert_eq!(defaulted.logical_height, Some(360));
+        assert_eq!(defaulted.opacity, Some(0.9));
+        assert_eq!(defaulted.always_on_top, Some(true));
+        assert_eq!(defaulted.restore_on_startup, Some(false));
+
+        let explicit = apply_default_note_prefs(
+            CreateNoteInput {
+                color_preset: Some("yellow".into()),
+                always_on_top: Some(false),
+                ..Default::default()
+            },
+            &prefs,
+        );
+        assert_eq!(explicit.color_preset.as_deref(), Some("yellow"));
+        assert_eq!(explicit.always_on_top, Some(false));
+        assert_eq!(explicit.font_size.as_deref(), Some("lg"));
     }
 }

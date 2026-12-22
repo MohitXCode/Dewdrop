@@ -41,20 +41,7 @@ pub async fn create_note(
     mut input: CreateNoteInput,
 ) -> AppResult<StickyNote> {
     if let Ok(prefs) = preferences_service::get_preferences(&db) {
-        input.color_preset = input.color_preset.or(Some(prefs.default_note_color));
-        if input.theme_override.is_none() && prefs.default_note_theme != "system" {
-            input.theme_override = Some(prefs.default_note_theme);
-        }
-        input.font_size = input.font_size.or(Some(prefs.default_note_font_size));
-        input.logical_width = input.logical_width.or(Some(prefs.default_note_width));
-        input.logical_height = input.logical_height.or(Some(prefs.default_note_height));
-        input.opacity = input.opacity.or(Some(prefs.default_note_opacity));
-        input.always_on_top = input
-            .always_on_top
-            .or(Some(prefs.default_note_always_on_top));
-        input.restore_on_startup = input
-            .restore_on_startup
-            .or(Some(prefs.restore_open_notes_on_startup));
+        input = note_service::apply_default_note_prefs(input, &prefs);
     }
     let open_now = input.visible.unwrap_or(true);
     let note = note_service::create_note(&db, input)?;
@@ -229,6 +216,11 @@ pub async fn soft_delete_note(
     db: State<'_, Database>,
     id: String,
 ) -> AppResult<StickyNote> {
+    if let Some(existing) = note_service::get_note(&db, &id)? {
+        if app.get_webview_window(&existing.window_label).is_some() {
+            crate::flush_note_window_before_action(&app, &existing.window_label)?;
+        }
+    }
     let target = note_service::soft_delete_note(&db, &id)?;
     if let Some(debouncer) = app.try_state::<std::sync::Arc<crate::WindowBoundsDebouncer>>() {
         debouncer.cancel_note(&target.window_label);

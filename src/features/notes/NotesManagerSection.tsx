@@ -36,6 +36,7 @@ export function NotesManagerSection() {
   const [filter, setFilter] = useState<NoteListFilter>("all");
   const [sort, setSort] = useState<NoteSortOption>("updated");
   const [search, setSearch] = useState("");
+  const [shortcutDraft, setShortcutDraft] = useState(globalPrefs.newNoteShortcut ?? "Ctrl+Shift+N");
   const [error, setError] = useState<string | null>(null);
   const [confirmPermDeleteId, setConfirmPermDeleteId] = useState<string | null>(null);
   const [lastDeletedId, setLastDeletedId] = useState<string | null>(null);
@@ -243,8 +244,20 @@ export function NotesManagerSection() {
             <input
               type="text"
               aria-label="New note shortcut"
-              value={globalPrefs.newNoteShortcut ?? "Ctrl+Shift+N"}
-              onChange={(e) => void updatePreferences({ newNoteShortcut: e.target.value })}
+              value={shortcutDraft}
+              onChange={(e) => setShortcutDraft(e.target.value)}
+              onBlur={() => {
+                const trimmed = shortcutDraft.trim();
+                if (trimmed && trimmed !== (globalPrefs.newNoteShortcut ?? "Ctrl+Shift+N")) {
+                  void updatePreferences({ newNoteShortcut: trimmed });
+                }
+              }}
+              onKeyDown={(e) => {
+                if (e.key === "Enter") {
+                  const trimmed = shortcutDraft.trim();
+                  if (trimmed) void updatePreferences({ newNoteShortcut: trimmed });
+                }
+              }}
               placeholder="Ctrl+Shift+N"
               className="rounded border border-[var(--border-subtle)] bg-[var(--surface-row)] px-1.5 py-1 text-[11px]"
             />

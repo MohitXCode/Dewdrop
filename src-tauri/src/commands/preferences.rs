@@ -183,7 +183,18 @@ pub fn update_preferences(
 
     scheduler.notify();
     if note_shortcut_changed {
-        let _ = crate::sync_new_note_shortcut(&app, &updated);
+        if let Err(err) = crate::sync_new_note_shortcut(&app, &updated) {
+            let _ = crate::sync_new_note_shortcut(&app, &previous);
+            let _ = preferences_service::update_preferences(
+                &db,
+                UpdatePreferencesInput {
+                    new_note_shortcut_enabled: Some(previous.new_note_shortcut_enabled),
+                    new_note_shortcut: Some(previous.new_note_shortcut),
+                    ..Default::default()
+                },
+            );
+            return Err(err);
+        }
     }
     if tray_titles_changed {
         crate::rebuild_tray_notes_menu(&app);

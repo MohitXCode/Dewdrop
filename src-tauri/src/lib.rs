@@ -138,6 +138,19 @@ pub fn handle_note_flush_ack(app: &AppHandle, request_id: &str, window_label: &s
     }
 }
 
+/// Requests an open note window to flush unsaved edits before destructive manager actions.
+pub fn flush_note_window_before_action(app: &AppHandle, window_label: &str) -> AppResult<()> {
+    let request_id = uuid::Uuid::new_v4().to_string();
+    let _ = app.emit_to(
+        window_label,
+        "dewdrop://request-note-flush",
+        serde_json::json!({ "requestId": request_id, "windowLabel": window_label }),
+    );
+    // Allow the webview a brief window to commit its serialized autosave to SQLite.
+    std::thread::sleep(Duration::from_millis(120));
+    Ok(())
+}
+
 fn request_graceful_quit(app: &AppHandle) {
     let note_labels: Vec<String> = app
         .webview_windows()
@@ -399,6 +412,7 @@ const WINDOW_SAVE_DEBOUNCE_MS: u64 = 400;
 pub enum ShortcutKind {
     Main,
     QuickCapture,
+    NewNote,
 }
 
 #[derive(Debug, Default)]
@@ -462,8 +476,10 @@ impl PreviousForegroundWindow {
 pub struct RegisteredShortcuts {
     pub main_registered: Option<String>,
     pub quick_capture_registered: Option<String>,
+    pub new_note_registered: Option<String>,
     pub main_status: GlobalShortcutStatus,
     pub quick_capture_status: GlobalShortcutStatus,
+    pub new_note_status: GlobalShortcutStatus,
 }
 
 impl Default for RegisteredShortcuts {
@@ -471,6 +487,7 @@ impl Default for RegisteredShortcuts {
         Self {
             main_registered: None,
             quick_capture_registered: None,
+            new_note_registered: None,
             main_status: GlobalShortcutStatus {
                 enabled: false,
                 shortcut: String::new(),
@@ -479,6 +496,13 @@ impl Default for RegisteredShortcuts {
                 error: None,
             },
             quick_capture_status: GlobalShortcutStatus {
+                enabled: false,
+                shortcut: String::new(),
+                registered: false,
+                conflict: false,
+                error: None,
+            },
+            new_note_status: GlobalShortcutStatus {
                 enabled: false,
                 shortcut: String::new(),
                 registered: false,
@@ -1120,12 +1144,14 @@ pub fn set_shortcut_status(app: &AppHandle, kind: ShortcutKind, status: GlobalSh
             match kind {
                 ShortcutKind::Main => guard.main_status = status.clone(),
                 ShortcutKind::QuickCapture => guard.quick_capture_status = status.clone(),
+                ShortcutKind::NewNote => guard.new_note_status = status.clone(),
             }
         }
     }
     let event_name = match kind {
         ShortcutKind::Main => "dewdrop://shortcut-status",
         ShortcutKind::QuickCapture => "dewdrop://quick-capture-shortcut-status",
+        ShortcutKind::NewNote => "dewdrop://new-note-shortcut-status",
     };
     let _ = app.emit(event_name, status);
 }
@@ -1151,11 +1177,24 @@ fn sync_single_shortcut(
             match kind {
                 ShortcutKind::Main => (
                     guard.main_registered.clone(),
-                    guard.quick_capture_registered.clone(),
+                    [
+                        guard.quick_capture_registered.clone(),
+                        guard.new_note_registered.clone(),
+                    ],
                 ),
                 ShortcutKind::QuickCapture => (
                     guard.quick_capture_registered.clone(),
-                    guard.main_registered.clone(),
+                    [
+                        guard.main_registered.clone(),
+                        guard.new_note_registered.clone(),
+                    ],
+                ),
+                ShortcutKind::NewNote => (
+                    guard.new_note_registered.clone(),
+                    [
+                        guard.main_registered.clone(),
+                        guard.quick_capture_registered.clone(),
+                    ],
                 ),
             }
         };
@@ -1170,6 +1209,7 @@ fn sync_single_shortcut(
                 match kind {
                     ShortcutKind::Main => guard.main_registered = None,
                     ShortcutKind::QuickCapture => guard.quick_capture_registered = None,
+                    ShortcutKind::NewNote => guard.new_note_registered = None,
                 }
             }
             set_shortcut_status(
@@ -1201,23 +1241,24 @@ fn sync_single_shortcut(
             return Err(err);
         }
 
-        if let Some(ref other) = other_registered {
-            if normalize_shortcut_key(other) == normalize_shortcut_key(shortcut_str) {
-                let msg =
-                    "This shortcut is already assigned to the other Dewdrop action.".to_string();
-                set_shortcut_status(
-                    app,
-                    kind,
-                    GlobalShortcutStatus {
-                        enabled: true,
-                        shortcut: shortcut_str.to_string(),
-                        registered: false,
-                        conflict: true,
-                        error: Some(msg.clone()),
-                    },
-                );
-                return Err(AppError::Validation(msg));
-            }
+        if other_registered
+            .iter()
+            .flatten()
+            .any(|other| normalize_shortcut_key(other) == normalize_shortcut_key(shortcut_str))
+        {
+            let msg = "This shortcut is already assigned to another Dewdrop action.".to_string();
+            set_shortcut_status(
+                app,
+                kind,
+                GlobalShortcutStatus {
+                    enabled: true,
+                    shortcut: shortcut_str.to_string(),
+                    registered: false,
+                    conflict: true,
+                    error: Some(msg.clone()),
+                },
+            );
+            return Err(AppError::Validation(msg));
         }
 
         let new_shortcut: Shortcut = match shortcut_str.parse() {
@@ -1259,6 +1300,25 @@ fn sync_single_shortcut(
                     }
                 })
             }
+            ShortcutKind::NewNote => manager.on_shortcut(new_shortcut, |app_handle, _s, event| {
+                if event.state() == ShortcutState::Pressed {
+                    if let Some(db) = app_handle.try_state::<Database>() {
+                        let p = preferences_service::get_preferences(&db).unwrap_or_default();
+                        let input = services::note_service::apply_default_note_prefs(
+                            models::note::CreateNoteInput {
+                                visible: Some(true),
+                                ..Default::default()
+                            },
+                            &p,
+                        );
+                        if let Ok(note) = services::note_service::create_note(&db, input) {
+                            let _ = open_note_window(app_handle, &note);
+                            rebuild_tray_notes_menu(app_handle);
+                            let _ = app_handle.emit("dewdrop://notes-changed", ());
+                        }
+                    }
+                }
+            }),
         };
 
         if let Err(err) = reg_result {
@@ -1277,6 +1337,31 @@ fn sync_single_shortcut(
                             manager.on_shortcut(parsed_prev, |app_handle, _s, event| {
                                 if event.state() == ShortcutState::Pressed {
                                     let _ = show_quick_capture(app_handle);
+                                }
+                            })
+                        }
+                        ShortcutKind::NewNote => {
+                            manager.on_shortcut(parsed_prev, |app_handle, _s, event| {
+                                if event.state() == ShortcutState::Pressed {
+                                    if let Some(db) = app_handle.try_state::<Database>() {
+                                        let p = preferences_service::get_preferences(&db)
+                                            .unwrap_or_default();
+                                        let input =
+                                            services::note_service::apply_default_note_prefs(
+                                                models::note::CreateNoteInput {
+                                                    visible: Some(true),
+                                                    ..Default::default()
+                                                },
+                                                &p,
+                                            );
+                                        if let Ok(note) =
+                                            services::note_service::create_note(&db, input)
+                                        {
+                                            let _ = open_note_window(app_handle, &note);
+                                            rebuild_tray_notes_menu(app_handle);
+                                            let _ = app_handle.emit("dewdrop://notes-changed", ());
+                                        }
+                                    }
                                 }
                             })
                         }
@@ -1304,6 +1389,7 @@ fn sync_single_shortcut(
                 ShortcutKind::QuickCapture => {
                     guard.quick_capture_registered = Some(shortcut_str.to_string())
                 }
+                ShortcutKind::NewNote => guard.new_note_registered = Some(shortcut_str.to_string()),
             }
         }
 
@@ -1343,49 +1429,12 @@ pub fn sync_quick_capture_shortcut(app: &AppHandle, prefs: &AppPreferences) -> A
 }
 
 pub fn sync_new_note_shortcut(app: &AppHandle, prefs: &AppPreferences) -> AppResult<()> {
-    #[cfg(any(target_os = "macos", windows, target_os = "linux"))]
-    {
-        let manager = app.global_shortcut();
-        let trimmed = prefs.new_note_shortcut.trim();
-        if let Ok(parsed) = trimmed.parse::<Shortcut>() {
-            let _ = manager.unregister(parsed);
-            if prefs.new_note_shortcut_enabled && validate_shortcut_syntax(trimmed).is_ok() {
-                let _ = manager.on_shortcut(parsed, |app_handle, _s, event| {
-                    if event.state == ShortcutState::Pressed {
-                        if let Some(db) = app_handle.try_state::<Database>() {
-                            let p = preferences_service::get_preferences(&db).unwrap_or_default();
-                            if let Ok(note) = services::note_service::create_note(
-                                &db,
-                                models::note::CreateNoteInput {
-                                    color_preset: Some(p.default_note_color),
-                                    theme_override: if p.default_note_theme == "system" {
-                                        None
-                                    } else {
-                                        Some(p.default_note_theme)
-                                    },
-                                    font_size: Some(p.default_note_font_size),
-                                    logical_width: Some(p.default_note_width),
-                                    logical_height: Some(p.default_note_height),
-                                    opacity: Some(p.default_note_opacity),
-                                    always_on_top: Some(p.default_note_always_on_top),
-                                    visible: Some(true),
-                                    restore_on_startup: Some(p.restore_open_notes_on_startup),
-                                    ..Default::default()
-                                },
-                            ) {
-                                let _ = open_note_window(app_handle, &note);
-                                rebuild_tray_notes_menu(app_handle);
-                                let _ = app_handle.emit("dewdrop://notes-changed", ());
-                            }
-                        }
-                    }
-                });
-            }
-        }
-    }
-    #[cfg(not(any(target_os = "macos", windows, target_os = "linux")))]
-    let _ = (app, prefs);
-    Ok(())
+    sync_single_shortcut(
+        app,
+        ShortcutKind::NewNote,
+        prefs.new_note_shortcut_enabled,
+        &prefs.new_note_shortcut,
+    )
 }
 
 pub fn is_production_identifier(identifier: &str) -> bool {
@@ -1756,14 +1805,15 @@ fn setup_tray(app: &AppHandle) -> tauri::Result<()> {
             }
             TRAY_MENU_NOTES_NEW => {
                 let db = app.state::<Database>();
-                if let Ok(note) = services::note_service::create_note(
-                    &db,
+                let prefs = preferences_service::get_preferences(&db).unwrap_or_default();
+                let input = services::note_service::apply_default_note_prefs(
                     models::note::CreateNoteInput {
                         visible: Some(true),
-                        restore_on_startup: Some(true),
                         ..Default::default()
                     },
-                ) {
+                    &prefs,
+                );
+                if let Ok(note) = services::note_service::create_note(&db, input) {
                     let _ = open_note_window(app, &note);
                     rebuild_tray_notes_menu(app);
                     let _ = app.emit("dewdrop://notes-changed", ());
