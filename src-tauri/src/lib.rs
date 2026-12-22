@@ -1571,7 +1571,12 @@ fn restore_window_state(window: &WebviewWindow, db: &Database) {
         return;
     };
 
-    let _ = window.set_always_on_top(prefs.always_on_top);
+    let main_pin = services::widget_service::get_widget(db, models::widget::MAIN_WIDGET_ID)
+        .ok()
+        .flatten()
+        .map(|w| w.always_on_top)
+        .unwrap_or(prefs.always_on_top);
+    let _ = window.set_always_on_top(main_pin);
     let _ = window.set_resizable(!prefs.lock_size);
     apply_native_backdrop(window, prefs.background_material);
 
