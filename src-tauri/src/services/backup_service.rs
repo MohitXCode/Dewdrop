@@ -15,9 +15,10 @@ use crate::models::subtask::Subtask;
 use crate::models::tag::{Tag, TaskTagLink};
 use crate::models::task::{Task, TaskPriority};
 use crate::models::time_tracking::TimeEntry;
+use crate::models::widget::DesktopWidget;
 use crate::services::{
     focus_service, insights_service, list_service, preferences_service, subtask_service,
-    tag_service, task_service, time_tracking_service,
+    tag_service, task_service, time_tracking_service, widget_service,
 };
 
 pub const BACKUP_SCHEMA_VERSION: u32 = 1;
@@ -42,6 +43,8 @@ pub struct BackupPayload {
     pub time_entries: Vec<TimeEntry>,
     #[serde(default)]
     pub task_completion_events: Vec<TaskCompletionEvent>,
+    #[serde(default)]
+    pub desktop_widgets: Vec<DesktopWidget>,
     pub preferences: Option<AppPreferences>,
 }
 
@@ -88,12 +91,13 @@ pub fn build_backup_payload(db: &Database, app_version: &str) -> AppResult<Backu
     let task_tags = tag_service::list_task_tags(db)?;
     let preferences = preferences_service::get_preferences(db)?;
     // Read all historical tables without arbitrary limits on a single locked connection.
-    let (focus_sessions, time_entries, task_completion_events) = {
+    let (focus_sessions, time_entries, task_completion_events, desktop_widgets) = {
         let conn = db.lock()?;
         (
             focus_service::list_all_focus_sessions_conn(&conn)?,
             time_tracking_service::list_all_time_entries_conn(&conn)?,
             insights_service::list_all_completion_events_conn(&conn)?,
+            widget_service::list_widgets_conn(&conn)?,
         )
     };
     Ok(BackupPayload {
@@ -108,6 +112,7 @@ pub fn build_backup_payload(db: &Database, app_version: &str) -> AppResult<Backu
         focus_sessions,
         time_entries,
         task_completion_events,
+        desktop_widgets,
         preferences: Some(preferences),
     })
 }
@@ -563,6 +568,55 @@ pub fn import_backup_from_str_with_options(
                         ce.created_at
                     ],
                 )?;
+            }
+
+            if !payload.desktop_widgets.is_empty() {
+                tx.execute("DELETE FROM desktop_widgets", [])?;
+                let valid_list_ids: HashSet<&str> =
+                    payload.lists.iter().map(|l| l.id.as_str()).collect();
+                let fallback_list_id = payload.lists.first().map(|l| l.id.as_str());
+                let mut seen_labels = HashSet::new();
+                for (idx, w) in payload.desktop_widgets.iter().enumerate() {
+                    if !seen_labels.insert(w.window_label.clone()) {
+                        continue;
+                    }
+                    let resolved_list = w
+                        .list_id
+                        .as_deref()
+                        .filter(|lid| valid_list_ids.contains(lid))
+                        .or(fallback_list_id);
+                    tx.execute(
+                        "
+                        INSERT OR IGNORE INTO desktop_widgets (
+                            id, window_label, name, list_id, pos_x, pos_y,
+                            logical_width, logical_height, always_on_top, visible,
+                            restore_on_startup, theme_override, accent_override, opacity_override,
+                            show_completed, sort_order, created_at, updated_at
+                        )
+                        VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15, ?16, ?17, ?18)
+                        ",
+                        params![
+                            w.id,
+                            w.window_label,
+                            w.name,
+                            resolved_list,
+                            w.pos_x,
+                            w.pos_y,
+                            i64::from(w.logical_width.max(280)),
+                            i64::from(w.logical_height.max(340)),
+                            if w.always_on_top { 1_i64 } else { 0_i64 },
+                            if w.visible { 1_i64 } else { 0_i64 },
+                            if w.restore_on_startup { 1_i64 } else { 0_i64 },
+                            w.theme_override,
+                            w.accent_override,
+                            w.opacity_override.map(|v| v.clamp(0.45, 1.0)),
+                            if w.show_completed { 1_i64 } else { 0_i64 },
+                            idx as i64,
+                            w.created_at,
+                            now
+                        ],
+                    )?;
+                }
             }
 
             (payload.lists.len(), payload.tasks.len())

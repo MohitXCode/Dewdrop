@@ -1,9 +1,10 @@
 use std::path::PathBuf;
 
-use tauri::{AppHandle, Manager, State};
+use tauri::{AppHandle, Emitter, Manager, State};
 use tauri_plugin_dialog::DialogExt;
 
 use crate::database::Database;
+use crate::emit_data_changed;
 use crate::models::error::{AppError, AppResult};
 use crate::services::backup_service::{self, BackupPreview, ImportMode, ImportSummary};
 use crate::services::reminder_scheduler::ReminderScheduler;
@@ -96,5 +97,8 @@ pub fn import_backup_file(
         activate_reminders.unwrap_or(false),
     )?;
     scheduler.notify();
+    crate::rebuild_tray_widgets_menu(&app);
+    emit_data_changed(&app, "backup");
+    let _ = app.emit("dewdrop://widgets-changed", ());
     Ok(summary)
 }

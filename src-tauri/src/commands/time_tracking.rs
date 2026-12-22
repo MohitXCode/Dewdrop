@@ -1,6 +1,7 @@
 use tauri::{AppHandle, State};
 
 use crate::database::Database;
+use crate::emit_data_changed;
 use crate::models::error::AppResult;
 use crate::models::time_tracking::{
     ActiveStopwatchSnapshot, AddManualTimeInput, StartStopwatchInput, TaskTimeHistory,
@@ -63,6 +64,7 @@ pub fn stop_stopwatch(
 ) -> AppResult<ActiveStopwatchSnapshot> {
     let snap = engine.stop_stopwatch(&db)?;
     emit_stopwatch_snapshot(&app, &snap);
+    emit_data_changed(&app, "time");
     Ok(snap)
 }
 
@@ -81,35 +83,56 @@ pub fn get_task_time_history(
 
 #[tauri::command]
 pub fn add_manual_time_entry(
+    app: AppHandle,
     db: State<'_, Database>,
     input: AddManualTimeInput,
 ) -> AppResult<TimeEntry> {
-    time_tracking_service::add_manual_time_entry(&db, input)
+    let entry = time_tracking_service::add_manual_time_entry(&db, input)?;
+    emit_data_changed(&app, "time");
+    Ok(entry)
 }
 
 #[tauri::command]
 pub fn update_time_entry(
+    app: AppHandle,
     db: State<'_, Database>,
     input: UpdateTimeEntryInput,
 ) -> AppResult<TimeEntry> {
-    time_tracking_service::update_time_entry(&db, input)
+    let entry = time_tracking_service::update_time_entry(&db, input)?;
+    emit_data_changed(&app, "time");
+    Ok(entry)
 }
 
 #[tauri::command]
-pub fn delete_time_entry(db: State<'_, Database>, id: String) -> AppResult<TimeEntry> {
-    time_tracking_service::delete_time_entry(&db, &id)
+pub fn delete_time_entry(
+    app: AppHandle,
+    db: State<'_, Database>,
+    id: String,
+) -> AppResult<TimeEntry> {
+    let entry = time_tracking_service::delete_time_entry(&db, &id)?;
+    emit_data_changed(&app, "time");
+    Ok(entry)
 }
 
 #[tauri::command]
-pub fn restore_time_entry(db: State<'_, Database>, entry: TimeEntry) -> AppResult<TimeEntry> {
-    time_tracking_service::restore_time_entry(&db, entry)
+pub fn restore_time_entry(
+    app: AppHandle,
+    db: State<'_, Database>,
+    entry: TimeEntry,
+) -> AppResult<TimeEntry> {
+    let restored = time_tracking_service::restore_time_entry(&db, entry)?;
+    emit_data_changed(&app, "time");
+    Ok(restored)
 }
 
 #[tauri::command]
 pub fn set_task_estimate(
+    app: AppHandle,
     db: State<'_, Database>,
     task_id: String,
     estimate_ms: Option<i64>,
 ) -> AppResult<Option<i64>> {
-    time_tracking_service::set_task_estimate(&db, &task_id, estimate_ms)
+    let estimate = time_tracking_service::set_task_estimate(&db, &task_id, estimate_ms)?;
+    emit_data_changed(&app, "tasks,time");
+    Ok(estimate)
 }

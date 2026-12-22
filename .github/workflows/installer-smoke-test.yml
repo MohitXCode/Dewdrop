@@ -254,7 +254,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        from_version: ["v0.1.0", "v0.1.1", "v0.1.2", "v0.2.0"]
+        from_version: ["v0.1.0", "v0.1.1", "v0.1.2", "v0.2.0", "v0.3.0"]
     steps:
       - name: Checkout repository
         uses: actions/checkout@v7
@@ -394,7 +394,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        from_version: ["v0.1.0", "v0.1.1", "v0.1.2", "v0.2.0"]
+        from_version: ["v0.1.0", "v0.1.1", "v0.1.2", "v0.2.0", "v0.3.0"]
     steps:
       - name: Checkout repository
         uses: actions/checkout@v7

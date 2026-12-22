@@ -15,6 +15,7 @@ import {
   CheckCircle2,
   ChevronDown,
   Layers,
+  MoreVertical,
   Pencil,
   Pin,
   Plus,
@@ -103,21 +104,23 @@ export function TitleBar() {
   const createList = useAppStore((state) => state.createList);
   const renameList = useAppStore((state) => state.renameList);
   const deleteList = useAppStore((state) => state.deleteList);
-  const updatePreferences = useAppStore((state) => state.updatePreferences);
+  const togglePin = useAppStore((state) => state.togglePin);
   const toggleSettings = useAppStore((state) => state.toggleSettings);
   const hideWindow = useAppStore((state) => state.hideWindow);
   const startWindowDrag = useAppStore((state) => state.startWindowDrag);
 
   const [isDropdownOpen, setIsDropdownOpen] = useState(false);
+  const [isMoreOpen, setIsMoreOpen] = useState(false);
   const [editingListId, setEditingListId] = useState<string | null>(null);
   const [draftTitle, setDraftTitle] = useState(activeListName);
   const [newListName, setNewListName] = useState("");
   const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
 
   const dropdownRef = useRef<HTMLDivElement>(null);
+  const moreRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
-    if (!isDropdownOpen) {
+    if (!isDropdownOpen && !isMoreOpen) {
       return;
     }
     const handlePointerDown = (event: globalThis.MouseEvent) => {
@@ -125,10 +128,14 @@ export function TitleBar() {
         setIsDropdownOpen(false);
         setConfirmDeleteId(null);
       }
+      if (moreRef.current && !moreRef.current.contains(event.target as Node)) {
+        setIsMoreOpen(false);
+      }
     };
     const handleEscape = (event: globalThis.KeyboardEvent) => {
       if (event.key === "Escape") {
         setIsDropdownOpen(false);
+        setIsMoreOpen(false);
         setConfirmDeleteId(null);
       }
     };
@@ -138,7 +145,7 @@ export function TitleBar() {
       document.removeEventListener("mousedown", handlePointerDown);
       document.removeEventListener("keydown", handleEscape);
     };
-  }, [isDropdownOpen]);
+  }, [isDropdownOpen, isMoreOpen]);
 
   const handleMouseDown = (event: MouseEvent<HTMLDivElement>) => {
     if (event.button !== 0 || editingListId !== null || lockPosition) {
@@ -190,7 +197,7 @@ export function TitleBar() {
     <header
       data-tauri-drag-region
       onMouseDown={handleMouseDown}
-      className="relative flex items-center justify-between gap-2 px-4 pt-3.5 pb-2"
+      className="relative flex items-center justify-between gap-1.5 px-3 pt-3.5 pb-2"
     >
       <div className="relative flex min-w-0 items-center gap-2" ref={dropdownRef}>
         <span
@@ -413,35 +420,59 @@ export function TitleBar() {
         )}
       </div>
 
-      <div className="flex shrink-0 items-center gap-0.5">
+      <div className="relative flex shrink-0 items-center gap-0.5" ref={moreRef}>
         <IconButton
-          label="Productivity Insights"
-          onClick={() => {
-            if (isTauriRuntime()) {
-              void invoke("open_insights_window");
-            }
-          }}
+          label="More actions"
+          active={isMoreOpen}
+          aria-expanded={isMoreOpen}
+          aria-haspopup="menu"
+          onClick={() => setIsMoreOpen((prev) => !prev)}
         >
-          <BarChart3 className="h-3.5 w-3.5" aria-hidden="true" />
+          <MoreVertical className="h-3.5 w-3.5" aria-hidden="true" />
         </IconButton>
 
-        <IconButton
-          label="Focus Mode"
-          active={appStore.getState().isFocusOpen}
-          onClick={() => {
-            const state = appStore.getState();
-            if (state.isFocusOpen) state.closeFocus();
-            else state.openFocus();
-          }}
-        >
-          <Timer className="h-3.5 w-3.5" aria-hidden="true" />
-        </IconButton>
+        {isMoreOpen && (
+          <div
+            role="menu"
+            aria-label="More actions"
+            className="dewdrop-panel-enter absolute top-8 right-12 z-30 w-44 rounded-[var(--radius-md)] border border-[var(--border-subtle)] bg-[var(--surface-toast)] p-1 text-[var(--text-toast)] shadow-xl backdrop-blur-md"
+          >
+            <button
+              type="button"
+              role="menuitem"
+              onClick={() => {
+                setIsMoreOpen(false);
+                const state = appStore.getState();
+                if (state.isFocusOpen) state.closeFocus();
+                else state.openFocus();
+              }}
+              className="dewdrop-focus flex w-full items-center gap-2 rounded-[var(--radius-sm)] px-2 py-1.5 text-left text-xs hover:bg-white/10"
+            >
+              <Timer className="h-3.5 w-3.5 shrink-0 opacity-80" aria-hidden="true" />
+              <span>Focus Mode</span>
+            </button>
+            <button
+              type="button"
+              role="menuitem"
+              onClick={() => {
+                setIsMoreOpen(false);
+                if (isTauriRuntime()) {
+                  void invoke("open_insights_window");
+                }
+              }}
+              className="dewdrop-focus flex w-full items-center gap-2 rounded-[var(--radius-sm)] px-2 py-1.5 text-left text-xs hover:bg-white/10"
+            >
+              <BarChart3 className="h-3.5 w-3.5 shrink-0 opacity-80" aria-hidden="true" />
+              <span>Productivity Insights</span>
+            </button>
+          </div>
+        )}
 
         <IconButton
           label={alwaysOnTop ? "Unpin window" : "Pin window on top"}
           active={alwaysOnTop}
           aria-pressed={alwaysOnTop}
-          onClick={() => void updatePreferences({ alwaysOnTop: !alwaysOnTop })}
+          onClick={() => void togglePin()}
         >
           <Pin className="h-3.5 w-3.5" aria-hidden="true" />
         </IconButton>

@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- **Multiple Desktop Widgets (`009_desktop_widgets.sql`):** Independent desktop widget windows sharing one Dewdrop process and local SQLite database, with per-widget list assignment (including isolated `createList`/`deleteList` selection routing), independent pinning (`togglePin`), strict `globalPreferences` vs effective widget preference separation, logical size/position persistence (including `main` widget bounds sync), visibility, `restore_on_startup`, `showCompleted`, opacity/theme/accent overrides, inline **Settings → Widgets** manager (rename, create new list inline, bring to front), live system tray **Widgets** submenu (**Show all / Hide all / New widget / Manage widgets...** + individual restore items with `(hidden)` state), cross-window synchronization for subtasks and time totals with stale-response rejection, recoverable secondary widget hydration errors, `widget-*` least-privilege capability (`src-tauri/capabilities/widgets.json`), `desktopWidgets` JSON backup compatibility, and `v0.3.0 -> current` installer upgrade matrix coverage.
+
 ## [0.3.0] - 2026-12-21
 
 **Dewdrop v0.3.0 — Focus & Productivity Update** (Public Beta — Release Preparation).

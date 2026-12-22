@@ -1,6 +1,8 @@
+import { invoke } from "@tauri-apps/api/core";
 import { createStore, useStore } from "zustand";
 import {
   getDewdropAdapter,
+  isTauriRuntime,
   type DewdropAdapter,
   type NotificationPermissionState,
 } from "@/services/dewdropService";
@@ -29,7 +31,13 @@ import {
   type TimeEntry,
   type UpdateTimeEntryInput,
 } from "@/types/timeTracking";
-import { applyVisualPreferences } from "@/utils/theme";
+import type { DesktopWidget } from "@/types/widget";
+import { applyVisualPreferences, resolveEffectivePreferences } from "@/utils/theme";
+
+function getUrlWidgetId(): string {
+  if (typeof window === "undefined") return "main";
+  return new URLSearchParams(window.location.search).get("widgetId")?.trim() || "main";
+}
 
 export type SmartViewId =
   "smart:all" | "smart:today" | "smart:upcoming" | "smart:overdue" | "smart:completed";
@@ -47,7 +55,15 @@ export interface AddTaskOptions {
 }
 
 export type SettingsSection =
-  "appearance" | "general" | "tasks" | "reminders" | "focus" | "time" | "data" | "about";
+  | "appearance"
+  | "general"
+  | "widgets"
+  | "tasks"
+  | "reminders"
+  | "focus"
+  | "time"
+  | "data"
+  | "about";
 
 export interface AppState {
   lists: TaskListModel[];
@@ -56,10 +72,13 @@ export interface AppState {
   tags: Tag[];
   taskTags: TaskTagLink[];
   preferences: AppPreferences;
+  activeWidget: DesktopWidget | null;
+  globalPreferences: AppPreferences;
   shortcutStatus: GlobalShortcutStatus | null;
   quickCaptureShortcutStatus: GlobalShortcutStatus | null;
   isLoading: boolean;
   error: string | null;
+  widgetHydrationError: string | null;
   isSettingsOpen: boolean;
   isFocusOpen: boolean;
   focusState: FocusTimerSnapshot;
@@ -136,10 +155,12 @@ export interface AppState {
   moveTask: (id: string, direction: "up" | "down") => Promise<void>;
   reorderTaskIds: (orderedIds: string[]) => Promise<void>;
   updatePreferences: (input: UpdatePreferencesInput) => Promise<void>;
+  togglePin: () => Promise<void>;
   retryGlobalShortcut: () => Promise<void>;
   retryQuickCaptureShortcut: () => Promise<void>;
   openQuickCapture: () => Promise<void>;
   refreshFromExternalEvent: (scope: string) => Promise<void>;
+  refreshActiveWidget: () => Promise<void>;
   resetAppearance: () => Promise<void>;
   setSettingsSection: (section: SettingsSection) => void;
   getNotificationPermissionState: () => Promise<NotificationPermissionState>;
@@ -195,6 +216,14 @@ function getErrorMessage(error: unknown): string {
 }
 
 export function createAppStore(adapter: DewdropAdapter = getDewdropAdapter()) {
+  const refreshRev = {
+    tasks: 0,
+    subtasks: 0,
+    lists: 0,
+    tags: 0,
+    totals: 0,
+    preferences: 0,
+  };
   return createStore<AppState>((set, get) => ({
     lists: [],
     tasks: [],
@@ -202,10 +231,13 @@ export function createAppStore(adapter: DewdropAdapter = getDewdropAdapter()) {
     tags: [],
     taskTags: [],
     preferences: { ...DEFAULT_PREFERENCES },
+    activeWidget: null,
+    globalPreferences: { ...DEFAULT_PREFERENCES },
     shortcutStatus: null,
     quickCaptureShortcutStatus: null,
     isLoading: true,
     error: null,
+    widgetHydrationError: null,
     isSettingsOpen: false,
     isFocusOpen: false,
     focusState: { ...DEFAULT_FOCUS_SNAPSHOT },
@@ -235,15 +267,40 @@ export function createAppStore(adapter: DewdropAdapter = getDewdropAdapter()) {
     addingSubtaskForTaskId: null,
 
     async initialize() {
-      set({ isLoading: true, error: null });
+      set({ isLoading: true, error: null, widgetHydrationError: null });
+      const urlWidgetId = getUrlWidgetId();
       try {
+        let activeWidget: DesktopWidget | null = null;
+        if (isTauriRuntime()) {
+          try {
+            activeWidget = await invoke<DesktopWidget | null>("get_widget", {
+              idOrLabel: urlWidgetId,
+            });
+          } catch (err) {
+            if (urlWidgetId !== "main") {
+              set({
+                isLoading: false,
+                widgetHydrationError: `Failed to load widget "${urlWidgetId}": ${getErrorMessage(err)}`,
+              });
+              return;
+            }
+            activeWidget = null;
+          }
+          if (urlWidgetId !== "main" && !activeWidget) {
+            set({
+              isLoading: false,
+              widgetHydrationError: `Widget "${urlWidgetId}" could not be found or was removed.`,
+            });
+            return;
+          }
+        }
         const [
           lists,
           tasks,
           subtasks,
           tags,
           taskTags,
-          preferences,
+          globalPrefs,
           shortcutStatus,
           quickCaptureShortcutStatus,
           focusState,
@@ -266,13 +323,14 @@ export function createAppStore(adapter: DewdropAdapter = getDewdropAdapter()) {
         for (const row of totalsList) {
           taskTimeTotals[row.taskId] = row;
         }
-        const validSelected = lists.some((l) => l.id === preferences.selectedListId)
-          ? preferences.selectedListId
+        const effectivePrefs = resolveEffectivePreferences(globalPrefs, activeWidget);
+        const validSelected = lists.some((l) => l.id === effectivePrefs.selectedListId)
+          ? effectivePrefs.selectedListId
           : (lists[0]?.id ?? "default");
         const normalizedPrefs =
-          validSelected === preferences.selectedListId
-            ? preferences
-            : { ...preferences, selectedListId: validSelected };
+          validSelected === effectivePrefs.selectedListId
+            ? effectivePrefs
+            : { ...effectivePrefs, selectedListId: validSelected };
         applyVisualPreferences(normalizedPrefs);
         set({
           lists,
@@ -280,6 +338,8 @@ export function createAppStore(adapter: DewdropAdapter = getDewdropAdapter()) {
           subtasks,
           tags,
           taskTags,
+          globalPreferences: globalPrefs,
+          activeWidget,
           preferences: normalizedPrefs,
           shortcutStatus,
           quickCaptureShortcutStatus,
@@ -298,6 +358,21 @@ export function createAppStore(adapter: DewdropAdapter = getDewdropAdapter()) {
     async selectList(listId: string) {
       if (!get().lists.some((l) => l.id === listId)) return;
       set({ activeSmartView: null });
+      const activeWidget = get().activeWidget;
+      if (isTauriRuntime() && activeWidget) {
+        try {
+          const updatedWidget = await invoke<DesktopWidget>("update_widget", {
+            input: { id: activeWidget.id, listId },
+          });
+          const effective = resolveEffectivePreferences(get().globalPreferences, updatedWidget);
+          applyVisualPreferences(effective);
+          set({ activeWidget: updatedWidget, preferences: effective, error: null });
+          return;
+        } catch (error) {
+          set({ error: getErrorMessage(error) });
+          return;
+        }
+      }
       await get().updatePreferences({ selectedListId: listId });
     },
 
@@ -334,7 +409,7 @@ export function createAppStore(adapter: DewdropAdapter = getDewdropAdapter()) {
       try {
         const created = await adapter.createList({ name: trimmed });
         set((state) => ({ lists: [...state.lists, created], error: null }));
-        await get().updatePreferences({ selectedListId: created.id });
+        await get().selectList(created.id);
         return created;
       } catch (error) {
         set({ error: getErrorMessage(error) });
@@ -371,7 +446,7 @@ export function createAppStore(adapter: DewdropAdapter = getDewdropAdapter()) {
           error: null,
         }));
         if (nextSelected !== currentSelected) {
-          await get().updatePreferences({ selectedListId: nextSelected });
+          await get().selectList(nextSelected);
         }
         return true;
       } catch (error) {
@@ -879,7 +954,8 @@ export function createAppStore(adapter: DewdropAdapter = getDewdropAdapter()) {
     async updatePreferences(input: UpdatePreferencesInput) {
       try {
         const updated = await adapter.updatePreferences(input);
-        applyVisualPreferences(updated);
+        const effective = resolveEffectivePreferences(updated, get().activeWidget);
+        applyVisualPreferences(effective);
         const shortcutChanged =
           input.globalShortcut !== undefined || input.globalShortcutEnabled !== undefined;
         const qcShortcutChanged =
@@ -892,10 +968,36 @@ export function createAppStore(adapter: DewdropAdapter = getDewdropAdapter()) {
               .getQuickCaptureShortcutStatus()
               .catch(() => get().quickCaptureShortcutStatus)
           : get().quickCaptureShortcutStatus;
-        set({ preferences: updated, shortcutStatus, quickCaptureShortcutStatus, error: null });
+        set({
+          globalPreferences: updated,
+          preferences: effective,
+          shortcutStatus,
+          quickCaptureShortcutStatus,
+          error: null,
+        });
       } catch (error) {
         set({ error: getErrorMessage(error) });
       }
+    },
+
+    async togglePin() {
+      const current = get().preferences.alwaysOnTop;
+      const activeWidget = get().activeWidget;
+      if (isTauriRuntime() && activeWidget) {
+        try {
+          const updatedWidget = await invoke<DesktopWidget>("update_widget", {
+            input: { id: activeWidget.id, alwaysOnTop: !activeWidget.alwaysOnTop },
+          });
+          const effective = resolveEffectivePreferences(get().globalPreferences, updatedWidget);
+          applyVisualPreferences(effective);
+          set({ activeWidget: updatedWidget, preferences: effective, error: null });
+          return;
+        } catch (error) {
+          set({ error: getErrorMessage(error) });
+          return;
+        }
+      }
+      await get().updatePreferences({ alwaysOnTop: !current });
     },
 
     async retryGlobalShortcut() {
@@ -926,22 +1028,123 @@ export function createAppStore(adapter: DewdropAdapter = getDewdropAdapter()) {
 
     async refreshFromExternalEvent(scope: string) {
       try {
-        if (scope.includes("tasks") || scope.includes("tags") || scope.includes("lists")) {
-          const [tasks, lists, tags, taskTags] = await Promise.all([
-            scope.includes("tasks") ? adapter.listTasks() : Promise.resolve(get().tasks),
-            scope.includes("lists") ? adapter.listLists() : Promise.resolve(get().lists),
-            scope.includes("tags") ? adapter.listTags() : Promise.resolve(get().tags),
-            scope.includes("tags") ? adapter.listTaskTags() : Promise.resolve(get().taskTags),
-          ]);
-          set({ tasks, lists, tags, taskTags });
+        const needTasks = scope.includes("tasks") || scope.includes("backup");
+        const needSubtasks =
+          scope.includes("tasks") || scope.includes("subtasks") || scope.includes("backup");
+        const needLists = scope.includes("lists") || scope.includes("backup");
+        const needTags = scope.includes("tags") || scope.includes("backup");
+        const needTotals =
+          scope.includes("tasks") ||
+          scope.includes("time") ||
+          scope.includes("focus") ||
+          scope.includes("backup");
+        const needPrefs = scope.includes("preferences") || scope.includes("backup");
+
+        const myRev = {
+          tasks: needTasks ? ++refreshRev.tasks : 0,
+          subtasks: needSubtasks ? ++refreshRev.subtasks : 0,
+          lists: needLists ? ++refreshRev.lists : 0,
+          tags: needTags ? ++refreshRev.tags : 0,
+          totals: needTotals ? ++refreshRev.totals : 0,
+          preferences: needPrefs ? ++refreshRev.preferences : 0,
+        };
+
+        const jobs: Promise<void>[] = [];
+
+        if (needTasks) {
+          jobs.push(
+            adapter.listTasks().then((tasks) => {
+              if (myRev.tasks === refreshRev.tasks) {
+                set({ tasks });
+              }
+            }),
+          );
         }
-        if (scope.includes("preferences")) {
-          const preferences = await adapter.getPreferences();
-          applyVisualPreferences(preferences);
-          set({ preferences });
+        if (needSubtasks) {
+          jobs.push(
+            adapter.listSubtasks().then((subtasks) => {
+              if (myRev.subtasks === refreshRev.subtasks) {
+                set({ subtasks });
+              }
+            }),
+          );
         }
+        if (needLists) {
+          jobs.push(
+            adapter.listLists().then((lists) => {
+              if (myRev.lists === refreshRev.lists) {
+                set({ lists });
+              }
+            }),
+          );
+        }
+        if (needTags) {
+          jobs.push(
+            Promise.all([adapter.listTags(), adapter.listTaskTags()]).then(([tags, taskTags]) => {
+              if (myRev.tags === refreshRev.tags) {
+                set({ tags, taskTags });
+              }
+            }),
+          );
+        }
+        if (needTotals) {
+          jobs.push(
+            adapter
+              .listTaskTimeTotals()
+              .then((totalsList) => {
+                if (myRev.totals !== refreshRev.totals) return;
+                const nextTotals: Record<string, TaskTimeTotal> = {};
+                for (const row of totalsList) {
+                  nextTotals[row.taskId] = row;
+                }
+                set({ taskTimeTotals: nextTotals });
+              })
+              .catch(() => {
+                // Keep previous totals on transient read error.
+              }),
+          );
+        }
+        if (needPrefs) {
+          jobs.push(
+            adapter.getPreferences().then((globalPrefs) => {
+              if (myRev.preferences !== refreshRev.preferences) return;
+              const effective = resolveEffectivePreferences(globalPrefs, get().activeWidget);
+              applyVisualPreferences(effective);
+              set({ globalPreferences: globalPrefs, preferences: effective });
+            }),
+          );
+        }
+
+        await Promise.all(jobs);
       } catch {
         // Ignore transient background refresh failures; next interaction will retry.
+      }
+    },
+
+    async refreshActiveWidget() {
+      if (!isTauriRuntime()) return;
+      const urlWidgetId = getUrlWidgetId();
+      try {
+        const widget = await invoke<DesktopWidget | null>("get_widget", {
+          idOrLabel: urlWidgetId,
+        });
+        if (!widget) {
+          if (urlWidgetId !== "main") {
+            set({
+              widgetHydrationError: `Widget "${urlWidgetId}" was removed or is no longer available.`,
+            });
+          }
+          return;
+        }
+        const effective = resolveEffectivePreferences(get().globalPreferences, widget);
+        const validList = get().lists.some((l) => l.id === effective.selectedListId)
+          ? effective.selectedListId
+          : (get().lists[0]?.id ?? "default");
+        const normalized = { ...effective, selectedListId: validList };
+        applyVisualPreferences(normalized);
+        set({ activeWidget: widget, preferences: normalized, widgetHydrationError: null });
+      } catch {
+        // Ignore transient refresh failures.
       }
     },
 

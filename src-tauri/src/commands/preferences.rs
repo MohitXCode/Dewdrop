@@ -162,8 +162,15 @@ pub fn update_preferences(
     }
 
     if let Some(window) = app.get_webview_window("main") {
+        // Respect the main widget's independently persisted pin state on unrelated global updates.
+        let main_pin =
+            crate::services::widget_service::get_widget(&db, crate::models::widget::MAIN_WIDGET_ID)
+                .ok()
+                .flatten()
+                .map(|w| w.always_on_top)
+                .unwrap_or(updated.always_on_top);
         window
-            .set_always_on_top(updated.always_on_top)
+            .set_always_on_top(main_pin)
             .map_err(|err| AppError::Window(err.to_string()))?;
         window
             .set_resizable(!updated.lock_size)
