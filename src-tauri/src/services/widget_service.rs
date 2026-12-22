@@ -102,6 +102,7 @@ fn map_widget_row(row: &Row<'_>) -> rusqlite::Result<DesktopWidget> {
     let mode_str: String = row.get(18)?;
     let window_mode =
         WindowMode::parse(&mode_str).unwrap_or_else(|| WindowMode::from_legacy_pin(always_on_top));
+    let click_through = row.get::<_, i64>(19)? != 0;
     Ok(DesktopWidget {
         id: row.get(0)?,
         window_label: row.get(1)?,
@@ -113,6 +114,7 @@ fn map_widget_row(row: &Row<'_>) -> rusqlite::Result<DesktopWidget> {
         logical_height: row.get::<_, i64>(7)?.max(i64::from(MIN_WIDGET_HEIGHT)) as u32,
         always_on_top: window_mode.is_always_on_top(),
         window_mode,
+        click_through,
         visible: row.get::<_, i64>(9)? != 0,
         restore_on_startup: row.get::<_, i64>(10)? != 0,
         theme_override: row.get(11)?,
@@ -129,7 +131,7 @@ const SELECT_WIDGET_COLS: &str = "
     id, window_label, name, list_id, pos_x, pos_y,
     logical_width, logical_height, always_on_top, visible,
     restore_on_startup, theme_override, accent_override, opacity_override,
-    show_completed, sort_order, created_at, updated_at, window_mode
+    show_completed, sort_order, created_at, updated_at, window_mode, click_through
 ";
 
 /// Idempotently seeds the default `'main'` widget from existing single-widget preferences
@@ -276,15 +278,16 @@ pub fn create_widget(db: &Database, input: CreateWidgetInput) -> AppResult<Deskt
 
     let window_mode =
         WindowMode::resolve(input.window_mode, input.always_on_top, WindowMode::Normal);
+    let click_through = input.click_through.unwrap_or(false);
     conn.execute(
         "
         INSERT INTO desktop_widgets (
             id, window_label, name, list_id, pos_x, pos_y,
-            logical_width, logical_height, always_on_top, window_mode, visible,
+            logical_width, logical_height, always_on_top, window_mode, click_through, visible,
             restore_on_startup, theme_override, accent_override, opacity_override,
             show_completed, sort_order, created_at, updated_at
         )
-        VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15, 1, ?16, ?17, ?17)
+        VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15, ?16, 1, ?17, ?18, ?18)
         ",
         params![
             id,
@@ -301,6 +304,7 @@ pub fn create_widget(db: &Database, input: CreateWidgetInput) -> AppResult<Deskt
                 0_i64
             },
             window_mode.as_str(),
+            if click_through { 1_i64 } else { 0_i64 },
             if input.visible.unwrap_or(true) {
                 1_i64
             } else {
@@ -387,15 +391,16 @@ pub fn update_widget(db: &Database, input: UpdateWidgetInput) -> AppResult<Deskt
 
     let next_mode =
         WindowMode::resolve(input.window_mode, input.always_on_top, current.window_mode);
+    let click_through = input.click_through.unwrap_or(current.click_through);
     conn.execute(
         "
         UPDATE desktop_widgets
         SET name = ?1, list_id = ?2, pos_x = ?3, pos_y = ?4,
             logical_width = ?5, logical_height = ?6,
-            always_on_top = ?7, window_mode = ?8, visible = ?9, restore_on_startup = ?10,
-            theme_override = ?11, accent_override = ?12, opacity_override = ?13,
-            show_completed = ?14, updated_at = ?15
-        WHERE id = ?16
+            always_on_top = ?7, window_mode = ?8, click_through = ?9, visible = ?10, restore_on_startup = ?11,
+            theme_override = ?12, accent_override = ?13, opacity_override = ?14,
+            show_completed = ?15, updated_at = ?16
+        WHERE id = ?17
         ",
         params![
             name,
@@ -410,6 +415,7 @@ pub fn update_widget(db: &Database, input: UpdateWidgetInput) -> AppResult<Deskt
                 0_i64
             },
             next_mode.as_str(),
+            if click_through { 1_i64 } else { 0_i64 },
             if input.visible.unwrap_or(current.visible) {
                 1_i64
             } else {
@@ -465,6 +471,7 @@ pub fn duplicate_widget(db: &Database, id: &str) -> AppResult<DesktopWidget> {
             opacity_override: source.opacity_override,
             always_on_top: Some(source.window_mode.is_always_on_top()),
             window_mode: Some(source.window_mode),
+            click_through: Some(false),
             visible: Some(true),
             restore_on_startup: Some(source.restore_on_startup),
             pos_x: source.pos_x.map(|x| x.saturating_add(WIDGET_OFFSET_PX)),
@@ -647,5 +654,39 @@ mod tests {
         .expect("reset");
         assert_eq!(reset.window_mode, WindowMode::Normal);
         assert!(!reset.always_on_top);
+    }
+
+    #[test]
+    fn click_through_is_independent_of_window_mode_and_resets_on_duplicate() {
+        let db = Database::open_in_memory().expect("db");
+        let w = create_widget(
+            &db,
+            CreateWidgetInput {
+                name: "Ghost Board".into(),
+                window_mode: Some(WindowMode::Desktop),
+                click_through: Some(true),
+                ..Default::default()
+            },
+        )
+        .expect("create");
+        assert!(w.click_through);
+        assert_eq!(w.window_mode, WindowMode::Desktop);
+
+        let moved = update_widget(
+            &db,
+            UpdateWidgetInput {
+                id: w.id.clone(),
+                window_mode: Some(WindowMode::AlwaysOnTop),
+                ..Default::default()
+            },
+        )
+        .expect("switch mode");
+        assert_eq!(moved.window_mode, WindowMode::AlwaysOnTop);
+        assert!(moved.click_through);
+
+        // Duplicating a click-through widget creates an interactive copy to avoid accidental lockouts.
+        let copy = duplicate_widget(&db, &w.id).expect("dup");
+        assert!(!copy.click_through);
+        assert_eq!(copy.window_mode, WindowMode::AlwaysOnTop);
     }
 }

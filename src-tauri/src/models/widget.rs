@@ -23,6 +23,8 @@ pub struct DesktopWidget {
     pub always_on_top: bool,
     #[serde(default)]
     pub window_mode: WindowMode,
+    #[serde(default)]
+    pub click_through: bool,
     pub visible: bool,
     pub restore_on_startup: bool,
     pub theme_override: Option<String>,
@@ -44,6 +46,7 @@ pub struct CreateWidgetInput {
     pub opacity_override: Option<f64>,
     pub always_on_top: Option<bool>,
     pub window_mode: Option<WindowMode>,
+    pub click_through: Option<bool>,
     pub visible: Option<bool>,
     pub restore_on_startup: Option<bool>,
     pub pos_x: Option<i32>,
@@ -65,6 +68,7 @@ pub struct UpdateWidgetInput {
     pub logical_height: Option<u32>,
     pub always_on_top: Option<bool>,
     pub window_mode: Option<WindowMode>,
+    pub click_through: Option<bool>,
     pub visible: Option<bool>,
     pub restore_on_startup: Option<bool>,
     pub theme_override: Option<String>,

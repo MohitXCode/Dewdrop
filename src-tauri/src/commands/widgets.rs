@@ -49,6 +49,7 @@ pub async fn update_widget(
 ) -> AppResult<DesktopWidget> {
     let previous = widget_service::get_widget(&db, &input.id)?;
     let prev_mode = previous.as_ref().map(|p| p.window_mode);
+    let prev_ct = previous.as_ref().map(|p| p.click_through);
     let updated = widget_service::update_widget(&db, input)?;
     if let Some(window) = app.get_webview_window(&updated.window_label) {
         let _ = window.set_title(&updated.name);
@@ -70,6 +71,25 @@ pub async fn update_widget(
                         id: updated.id.clone(),
                         window_mode: Some(crate::models::window_mode::WindowMode::Normal),
                         always_on_top: Some(false),
+                        ..Default::default()
+                    },
+                );
+                notify_widgets_changed(&app);
+                return Err(err);
+            }
+        }
+        if prev_ct != Some(updated.click_through) {
+            if let Err(err) = crate::platform::window_mode::apply_click_through_checked(
+                &app,
+                &updated.window_label,
+                updated.click_through,
+            ) {
+                // Roll back DB in BOTH directions so DB, native window, and frontend always agree.
+                let _ = widget_service::update_widget(
+                    &db,
+                    UpdateWidgetInput {
+                        id: updated.id.clone(),
+                        click_through: Some(prev_ct.unwrap_or(false)),
                         ..Default::default()
                     },
                 );
@@ -327,4 +347,71 @@ pub async fn reset_all_window_modes(app: AppHandle, db: State<'_, Database>) -> 
     notify_widgets_changed(&app);
     let _ = app.emit("dewdrop://notes-changed", ());
     Ok(())
+}
+
+/// Shared backend recovery helper used by the command, emergency shortcut, and system tray.
+pub fn disable_all_click_through_impl(app: &AppHandle, db: &Database) -> AppResult<()> {
+    // Preserve intentionally hidden widget/note visibility while restoring interaction everywhere.
+    let mut first_err: Option<AppError> = None;
+    for w in widget_service::list_widgets(db)? {
+        if app.get_webview_window(&w.window_label).is_some() {
+            if let Err(err) = crate::platform::window_mode::apply_click_through_checked(
+                app,
+                &w.window_label,
+                false,
+            ) {
+                if first_err.is_none() {
+                    first_err = Some(err);
+                }
+                continue;
+            }
+        }
+        let _ = widget_service::update_widget(
+            db,
+            UpdateWidgetInput {
+                id: w.id,
+                click_through: Some(false),
+                ..Default::default()
+            },
+        );
+    }
+    let eligible_notes: Vec<(String, String)> = {
+        let conn = db.lock()?;
+        crate::services::note_service::list_all_notes_conn(&conn)?
+            .into_iter()
+            .filter(|n| n.deleted_at.is_none() && !n.archived)
+            .map(|n| (n.id, n.window_label))
+            .collect()
+    };
+    for (note_id, label) in eligible_notes {
+        if app.get_webview_window(&label).is_some() {
+            if let Err(err) =
+                crate::platform::window_mode::apply_click_through_checked(app, &label, false)
+            {
+                if first_err.is_none() {
+                    first_err = Some(err);
+                }
+                continue;
+            }
+        }
+        let _ = crate::services::note_service::update_note(
+            db,
+            crate::models::note::UpdateNoteInput {
+                id: note_id,
+                click_through: Some(false),
+                ..Default::default()
+            },
+        );
+    }
+    notify_widgets_changed(app);
+    let _ = app.emit("dewdrop://notes-changed", ());
+    if let Some(err) = first_err {
+        return Err(err);
+    }
+    Ok(())
+}
+
+#[tauri::command]
+pub async fn disable_all_click_through(app: AppHandle, db: State<'_, Database>) -> AppResult<()> {
+    disable_all_click_through_impl(&app, &db)
 }

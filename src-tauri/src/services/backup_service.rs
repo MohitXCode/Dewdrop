@@ -679,11 +679,11 @@ pub fn import_backup_from_str_with_options(
                         "
                         INSERT OR IGNORE INTO desktop_widgets (
                             id, window_label, name, list_id, pos_x, pos_y,
-                            logical_width, logical_height, always_on_top, window_mode, visible,
+                            logical_width, logical_height, always_on_top, window_mode, click_through, visible,
                             restore_on_startup, theme_override, accent_override, opacity_override,
                             show_completed, sort_order, created_at, updated_at
                         )
-                        VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15, ?16, ?17, ?18, ?19)
+                        VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15, ?16, ?17, ?18, ?19, ?20)
                         ",
                         params![
                             w.id,
@@ -696,6 +696,7 @@ pub fn import_backup_from_str_with_options(
                             i64::from(w.logical_height.max(340)),
                             if w.window_mode.is_always_on_top() { 1_i64 } else { 0_i64 },
                             w.window_mode.as_str(),
+                            0_i64, // Imported backups always start interactive to prevent silent lockouts.
                             if w.visible { 1_i64 } else { 0_i64 },
                             if w.restore_on_startup { 1_i64 } else { 0_i64 },
                             w.theme_override,
@@ -744,11 +745,11 @@ pub fn import_backup_from_str_with_options(
                         INSERT INTO sticky_notes (
                             id, window_label, title, content_json, content_text,
                             content_format_version, color_preset, theme_override, font_size, opacity,
-                            always_on_top, window_mode, pos_x, pos_y, logical_width, logical_height,
+                            always_on_top, window_mode, click_through, pos_x, pos_y, logical_width, logical_height,
                             visible, restore_on_startup, archived, deleted_at, revision,
                             created_at, updated_at
                         )
-                        VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15, ?16, ?17, ?18, ?19, ?20, ?21, ?22, ?23)
+                        VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15, ?16, ?17, ?18, ?19, ?20, ?21, ?22, ?23, ?24)
                         ",
                         params![
                             n.id,
@@ -763,6 +764,7 @@ pub fn import_backup_from_str_with_options(
                             n.opacity.clamp(0.5, 1.0),
                             if n.window_mode.is_always_on_top() { 1_i64 } else { 0_i64 },
                             n.window_mode.as_str(),
+                            0_i64, // Imported backups always start interactive to prevent silent lockouts.
                             n.pos_x,
                             n.pos_y,
                             i64::from(n.logical_width.max(220)),
@@ -1069,11 +1071,11 @@ pub fn import_backup_from_str_with_options(
                     INSERT INTO sticky_notes (
                         id, window_label, title, content_json, content_text,
                         content_format_version, color_preset, theme_override, font_size, opacity,
-                        always_on_top, window_mode, pos_x, pos_y, logical_width, logical_height,
+                        always_on_top, window_mode, click_through, pos_x, pos_y, logical_width, logical_height,
                         visible, restore_on_startup, archived, deleted_at, revision,
                         created_at, updated_at
                     )
-                    VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15, ?16, ?17, ?18, ?19, ?20, ?21, ?22, ?23)
+                    VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15, ?16, ?17, ?18, ?19, ?20, ?21, ?22, ?23, ?24)
                     ",
                     params![
                         insert_id,
@@ -1088,6 +1090,7 @@ pub fn import_backup_from_str_with_options(
                         n.opacity.clamp(0.5, 1.0),
                         if n.window_mode.is_always_on_top() { 1_i64 } else { 0_i64 },
                         n.window_mode.as_str(),
+                        0_i64, // Imported backups always start interactive to prevent silent lockouts.
                         n.pos_x,
                         n.pos_y,
                         i64::from(n.logical_width.max(220)),
@@ -1880,5 +1883,36 @@ mod tests {
             );
         }
         assert!(parse_and_validate_backup(&invalid.to_string()).is_err());
+    }
+
+    #[test]
+    fn backup_import_resets_click_through_to_interactive_to_prevent_lockout() {
+        let db = Database::open_in_memory().unwrap();
+        let w = widget_service::create_widget(
+            &db,
+            crate::models::widget::CreateWidgetInput {
+                name: "Locked".into(),
+                click_through: Some(true),
+                ..Default::default()
+            },
+        )
+        .unwrap();
+        let n = note_service::create_note(
+            &db,
+            crate::models::note::CreateNoteInput {
+                title: Some("Locked Note".into()),
+                click_through: Some(true),
+                ..Default::default()
+            },
+        )
+        .unwrap();
+        let json = export_json(&db, "0.3.0").unwrap();
+
+        let db2 = Database::open_in_memory().unwrap();
+        import_backup_from_str(&db2, &json, ImportMode::Replace, None, "0.3.0").unwrap();
+        let rw = widget_service::get_widget(&db2, &w.id).unwrap().unwrap();
+        let rn = note_service::get_note(&db2, &n.id).unwrap().unwrap();
+        assert!(!rw.click_through);
+        assert!(!rn.click_through);
     }
 }

@@ -35,16 +35,20 @@ const TRAY_MENU_INSIGHTS: &str = "open_insights";
 const TRAY_MENU_WIDGETS_SHOW_ALL: &str = "widgets_show_all";
 const TRAY_MENU_WIDGETS_HIDE_ALL: &str = "widgets_hide_all";
 const TRAY_MENU_WIDGETS_RESET_MODES: &str = "widgets_reset_modes";
+const TRAY_MENU_WIDGETS_DISABLE_CLICK_THROUGH: &str = "widgets_disable_click_through";
+const TRAY_MENU_WIDGETS_OPEN_SETTINGS: &str = "widgets_open_settings";
 const TRAY_MENU_WIDGETS_RECOVER_OFFSCREEN: &str = "widgets_recover_offscreen";
 const TRAY_MENU_WIDGETS_NEW: &str = "widgets_new";
 const TRAY_MENU_WIDGETS_MANAGE: &str = "widgets_manage";
 const TRAY_WIDGET_PREFIX: &str = "tray_widget:";
+const TRAY_WIDGET_RESTORE_CT_PREFIX: &str = "tray_widget_ct:";
 const MAX_TRAY_WIDGET_ITEMS: usize = 15;
 const TRAY_MENU_NOTES_NEW: &str = "notes_new";
 const TRAY_MENU_NOTES_MANAGE: &str = "notes_manage";
 const TRAY_MENU_NOTES_SHOW_ALL: &str = "notes_show_all";
 const TRAY_MENU_NOTES_HIDE_ALL: &str = "notes_hide_all";
 const TRAY_NOTE_PREFIX: &str = "tray_note:";
+const TRAY_NOTE_RESTORE_CT_PREFIX: &str = "tray_note_ct:";
 const MAX_TRAY_NOTE_ITEMS: usize = 15;
 pub const INSIGHTS_LABEL: &str = "insights";
 pub const INSIGHTS_DEFAULT_WIDTH: f64 = 900.0;
@@ -345,12 +349,18 @@ pub fn rebuild_tray_notes_menu(app: &AppHandle) {
         } else {
             format!("Sticky Note {}", idx + 1)
         };
-        let label = if n.visible {
-            base_title
+        let label = if n.click_through {
+            format!("{base_title} (click-through — restore)")
+        } else if n.visible {
+            base_title.clone()
         } else {
             format!("{base_title} (hidden)")
         };
-        let item_id = format!("{TRAY_NOTE_PREFIX}{}", n.id);
+        let item_id = if n.click_through {
+            format!("{TRAY_NOTE_RESTORE_CT_PREFIX}{}", n.id)
+        } else {
+            format!("{TRAY_NOTE_PREFIX}{}", n.id)
+        };
         if let Ok(item) = MenuItem::with_id(app, item_id, label, true, None::<&str>) {
             let _ = state.submenu.append(&item);
         }
@@ -388,12 +398,18 @@ pub fn rebuild_tray_widgets_menu(app: &AppHandle) {
     }
     let total = widgets.len();
     for w in widgets.into_iter().take(MAX_TRAY_WIDGET_ITEMS) {
-        let label = if w.visible {
+        let label = if w.click_through {
+            format!("{} (click-through — restore)", w.name)
+        } else if w.visible {
             w.name.clone()
         } else {
             format!("{} (hidden)", w.name)
         };
-        let item_id = format!("{TRAY_WIDGET_PREFIX}{}", w.id);
+        let item_id = if w.click_through {
+            format!("{TRAY_WIDGET_RESTORE_CT_PREFIX}{}", w.id)
+        } else {
+            format!("{TRAY_WIDGET_PREFIX}{}", w.id)
+        };
         if let Ok(item) = MenuItem::with_id(app, item_id, label, true, None::<&str>) {
             let _ = state.submenu.append(&item);
         }
@@ -504,6 +520,7 @@ pub enum ShortcutKind {
     Main,
     QuickCapture,
     NewNote,
+    ClickThroughRecovery,
 }
 
 #[derive(Debug, Default)]
@@ -568,9 +585,11 @@ pub struct RegisteredShortcuts {
     pub main_registered: Option<String>,
     pub quick_capture_registered: Option<String>,
     pub new_note_registered: Option<String>,
+    pub click_through_registered: Option<String>,
     pub main_status: GlobalShortcutStatus,
     pub quick_capture_status: GlobalShortcutStatus,
     pub new_note_status: GlobalShortcutStatus,
+    pub click_through_status: GlobalShortcutStatus,
 }
 
 impl Default for RegisteredShortcuts {
@@ -579,6 +598,7 @@ impl Default for RegisteredShortcuts {
             main_registered: None,
             quick_capture_registered: None,
             new_note_registered: None,
+            click_through_registered: None,
             main_status: GlobalShortcutStatus {
                 enabled: false,
                 shortcut: String::new(),
@@ -594,6 +614,13 @@ impl Default for RegisteredShortcuts {
                 error: None,
             },
             new_note_status: GlobalShortcutStatus {
+                enabled: false,
+                shortcut: String::new(),
+                registered: false,
+                conflict: false,
+                error: None,
+            },
+            click_through_status: GlobalShortcutStatus {
                 enabled: false,
                 shortcut: String::new(),
                 registered: false,
@@ -1236,6 +1263,7 @@ pub fn set_shortcut_status(app: &AppHandle, kind: ShortcutKind, status: GlobalSh
                 ShortcutKind::Main => guard.main_status = status.clone(),
                 ShortcutKind::QuickCapture => guard.quick_capture_status = status.clone(),
                 ShortcutKind::NewNote => guard.new_note_status = status.clone(),
+                ShortcutKind::ClickThroughRecovery => guard.click_through_status = status.clone(),
             }
         }
     }
@@ -1243,6 +1271,7 @@ pub fn set_shortcut_status(app: &AppHandle, kind: ShortcutKind, status: GlobalSh
         ShortcutKind::Main => "dewdrop://shortcut-status",
         ShortcutKind::QuickCapture => "dewdrop://quick-capture-shortcut-status",
         ShortcutKind::NewNote => "dewdrop://new-note-shortcut-status",
+        ShortcutKind::ClickThroughRecovery => "dewdrop://click-through-shortcut-status",
     };
     let _ = app.emit(event_name, status);
 }
@@ -1271,6 +1300,7 @@ fn sync_single_shortcut(
                     [
                         guard.quick_capture_registered.clone(),
                         guard.new_note_registered.clone(),
+                        guard.click_through_registered.clone(),
                     ],
                 ),
                 ShortcutKind::QuickCapture => (
@@ -1278,6 +1308,7 @@ fn sync_single_shortcut(
                     [
                         guard.main_registered.clone(),
                         guard.new_note_registered.clone(),
+                        guard.click_through_registered.clone(),
                     ],
                 ),
                 ShortcutKind::NewNote => (
@@ -1285,6 +1316,15 @@ fn sync_single_shortcut(
                     [
                         guard.main_registered.clone(),
                         guard.quick_capture_registered.clone(),
+                        guard.click_through_registered.clone(),
+                    ],
+                ),
+                ShortcutKind::ClickThroughRecovery => (
+                    guard.click_through_registered.clone(),
+                    [
+                        guard.main_registered.clone(),
+                        guard.quick_capture_registered.clone(),
+                        guard.new_note_registered.clone(),
                     ],
                 ),
             }
@@ -1301,6 +1341,7 @@ fn sync_single_shortcut(
                     ShortcutKind::Main => guard.main_registered = None,
                     ShortcutKind::QuickCapture => guard.quick_capture_registered = None,
                     ShortcutKind::NewNote => guard.new_note_registered = None,
+                    ShortcutKind::ClickThroughRecovery => guard.click_through_registered = None,
                 }
             }
             set_shortcut_status(
@@ -1410,6 +1451,13 @@ fn sync_single_shortcut(
                     }
                 }
             }),
+            ShortcutKind::ClickThroughRecovery => {
+                manager.on_shortcut(new_shortcut, |app_handle, _s, event| {
+                    if event.state() == ShortcutState::Pressed {
+                        trigger_click_through_recovery_shortcut(app_handle);
+                    }
+                })
+            }
         };
 
         if let Err(err) = reg_result {
@@ -1456,6 +1504,13 @@ fn sync_single_shortcut(
                                 }
                             })
                         }
+                        ShortcutKind::ClickThroughRecovery => {
+                            manager.on_shortcut(parsed_prev, |app_handle, _s, event| {
+                                if event.state() == ShortcutState::Pressed {
+                                    trigger_click_through_recovery_shortcut(app_handle);
+                                }
+                            })
+                        }
                     };
                 }
             }
@@ -1481,6 +1536,9 @@ fn sync_single_shortcut(
                     guard.quick_capture_registered = Some(shortcut_str.to_string())
                 }
                 ShortcutKind::NewNote => guard.new_note_registered = Some(shortcut_str.to_string()),
+                ShortcutKind::ClickThroughRecovery => {
+                    guard.click_through_registered = Some(shortcut_str.to_string())
+                }
             }
         }
 
@@ -1528,8 +1586,150 @@ pub fn sync_new_note_shortcut(app: &AppHandle, prefs: &AppPreferences) -> AppRes
     )
 }
 
+pub fn sync_click_through_shortcut(app: &AppHandle, prefs: &AppPreferences) -> AppResult<()> {
+    sync_single_shortcut(
+        app,
+        ShortcutKind::ClickThroughRecovery,
+        prefs.click_through_recovery_shortcut_enabled,
+        &prefs.click_through_recovery_shortcut,
+    )
+}
+
 pub fn is_production_identifier(identifier: &str) -> bool {
     identifier == PRODUCTION_IDENTIFIER
+}
+
+fn trigger_click_through_recovery_shortcut(app: &AppHandle) {
+    if let Some(db) = app.try_state::<Database>() {
+        if let Err(err) = commands::widgets::disable_all_click_through_impl(app, &db) {
+            eprintln!("[dewdrop] emergency click-through shortcut failed: {err}");
+            let _ = app.emit(
+                "dewdrop://click-through-recovery-error",
+                format!("Emergency shortcut recovery failed: {err}"),
+            );
+        }
+        rebuild_tray_widgets_menu(app);
+        rebuild_tray_notes_menu(app);
+    }
+}
+
+fn recover_widget_interaction_core<F>(
+    db: &Database,
+    widget_id: &str,
+    mut apply_native: F,
+) -> AppResult<models::widget::DesktopWidget>
+where
+    F: FnMut(&str, bool) -> AppResult<()>,
+{
+    let existing = services::widget_service::get_widget(db, widget_id)?.ok_or_else(|| {
+        models::error::AppError::NotFound(format!("Widget '{widget_id}' not found."))
+    })?;
+    let prev_ct = existing.click_through;
+    apply_native(&existing.window_label, false)?;
+    match services::widget_service::update_widget(
+        db,
+        models::widget::UpdateWidgetInput {
+            id: widget_id.to_string(),
+            click_through: Some(false),
+            visible: Some(true),
+            ..Default::default()
+        },
+    ) {
+        Ok(updated) => Ok(updated),
+        Err(err) => {
+            let _ = apply_native(&existing.window_label, prev_ct);
+            Err(err)
+        }
+    }
+}
+
+fn recover_note_interaction_core<F>(
+    db: &Database,
+    note_id: &str,
+    mut apply_native: F,
+) -> AppResult<models::note::StickyNote>
+where
+    F: FnMut(&str, bool) -> AppResult<()>,
+{
+    let existing = services::note_service::get_note(db, note_id)?.ok_or_else(|| {
+        models::error::AppError::NotFound(format!("Sticky note '{note_id}' not found."))
+    })?;
+    let prev_ct = existing.click_through;
+    apply_native(&existing.window_label, false)?;
+    match services::note_service::update_note(
+        db,
+        models::note::UpdateNoteInput {
+            id: note_id.to_string(),
+            click_through: Some(false),
+            visible: Some(true),
+            ..Default::default()
+        },
+    ) {
+        Ok(updated) => Ok(updated),
+        Err(err) => {
+            let _ = apply_native(&existing.window_label, prev_ct);
+            Err(err)
+        }
+    }
+}
+
+fn recover_interactive_settings_impl(app: &AppHandle, db: &Database) -> AppResult<()> {
+    let updated = recover_widget_interaction_core(
+        db,
+        models::widget::MAIN_WIDGET_ID,
+        |label, click_through| {
+            if app.get_webview_window(label).is_some() {
+                platform::window_mode::apply_click_through_checked(app, label, click_through)?;
+            }
+            Ok(())
+        },
+    )?;
+    if let Some(win) = app.get_webview_window(models::widget::MAIN_WIDGET_LABEL) {
+        let _ = win.show();
+        let _ = win.unminimize();
+        let _ = win.set_focus();
+    } else {
+        open_widget_window(app, &updated)?;
+    }
+    let _ = app.emit("dewdrop://widgets-changed", ());
+    let _ = app.emit_to(
+        models::widget::MAIN_WIDGET_LABEL,
+        "dewdrop://open-settings-section",
+        serde_json::json!({ "section": "widgets" }),
+    );
+    Ok(())
+}
+
+fn restore_single_widget_interaction_impl(
+    app: &AppHandle,
+    db: &Database,
+    widget_id: &str,
+) -> AppResult<()> {
+    let updated = recover_widget_interaction_core(db, widget_id, |label, click_through| {
+        if app.get_webview_window(label).is_some() {
+            platform::window_mode::apply_click_through_checked(app, label, click_through)?;
+        }
+        Ok(())
+    })?;
+    open_widget_window(app, &updated)?;
+    let _ = app.emit("dewdrop://widgets-changed", ());
+    Ok(())
+}
+
+fn restore_single_note_interaction_impl(
+    app: &AppHandle,
+    db: &Database,
+    note_id: &str,
+) -> AppResult<()> {
+    let updated = recover_note_interaction_core(db, note_id, |label, click_through| {
+        if app.get_webview_window(label).is_some() {
+            platform::window_mode::apply_click_through_checked(app, label, click_through)?;
+        }
+        Ok(())
+    })?;
+    open_note_window(app, &updated)?;
+    let _ = app.emit("dewdrop://notes-changed", ());
+    Ok(())
 }
 
 pub fn validate_db_path_for_identifier(
@@ -1646,6 +1846,20 @@ fn setup_tray(app: &AppHandle) -> tauri::Result<()> {
         true,
         None::<&str>,
     )?;
+    let widgets_disable_ct_item = MenuItem::with_id(
+        app,
+        TRAY_MENU_WIDGETS_DISABLE_CLICK_THROUGH,
+        "Disable click-through for all windows",
+        true,
+        None::<&str>,
+    )?;
+    let widgets_open_settings_item = MenuItem::with_id(
+        app,
+        TRAY_MENU_WIDGETS_OPEN_SETTINGS,
+        "Open interactive Settings",
+        true,
+        None::<&str>,
+    )?;
     let widgets_recover_offscreen_item = MenuItem::with_id(
         app,
         TRAY_MENU_WIDGETS_RECOVER_OFFSCREEN,
@@ -1721,6 +1935,8 @@ fn setup_tray(app: &AppHandle) -> tauri::Result<()> {
             &widgets_show_all_item,
             &widgets_hide_all_item,
             &widgets_reset_modes_item,
+            &widgets_disable_ct_item,
+            &widgets_open_settings_item,
             &widgets_recover_offscreen_item,
             &widgets_new_item,
             &widgets_manage_item,
@@ -1952,6 +2168,35 @@ fn setup_tray(app: &AppHandle) -> tauri::Result<()> {
                     let _ = app_clone.emit("dewdrop://notes-changed", ());
                 });
             }
+            TRAY_MENU_WIDGETS_DISABLE_CLICK_THROUGH => {
+                let app_clone = app.clone();
+                tauri::async_runtime::spawn(async move {
+                    let db = app_clone.state::<Database>();
+                    if let Err(err) =
+                        commands::widgets::disable_all_click_through_impl(&app_clone, &db)
+                    {
+                        eprintln!("[dewdrop] tray click-through recovery failed: {err}");
+                        let _ = app_clone
+                            .emit("dewdrop://click-through-recovery-error", err.to_string());
+                    }
+                    rebuild_tray_widgets_menu(&app_clone);
+                    rebuild_tray_notes_menu(&app_clone);
+                });
+            }
+            TRAY_MENU_WIDGETS_OPEN_SETTINGS => {
+                let app_clone = app.clone();
+                tauri::async_runtime::spawn(async move {
+                    let db = app_clone.state::<Database>();
+                    if let Err(err) = recover_interactive_settings_impl(&app_clone, &db) {
+                        eprintln!("[dewdrop] open interactive settings failed: {err}");
+                        let _ = app_clone.emit(
+                            "dewdrop://click-through-recovery-error",
+                            format!("Could not restore interactive Settings: {err}"),
+                        );
+                    }
+                    rebuild_tray_widgets_menu(&app_clone);
+                });
+            }
             TRAY_MENU_WIDGETS_RECOVER_OFFSCREEN => {
                 let db = app.state::<Database>();
                 if let Ok(widgets) = services::widget_service::list_widgets(&db) {
@@ -2060,6 +2305,23 @@ fn setup_tray(app: &AppHandle) -> tauri::Result<()> {
                     let _ = commands::notes::hide_all_notes_impl(&app_clone).await;
                 });
             }
+            id if id.starts_with(TRAY_NOTE_RESTORE_CT_PREFIX) => {
+                let note_id = id[TRAY_NOTE_RESTORE_CT_PREFIX.len()..].to_string();
+                let app_clone = app.clone();
+                tauri::async_runtime::spawn(async move {
+                    let db = app_clone.state::<Database>();
+                    if let Err(err) =
+                        restore_single_note_interaction_impl(&app_clone, &db, &note_id)
+                    {
+                        eprintln!("[dewdrop] tray note interaction recovery failed: {err}");
+                        let _ = app_clone.emit(
+                            "dewdrop://click-through-recovery-error",
+                            format!("Could not restore note interaction: {err}"),
+                        );
+                    }
+                    rebuild_tray_notes_menu(&app_clone);
+                });
+            }
             id if id.starts_with(TRAY_NOTE_PREFIX) => {
                 let note_id = &id[TRAY_NOTE_PREFIX.len()..];
                 let db = app.state::<Database>();
@@ -2084,6 +2346,23 @@ fn setup_tray(app: &AppHandle) -> tauri::Result<()> {
             }
             TRAY_MENU_TOGGLE => toggle_main_window(app),
             TRAY_MENU_QUIT => request_graceful_quit(app),
+            id if id.starts_with(TRAY_WIDGET_RESTORE_CT_PREFIX) => {
+                let widget_id = id[TRAY_WIDGET_RESTORE_CT_PREFIX.len()..].to_string();
+                let app_clone = app.clone();
+                tauri::async_runtime::spawn(async move {
+                    let db = app_clone.state::<Database>();
+                    if let Err(err) =
+                        restore_single_widget_interaction_impl(&app_clone, &db, &widget_id)
+                    {
+                        eprintln!("[dewdrop] tray widget interaction recovery failed: {err}");
+                        let _ = app_clone.emit(
+                            "dewdrop://click-through-recovery-error",
+                            format!("Could not restore widget interaction: {err}"),
+                        );
+                    }
+                    rebuild_tray_widgets_menu(&app_clone);
+                });
+            }
             id if id.starts_with(TRAY_WIDGET_PREFIX) => {
                 let widget_id = &id[TRAY_WIDGET_PREFIX.len()..];
                 let db = app.state::<Database>();
@@ -2173,6 +2452,9 @@ pub fn open_note_window(app: &AppHandle, note: &models::note::StickyNote) -> App
         &note.window_label,
         note.window_mode,
     );
+    if note.click_through {
+        platform::window_mode::apply_click_through_on_main_thread(app, &note.window_label, true);
+    }
     if !note.window_mode.is_desktop() {
         let _ = window.set_focus();
     }
@@ -2234,6 +2516,9 @@ pub fn open_widget_window(
         &widget.window_label,
         widget.window_mode,
     );
+    if widget.click_through {
+        platform::window_mode::apply_click_through_on_main_thread(app, &widget.window_label, true);
+    }
     if !widget.window_mode.is_desktop() {
         let _ = window.set_focus();
     }
@@ -2463,6 +2748,7 @@ pub fn run() {
                 let _ = sync_global_shortcut(app.handle(), &prefs);
                 let _ = sync_quick_capture_shortcut(app.handle(), &prefs);
                 let _ = sync_new_note_shortcut(app.handle(), &prefs);
+                let _ = sync_click_through_shortcut(app.handle(), &prefs);
             }
 
             let scheduler = services::reminder_scheduler::ReminderScheduler::new();
@@ -2488,8 +2774,40 @@ pub fn run() {
             app.manage(services::timer_coordinator::TimerCoordinator::new());
 
             app.manage(db);
+            let tray_ready = setup_tray(app.handle()).is_ok();
             if let Some(db_state) = app.handle().try_state::<Database>() {
+                let startup_prefs =
+                    preferences_service::get_preferences(&db_state).unwrap_or_default();
+                let should_restore_ct =
+                    startup_prefs.restore_click_through_on_startup && tray_ready;
+                if !should_restore_ct {
+                    // Default safely to interactive windows on startup so users are never locked out.
+                    if let Ok(conn) = db_state.lock() {
+                        let _ = conn.execute(
+                            "UPDATE desktop_widgets SET click_through = 0 WHERE click_through != 0",
+                            [],
+                        );
+                        let _ = conn.execute(
+                            "UPDATE sticky_notes SET click_through = 0 WHERE click_through != 0",
+                            [],
+                        );
+                    }
+                }
                 let _ = services::widget_service::ensure_default_widget(&db_state);
+                if should_restore_ct {
+                    if let Ok(Some(main_w)) = services::widget_service::get_widget(
+                        &db_state,
+                        models::widget::MAIN_WIDGET_ID,
+                    ) {
+                        if main_w.click_through && main_w.visible {
+                            platform::window_mode::apply_click_through_on_main_thread(
+                                app.handle(),
+                                models::widget::MAIN_WIDGET_LABEL,
+                                true,
+                            );
+                        }
+                    }
+                }
                 if let Ok(widgets) = services::widget_service::list_widgets(&db_state) {
                     for w in widgets {
                         if w.window_label != models::widget::MAIN_WIDGET_LABEL
@@ -2500,18 +2818,16 @@ pub fn run() {
                         }
                     }
                 }
-                let restore_notes = preferences_service::get_preferences(&db_state)
-                    .map(|p| p.restore_open_notes_on_startup)
-                    .unwrap_or(true);
-                if restore_notes {
+                if startup_prefs.restore_open_notes_on_startup {
                     if let Ok(notes) = services::note_service::list_startup_notes(&db_state) {
                         for n in notes {
                             let _ = open_note_window(app.handle(), &n);
                         }
                     }
                 }
+                rebuild_tray_widgets_menu(app.handle());
+                rebuild_tray_notes_menu(app.handle());
             }
-            setup_tray(app.handle())?;
             if let Some(sw) = app
                 .handle()
                 .try_state::<services::time_tracking_service::TimeTrackingEngine>()
@@ -2552,6 +2868,7 @@ pub fn run() {
             commands::widgets::show_all_widgets,
             commands::widgets::bring_widget_to_front,
             commands::widgets::reset_all_window_modes,
+            commands::widgets::disable_all_click_through,
             commands::widgets::hide_all_widgets,
             commands::widgets::reset_widget_position,
             commands::widgets::bring_all_widgets_into_view,
@@ -2624,6 +2941,8 @@ pub fn run() {
             commands::preferences::retry_global_shortcut,
             commands::preferences::get_quick_capture_shortcut_status,
             commands::preferences::retry_quick_capture_shortcut,
+            commands::preferences::get_click_through_shortcut_status,
+            commands::preferences::retry_click_through_shortcut,
             commands::preferences::get_notification_permission_state,
             commands::preferences::send_test_notification,
             commands::window::hide_window,
@@ -2941,5 +3260,87 @@ mod tests {
         assert!(rx_t.recv_timeout(Duration::from_millis(40)).is_err());
         coord.remove_action("act-timeout");
         assert!(coord.pending_actions.lock().unwrap().is_empty());
+    }
+
+    #[test]
+    fn interactive_settings_recovery_aborts_on_native_failure_and_preserves_mode() {
+        let db = Database::open_in_memory().unwrap();
+        services::widget_service::ensure_default_widget(&db).unwrap();
+        let main = services::widget_service::update_widget(
+            &db,
+            models::widget::UpdateWidgetInput {
+                id: models::widget::MAIN_WIDGET_ID.into(),
+                window_mode: Some(models::window_mode::WindowMode::Desktop),
+                click_through: Some(true),
+                visible: Some(false),
+                ..Default::default()
+            },
+        )
+        .unwrap();
+        assert!(main.click_through);
+
+        // Native failure must NOT persist click_through=false.
+        let err =
+            recover_widget_interaction_core(&db, models::widget::MAIN_WIDGET_ID, |_label, _ct| {
+                Err(AppError::Window("native failure".into()))
+            })
+            .unwrap_err();
+        assert!(err.to_string().contains("native failure"));
+        let still_ct = services::widget_service::get_widget(&db, models::widget::MAIN_WIDGET_ID)
+            .unwrap()
+            .unwrap();
+        assert!(still_ct.click_through);
+        assert!(!still_ct.visible);
+
+        // Native success restores click_through=false, visible=true, and preserves Desktop mode.
+        let updated =
+            recover_widget_interaction_core(&db, models::widget::MAIN_WIDGET_ID, |_label, ct| {
+                assert!(!ct);
+                Ok(())
+            })
+            .unwrap();
+        assert!(!updated.click_through);
+        assert!(updated.visible);
+        assert_eq!(
+            updated.window_mode,
+            models::window_mode::WindowMode::Desktop
+        );
+    }
+
+    #[test]
+    fn note_interaction_recovery_aborts_on_native_failure_and_recovers_on_success() {
+        let db = Database::open_in_memory().unwrap();
+        let note = services::note_service::create_note(
+            &db,
+            models::note::CreateNoteInput {
+                title: Some("Recovery Note".into()),
+                click_through: Some(true),
+                visible: Some(false),
+                window_mode: Some(models::window_mode::WindowMode::AlwaysOnTop),
+                ..Default::default()
+            },
+        )
+        .unwrap();
+
+        assert!(recover_note_interaction_core(&db, &note.id, |_label, _ct| {
+            Err(AppError::Window("ui thread busy".into()))
+        })
+        .is_err());
+        let unchanged = services::note_service::get_note(&db, &note.id)
+            .unwrap()
+            .unwrap();
+        assert!(unchanged.click_through);
+
+        let restored = recover_note_interaction_core(&db, &note.id, |_label, ct| {
+            assert!(!ct);
+            Ok(())
+        })
+        .unwrap();
+        assert!(!restored.click_through);
+        assert!(restored.visible);
+        assert_eq!(
+            restored.window_mode,
+            models::window_mode::WindowMode::AlwaysOnTop
+        );
     }
 }

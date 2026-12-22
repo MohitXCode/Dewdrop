@@ -14,7 +14,11 @@ SQLite runs with `PRAGMA foreign_keys = ON`, `PRAGMA journal_mode = WAL`, `PRAGM
 
 > In browser-only preview mode (`pnpm dev` outside Tauri), data is stored in `window.localStorage` under `dewdrop.preview.*` keys.
 
-## Current Schema (Migrations `001`–`012`)
+## Current Schema (Migrations `001`–`013`)
+
+### `desktop_widgets.click_through` & `sticky_notes.click_through` (`013_click_through.sql`)
+
+Adds `click_through INTEGER NOT NULL DEFAULT 0 CHECK (click_through IN (0, 1))` to `desktop_widgets` and `sticky_notes`. Independent of `window_mode`, reset to `0` on startup by default so users are never locked out.
 
 ### `desktop_widgets.window_mode` & `sticky_notes.window_mode` (`012_window_modes.sql`)
 

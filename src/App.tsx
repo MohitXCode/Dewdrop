@@ -98,6 +98,18 @@ export function App() {
       }),
     );
     track(
+      listen<GlobalShortcutStatus>("dewdrop://click-through-shortcut-status", (event) => {
+        if (!cancelled) appStore.setState({ clickThroughShortcutStatus: event.payload });
+      }),
+    );
+    track(
+      listen<string>("dewdrop://click-through-recovery-error", (event) => {
+        if (!cancelled && event.payload) {
+          appStore.setState({ error: event.payload });
+        }
+      }),
+    );
+    track(
       listen<{ scope: string }>("dewdrop://data-changed", (event) => {
         if (!cancelled) void appStore.getState().refreshFromExternalEvent(event.payload.scope);
       }),

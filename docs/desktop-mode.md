@@ -26,10 +26,12 @@ Dewdrop deliberately does **not** use undocumented `WorkerW` / `Progman` (`0x052
 If a Desktop Mode or off-screen window is ever hard to reach, use the Dewdrop system tray menu:
 
 - **Reset all window modes to Normal** — switches every widget and eligible (non-archived, non-deleted) Sticky Note back to `normal` while preserving intentionally hidden visibility.
+- **Disable click-through for all windows** — restores mouse interaction across all widgets and Sticky Notes (see [Click-through Mode](./click-through.md)).
+- **Open interactive Settings** — restores mouse interaction for the active Settings host window if needed and opens Settings.
 - **Recover off-screen windows** — clears saved coordinates, centers widgets on the active display, and re-applies each widget's mode.
 - **Show all widgets** — restores all hidden widgets.
 
-If a native Win32 call or UI-thread dispatch fails, Dewdrop rolls back persisted state via `apply_window_mode_checked`, falls back to `Normal` mode, and surfaces an error to the frontend so native window, database, and UI remain synchronized.
+If a native Win32 call or UI-thread dispatch fails, Dewdrop rolls back persisted state via `apply_window_mode_checked` (and `apply_click_through_checked` for click-through toggles), falls back to `Normal` mode, and surfaces an error to the frontend so native window, database, and UI remain synchronized.
 
 ## Known Limitations
 

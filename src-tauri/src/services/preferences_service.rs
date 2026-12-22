@@ -394,6 +394,18 @@ pub fn update_preferences(
             current.new_note_shortcut = trimmed.to_string();
         }
     }
+    if let Some(v) = input.restore_click_through_on_startup {
+        current.restore_click_through_on_startup = v;
+    }
+    if let Some(v) = input.click_through_recovery_shortcut_enabled {
+        current.click_through_recovery_shortcut_enabled = v;
+    }
+    if let Some(ref s) = input.click_through_recovery_shortcut {
+        let trimmed = s.trim();
+        if !trimmed.is_empty() {
+            current.click_through_recovery_shortcut = trimmed.to_string();
+        }
+    }
     if let Some(v) = input.show_task_estimates {
         current.show_task_estimates = v;
     }

@@ -81,7 +81,13 @@ export function TitleBar() {
   const activeSmartView = useAppStore((state) => state.activeSmartView);
   const alwaysOnTop = useAppStore((state) => state.preferences.alwaysOnTop);
   const activeWidgetMode = useAppStore((state) => state.activeWidget?.windowMode);
+  const activeClickThrough = useAppStore((state) => state.activeWidget?.clickThrough ?? false);
+  const clickThroughShortcutStatus = useAppStore((state) => state.clickThroughShortcutStatus);
   const windowMode = activeWidgetMode ?? (alwaysOnTop ? "always_on_top" : "normal");
+  const registeredRecoveryShortcut =
+    clickThroughShortcutStatus?.registered && clickThroughShortcutStatus.shortcut
+      ? clickThroughShortcutStatus.shortcut
+      : null;
   const lockPosition = useAppStore((state) => state.preferences.lockPosition);
   const showTaskCount = useAppStore((state) => state.preferences.showTaskCount);
   const isSettingsOpen = useAppStore((state) => state.isSettingsOpen);
@@ -107,6 +113,7 @@ export function TitleBar() {
   const renameList = useAppStore((state) => state.renameList);
   const deleteList = useAppStore((state) => state.deleteList);
   const setWindowMode = useAppStore((state) => state.setWindowMode);
+  const setClickThrough = useAppStore((state) => state.setClickThrough);
   const toggleSettings = useAppStore((state) => state.toggleSettings);
   const hideWindow = useAppStore((state) => state.hideWindow);
   const startWindowDrag = useAppStore((state) => state.startWindowDrag);
@@ -470,7 +477,16 @@ export function TitleBar() {
           </div>
         )}
 
-        <WindowModeMenu mode={windowMode} onChange={(m) => void setWindowMode(m)} />
+        <WindowModeMenu
+          mode={windowMode}
+          onChange={(m) => void setWindowMode(m)}
+          clickThrough={activeClickThrough}
+          onToggleClickThrough={(enabled) => void setClickThrough(enabled)}
+          recoveryShortcutLabel={registeredRecoveryShortcut}
+          disabledClickThroughReason={
+            isSettingsOpen ? "Close Settings before enabling click-through." : null
+          }
+        />
 
         <IconButton
           label="Settings"

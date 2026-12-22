@@ -65,4 +65,74 @@ describe("WindowModeMenu", () => {
       vi.useRealTimers();
     }
   });
+
+  it("shows first-time confirmation before enabling click-through and disables immediately", () => {
+    window.localStorage.clear();
+    const onToggle = vi.fn();
+    const { rerender } = render(
+      <WindowModeMenu
+        mode="normal"
+        onChange={vi.fn()}
+        clickThrough={false}
+        onToggleClickThrough={onToggle}
+      />,
+    );
+
+    fireEvent.click(screen.getByRole("button", { name: "Window mode: Normal" }));
+    fireEvent.click(screen.getByRole("menuitemcheckbox", { name: /Click-through/ }));
+    expect(screen.getByText("Enable click-through?")).toBeInTheDocument();
+    expect(onToggle).not.toHaveBeenCalled();
+
+    fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
+    expect(screen.queryByText("Enable click-through?")).not.toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole("menuitemcheckbox", { name: /Click-through/ }));
+    fireEvent.click(screen.getByRole("button", { name: "Enable" }));
+    expect(onToggle).toHaveBeenCalledWith(true);
+
+    rerender(
+      <WindowModeMenu
+        mode="normal"
+        onChange={vi.fn()}
+        clickThrough={true}
+        onToggleClickThrough={onToggle}
+      />,
+    );
+    fireEvent.click(screen.getByRole("button", { name: "Window mode: Normal (click-through)" }));
+    fireEvent.click(screen.getByRole("menuitemcheckbox", { name: /Click-through/ }));
+    expect(onToggle).toHaveBeenCalledWith(false);
+  });
+
+  it("shows registered recovery shortcut in confirmation and disables toggle when blocked", () => {
+    window.localStorage.clear();
+    const onToggle = vi.fn();
+    const { rerender } = render(
+      <WindowModeMenu
+        mode="normal"
+        onChange={vi.fn()}
+        clickThrough={false}
+        onToggleClickThrough={onToggle}
+        recoveryShortcutLabel="Ctrl+Shift+L"
+      />,
+    );
+
+    fireEvent.click(screen.getByRole("button", { name: "Window mode: Normal" }));
+    fireEvent.click(screen.getByRole("menuitemcheckbox", { name: /Click-through/ }));
+    expect(screen.getByText(/Ctrl\+Shift\+L/)).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
+
+    rerender(
+      <WindowModeMenu
+        mode="normal"
+        onChange={vi.fn()}
+        clickThrough={false}
+        onToggleClickThrough={onToggle}
+        disabledClickThroughReason="Close Settings first"
+      />,
+    );
+    const checkbox = screen.getByRole("menuitemcheckbox", { name: /Click-through/ });
+    expect(checkbox).toBeDisabled();
+    fireEvent.click(checkbox);
+    expect(onToggle).not.toHaveBeenCalled();
+  });
 });

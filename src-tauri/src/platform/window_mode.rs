@@ -95,6 +95,90 @@ pub fn apply_window_mode_on_main_thread(app: &AppHandle, label: &str, mode: Wind
     });
 }
 
+static CLICK_THROUGH_GENERATIONS: OnceLock<Mutex<HashMap<String, u64>>> = OnceLock::new();
+
+fn click_through_generations() -> &'static Mutex<HashMap<String, u64>> {
+    CLICK_THROUGH_GENERATIONS.get_or_init(|| Mutex::new(HashMap::new()))
+}
+
+pub fn next_click_through_generation(label: &str) -> u64 {
+    let mut map = click_through_generations()
+        .lock()
+        .unwrap_or_else(|e| e.into_inner());
+    let entry = map.entry(label.to_string()).or_insert(0);
+    *entry = entry.saturating_add(1);
+    *entry
+}
+
+pub fn is_latest_click_through_generation(label: &str, seq: u64) -> bool {
+    click_through_generations()
+        .lock()
+        .map(|m| m.get(label).copied().unwrap_or(0) == seq)
+        .unwrap_or(false)
+}
+
+/// Applies cursor click-through (`set_ignore_cursor_events`) on the main UI thread.
+/// Uses a dedicated generation guard so stale/timed-out closures never override newer recovery calls.
+/// Never falsely reports success when disabling click-through fails.
+pub fn apply_click_through_checked(app: &AppHandle, label: &str, enabled: bool) -> AppResult<()> {
+    let seq = next_click_through_generation(label);
+    let (tx, rx) = mpsc::sync_channel::<AppResult<()>>(1);
+    let app_clone = app.clone();
+    let label_owned = label.to_string();
+    app.run_on_main_thread(move || {
+        if !is_latest_click_through_generation(&label_owned, seq) {
+            let _ = tx.send(Ok(()));
+            return;
+        }
+        let res = match app_clone.get_webview_window(&label_owned) {
+            Some(window) => match window.set_ignore_cursor_events(enabled) {
+                Ok(()) => Ok(()),
+                Err(err) => {
+                    if enabled {
+                        // Fail safe to interactive mode when enabling fails.
+                        let _ = window.set_ignore_cursor_events(false);
+                    }
+                    Err(AppError::Window(format!(
+                        "Failed to set click-through={enabled} for '{label_owned}': {err}"
+                    )))
+                }
+            },
+            None => Ok(()),
+        };
+        let _ = tx.send(res);
+    })
+    .map_err(|err| AppError::Window(format!("Failed to dispatch click-through change: {err}")))?;
+
+    match rx.recv_timeout(Duration::from_secs(2)) {
+        Ok(res) => res,
+        Err(_) => {
+            let _ = next_click_through_generation(label);
+            Err(AppError::Window(
+                "Timed out applying click-through on UI thread.".into(),
+            ))
+        }
+    }
+}
+
+pub fn apply_click_through_on_main_thread(app: &AppHandle, label: &str, enabled: bool) {
+    let seq = next_click_through_generation(label);
+    let app_clone = app.clone();
+    let label_owned = label.to_string();
+    let _ = app.run_on_main_thread(move || {
+        if !is_latest_click_through_generation(&label_owned, seq) {
+            return;
+        }
+        if let Some(window) = app_clone.get_webview_window(&label_owned) {
+            if let Err(err) = window.set_ignore_cursor_events(enabled) {
+                eprintln!("[dewdrop] click-through={enabled} failed for '{label_owned}': {err}");
+                if enabled {
+                    let _ = window.set_ignore_cursor_events(false);
+                }
+            }
+        }
+    });
+}
+
 /// Applies a mutually exclusive window mode to a top-level Dewdrop widget or sticky note window.
 ///
 /// Uses officially supported Win32 APIs (`SetWindowPos` with `HWND_BOTTOM`, `SetWindowSubclass`
@@ -124,6 +208,16 @@ mod tests {
         let g2 = next_mode_generation(label);
         assert!(!is_latest_mode_generation(label, g1));
         assert!(is_latest_mode_generation(label, g2));
+    }
+
+    #[test]
+    fn rejects_stale_click_through_generation_after_newer_recovery() {
+        let label = "test-ct-gen-guard";
+        let c1 = next_click_through_generation(label);
+        assert!(is_latest_click_through_generation(label, c1));
+        let c2 = next_click_through_generation(label);
+        assert!(!is_latest_click_through_generation(label, c1));
+        assert!(is_latest_click_through_generation(label, c2));
     }
 }
 

@@ -26,6 +26,8 @@ pub struct StickyNote {
     pub always_on_top: bool,
     #[serde(default)]
     pub window_mode: WindowMode,
+    #[serde(default)]
+    pub click_through: bool,
     pub pos_x: Option<i32>,
     pub pos_y: Option<i32>,
     pub logical_width: u32,
@@ -52,6 +54,8 @@ pub struct StickyNoteSummary {
     pub always_on_top: bool,
     #[serde(default)]
     pub window_mode: WindowMode,
+    #[serde(default)]
+    pub click_through: bool,
     pub visible: bool,
     pub restore_on_startup: bool,
     pub archived: bool,
@@ -73,6 +77,7 @@ pub struct CreateNoteInput {
     pub opacity: Option<f64>,
     pub always_on_top: Option<bool>,
     pub window_mode: Option<WindowMode>,
+    pub click_through: Option<bool>,
     pub visible: Option<bool>,
     pub restore_on_startup: Option<bool>,
     pub pos_x: Option<i32>,
@@ -104,6 +109,7 @@ pub struct UpdateNoteInput {
     pub opacity: Option<f64>,
     pub always_on_top: Option<bool>,
     pub window_mode: Option<WindowMode>,
+    pub click_through: Option<bool>,
     pub pos_x: Option<i32>,
     pub pos_y: Option<i32>,
     pub clear_position: Option<bool>,

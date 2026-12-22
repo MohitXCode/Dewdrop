@@ -28,9 +28,19 @@ const ACCENT_SWATCHES: { value: string; label: string; color: string }[] = [
 export function WidgetManagerSection() {
   const lists = useAppStore((s) => s.lists);
   const createList = useAppStore((s) => s.createList);
+  const activeWidgetId = useAppStore((s) => s.activeWidget?.id ?? "main");
+  const isSettingsOpen = useAppStore((s) => s.isSettingsOpen);
+  const globalPreferences = useAppStore((s) => s.globalPreferences);
+  const updatePreferences = useAppStore((s) => s.updatePreferences);
+  const clickThroughShortcutStatus = useAppStore((s) => s.clickThroughShortcutStatus);
+  const retryClickThroughShortcut = useAppStore((s) => s.retryClickThroughShortcut);
   const [widgets, setWidgets] = useState<DesktopWidget[]>([]);
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [pendingConfirmWidgetId, setPendingConfirmWidgetId] = useState<string | null>(null);
+  const [ctShortcutDraft, setCtShortcutDraft] = useState(
+    globalPreferences.clickThroughRecoveryShortcut ?? "Ctrl+Shift+L",
+  );
   const [showCreate, setShowCreate] = useState(false);
   const [newName, setNewName] = useState("");
   const [newListId, setNewListId] = useState<string>("");
@@ -472,7 +482,92 @@ export function WidgetManagerSection() {
                       </button>
                     );
                   })}
+                  <button
+                    type="button"
+                    disabled={isSettingsOpen && w.id === activeWidgetId && !w.clickThrough}
+                    title={
+                      isSettingsOpen && w.id === activeWidgetId && !w.clickThrough
+                        ? "Close Settings before enabling click-through on this widget"
+                        : "Let mouse clicks pass through this widget (restore from system tray)"
+                    }
+                    aria-pressed={Boolean(w.clickThrough)}
+                    onClick={() => {
+                      if (w.clickThrough) {
+                        void callAction("update_widget", {
+                          input: { id: w.id, clickThrough: false },
+                        });
+                        return;
+                      }
+                      if (isSettingsOpen && w.id === activeWidgetId) {
+                        setError("Close Settings before enabling click-through on this widget.");
+                        return;
+                      }
+                      const confirmed =
+                        typeof window !== "undefined" &&
+                        window.localStorage.getItem("dewdrop.clickThroughConfirmed") === "1";
+                      if (confirmed) {
+                        void callAction("update_widget", {
+                          input: { id: w.id, clickThrough: true },
+                        });
+                      } else {
+                        setPendingConfirmWidgetId(w.id);
+                      }
+                    }}
+                    className={`dewdrop-focus ml-auto rounded px-2 py-0.5 text-[10.5px] font-medium transition-colors disabled:cursor-not-allowed disabled:opacity-45 ${
+                      w.clickThrough
+                        ? "bg-[var(--accent-soft)] text-[var(--accent-primary)]"
+                        : "bg-[var(--surface-hover)] text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
+                    }`}
+                  >
+                    {w.clickThrough ? "Click-through: On" : "Click-through"}
+                  </button>
                 </div>
+
+                {pendingConfirmWidgetId === w.id && (
+                  <div
+                    role="dialog"
+                    aria-label="Enable click-through confirmation"
+                    className="space-y-1.5 rounded-[var(--radius-sm)] border border-[var(--border-subtle)] bg-[var(--surface-row)] p-2 text-[10.5px]"
+                  >
+                    <p className="font-semibold text-[var(--text-primary)]">
+                      Enable click-through?
+                    </p>
+                    <p className="text-[var(--text-muted)]">
+                      Mouse clicks will pass through {w.name}. Restore interaction from the Dewdrop
+                      system tray menu
+                      {clickThroughShortcutStatus?.registered
+                        ? ` or by pressing ${clickThroughShortcutStatus.shortcut}`
+                        : ""}
+                      .
+                    </p>
+                    <div className="flex justify-end gap-1.5">
+                      <button
+                        type="button"
+                        onClick={() => setPendingConfirmWidgetId(null)}
+                        className="dewdrop-focus rounded px-2 py-0.5 text-[var(--text-secondary)] hover:bg-[var(--surface-hover)]"
+                      >
+                        Cancel
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          try {
+                            window.localStorage.setItem("dewdrop.clickThroughConfirmed", "1");
+                          } catch {
+                            // Ignore restricted storage.
+                          }
+                          setPendingConfirmWidgetId(null);
+                          void callAction("update_widget", {
+                            input: { id: w.id, clickThrough: true },
+                          });
+                        }}
+                        className="dewdrop-focus rounded bg-[var(--accent-primary)] px-2 py-0.5 font-medium text-[var(--accent-contrast)]"
+                      >
+                        Enable
+                      </button>
+                    </div>
+                  </div>
+                )}
 
                 <div className="flex flex-wrap items-center gap-1.5">
                   <select
@@ -611,6 +706,98 @@ export function WidgetManagerSection() {
               </div>
             );
           })}
+
+          <div className="dewdrop-surface space-y-2 p-2.5">
+            <div className="flex items-center justify-between gap-2">
+              <span className="text-[11.5px] font-medium text-[var(--text-primary)]">
+                Click-through startup &amp; recovery
+              </span>
+              <button
+                type="button"
+                onClick={() => void callAction("disable_all_click_through")}
+                className="dewdrop-focus rounded bg-[var(--surface-hover)] px-2 py-0.5 text-[10.5px] font-medium text-[var(--text-primary)] hover:opacity-90"
+              >
+                Disable all
+              </button>
+            </div>
+
+            <label className="flex items-center justify-between gap-2 text-[11px] text-[var(--text-secondary)]">
+              <span>Restore click-through on startup</span>
+              <input
+                type="checkbox"
+                checked={Boolean(globalPreferences.restoreClickThroughOnStartup)}
+                onChange={(e) =>
+                  void updatePreferences({ restoreClickThroughOnStartup: e.target.checked })
+                }
+                className="accent-[var(--accent-primary)]"
+              />
+            </label>
+
+            <label className="flex items-center justify-between gap-2 text-[11px] text-[var(--text-secondary)]">
+              <span>Emergency recovery shortcut</span>
+              <input
+                type="checkbox"
+                checked={Boolean(globalPreferences.clickThroughRecoveryShortcutEnabled)}
+                onChange={(e) =>
+                  void updatePreferences({
+                    clickThroughRecoveryShortcutEnabled: e.target.checked,
+                  })
+                }
+                className="accent-[var(--accent-primary)]"
+              />
+            </label>
+
+            {globalPreferences.clickThroughRecoveryShortcutEnabled && (
+              <div className="space-y-1.5 pt-0.5">
+                <div className="flex items-center gap-1.5">
+                  <input
+                    type="text"
+                    aria-label="Emergency recovery shortcut"
+                    value={ctShortcutDraft}
+                    onChange={(e) => setCtShortcutDraft(e.target.value)}
+                    placeholder="Ctrl+Shift+L"
+                    className="dewdrop-focus min-w-0 flex-1 rounded border border-[var(--border-subtle)] bg-[var(--surface-row)] px-2 py-1 text-[11px] text-[var(--text-primary)]"
+                  />
+                  <button
+                    type="button"
+                    onClick={() =>
+                      void updatePreferences({
+                        clickThroughRecoveryShortcut: ctShortcutDraft.trim(),
+                      })
+                    }
+                    className="dewdrop-focus rounded bg-[var(--accent-primary)] px-2.5 py-1 text-[11px] font-medium text-[var(--accent-contrast)]"
+                  >
+                    Apply
+                  </button>
+                </div>
+
+                {clickThroughShortcutStatus && (
+                  <div className="flex items-center justify-between gap-2 text-[10.5px]">
+                    <span
+                      className={
+                        clickThroughShortcutStatus.registered
+                          ? "text-[var(--text-muted)]"
+                          : "text-[var(--danger-text)]"
+                      }
+                    >
+                      {clickThroughShortcutStatus.registered
+                        ? `Active: ${clickThroughShortcutStatus.shortcut}`
+                        : (clickThroughShortcutStatus.error ?? "Shortcut not registered.")}
+                    </span>
+                    {!clickThroughShortcutStatus.registered && (
+                      <button
+                        type="button"
+                        onClick={() => void retryClickThroughShortcut()}
+                        className="dewdrop-focus shrink-0 rounded px-1.5 py-0.5 font-medium underline"
+                      >
+                        Retry
+                      </button>
+                    )}
+                  </div>
+                )}
+              </div>
+            )}
+          </div>
         </div>
       )}
     </div>

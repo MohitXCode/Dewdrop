@@ -72,6 +72,11 @@ const MIGRATIONS: &[Migration] = &[
         name: "012_window_modes",
         sql: include_str!("../../migrations/012_window_modes.sql"),
     },
+    Migration {
+        version: 13,
+        name: "013_click_through",
+        sql: include_str!("../../migrations/013_click_through.sql"),
+    },
 ];
 
 pub struct Database {

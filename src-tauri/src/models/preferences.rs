@@ -14,6 +14,7 @@ pub const MAX_LIST_TITLE_CHARS: usize = 40;
 pub const DEFAULT_GLOBAL_SHORTCUT: &str = "Ctrl+Shift+Space";
 pub const DEFAULT_QUICK_CAPTURE_SHORTCUT: &str = "Ctrl+Shift+A";
 pub const DEFAULT_NEW_NOTE_SHORTCUT: &str = "Ctrl+Shift+N";
+pub const DEFAULT_CLICK_THROUGH_RECOVERY_SHORTCUT: &str = "Ctrl+Shift+L";
 
 #[derive(Debug, Clone, Copy, Serialize, Deserialize, PartialEq, Eq, Default)]
 #[serde(rename_all = "camelCase")]
@@ -230,6 +231,16 @@ pub struct AppPreferences {
     pub new_note_shortcut_enabled: bool,
     #[serde(default = "default_new_note_shortcut")]
     pub new_note_shortcut: String,
+    #[serde(default)]
+    pub restore_click_through_on_startup: bool,
+    #[serde(default)]
+    pub click_through_recovery_shortcut_enabled: bool,
+    #[serde(default = "default_click_through_recovery_shortcut")]
+    pub click_through_recovery_shortcut: String,
+}
+
+fn default_click_through_recovery_shortcut() -> String {
+    DEFAULT_CLICK_THROUGH_RECOVERY_SHORTCUT.to_string()
 }
 
 fn default_note_color() -> String {
@@ -367,6 +378,9 @@ impl Default for AppPreferences {
             show_note_titles_in_tray: false,
             new_note_shortcut_enabled: false,
             new_note_shortcut: default_new_note_shortcut(),
+            restore_click_through_on_startup: false,
+            click_through_recovery_shortcut_enabled: false,
+            click_through_recovery_shortcut: default_click_through_recovery_shortcut(),
         }
     }
 }
@@ -452,4 +466,7 @@ pub struct UpdatePreferencesInput {
     pub show_note_titles_in_tray: Option<bool>,
     pub new_note_shortcut_enabled: Option<bool>,
     pub new_note_shortcut: Option<String>,
+    pub restore_click_through_on_startup: Option<bool>,
+    pub click_through_recovery_shortcut_enabled: Option<bool>,
+    pub click_through_recovery_shortcut: Option<String>,
 }
