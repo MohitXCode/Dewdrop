@@ -1,4 +1,5 @@
-use std::sync::mpsc;
+use std::collections::HashMap;
+use std::sync::{mpsc, Mutex, OnceLock};
 use std::time::Duration;
 
 use tauri::{AppHandle, Manager, WebviewWindow};
@@ -6,14 +7,43 @@ use tauri::{AppHandle, Manager, WebviewWindow};
 use crate::models::error::{AppError, AppResult};
 use crate::models::window_mode::WindowMode;
 
+fn window_mode_generations() -> &'static Mutex<HashMap<String, u64>> {
+    static MAP: OnceLock<Mutex<HashMap<String, u64>>> = OnceLock::new();
+    MAP.get_or_init(|| Mutex::new(HashMap::new()))
+}
+
+/// Reserves the next monotonic sequence number for a window's mode transition.
+pub fn next_mode_generation(label: &str) -> u64 {
+    let mut map = window_mode_generations()
+        .lock()
+        .unwrap_or_else(|e| e.into_inner());
+    let entry = map.entry(label.to_string()).or_insert(0);
+    *entry = entry.saturating_add(1);
+    *entry
+}
+
+/// Returns true only if `seq` is still the latest mode transition requested for `label`.
+pub fn is_latest_mode_generation(label: &str, seq: u64) -> bool {
+    window_mode_generations()
+        .lock()
+        .map(|m| m.get(label).copied().unwrap_or(0) == seq)
+        .unwrap_or(false)
+}
+
 /// Dispatches `apply_window_mode` onto the main UI thread and waits briefly for the actual result.
-/// Returns `Err` if main-thread dispatch fails, times out, or the native Win32 call fails so callers
-/// can roll back persisted state and keep native window, database, and UI synchronized.
+/// Stale requests (superseded by a newer transition or timed out) are skipped safely.
+/// On native failure, the window is forced back to `WindowMode::Normal` and `Err` is returned
+/// so callers persist `Normal` — keeping native, persisted, and UI state strictly aligned.
 pub fn apply_window_mode_checked(app: &AppHandle, label: &str, mode: WindowMode) -> AppResult<()> {
+    let seq = next_mode_generation(label);
     let (tx, rx) = mpsc::sync_channel::<AppResult<()>>(1);
     let app_clone = app.clone();
     let label_owned = label.to_string();
     app.run_on_main_thread(move || {
+        if !is_latest_mode_generation(&label_owned, seq) {
+            let _ = tx.send(Ok(()));
+            return;
+        }
         let res = match app_clone.get_webview_window(&label_owned) {
             Some(window) => match apply_window_mode(&window, mode) {
                 Ok(()) => Ok(()),
@@ -32,15 +62,27 @@ pub fn apply_window_mode_checked(app: &AppHandle, label: &str, mode: WindowMode)
     })
     .map_err(|err| AppError::Window(format!("Failed to dispatch window mode change: {err}")))?;
 
-    rx.recv_timeout(Duration::from_secs(2))
-        .map_err(|_| AppError::Window("Timed out applying window mode on UI thread.".into()))?
+    match rx.recv_timeout(Duration::from_secs(2)) {
+        Ok(res) => res,
+        Err(_) => {
+            // Advance generation so the late UI-thread closure becomes a safe no-op.
+            let _ = next_mode_generation(label);
+            Err(AppError::Window(
+                "Timed out applying window mode on UI thread.".into(),
+            ))
+        }
+    }
 }
 
 /// Best-effort main-thread dispatch for startup/lifecycle hooks where rollback is not applicable.
 pub fn apply_window_mode_on_main_thread(app: &AppHandle, label: &str, mode: WindowMode) {
+    let seq = next_mode_generation(label);
     let app_clone = app.clone();
     let label_owned = label.to_string();
     let _ = app.run_on_main_thread(move || {
+        if !is_latest_mode_generation(&label_owned, seq) {
+            return;
+        }
         if let Some(window) = app_clone.get_webview_window(&label_owned) {
             if let Err(err) = apply_window_mode(&window, mode) {
                 eprintln!(
@@ -67,6 +109,21 @@ pub fn apply_window_mode(window: &WebviewWindow, mode: WindowMode) -> AppResult<
     {
         let _ = window.set_always_on_top(mode.is_always_on_top());
         Ok(())
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn rejects_stale_mode_generation_after_newer_request_or_timeout() {
+        let label = "test-window-gen-guard";
+        let g1 = next_mode_generation(label);
+        assert!(is_latest_mode_generation(label, g1));
+        let g2 = next_mode_generation(label);
+        assert!(!is_latest_mode_generation(label, g1));
+        assert!(is_latest_mode_generation(label, g2));
     }
 }
 

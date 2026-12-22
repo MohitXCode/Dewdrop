@@ -48,34 +48,34 @@ pub async fn update_widget(
     input: UpdateWidgetInput,
 ) -> AppResult<DesktopWidget> {
     let previous = widget_service::get_widget(&db, &input.id)?;
+    let prev_mode = previous.as_ref().map(|p| p.window_mode);
     let updated = widget_service::update_widget(&db, input)?;
     if let Some(window) = app.get_webview_window(&updated.window_label) {
         let _ = window.set_title(&updated.name);
-        if let Err(err) = crate::platform::window_mode::apply_window_mode_checked(
-            &app,
-            &updated.window_label,
-            updated.window_mode,
-        ) {
-            let fallback_mode = previous
-                .map(|p| p.window_mode)
-                .filter(|m| !m.is_desktop())
-                .unwrap_or(crate::models::window_mode::WindowMode::Normal);
-            let _ = widget_service::update_widget(
-                &db,
-                UpdateWidgetInput {
-                    id: updated.id.clone(),
-                    window_mode: Some(fallback_mode),
-                    always_on_top: Some(fallback_mode.is_always_on_top()),
-                    ..Default::default()
-                },
-            );
-            notify_widgets_changed(&app);
-            return Err(err);
-        }
         if updated.visible {
             let _ = window.show();
         } else {
             let _ = window.hide();
+        }
+        if prev_mode != Some(updated.window_mode) {
+            if let Err(err) = crate::platform::window_mode::apply_window_mode_checked(
+                &app,
+                &updated.window_label,
+                updated.window_mode,
+            ) {
+                // Native fallback forces Normal; persist Normal so native, DB, and UI agree.
+                let _ = widget_service::update_widget(
+                    &db,
+                    UpdateWidgetInput {
+                        id: updated.id.clone(),
+                        window_mode: Some(crate::models::window_mode::WindowMode::Normal),
+                        always_on_top: Some(false),
+                        ..Default::default()
+                    },
+                );
+                notify_widgets_changed(&app);
+                return Err(err);
+            }
         }
     } else if updated.visible {
         let _ = crate::open_widget_window(&app, &updated);
