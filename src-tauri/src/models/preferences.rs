@@ -1,5 +1,7 @@
 use serde::{Deserialize, Serialize};
 
+use crate::models::background::BackgroundConfig;
+
 pub const MIN_WINDOW_WIDTH: u32 = 280;
 pub const MIN_WINDOW_HEIGHT: u32 = 340;
 pub const DEFAULT_WINDOW_WIDTH: u32 = 320;
@@ -237,6 +239,8 @@ pub struct AppPreferences {
     pub click_through_recovery_shortcut_enabled: bool,
     #[serde(default = "default_click_through_recovery_shortcut")]
     pub click_through_recovery_shortcut: String,
+    #[serde(default)]
+    pub background_config: Option<BackgroundConfig>,
 }
 
 fn default_click_through_recovery_shortcut() -> String {
@@ -381,6 +385,7 @@ impl Default for AppPreferences {
             restore_click_through_on_startup: false,
             click_through_recovery_shortcut_enabled: false,
             click_through_recovery_shortcut: default_click_through_recovery_shortcut(),
+            background_config: None,
         }
     }
 }
@@ -469,4 +474,6 @@ pub struct UpdatePreferencesInput {
     pub restore_click_through_on_startup: Option<bool>,
     pub click_through_recovery_shortcut_enabled: Option<bool>,
     pub click_through_recovery_shortcut: Option<String>,
+    pub background_config: Option<BackgroundConfig>,
+    pub clear_background_config: Option<bool>,
 }

@@ -138,6 +138,9 @@ fn sanitize_preferences(mut prefs: AppPreferences) -> AppPreferences {
         crate::models::focus::MIN_SESSIONS_BEFORE_LONG_BREAK,
         crate::models::focus::MAX_SESSIONS_BEFORE_LONG_BREAK,
     );
+    prefs.background_config = prefs
+        .background_config
+        .and_then(|cfg| crate::models::background::validate_background_config(&cfg).ok());
     prefs
 }
 
@@ -405,6 +408,12 @@ pub fn update_preferences(
         if !trimmed.is_empty() {
             current.click_through_recovery_shortcut = trimmed.to_string();
         }
+    }
+    if input.clear_background_config.unwrap_or(false) {
+        current.background_config = None;
+    } else if let Some(cfg) = input.background_config {
+        current.background_config =
+            Some(crate::models::background::validate_background_config(&cfg)?);
     }
     if let Some(v) = input.show_task_estimates {
         current.show_task_estimates = v;

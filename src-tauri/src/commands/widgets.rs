@@ -415,3 +415,14 @@ pub fn disable_all_click_through_impl(app: &AppHandle, db: &Database) -> AppResu
 pub async fn disable_all_click_through(app: AppHandle, db: State<'_, Database>) -> AppResult<()> {
     disable_all_click_through_impl(&app, &db)
 }
+
+#[tauri::command]
+pub fn apply_background_to_all_widgets(
+    app: AppHandle,
+    db: State<'_, Database>,
+    config: Option<crate::models::background::BackgroundConfig>,
+) -> AppResult<Vec<DesktopWidget>> {
+    let widgets = widget_service::apply_background_to_all_widgets(&db, config.as_ref())?;
+    notify_widgets_changed(&app);
+    Ok(widgets)
+}

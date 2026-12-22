@@ -285,6 +285,7 @@ fn map_note_row(row: &Row<'_>) -> rusqlite::Result<StickyNote> {
         theme_override: row.get(7)?,
         font_size: row.get(8)?,
         opacity: row.get(9)?,
+        background_config: crate::models::background::parse_background_config_opt(row.get(24)?),
         always_on_top: window_mode.is_always_on_top(),
         window_mode,
         click_through,
@@ -307,7 +308,7 @@ const SELECT_NOTE_COLS: &str = "
     content_format_version, color_preset, theme_override, font_size, opacity,
     always_on_top, pos_x, pos_y, logical_width, logical_height,
     visible, restore_on_startup, archived, deleted_at, revision,
-    created_at, updated_at, window_mode, click_through
+    created_at, updated_at, window_mode, click_through, background_config_json
 ";
 
 pub fn list_all_open_notes(db: &Database) -> AppResult<Vec<StickyNoteSummary>> {
@@ -642,6 +643,11 @@ pub fn create_note(db: &Database, input: CreateNoteInput) -> AppResult<StickyNot
     let window_mode =
         WindowMode::resolve(input.window_mode, input.always_on_top, WindowMode::Normal);
     let click_through = input.click_through.unwrap_or(false);
+    let background_config_json = input
+        .background_config
+        .as_ref()
+        .map(crate::models::background::serialize_background_config)
+        .transpose()?;
     let conn = db.lock()?;
     conn.execute(
         "
@@ -650,9 +656,9 @@ pub fn create_note(db: &Database, input: CreateNoteInput) -> AppResult<StickyNot
             content_format_version, color_preset, theme_override, font_size, opacity,
             always_on_top, window_mode, click_through, pos_x, pos_y, logical_width, logical_height,
             visible, restore_on_startup, archived, deleted_at, revision,
-            created_at, updated_at
+            created_at, updated_at, background_config_json
         )
-        VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15, ?16, ?17, ?18, ?19, 0, NULL, 1, ?20, ?20)
+        VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15, ?16, ?17, ?18, ?19, 0, NULL, 1, ?20, ?20, ?21)
         ",
         params![
             id,
@@ -674,7 +680,8 @@ pub fn create_note(db: &Database, input: CreateNoteInput) -> AppResult<StickyNot
             i64::from(height),
             if input.visible.unwrap_or(true) { 1_i64 } else { 0_i64 },
             if input.restore_on_startup.unwrap_or(true) { 1_i64 } else { 0_i64 },
-            now
+            now,
+            background_config_json
         ],
     )?;
 
@@ -817,13 +824,26 @@ pub fn update_note(db: &Database, input: UpdateNoteInput) -> AppResult<StickyNot
     let restore_on_startup = input
         .restore_on_startup
         .unwrap_or(current.restore_on_startup);
+    let background_config_json = if input.clear_background_config.unwrap_or(false) {
+        None
+    } else {
+        match input.background_config.as_ref() {
+            Some(cfg) => Some(crate::models::background::serialize_background_config(cfg)?),
+            None => current
+                .background_config
+                .as_ref()
+                .map(crate::models::background::serialize_background_config)
+                .transpose()?,
+        }
+    };
 
     conn.execute(
         "
         UPDATE sticky_notes
         SET title = ?2, color_preset = ?3, theme_override = ?4, font_size = ?5, opacity = ?6,
             always_on_top = ?7, window_mode = ?8, click_through = ?9, pos_x = ?10, pos_y = ?11, logical_width = ?12, logical_height = ?13,
-            visible = ?14, restore_on_startup = ?15, archived = ?16, updated_at = ?17
+            visible = ?14, restore_on_startup = ?15, archived = ?16, updated_at = ?17,
+            background_config_json = ?18
         WHERE id = ?1
         ",
         params![
@@ -843,7 +863,8 @@ pub fn update_note(db: &Database, input: UpdateNoteInput) -> AppResult<StickyNot
             if visible { 1_i64 } else { 0_i64 },
             if restore_on_startup { 1_i64 } else { 0_i64 },
             if archived { 1_i64 } else { 0_i64 },
-            now
+            now,
+            background_config_json
         ],
     )?;
 
@@ -877,6 +898,7 @@ pub fn duplicate_note(db: &Database, id: &str) -> AppResult<StickyNote> {
             theme_override: source.theme_override,
             font_size: Some(source.font_size),
             opacity: Some(source.opacity),
+            background_config: source.background_config,
             always_on_top: Some(source.window_mode.is_always_on_top()),
             window_mode: Some(source.window_mode),
             click_through: Some(false),

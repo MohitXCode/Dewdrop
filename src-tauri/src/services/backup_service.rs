@@ -675,15 +675,18 @@ pub fn import_backup_from_str_with_options(
                         .as_deref()
                         .filter(|lid| valid_list_ids.contains(lid))
                         .or(fallback_list_id);
+                    let bg_json = w.background_config.as_ref().and_then(|c| {
+                        crate::models::background::serialize_background_config(c).ok()
+                    });
                     tx.execute(
                         "
                         INSERT OR IGNORE INTO desktop_widgets (
                             id, window_label, name, list_id, pos_x, pos_y,
                             logical_width, logical_height, always_on_top, window_mode, click_through, visible,
                             restore_on_startup, theme_override, accent_override, opacity_override,
-                            show_completed, sort_order, created_at, updated_at
+                            background_config_json, show_completed, sort_order, created_at, updated_at
                         )
-                        VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15, ?16, ?17, ?18, ?19, ?20)
+                        VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15, ?16, ?17, ?18, ?19, ?20, ?21)
                         ",
                         params![
                             w.id,
@@ -702,6 +705,7 @@ pub fn import_backup_from_str_with_options(
                             w.theme_override,
                             w.accent_override,
                             w.opacity_override.map(|v| v.clamp(0.45, 1.0)),
+                            bg_json,
                             if w.show_completed { 1_i64 } else { 0_i64 },
                             idx as i64,
                             w.created_at,
@@ -740,6 +744,9 @@ pub fn import_backup_from_str_with_options(
 
                 tx.execute("DELETE FROM sticky_notes", [])?;
                 for (n, valid_label, color, font, content_json, content_text) in validated_notes {
+                    let bg_json = n.background_config.as_ref().and_then(|c| {
+                        crate::models::background::serialize_background_config(c).ok()
+                    });
                     tx.execute(
                         "
                         INSERT INTO sticky_notes (
@@ -747,9 +754,9 @@ pub fn import_backup_from_str_with_options(
                             content_format_version, color_preset, theme_override, font_size, opacity,
                             always_on_top, window_mode, click_through, pos_x, pos_y, logical_width, logical_height,
                             visible, restore_on_startup, archived, deleted_at, revision,
-                            created_at, updated_at
+                            created_at, updated_at, background_config_json
                         )
-                        VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15, ?16, ?17, ?18, ?19, ?20, ?21, ?22, ?23, ?24)
+                        VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15, ?16, ?17, ?18, ?19, ?20, ?21, ?22, ?23, ?24, ?25)
                         ",
                         params![
                             n.id,
@@ -775,7 +782,8 @@ pub fn import_backup_from_str_with_options(
                             n.deleted_at,
                             n.revision.max(1),
                             n.created_at,
-                            n.updated_at
+                            n.updated_at,
+                            bg_json
                         ],
                     )?;
                 }
@@ -1066,6 +1074,10 @@ pub fn import_backup_from_str_with_options(
                     (n.id.clone(), safe_label, n.title.clone())
                 };
 
+                let bg_json = n
+                    .background_config
+                    .as_ref()
+                    .and_then(|c| crate::models::background::serialize_background_config(c).ok());
                 tx.execute(
                     "
                     INSERT INTO sticky_notes (
@@ -1073,9 +1085,9 @@ pub fn import_backup_from_str_with_options(
                         content_format_version, color_preset, theme_override, font_size, opacity,
                         always_on_top, window_mode, click_through, pos_x, pos_y, logical_width, logical_height,
                         visible, restore_on_startup, archived, deleted_at, revision,
-                        created_at, updated_at
+                        created_at, updated_at, background_config_json
                     )
-                    VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15, ?16, ?17, ?18, ?19, ?20, ?21, ?22, ?23, ?24)
+                    VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15, ?16, ?17, ?18, ?19, ?20, ?21, ?22, ?23, ?24, ?25)
                     ",
                     params![
                         insert_id,
@@ -1101,7 +1113,8 @@ pub fn import_backup_from_str_with_options(
                         n.deleted_at,
                         n.revision.max(1),
                         n.created_at,
-                        n.updated_at
+                        n.updated_at,
+                        bg_json
                     ],
                 )?;
             }
@@ -1914,5 +1927,66 @@ mod tests {
         let rn = note_service::get_note(&db2, &n.id).unwrap().unwrap();
         assert!(!rw.click_through);
         assert!(!rn.click_through);
+    }
+
+    #[test]
+    fn roundtrips_widget_and_note_background_configs_and_falls_back_on_invalid() {
+        let db = Database::open_in_memory().unwrap();
+        let bg = crate::models::background::BackgroundConfig {
+            version: 1,
+            mode: crate::models::background::BackgroundMode::Solid,
+            preset_id: Some("warm-sand".into()),
+            solid_color: Some("#FBF7F0".into()),
+            gradient_kind: None,
+            gradient_angle: None,
+            gradient_stops: None,
+            glass_tint: None,
+            glass_blur_px: None,
+            opacity: 0.94,
+            readability_overlay: 0.0,
+        };
+        let w = widget_service::create_widget(
+            &db,
+            crate::models::widget::CreateWidgetInput {
+                name: "Styled Widget".into(),
+                background_config: Some(bg.clone()),
+                ..Default::default()
+            },
+        )
+        .unwrap();
+        let dup_w = widget_service::duplicate_widget(&db, &w.id).unwrap();
+        assert_eq!(dup_w.background_config, Some(bg.clone()));
+
+        let n = note_service::create_note(
+            &db,
+            crate::models::note::CreateNoteInput {
+                title: Some("Styled Note".into()),
+                background_config: Some(bg.clone()),
+                ..Default::default()
+            },
+        )
+        .unwrap();
+        let dup_n = note_service::duplicate_note(&db, &n.id).unwrap();
+        assert_eq!(dup_n.background_config, Some(bg.clone()));
+
+        let json = export_json(&db, "0.3.0").unwrap();
+        let db2 = Database::open_in_memory().unwrap();
+        import_backup_from_str(&db2, &json, ImportMode::Replace, None, "0.3.0").unwrap();
+        let rw = widget_service::get_widget(&db2, &w.id).unwrap().unwrap();
+        let rn = note_service::get_note(&db2, &n.id).unwrap().unwrap();
+        assert_eq!(rw.background_config, Some(bg.clone()));
+        assert_eq!(rn.background_config, Some(bg));
+
+        // Corrupt background_config_json in SQLite falls back safely to None on read.
+        {
+            let conn = db2.lock().unwrap();
+            conn.execute(
+                "UPDATE desktop_widgets SET background_config_json = '{bad' WHERE id = ?1",
+                [&w.id],
+            )
+            .unwrap();
+        }
+        let fallback_w = widget_service::get_widget(&db2, &w.id).unwrap().unwrap();
+        assert!(fallback_w.background_config.is_none());
     }
 }

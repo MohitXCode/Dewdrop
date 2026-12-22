@@ -1,5 +1,6 @@
 use serde::{Deserialize, Serialize};
 
+use crate::models::background::BackgroundConfig;
 use crate::models::window_mode::WindowMode;
 
 pub const MAIN_WIDGET_ID: &str = "main";
@@ -30,6 +31,8 @@ pub struct DesktopWidget {
     pub theme_override: Option<String>,
     pub accent_override: Option<String>,
     pub opacity_override: Option<f64>,
+    #[serde(default)]
+    pub background_config: Option<BackgroundConfig>,
     pub show_completed: bool,
     pub sort_order: i64,
     pub created_at: i64,
@@ -44,6 +47,7 @@ pub struct CreateWidgetInput {
     pub accent_override: Option<String>,
     pub theme_override: Option<String>,
     pub opacity_override: Option<f64>,
+    pub background_config: Option<BackgroundConfig>,
     pub always_on_top: Option<bool>,
     pub window_mode: Option<WindowMode>,
     pub click_through: Option<bool>,
@@ -77,5 +81,7 @@ pub struct UpdateWidgetInput {
     pub clear_accent_override: Option<bool>,
     pub opacity_override: Option<f64>,
     pub clear_opacity_override: Option<bool>,
+    pub background_config: Option<BackgroundConfig>,
+    pub clear_background_config: Option<bool>,
     pub show_completed: Option<bool>,
 }

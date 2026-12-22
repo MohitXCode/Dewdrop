@@ -1,5 +1,6 @@
 use serde::{Deserialize, Serialize};
 
+use crate::models::background::BackgroundConfig;
 use crate::models::window_mode::WindowMode;
 
 pub const DEFAULT_NOTE_WIDTH: u32 = 280;
@@ -23,6 +24,8 @@ pub struct StickyNote {
     pub theme_override: Option<String>,
     pub font_size: String,
     pub opacity: f64,
+    #[serde(default)]
+    pub background_config: Option<BackgroundConfig>,
     pub always_on_top: bool,
     #[serde(default)]
     pub window_mode: WindowMode,
@@ -75,6 +78,7 @@ pub struct CreateNoteInput {
     pub theme_override: Option<String>,
     pub font_size: Option<String>,
     pub opacity: Option<f64>,
+    pub background_config: Option<BackgroundConfig>,
     pub always_on_top: Option<bool>,
     pub window_mode: Option<WindowMode>,
     pub click_through: Option<bool>,
@@ -107,6 +111,8 @@ pub struct UpdateNoteInput {
     pub clear_theme_override: Option<bool>,
     pub font_size: Option<String>,
     pub opacity: Option<f64>,
+    pub background_config: Option<BackgroundConfig>,
+    pub clear_background_config: Option<bool>,
     pub always_on_top: Option<bool>,
     pub window_mode: Option<WindowMode>,
     pub click_through: Option<bool>,
