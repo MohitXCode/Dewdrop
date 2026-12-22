@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { ArrowLeftRight, Check, RotateCcw, Sparkles } from "lucide-react";
+import { ArrowLeft, ArrowLeftRight, Check, RotateCcw, Sparkles } from "lucide-react";
 import { BackgroundLayer } from "@/components/layout/BackgroundLayer";
 import {
   CURATED_BACKGROUND_PRESETS,
@@ -30,7 +30,11 @@ function cloneConfig(cfg: BackgroundConfig | null | undefined): BackgroundConfig
   };
 }
 
-export function BackgroundSettingsSection() {
+interface BackgroundSettingsSectionProps {
+  onBack?: () => void;
+}
+
+export function BackgroundSettingsSection({ onBack }: BackgroundSettingsSectionProps) {
   const preferences = useAppStore((state) => state.preferences);
   const globalPreferences = useAppStore((state) => state.globalPreferences);
   const activeWidget = useAppStore((state) => state.activeWidget);
@@ -40,28 +44,80 @@ export function BackgroundSettingsSection() {
   const applyBackgroundToAllWidgets = useAppStore((state) => state.applyBackgroundToAllWidgets);
 
   const hasWidgetOverride = Boolean(activeWidget?.backgroundConfig);
-  const committedConfig =
-    activeWidget?.backgroundConfig ?? globalPreferences.backgroundConfig ?? null;
-
   const [scope, setScope] = useState<"widget" | "global">(
-    activeWidget ? (hasWidgetOverride ? "widget" : "global") : "global",
+    activeWidget && hasWidgetOverride ? "widget" : "global",
   );
-  const [draft, setDraft] = useState<BackgroundConfig>(() => cloneConfig(committedConfig));
+
+  // Committed config depends strictly on the selected scope:
+  // - Global edits globalPreferences.backgroundConfig without touching widget overrides.
+  // - This widget edits activeWidget.backgroundConfig (falling back to global for initial preview).
+  const committedForScope =
+    scope === "widget"
+      ? (activeWidget?.backgroundConfig ?? null)
+      : (globalPreferences.backgroundConfig ?? null);
+
+  const [draft, setDraft] = useState<BackgroundConfig>(() =>
+    cloneConfig(
+      scope === "widget"
+        ? (activeWidget?.backgroundConfig ?? globalPreferences.backgroundConfig ?? null)
+        : (globalPreferences.backgroundConfig ?? null),
+    ),
+  );
+  const [resetToInherit, setResetToInherit] = useState(false);
   const [hexInput, setHexInput] = useState<string>(
-    committedConfig?.solidColor ?? committedConfig?.glassTint ?? "#F8FAF9",
+    draft.solidColor ?? draft.glassTint ?? "#F8FAF9",
   );
   const [hexError, setHexError] = useState<string | null>(null);
   const [confirmApplyAll, setConfirmApplyAll] = useState(false);
   const [saving, setSaving] = useState(false);
 
-  const isDirty = JSON.stringify(draft) !== JSON.stringify(cloneConfig(committedConfig));
+  const baselineComparable =
+    scope === "widget" && !activeWidget?.backgroundConfig
+      ? cloneConfig(globalPreferences.backgroundConfig ?? null)
+      : cloneConfig(committedForScope);
+
+  const isDirty = resetToInherit || JSON.stringify(draft) !== JSON.stringify(baselineComparable);
+
+  // Live preview: only preview on the active widget when editing This widget,
+  // or when editing Global and the active widget inherits global.
+  const shouldPreviewOnActiveWidget =
+    scope === "widget" || !activeWidget || !activeWidget.backgroundConfig;
 
   useEffect(() => {
-    setDraftBackgroundPreview(isDirty ? draft : null);
+    if (!isDirty || !shouldPreviewOnActiveWidget) {
+      setDraftBackgroundPreview(null);
+    } else {
+      setDraftBackgroundPreview(
+        resetToInherit ? cloneConfig(globalPreferences.backgroundConfig ?? null) : draft,
+      );
+    }
     return () => setDraftBackgroundPreview(null);
-  }, [draft, isDirty, setDraftBackgroundPreview]);
+  }, [
+    draft,
+    globalPreferences.backgroundConfig,
+    isDirty,
+    resetToInherit,
+    setDraftBackgroundPreview,
+    shouldPreviewOnActiveWidget,
+  ]);
+
+  const handleScopeChange = (nextScope: "widget" | "global") => {
+    if (nextScope === scope) return;
+    setScope(nextScope);
+    setResetToInherit(false);
+    setConfirmApplyAll(false);
+    setHexError(null);
+    const nextCfg =
+      nextScope === "widget"
+        ? (activeWidget?.backgroundConfig ?? globalPreferences.backgroundConfig ?? null)
+        : (globalPreferences.backgroundConfig ?? null);
+    const cloned = cloneConfig(nextCfg);
+    setDraft(cloned);
+    setHexInput(cloned.solidColor ?? cloned.glassTint ?? "#F8FAF9");
+  };
 
   const updateDraft = (updater: (prev: BackgroundConfig) => BackgroundConfig) => {
+    setResetToInherit(false);
     setDraft((prev) => updater(prev));
     setConfirmApplyAll(false);
   };
@@ -116,16 +172,19 @@ export function BackgroundSettingsSection() {
   const handleApply = async () => {
     setSaving(true);
     try {
-      const payload = draft.mode === "default" ? null : draft;
+      const payload = resetToInherit || draft.mode === "default" ? null : draft;
       if (scope === "widget" && activeWidget) {
-        await setActiveWidgetBackground(payload);
+        const ok = await setActiveWidgetBackground(payload);
+        if (ok) {
+          setResetToInherit(false);
+        }
       } else {
+        // Global scope updates ONLY globalPreferences; individual widget overrides remain untouched!
         await updatePreferences(
           payload ? { backgroundConfig: payload } : { clearBackgroundConfig: true },
         );
-        if (activeWidget?.backgroundConfig) {
-          await setActiveWidgetBackground(null);
-        }
+        setResetToInherit(false);
+        setDraftBackgroundPreview(null);
       }
     } finally {
       setSaving(false);
@@ -133,36 +192,45 @@ export function BackgroundSettingsSection() {
   };
 
   const handleCancel = () => {
-    setDraft(cloneConfig(committedConfig));
-    setHexInput(committedConfig?.solidColor ?? committedConfig?.glassTint ?? "#F8FAF9");
+    const reverted = cloneConfig(
+      scope === "widget"
+        ? (activeWidget?.backgroundConfig ?? globalPreferences.backgroundConfig ?? null)
+        : (globalPreferences.backgroundConfig ?? null),
+    );
+    setDraft(reverted);
+    setResetToInherit(false);
+    setHexInput(reverted.solidColor ?? reverted.glassTint ?? "#F8FAF9");
     setHexError(null);
     setConfirmApplyAll(false);
     setDraftBackgroundPreview(null);
   };
 
-  const handleReset = async () => {
-    setSaving(true);
-    try {
-      const resetCfg = cloneConfig(null);
-      setDraft(resetCfg);
-      setDraftBackgroundPreview(null);
-      if (scope === "widget" && activeWidget) {
-        await setActiveWidgetBackground(null);
-      } else {
-        await updatePreferences({ clearBackgroundConfig: true });
-      }
-    } finally {
-      setSaving(false);
-      setConfirmApplyAll(false);
+  // Reset updates draft & preview first; user must click Apply to persist or Cancel to restore.
+  const handleResetDraft = () => {
+    setHexError(null);
+    setConfirmApplyAll(false);
+    if (scope === "widget" && activeWidget?.backgroundConfig) {
+      setResetToInherit(true);
+      const inherited = cloneConfig(globalPreferences.backgroundConfig ?? null);
+      setDraft(inherited);
+      setHexInput(inherited.solidColor ?? inherited.glassTint ?? "#F8FAF9");
+    } else {
+      setResetToInherit(false);
+      const def = cloneConfig(null);
+      setDraft(def);
+      setHexInput("#F8FAF9");
     }
   };
 
   const handleConfirmApplyAll = async () => {
     setSaving(true);
     try {
-      const payload = draft.mode === "default" ? null : draft;
-      await applyBackgroundToAllWidgets(payload);
-      setConfirmApplyAll(false);
+      const payload = resetToInherit || draft.mode === "default" ? null : draft;
+      const ok = await applyBackgroundToAllWidgets(payload);
+      if (ok) {
+        setResetToInherit(false);
+        setConfirmApplyAll(false);
+      }
     } finally {
       setSaving(false);
     }
@@ -174,14 +242,16 @@ export function BackgroundSettingsSection() {
     { color: "#E4EFEA", position: 100 },
   ];
 
-  return (
-    <div className="dewdrop-surface space-y-3 p-3" aria-label="Custom background settings">
+  const previewConfig = resetToInherit
+    ? cloneConfig(globalPreferences.backgroundConfig ?? null)
+    : draft;
+
+  const content = (
+    <div className="space-y-2.5 overflow-x-hidden" aria-label="Custom background settings">
+      {/* Scope & Inheritance Header */}
       <div className="flex flex-wrap items-center justify-between gap-1.5">
-        <div>
-          <span className="block text-[11px] font-semibold uppercase tracking-wider text-[var(--text-muted)]">
-            Background
-          </span>
-          <span className="text-[11px] text-[var(--text-secondary)]">
+        <div className="min-w-0 flex-1">
+          <span className="block truncate text-[11px] text-[var(--text-secondary)]">
             {activeWidget
               ? hasWidgetOverride
                 ? `Custom on ${activeWidget.name}`
@@ -189,47 +259,73 @@ export function BackgroundSettingsSection() {
               : "Global appearance"}
           </span>
         </div>
-        {activeWidget && (
-          <div className="flex items-center gap-1 rounded-[var(--radius-sm)] bg-[var(--surface-hover)] p-0.5 text-[10.5px]">
-            <button
-              type="button"
-              onClick={() => setScope("widget")}
-              className={`dewdrop-focus rounded px-2 py-0.5 font-medium ${
-                scope === "widget"
-                  ? "bg-[var(--accent-primary)] text-[var(--accent-contrast)]"
-                  : "text-[var(--text-secondary)]"
-              }`}
-            >
-              This widget
-            </button>
-            <button
-              type="button"
-              onClick={() => setScope("global")}
-              className={`dewdrop-focus rounded px-2 py-0.5 font-medium ${
-                scope === "global"
-                  ? "bg-[var(--accent-primary)] text-[var(--accent-contrast)]"
-                  : "text-[var(--text-secondary)]"
-              }`}
-            >
-              Global
-            </button>
-          </div>
-        )}
+        <div className="flex shrink-0 items-center gap-1.5">
+          {isDirty && (
+            <span className="rounded bg-[var(--accent-soft)] px-1.5 py-0.5 text-[10px] font-semibold text-[var(--accent-primary)]">
+              Unsaved
+            </span>
+          )}
+          {activeWidget && (
+            <div className="flex items-center gap-0.5 rounded-[var(--radius-sm)] bg-[var(--surface-hover)] p-0.5 text-[10.5px]">
+              <button
+                type="button"
+                onClick={() => handleScopeChange("widget")}
+                className={`dewdrop-focus rounded px-2 py-0.5 font-medium ${
+                  scope === "widget"
+                    ? "bg-[var(--accent-primary)] text-[var(--accent-contrast)]"
+                    : "text-[var(--text-secondary)]"
+                }`}
+              >
+                This widget
+              </button>
+              <button
+                type="button"
+                onClick={() => handleScopeChange("global")}
+                className={`dewdrop-focus rounded px-2 py-0.5 font-medium ${
+                  scope === "global"
+                    ? "bg-[var(--accent-primary)] text-[var(--accent-contrast)]"
+                    : "text-[var(--text-secondary)]"
+                }`}
+              >
+                Global
+              </button>
+            </div>
+          )}
+        </div>
       </div>
+
+      {scope === "widget" && hasWidgetOverride && !resetToInherit && (
+        <div className="flex items-center justify-between gap-2 rounded-[var(--radius-sm)] bg-[var(--surface-row)] px-2.5 py-1.5 text-[11px]">
+          <span className="min-w-0 truncate text-[var(--text-secondary)]">
+            Overriding global background
+          </span>
+          <button
+            type="button"
+            onClick={handleResetDraft}
+            className="dewdrop-focus shrink-0 font-medium text-[var(--accent-primary)] underline"
+          >
+            Inherit global
+          </button>
+        </div>
+      )}
 
       {/* Compact Live Preview (Concept B) */}
       <BackgroundLayer
-        config={draft}
+        config={previewConfig}
         themeMode={preferences.theme}
         className="rounded-[var(--radius-md)] border border-[var(--border-subtle)] p-2.5"
       >
-        <div className="flex items-center justify-between text-[11px] font-semibold text-[var(--text-primary)]">
-          <span className="flex items-center gap-1.5 truncate">
+        <div className="flex items-center justify-between gap-2 text-[11px] font-semibold text-[var(--text-primary)]">
+          <span className="flex min-w-0 items-center gap-1.5 truncate">
             <Sparkles className="h-3 w-3 shrink-0 text-[var(--accent-primary)]" />
-            {activePreset ? activePreset.label : `Preview · ${draft.mode}`}
+            {resetToInherit
+              ? "Preview · Inherit global"
+              : activePreset
+                ? activePreset.label
+                : `Preview · ${draft.mode}`}
           </span>
           <span className="shrink-0 text-[10px] text-[var(--text-muted)]">
-            {Math.round(draft.opacity * 100)}%
+            {Math.round(previewConfig.opacity * 100)}%
           </span>
         </div>
         <div className="mt-1.5 space-y-1 text-[11px]">
@@ -253,7 +349,7 @@ export function BackgroundSettingsSection() {
         </span>
         <div className="grid grid-cols-2 gap-1.5">
           {CURATED_BACKGROUND_PRESETS.map((preset) => {
-            const selected = draft.presetId === preset.id;
+            const selected = !resetToInherit && draft.presetId === preset.id;
             const thumbBg =
               preset.config.mode === "gradient" && preset.config.gradientStops
                 ? `linear-gradient(135deg, ${preset.config.gradientStops[0]?.color}, ${preset.config.gradientStops[1]?.color})`
@@ -265,9 +361,10 @@ export function BackgroundSettingsSection() {
                 aria-pressed={selected}
                 onClick={() => {
                   setHexError(null);
+                  setResetToInherit(false);
                   setDraft(cloneConfig(preset.config));
                 }}
-                className={`dewdrop-focus flex items-center gap-2 rounded-[var(--radius-sm)] px-2 py-1.5 text-left text-[11px] font-medium transition-colors ${
+                className={`dewdrop-focus flex min-w-0 items-center gap-2 rounded-[var(--radius-sm)] px-2 py-1.5 text-left text-[11px] font-medium transition-colors ${
                   selected
                     ? "bg-[var(--accent-soft)] text-[var(--text-primary)] ring-1 ring-[var(--accent-primary)]"
                     : "bg-[var(--surface-hover)] text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
@@ -299,7 +396,7 @@ export function BackgroundSettingsSection() {
         className="grid grid-cols-4 gap-1 rounded-[var(--radius-sm)] bg-[var(--surface-hover)] p-0.5"
       >
         {MODE_OPTIONS.map((opt) => {
-          const selected = draft.mode === opt.value;
+          const selected = !resetToInherit && draft.mode === opt.value;
           return (
             <button
               key={opt.value}
@@ -307,7 +404,7 @@ export function BackgroundSettingsSection() {
               role="radio"
               aria-checked={selected}
               onClick={() => handleSelectMode(opt.value)}
-              className={`dewdrop-focus rounded-[5px] px-1.5 py-1 text-[11px] font-medium transition-colors ${
+              className={`dewdrop-focus min-w-0 truncate rounded-[5px] px-1 py-1 text-[11px] font-medium transition-colors ${
                 selected
                   ? "bg-[var(--accent-primary)] text-[var(--accent-contrast)]"
                   : "text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
@@ -328,7 +425,7 @@ export function BackgroundSettingsSection() {
 
       {draft.mode === "solid" && (
         <div className="space-y-2 pt-0.5">
-          <div className="flex flex-wrap items-center gap-1.5">
+          <div className="flex min-w-0 items-center gap-1.5">
             <input
               type="color"
               aria-label="Solid background color picker"
@@ -339,7 +436,7 @@ export function BackgroundSettingsSection() {
                 setHexError(null);
                 updateDraft((p) => ({ ...p, presetId: null, solidColor: hex }));
               }}
-              className="dewdrop-focus h-7 w-8 cursor-pointer rounded border border-[var(--border-subtle)] bg-transparent p-0.5"
+              className="dewdrop-focus h-7 w-8 shrink-0 cursor-pointer rounded border border-[var(--border-subtle)] bg-transparent p-0.5"
             />
             <input
               type="text"
@@ -391,7 +488,7 @@ export function BackgroundSettingsSection() {
               onChange={(e) =>
                 updateDraft((p) => ({ ...p, opacity: Number(e.target.value) / 100 }))
               }
-              className="w-full accent-[var(--accent-primary)]"
+              className="block w-full max-w-full accent-[var(--accent-primary)]"
             />
           </label>
         </div>
@@ -436,7 +533,7 @@ export function BackgroundSettingsSection() {
 
           <div className="space-y-1.5">
             {stops.map((stop, idx) => (
-              <div key={idx} className="flex items-center gap-1.5">
+              <div key={idx} className="flex min-w-0 items-center gap-1.5">
                 <input
                   type="color"
                   aria-label={`Gradient stop ${idx + 1} color`}
@@ -449,12 +546,12 @@ export function BackgroundSettingsSection() {
                       return { ...p, presetId: null, gradientStops: next };
                     });
                   }}
-                  className="dewdrop-focus h-6 w-7 cursor-pointer rounded border border-[var(--border-subtle)] bg-transparent p-0.5"
+                  className="dewdrop-focus h-6 w-7 shrink-0 cursor-pointer rounded border border-[var(--border-subtle)] bg-transparent p-0.5"
                 />
-                <span className="font-mono text-[11px] text-[var(--text-primary)]">
+                <span className="truncate font-mono text-[11px] text-[var(--text-primary)]">
                   {stop.color}
                 </span>
-                <span className="ml-auto text-[10.5px] text-[var(--text-muted)]">
+                <span className="ml-auto shrink-0 text-[10.5px] text-[var(--text-muted)]">
                   {stop.position}%
                 </span>
               </div>
@@ -520,7 +617,7 @@ export function BackgroundSettingsSection() {
                     gradientAngle: Number(e.target.value),
                   }))
                 }
-                className="w-full accent-[var(--accent-primary)]"
+                className="block w-full max-w-full accent-[var(--accent-primary)]"
               />
             </label>
           )}
@@ -539,7 +636,7 @@ export function BackgroundSettingsSection() {
               onChange={(e) =>
                 updateDraft((p) => ({ ...p, opacity: Number(e.target.value) / 100 }))
               }
-              className="w-full accent-[var(--accent-primary)]"
+              className="block w-full max-w-full accent-[var(--accent-primary)]"
             />
           </label>
         </div>
@@ -547,7 +644,7 @@ export function BackgroundSettingsSection() {
 
       {draft.mode === "glass" && (
         <div className="space-y-2 pt-0.5">
-          <div className="flex items-center gap-2">
+          <div className="flex min-w-0 items-center gap-2">
             <input
               type="color"
               aria-label="Glass tint color"
@@ -559,9 +656,9 @@ export function BackgroundSettingsSection() {
                   glassTint: e.target.value.toUpperCase(),
                 }))
               }
-              className="dewdrop-focus h-6 w-7 cursor-pointer rounded border border-[var(--border-subtle)] bg-transparent p-0.5"
+              className="dewdrop-focus h-6 w-7 shrink-0 cursor-pointer rounded border border-[var(--border-subtle)] bg-transparent p-0.5"
             />
-            <span className="text-[11px] text-[var(--text-secondary)]">
+            <span className="truncate text-[11px] text-[var(--text-secondary)]">
               Tint ({draft.glassTint ?? "#F4F8F6"})
             </span>
           </div>
@@ -579,7 +676,7 @@ export function BackgroundSettingsSection() {
               onChange={(e) =>
                 updateDraft((p) => ({ ...p, opacity: Number(e.target.value) / 100 }))
               }
-              className="w-full accent-[var(--accent-primary)]"
+              className="block w-full max-w-full accent-[var(--accent-primary)]"
             />
           </label>
           <label className="block space-y-1">
@@ -594,7 +691,7 @@ export function BackgroundSettingsSection() {
               max={24}
               value={draft.glassBlurPx ?? 14}
               onChange={(e) => updateDraft((p) => ({ ...p, glassBlurPx: Number(e.target.value) }))}
-              className="w-full accent-[var(--accent-primary)]"
+              className="block w-full max-w-full accent-[var(--accent-primary)]"
             />
           </label>
           <label className="block space-y-1">
@@ -611,7 +708,7 @@ export function BackgroundSettingsSection() {
               onChange={(e) =>
                 updateDraft((p) => ({ ...p, readabilityOverlay: Number(e.target.value) / 100 }))
               }
-              className="w-full accent-[var(--accent-primary)]"
+              className="block w-full max-w-full accent-[var(--accent-primary)]"
             />
           </label>
           <p className="text-[10.5px] leading-snug text-[var(--text-muted)]">
@@ -619,49 +716,6 @@ export function BackgroundSettingsSection() {
           </p>
         </div>
       )}
-
-      {/* Commit / Discard / Apply All Actions */}
-      <div className="flex flex-wrap items-center justify-between gap-1.5 border-t border-[var(--border-subtle)] pt-2">
-        <div className="flex items-center gap-1.5">
-          <button
-            type="button"
-            disabled={saving}
-            onClick={() => void handleReset()}
-            className="dewdrop-focus inline-flex items-center gap-1 rounded-[var(--radius-sm)] bg-[var(--surface-hover)] px-2 py-1 text-[11px] font-medium text-[var(--text-secondary)] hover:text-[var(--text-primary)] disabled:opacity-50"
-          >
-            <RotateCcw className="h-3 w-3" />
-            Reset
-          </button>
-          <button
-            type="button"
-            disabled={saving}
-            onClick={() => setConfirmApplyAll(true)}
-            className="dewdrop-focus rounded-[var(--radius-sm)] bg-[var(--surface-hover)] px-2 py-1 text-[11px] font-medium text-[var(--text-secondary)] hover:text-[var(--text-primary)] disabled:opacity-50"
-          >
-            Apply to all
-          </button>
-        </div>
-        <div className="flex items-center gap-1.5">
-          {isDirty && (
-            <button
-              type="button"
-              disabled={saving}
-              onClick={handleCancel}
-              className="dewdrop-focus rounded-[var(--radius-sm)] px-2 py-1 text-[11px] font-medium text-[var(--text-secondary)] hover:bg-[var(--surface-hover)]"
-            >
-              Cancel
-            </button>
-          )}
-          <button
-            type="button"
-            disabled={saving || Boolean(hexError) || !isDirty}
-            onClick={() => void handleApply()}
-            className="dewdrop-focus rounded-[var(--radius-sm)] bg-[var(--accent-primary)] px-2.5 py-1 text-[11px] font-medium text-[var(--accent-contrast)] hover:opacity-90 disabled:opacity-45"
-          >
-            {saving ? "Saving…" : "Apply"}
-          </button>
-        </div>
-      </div>
 
       {confirmApplyAll && (
         <div
@@ -691,6 +745,85 @@ export function BackgroundSettingsSection() {
           </div>
         </div>
       )}
+    </div>
+  );
+
+  const footer = (
+    <div className="flex flex-wrap items-center justify-between gap-1.5 border-t border-[var(--border-subtle)] pt-2">
+      <div className="flex items-center gap-1">
+        <button
+          type="button"
+          disabled={saving}
+          onClick={handleResetDraft}
+          className="dewdrop-focus inline-flex items-center gap-1 rounded-[var(--radius-sm)] bg-[var(--surface-hover)] px-2 py-1 text-[11px] font-medium text-[var(--text-secondary)] hover:text-[var(--text-primary)] disabled:opacity-50"
+        >
+          <RotateCcw className="h-3 w-3" />
+          Reset
+        </button>
+        <button
+          type="button"
+          disabled={saving}
+          onClick={() => setConfirmApplyAll(true)}
+          className="dewdrop-focus rounded-[var(--radius-sm)] bg-[var(--surface-hover)] px-2 py-1 text-[11px] font-medium text-[var(--text-secondary)] hover:text-[var(--text-primary)] disabled:opacity-50"
+        >
+          Apply to all
+        </button>
+      </div>
+      <div className="flex items-center gap-1.5">
+        {isDirty && (
+          <button
+            type="button"
+            disabled={saving}
+            onClick={handleCancel}
+            className="dewdrop-focus rounded-[var(--radius-sm)] px-2 py-1 text-[11px] font-medium text-[var(--text-secondary)] hover:bg-[var(--surface-hover)]"
+          >
+            Cancel
+          </button>
+        )}
+        <button
+          type="button"
+          disabled={saving || Boolean(hexError) || !isDirty}
+          onClick={() => void handleApply()}
+          className="dewdrop-focus rounded-[var(--radius-sm)] bg-[var(--accent-primary)] px-2.5 py-1 text-[11px] font-medium text-[var(--accent-contrast)] hover:opacity-90 disabled:opacity-45"
+        >
+          {saving ? "Saving…" : "Apply"}
+        </button>
+      </div>
+    </div>
+  );
+
+  if (onBack) {
+    return (
+      <div className="flex min-h-0 flex-1 flex-col overflow-hidden">
+        <div className="flex items-center gap-2 border-b border-[var(--border-subtle)] px-4 py-2">
+          <button
+            type="button"
+            onClick={() => {
+              setDraftBackgroundPreview(null);
+              onBack();
+            }}
+            aria-label="Back to Appearance"
+            className="dewdrop-focus inline-flex items-center gap-1 rounded-[var(--radius-sm)] px-1.5 py-1 text-[12px] font-medium text-[var(--text-secondary)] hover:bg-[var(--surface-hover)] hover:text-[var(--text-primary)]"
+          >
+            <ArrowLeft className="h-3.5 w-3.5" />
+            <span>Back</span>
+          </button>
+          <h3 className="text-[12.5px] font-semibold text-[var(--text-primary)]">
+            Appearance · Background
+          </h3>
+        </div>
+        <div className="dewdrop-scroll min-h-0 flex-1 overflow-x-hidden overflow-y-auto px-4 py-2.5">
+          {content}
+        </div>
+        <div className="bg-[var(--surface-elevated)] px-4 py-2">{footer}</div>
+      </div>
+    );
+  }
+
+  return (
+    <div className="dewdrop-surface space-y-2.5 overflow-x-hidden p-3">
+      {content}
+      {footer}
     </div>
   );
 }

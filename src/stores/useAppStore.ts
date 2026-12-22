@@ -1110,17 +1110,17 @@ export function createAppStore(adapter: DewdropAdapter = getDewdropAdapter()) {
         return true;
       }
       try {
-        const nextPrefs = await adapter.updatePreferences(
-          config ? { backgroundConfig: config } : { clearBackgroundConfig: true },
-        );
-        const updatedWidgets = await invoke<DesktopWidget[]>("apply_background_to_all_widgets", {
-          config: null,
+        const result = await invoke<{
+          preferences: AppPreferences;
+          widgets: DesktopWidget[];
+        }>("apply_background_to_all_widgets", {
+          config,
         });
         const nextActive =
-          updatedWidgets.find((w) => w.id === get().activeWidget?.id) ?? get().activeWidget;
+          result.widgets.find((w) => w.id === get().activeWidget?.id) ?? get().activeWidget;
         set({
-          globalPreferences: nextPrefs,
-          preferences: resolveEffectivePreferences(nextPrefs, nextActive),
+          globalPreferences: result.preferences,
+          preferences: resolveEffectivePreferences(result.preferences, nextActive),
           activeWidget: nextActive ?? null,
           draftBackgroundPreview: null,
           error: null,
@@ -1353,7 +1353,7 @@ export function createAppStore(adapter: DewdropAdapter = getDewdropAdapter()) {
     },
 
     setSettingsSection(section: SettingsSection) {
-      set({ settingsSection: section });
+      set({ settingsSection: section, draftBackgroundPreview: null });
     },
 
     async getNotificationPermissionState() {

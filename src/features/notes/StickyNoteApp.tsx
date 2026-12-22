@@ -70,6 +70,11 @@ export default function StickyNoteApp() {
   const [saveState, setSaveState] = useState<"saved" | "saving" | "dirty" | "error">("saved");
   const [saveError, setSaveError] = useState<string | null>(null);
   const [showColors, setShowColors] = useState(false);
+  const [noteBgTab, setNoteBgTab] = useState<"presets" | "solid" | "gradient" | "glass">("presets");
+  const [noteSolidHex, setNoteSolidHex] = useState("#FBF7F0");
+  const [noteGradStart, setNoteGradStart] = useState("#F2F7F5");
+  const [noteGradEnd, setNoteGradEnd] = useState("#DCEAE4");
+  const [noteGlassOpacity, setNoteGlassOpacity] = useState(0.84);
   const [showMore, setShowMore] = useState(false);
   const [lists, setLists] = useState<TaskListModel[]>([]);
   const [convertText, setConvertText] = useState<string | null>(null);
@@ -444,10 +449,29 @@ export default function StickyNoteApp() {
           {showColors && (
             <div
               role="dialog"
-              aria-label="Choose note color"
-              className="absolute top-9 right-8 z-30 w-44 space-y-2 rounded-lg border p-2 shadow-lg"
-              style={{ backgroundColor: palette.bg, borderColor: palette.border }}
+              aria-label="Choose note appearance"
+              className="absolute top-9 right-8 z-30 max-h-[260px] w-56 space-y-2 overflow-y-auto rounded-lg border p-2.5 shadow-lg"
+              style={{
+                backgroundColor: hasCustomBg ? "var(--surface-elevated)" : palette.bg,
+                borderColor: hasCustomBg ? "var(--border-subtle)" : palette.border,
+                color: hasCustomBg ? "var(--text-primary)" : palette.fg,
+              }}
             >
+              <div className="flex items-center justify-between text-[10.5px] font-semibold">
+                <span>Note Appearance</span>
+                {hasCustomBg && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      void updateMeta({ clearBackgroundConfig: true });
+                      setShowColors(false);
+                    }}
+                    className="underline"
+                  >
+                    Reset
+                  </button>
+                )}
+              </div>
               <div className="grid grid-cols-5 gap-1.5">
                 {NOTE_COLOR_LIST.map((preset) => {
                   const p = NOTE_PRESETS[preset].light;
@@ -474,29 +498,36 @@ export default function StickyNoteApp() {
                   );
                 })}
               </div>
-              <div className="border-t pt-1.5" style={{ borderColor: palette.border }}>
-                <div className="mb-1 flex items-center justify-between text-[10px] font-semibold opacity-75">
-                  <span>Themes</span>
-                  {hasCustomBg && (
-                    <button
-                      type="button"
-                      onClick={() => {
-                        void updateMeta({ clearBackgroundConfig: true });
-                        setShowColors(false);
-                      }}
-                      className="underline"
-                    >
-                      Reset
-                    </button>
-                  )}
-                </div>
+
+              <div
+                className="flex gap-1 border-t pt-1.5 text-[10px]"
+                style={{ borderColor: palette.border }}
+              >
+                {(["presets", "solid", "gradient", "glass"] as const).map((tab) => (
+                  <button
+                    key={tab}
+                    type="button"
+                    onClick={() => setNoteBgTab(tab)}
+                    className="flex-1 rounded px-1 py-0.5 font-medium capitalize"
+                    style={
+                      noteBgTab === tab
+                        ? { backgroundColor: palette.accent, color: "#fff" }
+                        : { opacity: 0.75 }
+                    }
+                  >
+                    {tab}
+                  </button>
+                ))}
+              </div>
+
+              {noteBgTab === "presets" && (
                 <div className="grid grid-cols-6 gap-1">
-                  {CURATED_BACKGROUND_PRESETS.slice(0, 6).map((preset) => {
+                  {CURATED_BACKGROUND_PRESETS.map((preset) => {
                     const selected = note.backgroundConfig?.presetId === preset.id;
                     const swatchBg =
                       preset.config.mode === "gradient" && preset.config.gradientStops
                         ? `linear-gradient(135deg, ${preset.config.gradientStops[0]?.color}, ${preset.config.gradientStops[1]?.color})`
-                        : (preset.config.solidColor ?? preset.accentHex);
+                        : (preset.config.glassTint ?? preset.config.solidColor ?? preset.accentHex);
                     return (
                       <button
                         key={preset.id}
@@ -524,7 +555,119 @@ export default function StickyNoteApp() {
                     );
                   })}
                 </div>
-              </div>
+              )}
+
+              {noteBgTab === "solid" && (
+                <div className="flex items-center gap-1.5">
+                  <input
+                    type="color"
+                    aria-label="Note solid color"
+                    value={noteSolidHex}
+                    onChange={(e) => setNoteSolidHex(e.target.value.toUpperCase())}
+                    className="h-6 w-7 rounded border bg-transparent p-0.5"
+                  />
+                  <span className="font-mono text-[10.5px]">{noteSolidHex}</span>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      void updateMeta({
+                        backgroundConfig: {
+                          version: 1,
+                          mode: "solid",
+                          solidColor: noteSolidHex,
+                          opacity: 0.96,
+                          readabilityOverlay: 0,
+                        },
+                      });
+                      setShowColors(false);
+                    }}
+                    className="ml-auto rounded px-2 py-0.5 text-[10.5px] font-medium text-white"
+                    style={{ backgroundColor: palette.accent }}
+                  >
+                    Apply
+                  </button>
+                </div>
+              )}
+
+              {noteBgTab === "gradient" && (
+                <div className="flex items-center gap-1.5">
+                  <input
+                    type="color"
+                    aria-label="Note gradient start"
+                    value={noteGradStart}
+                    onChange={(e) => setNoteGradStart(e.target.value.toUpperCase())}
+                    className="h-6 w-7 rounded border bg-transparent p-0.5"
+                  />
+                  <input
+                    type="color"
+                    aria-label="Note gradient end"
+                    value={noteGradEnd}
+                    onChange={(e) => setNoteGradEnd(e.target.value.toUpperCase())}
+                    className="h-6 w-7 rounded border bg-transparent p-0.5"
+                  />
+                  <button
+                    type="button"
+                    onClick={() => {
+                      void updateMeta({
+                        backgroundConfig: {
+                          version: 1,
+                          mode: "gradient",
+                          gradientKind: "linear",
+                          gradientAngle: 155,
+                          gradientStops: [
+                            { color: noteGradStart, position: 0 },
+                            { color: noteGradEnd, position: 100 },
+                          ],
+                          opacity: 0.96,
+                          readabilityOverlay: 0,
+                        },
+                      });
+                      setShowColors(false);
+                    }}
+                    className="ml-auto rounded px-2 py-0.5 text-[10.5px] font-medium text-white"
+                    style={{ backgroundColor: palette.accent }}
+                  >
+                    Apply
+                  </button>
+                </div>
+              )}
+
+              {noteBgTab === "glass" && (
+                <div className="space-y-1.5">
+                  <label className="flex items-center justify-between text-[10.5px]">
+                    <span>Opacity ({Math.round(noteGlassOpacity * 100)}%)</span>
+                    <input
+                      type="range"
+                      aria-label="Note glass opacity"
+                      min={40}
+                      max={95}
+                      value={Math.round(noteGlassOpacity * 100)}
+                      onChange={(e) => setNoteGlassOpacity(Number(e.target.value) / 100)}
+                      className="w-24"
+                    />
+                  </label>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      void updateMeta({
+                        backgroundConfig: {
+                          version: 1,
+                          mode: "glass",
+                          glassTint: "#F4F8F6",
+                          glassBlurPx: 14,
+                          opacity: noteGlassOpacity,
+                          readabilityOverlay: 0.14,
+                        },
+                      });
+                      setShowColors(false);
+                    }}
+                    className="w-full rounded px-2 py-1 text-[10.5px] font-medium text-white"
+                    style={{ backgroundColor: palette.accent }}
+                  >
+                    Apply Glass
+                  </button>
+                </div>
+              )}
             </div>
           )}
 

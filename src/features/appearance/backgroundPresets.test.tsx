@@ -31,7 +31,13 @@ describe("Phase 33A curated presets & contrast", () => {
       }
       for (const bg of bgSamples) {
         const ratio = measureWcagContrast(fg, bg);
-        expect(ratio, `${preset.label} (${fg} on ${bg})`).toBeGreaterThanOrEqual(4.5);
+        expect(ratio, `${preset.label} primary (${fg} on ${bg})`).toBeGreaterThanOrEqual(4.5);
+        const secondaryFg = surface.cssVars["--text-secondary"] ?? "#434B52";
+        const secondaryRatio = measureWcagContrast(secondaryFg, bg);
+        expect(
+          secondaryRatio,
+          `${preset.label} secondary (${secondaryFg} on ${bg})`,
+        ).toBeGreaterThanOrEqual(4.5);
       }
     }
   });
@@ -85,5 +91,61 @@ describe("BackgroundSettingsSection", () => {
     expect(applyBackgroundToAllWidgets).not.toHaveBeenCalled();
     fireEvent.click(screen.getByRole("button", { name: "Confirm" }));
     expect(applyBackgroundToAllWidgets).toHaveBeenCalledTimes(1);
+  });
+
+  it("preserves individual widget overrides when updating Global, and separates Reset from Apply", async () => {
+    const updatePreferences = vi.fn().mockResolvedValue(undefined);
+    const setActiveWidgetBackground = vi.fn().mockResolvedValue(true);
+    const widgetBg = CURATED_BACKGROUND_PRESETS[2]?.config ?? null;
+    const globalBg = CURATED_BACKGROUND_PRESETS[0]?.config ?? null;
+    appStore.setState({
+      preferences: { ...DEFAULT_PREFERENCES, backgroundConfig: globalBg },
+      globalPreferences: { ...DEFAULT_PREFERENCES, backgroundConfig: globalBg },
+      activeWidget: {
+        id: "main",
+        windowLabel: "main",
+        name: "Main",
+        listId: "default",
+        posX: null,
+        posY: null,
+        logicalWidth: 320,
+        logicalHeight: 420,
+        alwaysOnTop: false,
+        visible: true,
+        restoreOnStartup: true,
+        themeOverride: null,
+        accentOverride: null,
+        opacityOverride: null,
+        backgroundConfig: widgetBg,
+        showCompleted: true,
+        sortOrder: 0,
+        createdAt: 1,
+        updatedAt: 1,
+      },
+      draftBackgroundPreview: null,
+      updatePreferences,
+      setActiveWidgetBackground,
+    });
+
+    render(<BackgroundSettingsSection onBack={vi.fn()} />);
+
+    // Starts in "This widget" scope because widget has override
+    expect(screen.getByText("Custom on Main")).toBeInTheDocument();
+
+    // Reset updates draft & preview first, does NOT write to SQLite until Apply
+    fireEvent.click(screen.getByRole("button", { name: "Reset" }));
+    expect(setActiveWidgetBackground).not.toHaveBeenCalled();
+    expect(screen.getByText("Unsaved")).toBeInTheDocument();
+
+    // Cancel restores Midnight Sky override
+    fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
+    expect(screen.queryByText("Unsaved")).not.toBeInTheDocument();
+
+    // Switch to Global scope, pick Warm Sand, Apply -> updates globalPreferences ONLY (never clears widget override!)
+    fireEvent.click(screen.getByRole("button", { name: "Global" }));
+    fireEvent.click(screen.getByRole("button", { name: "Warm Sand" }));
+    fireEvent.click(screen.getByRole("button", { name: "Apply" }));
+    expect(updatePreferences).toHaveBeenCalledTimes(1);
+    expect(setActiveWidgetBackground).not.toHaveBeenCalled();
   });
 });
