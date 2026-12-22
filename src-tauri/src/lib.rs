@@ -7,7 +7,7 @@ use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
-use tauri::menu::{Menu, MenuItem};
+use tauri::menu::{Menu, MenuItem, PredefinedMenuItem, Submenu};
 use tauri::tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent};
 use tauri::window::{Effect, EffectState, EffectsBuilder};
 use tauri::{
@@ -34,6 +34,9 @@ const TRAY_MENU_INSIGHTS: &str = "open_insights";
 const TRAY_MENU_WIDGETS_SHOW_ALL: &str = "widgets_show_all";
 const TRAY_MENU_WIDGETS_HIDE_ALL: &str = "widgets_hide_all";
 const TRAY_MENU_WIDGETS_NEW: &str = "widgets_new";
+const TRAY_MENU_WIDGETS_MANAGE: &str = "widgets_manage";
+const TRAY_WIDGET_PREFIX: &str = "tray_widget:";
+const MAX_TRAY_WIDGET_ITEMS: usize = 15;
 pub const INSIGHTS_LABEL: &str = "insights";
 pub const INSIGHTS_DEFAULT_WIDTH: f64 = 900.0;
 pub const INSIGHTS_DEFAULT_HEIGHT: f64 = 680.0;
@@ -60,6 +63,53 @@ struct TrayTrackingItems {
     open: MenuItem<tauri::Wry>,
     toggle: MenuItem<tauri::Wry>,
     stop: MenuItem<tauri::Wry>,
+}
+
+struct TrayWidgetsMenu {
+    submenu: Submenu<tauri::Wry>,
+}
+
+pub fn rebuild_tray_widgets_menu(app: &AppHandle) {
+    let Some(state) = app.try_state::<TrayWidgetsMenu>() else {
+        return;
+    };
+    let Some(db) = app.try_state::<Database>() else {
+        return;
+    };
+    let Ok(widgets) = services::widget_service::list_widgets(&db) else {
+        return;
+    };
+    if let Ok(existing) = state.submenu.items() {
+        for item in existing {
+            let _ = state.submenu.remove(&item);
+        }
+    }
+    let total = widgets.len();
+    for w in widgets.into_iter().take(MAX_TRAY_WIDGET_ITEMS) {
+        let label = if w.visible {
+            w.name.clone()
+        } else {
+            format!("{} (hidden)", w.name)
+        };
+        let item_id = format!("{TRAY_WIDGET_PREFIX}{}", w.id);
+        if let Ok(item) = MenuItem::with_id(app, item_id, label, true, None::<&str>) {
+            let _ = state.submenu.append(&item);
+        }
+    }
+    if total > MAX_TRAY_WIDGET_ITEMS {
+        if let Ok(sep) = PredefinedMenuItem::separator(app) {
+            let _ = state.submenu.append(&sep);
+        }
+        if let Ok(more) = MenuItem::with_id(
+            app,
+            TRAY_MENU_WIDGETS_MANAGE,
+            format!("Manage all {total} widgets..."),
+            true,
+            None::<&str>,
+        ) {
+            let _ = state.submenu.append(&more);
+        }
+    }
 }
 
 pub fn update_tray_focus_label(app: &AppHandle, snapshot: &models::focus::FocusTimerSnapshot) {
@@ -417,6 +467,21 @@ impl WindowBoundsDebouncer {
                     {
                         let _ = preferences_service::update_preferences(&db, input);
                     }
+                }
+                if let Ok(Some(main_widget)) =
+                    services::widget_service::get_widget(&db, models::widget::MAIN_WIDGET_ID)
+                {
+                    let _ = services::widget_service::update_widget(
+                        &db,
+                        models::widget::UpdateWidgetInput {
+                            id: main_widget.id,
+                            pos_x: snapshot.x,
+                            pos_y: snapshot.y,
+                            logical_width: snapshot.width,
+                            logical_height: snapshot.height,
+                            ..Default::default()
+                        },
+                    );
                 }
             }
             break;
@@ -1145,6 +1210,15 @@ fn setup_tray(app: &AppHandle) -> tauri::Result<()> {
     )?;
     let widgets_new_item =
         MenuItem::with_id(app, TRAY_MENU_WIDGETS_NEW, "New widget", true, None::<&str>)?;
+    let widgets_manage_item = MenuItem::with_id(
+        app,
+        TRAY_MENU_WIDGETS_MANAGE,
+        "Manage widgets...",
+        true,
+        None::<&str>,
+    )?;
+    let widgets_submenu = Submenu::with_id(app, "widgets_submenu", "Widgets", true)?;
+    let sep_widgets = PredefinedMenuItem::separator(app)?;
     let quick_capture_item = MenuItem::with_id(
         app,
         TRAY_MENU_QUICK_CAPTURE,
@@ -1173,12 +1247,19 @@ fn setup_tray(app: &AppHandle) -> tauri::Result<()> {
             &widgets_show_all_item,
             &widgets_hide_all_item,
             &widgets_new_item,
+            &widgets_manage_item,
+            &widgets_submenu,
+            &sep_widgets,
             &insights_item,
             &quick_capture_item,
             &toggle_item,
             &quit_item,
         ],
     )?;
+    app.manage(TrayWidgetsMenu {
+        submenu: widgets_submenu,
+    });
+    rebuild_tray_widgets_menu(app);
     app.manage(TrayFocusItems {
         status: focus_status_item,
         toggle: focus_toggle_item,
@@ -1297,6 +1378,7 @@ fn setup_tray(app: &AppHandle) -> tauri::Result<()> {
                             let _ = open_widget_window(app, &updated);
                         }
                     }
+                    rebuild_tray_widgets_menu(app);
                     let _ = app.emit("dewdrop://widgets-changed", ());
                 }
             }
@@ -1316,6 +1398,7 @@ fn setup_tray(app: &AppHandle) -> tauri::Result<()> {
                             let _ = win.hide();
                         }
                     }
+                    rebuild_tray_widgets_menu(app);
                     let _ = app.emit("dewdrop://widgets-changed", ());
                 }
             }
@@ -1331,8 +1414,16 @@ fn setup_tray(app: &AppHandle) -> tauri::Result<()> {
                     },
                 ) {
                     let _ = open_widget_window(app, &widget);
+                    rebuild_tray_widgets_menu(app);
                     let _ = app.emit("dewdrop://widgets-changed", ());
                 }
+            }
+            TRAY_MENU_WIDGETS_MANAGE => {
+                reveal_main_window(app, false);
+                let _ = app.emit(
+                    "dewdrop://open-settings-section",
+                    serde_json::json!({ "section": "widgets" }),
+                );
             }
             TRAY_MENU_INSIGHTS => {
                 let _ = open_insights_window(app);
@@ -1342,6 +1433,22 @@ fn setup_tray(app: &AppHandle) -> tauri::Result<()> {
             }
             TRAY_MENU_TOGGLE => toggle_main_window(app),
             TRAY_MENU_QUIT => app.exit(0),
+            id if id.starts_with(TRAY_WIDGET_PREFIX) => {
+                let widget_id = &id[TRAY_WIDGET_PREFIX.len()..];
+                let db = app.state::<Database>();
+                if let Ok(updated) = services::widget_service::update_widget(
+                    &db,
+                    models::widget::UpdateWidgetInput {
+                        id: widget_id.to_string(),
+                        visible: Some(true),
+                        ..Default::default()
+                    },
+                ) {
+                    let _ = open_widget_window(app, &updated);
+                    rebuild_tray_widgets_menu(app);
+                    let _ = app.emit("dewdrop://widgets-changed", ());
+                }
+            }
             _ => {}
         })
         .on_tray_icon_event(|tray, event| {
@@ -1963,5 +2070,35 @@ mod tests {
         assert!(validate_db_path_for_build("app.dewdrop.desktop.qa", qa_path, false).is_ok());
         assert!(validate_db_path_for_build("app.dewdrop.desktop.dev", prod_path, false).is_err());
         assert!(validate_db_path_for_build("app.dewdrop.desktop.qa", prod_path, false).is_err());
+    }
+
+    #[test]
+    fn bounds_debouncer_cancels_removed_widget_entries() {
+        let debouncer = WindowBoundsDebouncer::new();
+        {
+            let mut map = debouncer.pending_widgets.lock().unwrap();
+            map.insert(
+                "widget-abc".to_string(),
+                PendingBounds {
+                    x: Some(100),
+                    y: Some(200),
+                    width: Some(360),
+                    height: Some(480),
+                },
+            );
+            map.insert(
+                "widget-keep".to_string(),
+                PendingBounds {
+                    x: Some(50),
+                    y: Some(60),
+                    width: None,
+                    height: None,
+                },
+            );
+        }
+        debouncer.cancel_widget("widget-abc");
+        let map = debouncer.pending_widgets.lock().unwrap();
+        assert!(!map.contains_key("widget-abc"));
+        assert!(map.contains_key("widget-keep"));
     }
 }

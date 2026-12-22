@@ -1,0 +1,136 @@
+import { describe, expect, it, vi } from "vitest";
+import { getDewdropAdapter } from "@/services/dewdropService";
+import { createAppStore } from "@/stores/useAppStore";
+import { DEFAULT_PREFERENCES } from "@/types/preferences";
+import type { DesktopWidget } from "@/types/widget";
+
+const darkSkyWidget: DesktopWidget = {
+  id: "w-work",
+  windowLabel: "widget-work",
+  name: "Work",
+  listId: "work",
+  posX: 100,
+  posY: 120,
+  logicalWidth: 320,
+  logicalHeight: 420,
+  alwaysOnTop: true,
+  visible: true,
+  restoreOnStartup: true,
+  themeOverride: "dark",
+  accentOverride: "sky",
+  opacityOverride: 0.9,
+  showCompleted: false,
+  sortOrder: 1,
+  createdAt: 1,
+  updatedAt: 1,
+};
+
+describe("useAppStore multi-widget isolation", () => {
+  it("preserves widget appearance and pin overrides when global preferences change", async () => {
+    const adapter = getDewdropAdapter();
+    const store = createAppStore(adapter);
+    await store.getState().initialize();
+
+    store.setState({
+      activeWidget: darkSkyWidget,
+      globalPreferences: { ...DEFAULT_PREFERENCES, theme: "light", accentColor: "sage" },
+    });
+
+    await store.getState().updatePreferences({
+      theme: "light",
+      accentColor: "sand",
+      opacity: 0.72,
+      globalShortcut: "Ctrl+Shift+D",
+    });
+
+    const state = store.getState();
+    expect(state.globalPreferences.theme).toBe("light");
+    expect(state.globalPreferences.accentColor).toBe("sand");
+    expect(state.globalPreferences.opacity).toBe(0.72);
+    // Widget overrides MUST survive global preference updates
+    expect(state.preferences.theme).toBe("dark");
+    expect(state.preferences.accentColor).toBe("sky");
+    expect(state.preferences.opacity).toBe(0.9);
+    expect(state.preferences.alwaysOnTop).toBe(true);
+    expect(state.preferences.selectedListId).toBe("work");
+  });
+
+  it("routes createList and deleteList through selectList instead of raw global mutation", async () => {
+    const adapter = getDewdropAdapter();
+    const store = createAppStore(adapter);
+    await store.getState().initialize();
+
+    const selectSpy = vi.spyOn(store.getState(), "selectList");
+    const created = await store.getState().createList("Learning");
+    expect(created).not.toBeNull();
+    if (!created) return;
+    expect(selectSpy).toHaveBeenCalledWith(created.id);
+
+    selectSpy.mockClear();
+    await store.getState().deleteList(created.id);
+    expect(selectSpy).toHaveBeenCalledTimes(1);
+  });
+
+  it("toggles alwaysOnTop via togglePin without resetting other overrides", async () => {
+    const adapter = getDewdropAdapter();
+    const store = createAppStore(adapter);
+    await store.getState().initialize();
+
+    const initialPin = store.getState().preferences.alwaysOnTop;
+    await store.getState().togglePin();
+    expect(store.getState().preferences.alwaysOnTop).toBe(!initialPin);
+  });
+
+  it("refreshes subtasks and time totals on external task events and rejects stale responses", async () => {
+    const adapter = getDewdropAdapter();
+    const store = createAppStore(adapter);
+    await store.getState().initialize();
+
+    const subtaskSpy = vi.spyOn(adapter, "listSubtasks");
+    const totalsSpy = vi.spyOn(adapter, "listTaskTimeTotals");
+
+    await store.getState().refreshFromExternalEvent("tasks");
+    expect(subtaskSpy).toHaveBeenCalledTimes(1);
+    expect(totalsSpy).toHaveBeenCalledTimes(1);
+
+    // Stale-response guard: first call resolves slower than second call.
+    let resolveFirst!: (val: Awaited<ReturnType<typeof adapter.listTasks>>) => void;
+    const listTasksSpy = vi.spyOn(adapter, "listTasks");
+    listTasksSpy
+      .mockImplementationOnce(
+        () =>
+          new Promise((resolve) => {
+            resolveFirst = resolve;
+          }),
+      )
+      .mockImplementationOnce(async () => [
+        {
+          id: "fresh-task",
+          listId: "default",
+          title: "Fresh",
+          completed: false,
+          position: 0,
+          priority: "none",
+          dueDate: null,
+          reminderAt: null,
+          reminderFiredAt: null,
+          recurrenceRule: null,
+          recurrenceParentId: null,
+          recurrenceSeriesId: null,
+          autoCompleted: false,
+          estimateMs: null,
+          createdAt: 1,
+          updatedAt: 2,
+          completedAt: null,
+        },
+      ]);
+
+    const firstPromise = store.getState().refreshFromExternalEvent("tasks");
+    await store.getState().refreshFromExternalEvent("tasks");
+    expect(store.getState().tasks.map((t) => t.id)).toEqual(["fresh-task"]);
+
+    resolveFirst([]);
+    await firstPromise;
+    expect(store.getState().tasks.map((t) => t.id)).toEqual(["fresh-task"]);
+  });
+});

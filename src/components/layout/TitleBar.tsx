@@ -103,7 +103,7 @@ export function TitleBar() {
   const createList = useAppStore((state) => state.createList);
   const renameList = useAppStore((state) => state.renameList);
   const deleteList = useAppStore((state) => state.deleteList);
-  const updatePreferences = useAppStore((state) => state.updatePreferences);
+  const togglePin = useAppStore((state) => state.togglePin);
   const toggleSettings = useAppStore((state) => state.toggleSettings);
   const hideWindow = useAppStore((state) => state.hideWindow);
   const startWindowDrag = useAppStore((state) => state.startWindowDrag);
@@ -441,7 +441,7 @@ export function TitleBar() {
           label={alwaysOnTop ? "Unpin window" : "Pin window on top"}
           active={alwaysOnTop}
           aria-pressed={alwaysOnTop}
-          onClick={() => void updatePreferences({ alwaysOnTop: !alwaysOnTop })}
+          onClick={() => void togglePin()}
         >
           <Pin className="h-3.5 w-3.5" aria-hidden="true" />
         </IconButton>

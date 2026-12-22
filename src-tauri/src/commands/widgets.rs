@@ -6,6 +6,7 @@ use crate::models::widget::{CreateWidgetInput, DesktopWidget, UpdateWidgetInput}
 use crate::services::widget_service;
 
 fn notify_widgets_changed(app: &AppHandle) {
+    crate::rebuild_tray_widgets_menu(app);
     let _ = app.emit("dewdrop://widgets-changed", ());
 }
 

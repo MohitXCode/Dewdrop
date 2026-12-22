@@ -26,6 +26,8 @@ export function App() {
   const shortcutStatus = useAppStore((state) => state.shortcutStatus);
   const retryGlobalShortcut = useAppStore((state) => state.retryGlobalShortcut);
   const updatePreferences = useAppStore((state) => state.updatePreferences);
+  const widgetHydrationError = useAppStore((state) => state.widgetHydrationError);
+  const hideWindow = useAppStore((state) => state.hideWindow);
 
   useEffect(() => {
     void initialize();
@@ -119,6 +121,26 @@ export function App() {
         }
       }),
     );
+    track(
+      listen<{ section: string }>("dewdrop://open-settings-section", (event) => {
+        if (!cancelled && event.payload.section) {
+          appStore.setState({
+            isSettingsOpen: true,
+            isFocusOpen: false,
+            settingsSection: event.payload.section as
+              | "appearance"
+              | "general"
+              | "widgets"
+              | "tasks"
+              | "reminders"
+              | "focus"
+              | "time"
+              | "data"
+              | "about",
+          });
+        }
+      }),
+    );
     return () => {
       cancelled = true;
       for (const unlisten of unlisteners) {
@@ -132,6 +154,35 @@ export function App() {
     shortcutStatus.enabled &&
     !shortcutStatus.registered &&
     shortcutStatus.error !== null;
+
+  if (widgetHydrationError) {
+    return (
+      <main className="dewdrop-shell flex h-full w-full flex-col items-center justify-center gap-3 overflow-hidden p-5 text-center">
+        <p role="alert" className="text-[12.5px] font-medium text-[var(--text-primary)]">
+          Widget unavailable
+        </p>
+        <p className="max-w-[240px] text-[11.5px] leading-relaxed text-[var(--text-muted)]">
+          {widgetHydrationError}
+        </p>
+        <div className="flex items-center gap-2 pt-1">
+          <button
+            type="button"
+            onClick={() => void initialize()}
+            className="dewdrop-focus rounded-[var(--radius-sm)] bg-[var(--accent-primary)] px-3 py-1.5 text-[11.5px] font-medium text-[var(--accent-contrast)] hover:opacity-90"
+          >
+            Retry
+          </button>
+          <button
+            type="button"
+            onClick={() => void hideWindow()}
+            className="dewdrop-focus rounded-[var(--radius-sm)] bg-[var(--surface-hover)] px-3 py-1.5 text-[11.5px] font-medium text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
+          >
+            Close
+          </button>
+        </div>
+      </main>
+    );
+  }
 
   return (
     <main className="dewdrop-shell flex h-full w-full flex-col overflow-hidden">

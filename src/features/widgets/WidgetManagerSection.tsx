@@ -1,7 +1,18 @@
 import { useCallback, useEffect, useState } from "react";
 import { invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
-import { Copy, Eye, EyeOff, LayoutGrid, Pin, Plus, RotateCcw, Trash2 } from "lucide-react";
+import {
+  ArrowUpRight,
+  Copy,
+  Eye,
+  EyeOff,
+  LayoutGrid,
+  Pencil,
+  Pin,
+  Plus,
+  RotateCcw,
+  Trash2,
+} from "lucide-react";
 import { isTauriRuntime } from "@/services/dewdropService";
 import { useAppStore } from "@/stores/useAppStore";
 import type { DesktopWidget } from "@/types/widget";
@@ -16,24 +27,33 @@ const ACCENT_SWATCHES: { value: string; label: string; color: string }[] = [
 
 export function WidgetManagerSection() {
   const lists = useAppStore((s) => s.lists);
+  const createList = useAppStore((s) => s.createList);
   const [widgets, setWidgets] = useState<DesktopWidget[]>([]);
+  const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [showCreate, setShowCreate] = useState(false);
   const [newName, setNewName] = useState("");
   const [newListId, setNewListId] = useState<string>("");
+  const [newListName, setNewListName] = useState("");
   const [newAccent, setNewAccent] = useState("");
+  const [newTheme, setNewTheme] = useState("");
   const [newOpenNow, setNewOpenNow] = useState(true);
   const [newRestore, setNewRestore] = useState(true);
+  const [renamingId, setRenamingId] = useState<string | null>(null);
+  const [renameDraft, setRenameDraft] = useState("");
   const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
 
   const loadWidgets = useCallback(async () => {
     if (!isTauriRuntime()) return;
+    setIsLoading(true);
     try {
       const data = await invoke<DesktopWidget[]>("list_widgets");
       setWidgets(data);
       setError(null);
     } catch (err) {
       setError(err instanceof Error ? err.message : String(err));
+    } finally {
+      setIsLoading(false);
     }
   }, []);
 
@@ -59,22 +79,44 @@ export function WidgetManagerSection() {
   const handleCreate = async () => {
     if (!newName.trim() || !isTauriRuntime()) return;
     try {
+      let targetListId: string | null = newListId || lists[0]?.id || null;
+      if (newListId === "__new__") {
+        const trimmedList = newListName.trim();
+        if (!trimmedList) {
+          setError("Enter a name for the new list.");
+          return;
+        }
+        const createdList = await createList(trimmedList);
+        if (!createdList) return;
+        targetListId = createdList.id;
+      }
       await invoke("create_widget", {
         input: {
           name: newName.trim(),
-          listId: newListId || lists[0]?.id || null,
+          listId: targetListId,
+          themeOverride: newTheme || null,
           accentOverride: newAccent || null,
           visible: newOpenNow,
           restoreOnStartup: newRestore,
         },
       });
       setNewName("");
+      setNewListName("");
+      setNewListId("");
+      setNewTheme("");
       setNewAccent("");
       setShowCreate(false);
       await loadWidgets();
     } catch (err) {
       setError(err instanceof Error ? err.message : String(err));
     }
+  };
+
+  const commitRename = async (id: string) => {
+    const trimmed = renameDraft.trim();
+    setRenamingId(null);
+    if (!trimmed) return;
+    await callAction("update_widget", { input: { id, name: trimmed } });
   };
 
   const callAction = async (cmd: string, args: Record<string, unknown> = {}) => {
@@ -158,6 +200,28 @@ export function WidgetManagerSection() {
                 {l.name}
               </option>
             ))}
+            <option value="__new__">+ Create new list...</option>
+          </select>
+          {newListId === "__new__" && (
+            <input
+              type="text"
+              aria-label="New list name for widget"
+              placeholder="New list name"
+              maxLength={40}
+              value={newListName}
+              onChange={(e) => setNewListName(e.target.value)}
+              className="dewdrop-focus w-full rounded-[var(--radius-sm)] border border-[var(--border-subtle)] bg-[var(--surface-row)] px-2.5 py-1 text-[11.5px] text-[var(--text-primary)]"
+            />
+          )}
+          <select
+            aria-label="New widget theme"
+            value={newTheme}
+            onChange={(e) => setNewTheme(e.target.value)}
+            className="dewdrop-focus w-full rounded-[var(--radius-sm)] border border-[var(--border-subtle)] bg-[var(--surface-row)] px-2 py-1 text-[11.5px] text-[var(--text-primary)]"
+          >
+            <option value="">Theme: Inherit global</option>
+            <option value="light">Light</option>
+            <option value="dark">Dark</option>
           </select>
           <p className="text-[10.5px] text-[var(--text-muted)]">
             Widgets assigned to the same list share their tasks in real time.
@@ -223,6 +287,12 @@ export function WidgetManagerSection() {
         </p>
       )}
 
+      {isLoading && widgets.length === 0 && (
+        <p className="dewdrop-surface p-3 text-[11.5px] text-[var(--text-muted)]">
+          Loading widgets...
+        </p>
+      )}
+
       {!isTauriRuntime() ? (
         <p className="dewdrop-surface p-3 text-[11.5px] text-[var(--text-muted)]">
           Multiple desktop widgets are available in the native Dewdrop Windows app.
@@ -235,22 +305,45 @@ export function WidgetManagerSection() {
               <div key={w.id} className="dewdrop-surface space-y-2 p-2.5">
                 <div className="flex items-center justify-between gap-2">
                   <div className="min-w-0 flex-1">
-                    <div className="flex items-center gap-1.5">
-                      <span className="truncate text-[12.5px] font-semibold text-[var(--text-primary)]">
-                        {w.name}
-                      </span>
-                      {w.id === "main" && (
-                        <span className="shrink-0 rounded-full bg-[var(--surface-hover)] px-1.5 py-0.5 text-[9.5px] font-medium text-[var(--text-muted)]">
-                          Main
-                        </span>
-                      )}
-                      {w.alwaysOnTop && (
-                        <Pin
-                          className="h-3 w-3 shrink-0 text-[var(--accent-primary)]"
-                          aria-label="Pinned"
+                    {renamingId === w.id ? (
+                      <form
+                        onSubmit={(e) => {
+                          e.preventDefault();
+                          void commitRename(w.id);
+                        }}
+                      >
+                        <input
+                          type="text"
+                          aria-label={`Rename ${w.name}`}
+                          autoFocus
+                          maxLength={60}
+                          value={renameDraft}
+                          onChange={(e) => setRenameDraft(e.target.value)}
+                          onBlur={() => void commitRename(w.id)}
+                          onKeyDown={(e) => {
+                            if (e.key === "Escape") setRenamingId(null);
+                          }}
+                          className="dewdrop-focus w-full rounded border border-[var(--accent-primary)] bg-[var(--surface-row)] px-1.5 py-0.5 text-[12px] text-[var(--text-primary)]"
                         />
-                      )}
-                    </div>
+                      </form>
+                    ) : (
+                      <div className="flex items-center gap-1.5">
+                        <span className="truncate text-[12.5px] font-semibold text-[var(--text-primary)]">
+                          {w.name}
+                        </span>
+                        {w.id === "main" && (
+                          <span className="shrink-0 rounded-full bg-[var(--surface-hover)] px-1.5 py-0.5 text-[9.5px] font-medium text-[var(--text-muted)]">
+                            Main
+                          </span>
+                        )}
+                        {w.alwaysOnTop && (
+                          <Pin
+                            className="h-3 w-3 shrink-0 text-[var(--accent-primary)]"
+                            aria-label="Pinned"
+                          />
+                        )}
+                      </div>
+                    )}
                     <p className="truncate text-[11px] text-[var(--text-muted)]">
                       {listName} · {w.visible ? "Visible" : "Hidden"} · {w.logicalWidth}×
                       {w.logicalHeight}
@@ -258,6 +351,25 @@ export function WidgetManagerSection() {
                   </div>
 
                   <div className="flex shrink-0 items-center gap-0.5">
+                    <button
+                      type="button"
+                      aria-label={`Bring ${w.name} to front`}
+                      onClick={() => void callAction("show_widget", { id: w.id })}
+                      className="dewdrop-focus rounded p-1 text-[var(--text-secondary)] hover:bg-[var(--surface-hover)] hover:text-[var(--text-primary)]"
+                    >
+                      <ArrowUpRight className="h-3.5 w-3.5" aria-hidden="true" />
+                    </button>
+                    <button
+                      type="button"
+                      aria-label={`Rename ${w.name}`}
+                      onClick={() => {
+                        setRenameDraft(w.name);
+                        setRenamingId(w.id);
+                      }}
+                      className="dewdrop-focus rounded p-1 text-[var(--text-secondary)] hover:bg-[var(--surface-hover)] hover:text-[var(--text-primary)]"
+                    >
+                      <Pencil className="h-3.5 w-3.5" aria-hidden="true" />
+                    </button>
                     <button
                       type="button"
                       aria-label={w.visible ? `Hide ${w.name}` : `Show ${w.name}`}
@@ -388,6 +500,59 @@ export function WidgetManagerSection() {
                       Reset look
                     </button>
                   )}
+                </div>
+
+                <div className="space-y-1 pt-0.5">
+                  <div className="flex items-center justify-between gap-2 text-[10.5px] text-[var(--text-muted)]">
+                    <label htmlFor={`opacity-${w.id}`}>
+                      Opacity:{" "}
+                      {w.opacityOverride === null
+                        ? "Global"
+                        : `${Math.round(w.opacityOverride * 100)}%`}
+                    </label>
+                    <input
+                      id={`opacity-${w.id}`}
+                      type="range"
+                      min={45}
+                      max={100}
+                      step={5}
+                      value={Math.round((w.opacityOverride ?? 0.94) * 100)}
+                      onChange={(e) =>
+                        void callAction("update_widget", {
+                          input: { id: w.id, opacityOverride: Number(e.target.value) / 100 },
+                        })
+                      }
+                      className="w-24 accent-[var(--accent-primary)]"
+                    />
+                  </div>
+                  <div className="flex flex-wrap items-center justify-between gap-2 text-[10.5px] text-[var(--text-secondary)]">
+                    <label className="flex items-center gap-1.5">
+                      <input
+                        type="checkbox"
+                        checked={w.showCompleted}
+                        onChange={(e) =>
+                          void callAction("update_widget", {
+                            input: { id: w.id, showCompleted: e.target.checked },
+                          })
+                        }
+                        className="accent-[var(--accent-primary)]"
+                      />
+                      Show completed
+                    </label>
+                    <label className="flex items-center gap-1.5">
+                      <input
+                        type="checkbox"
+                        checked={w.restoreOnStartup}
+                        onChange={(e) =>
+                          void callAction("update_widget", {
+                            input: { id: w.id, restoreOnStartup: e.target.checked },
+                          })
+                        }
+                        className="accent-[var(--accent-primary)]"
+                      />
+                      Restore on startup
+                    </label>
+                  </div>
                 </div>
 
                 {confirmDeleteId === w.id && (

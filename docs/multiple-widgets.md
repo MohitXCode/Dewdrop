@@ -11,9 +11,10 @@ Dewdrop supports multiple independent desktop widgets running inside a single ap
 
 ## Management & Recovery
 
-- Open **Settings → Widgets** to create, rename, switch lists, pin, show/hide, duplicate, reset position, or remove widgets.
-- Use the system tray menu (**Show all widgets**, **Hide all widgets**, **New widget**) to recover anytime, even if every widget is hidden.
-- Removing a widget displays `"Remove this widget? Your list and tasks will be kept."` and never deletes lists, tasks, subtasks, tags, reminders, or time/insights history. The final remaining widget cannot be deleted.
+- Open **Settings → Widgets** to create (including creating a new list inline), rename, switch lists, pin, adjust independent opacity, toggle completed-task visibility, toggle **Restore on startup**, bring to front, show/hide, duplicate, reset appearance, reset position, or remove widgets.
+- Use the system tray menu (**Show all widgets**, **Hide all widgets**, **New widget**, **Manage widgets...**, and the live **Widgets** submenu) to restore any individual widget — even if every widget is hidden.
+- Secondary widgets validate their identity against SQLite on load and show a recoverable error state rather than displaying another widget's data if a record is missing or removed.
+- Removing a widget displays `"Remove this widget? Your list and tasks will be kept."` and never deletes lists, tasks, subtasks, tags, reminders, or time/insights history. The protected `main` host widget cannot be deleted.
 
 ## Backup Compatibility
 
