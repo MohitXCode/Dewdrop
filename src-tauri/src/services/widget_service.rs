@@ -471,24 +471,37 @@ pub fn update_widget(db: &Database, input: UpdateWidgetInput) -> AppResult<Deskt
     .map_err(Into::into)
 }
 
-/// Applies a validated background configuration (or resets to inherit global when None)
-/// across all desktop widgets atomically, preserving each widget's position, visibility,
-/// window mode, and click-through state.
+/// Atomically updates global background preferences and clears all individual widget overrides
+/// inside a single SQLite transaction so every widget inherits the new global background,
+/// preserving visibility, window modes, click-through state, and Sticky Notes.
 pub fn apply_background_to_all_widgets(
     db: &Database,
     config: Option<&crate::models::background::BackgroundConfig>,
-) -> AppResult<Vec<DesktopWidget>> {
-    let now = now_unix_millis()?;
-    let json = config
-        .map(crate::models::background::serialize_background_config)
+) -> AppResult<(
+    crate::models::preferences::AppPreferences,
+    Vec<DesktopWidget>,
+)> {
+    let validated = config
+        .map(crate::models::background::validate_background_config)
         .transpose()?;
-    let conn = db.lock()?;
-    conn.execute(
-        "UPDATE desktop_widgets SET background_config_json = ?1, updated_at = ?2",
-        params![json, now],
+    let now = now_unix_millis()?;
+    let mut conn = db.lock()?;
+    let tx = conn.transaction()?;
+
+    let mut prefs = crate::services::preferences_service::get_preferences_conn(&tx)?;
+    prefs.background_config = validated;
+    let saved_prefs =
+        crate::services::preferences_service::write_preferences_conn(&tx, prefs, now)?;
+
+    tx.execute(
+        "UPDATE desktop_widgets SET background_config_json = NULL, updated_at = ?1",
+        params![now],
     )?;
+    tx.commit()?;
     drop(conn);
-    list_widgets(db)
+
+    let widgets = list_widgets(db)?;
+    Ok((saved_prefs, widgets))
 }
 
 pub fn duplicate_widget(db: &Database, id: &str) -> AppResult<DesktopWidget> {
@@ -730,5 +743,74 @@ mod tests {
         let copy = duplicate_widget(&db, &w.id).expect("dup");
         assert!(!copy.click_through);
         assert_eq!(copy.window_mode, WindowMode::AlwaysOnTop);
+    }
+
+    #[test]
+    fn apply_background_to_all_is_atomic_and_preserves_hidden_widgets() {
+        let db = Database::open_in_memory().expect("db");
+        ensure_default_widget(&db).unwrap();
+        let initial_bg = crate::models::background::BackgroundConfig {
+            version: 1,
+            mode: crate::models::background::BackgroundMode::Solid,
+            preset_id: Some("warm-sand".into()),
+            solid_color: Some("#FBF7F0".into()),
+            gradient_kind: None,
+            gradient_angle: None,
+            gradient_stops: None,
+            glass_tint: None,
+            glass_blur_px: None,
+            opacity: 0.96,
+            readability_overlay: 0.0,
+        };
+        let hidden = create_widget(
+            &db,
+            CreateWidgetInput {
+                name: "Hidden".into(),
+                visible: Some(false),
+                window_mode: Some(WindowMode::Desktop),
+                background_config: Some(initial_bg.clone()),
+                ..Default::default()
+            },
+        )
+        .unwrap();
+
+        // Inject a failure trigger on desktop_widgets UPDATE to prove preferences roll back too.
+        {
+            let conn = db.lock().unwrap();
+            conn.execute(
+                "CREATE TEMP TRIGGER fail_widget_bg BEFORE UPDATE ON desktop_widgets BEGIN SELECT RAISE(ABORT, 'injected failure'); END;",
+                [],
+            )
+            .unwrap();
+        }
+        let target_bg = crate::models::background::BackgroundConfig {
+            solid_color: Some("#181A1E".into()),
+            preset_id: Some("graphite".into()),
+            ..initial_bg.clone()
+        };
+        assert!(apply_background_to_all_widgets(&db, Some(&target_bg)).is_err());
+        assert!(crate::services::preferences_service::get_preferences(&db)
+            .unwrap()
+            .background_config
+            .is_none());
+        assert_eq!(
+            get_widget(&db, &hidden.id)
+                .unwrap()
+                .unwrap()
+                .background_config,
+            Some(initial_bg)
+        );
+
+        // Drop trigger and confirm atomic commit updates global prefs, clears widget overrides, and preserves hidden visibility + Desktop mode.
+        {
+            let conn = db.lock().unwrap();
+            conn.execute("DROP TRIGGER fail_widget_bg", []).unwrap();
+        }
+        let (prefs, widgets) = apply_background_to_all_widgets(&db, Some(&target_bg)).unwrap();
+        assert_eq!(prefs.background_config, Some(target_bg));
+        let updated_hidden = widgets.into_iter().find(|w| w.id == hidden.id).unwrap();
+        assert!(updated_hidden.background_config.is_none());
+        assert!(!updated_hidden.visible);
+        assert_eq!(updated_hidden.window_mode, WindowMode::Desktop);
     }
 }

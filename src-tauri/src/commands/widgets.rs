@@ -416,13 +416,25 @@ pub async fn disable_all_click_through(app: AppHandle, db: State<'_, Database>) 
     disable_all_click_through_impl(&app, &db)
 }
 
+#[derive(serde::Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ApplyBackgroundAllResult {
+    pub preferences: crate::models::preferences::AppPreferences,
+    pub widgets: Vec<DesktopWidget>,
+}
+
 #[tauri::command]
 pub fn apply_background_to_all_widgets(
     app: AppHandle,
     db: State<'_, Database>,
     config: Option<crate::models::background::BackgroundConfig>,
-) -> AppResult<Vec<DesktopWidget>> {
-    let widgets = widget_service::apply_background_to_all_widgets(&db, config.as_ref())?;
+) -> AppResult<ApplyBackgroundAllResult> {
+    let (preferences, widgets) =
+        widget_service::apply_background_to_all_widgets(&db, config.as_ref())?;
+    let _ = app.emit("dewdrop://preferences-changed", ());
     notify_widgets_changed(&app);
-    Ok(widgets)
+    Ok(ApplyBackgroundAllResult {
+        preferences,
+        widgets,
+    })
 }

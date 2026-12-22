@@ -144,8 +144,7 @@ fn sanitize_preferences(mut prefs: AppPreferences) -> AppPreferences {
     prefs
 }
 
-pub fn get_preferences(db: &Database) -> AppResult<AppPreferences> {
-    let conn = db.lock()?;
+pub(crate) fn get_preferences_conn(conn: &rusqlite::Connection) -> AppResult<AppPreferences> {
     let raw: Option<String> = conn
         .query_row(
             "SELECT value FROM preferences WHERE key = ?1",
@@ -161,6 +160,29 @@ pub fn get_preferences(db: &Database) -> AppResult<AppPreferences> {
         }
         None => Ok(AppPreferences::default()),
     }
+}
+
+pub(crate) fn write_preferences_conn(
+    conn: &rusqlite::Connection,
+    prefs: AppPreferences,
+    now: i64,
+) -> AppResult<AppPreferences> {
+    let sanitized = sanitize_preferences(prefs);
+    let json = serde_json::to_string(&sanitized)?;
+    conn.execute(
+        "
+        INSERT INTO preferences (key, value, updated_at)
+        VALUES (?1, ?2, ?3)
+        ON CONFLICT(key) DO UPDATE SET value = excluded.value, updated_at = excluded.updated_at
+        ",
+        params![PREFERENCES_KEY, json, now],
+    )?;
+    Ok(sanitized)
+}
+
+pub fn get_preferences(db: &Database) -> AppResult<AppPreferences> {
+    let conn = db.lock()?;
+    get_preferences_conn(&conn)
 }
 
 pub fn update_preferences(
@@ -511,21 +533,9 @@ pub fn update_preferences(
         current.window_bounds_version = window_bounds_version;
     }
 
-    let sanitized = sanitize_preferences(current);
-    let json = serde_json::to_string(&sanitized)?;
     let now = now_unix_millis()?;
-
     let conn = db.lock()?;
-    conn.execute(
-        "
-        INSERT INTO preferences (key, value, updated_at)
-        VALUES (?1, ?2, ?3)
-        ON CONFLICT(key) DO UPDATE SET value = excluded.value, updated_at = excluded.updated_at
-        ",
-        params![PREFERENCES_KEY, json, now],
-    )?;
-
-    Ok(sanitized)
+    write_preferences_conn(&conn, current, now)
 }
 
 #[cfg(test)]
