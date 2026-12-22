@@ -95,6 +95,36 @@ pub fn apply_window_mode_on_main_thread(app: &AppHandle, label: &str, mode: Wind
     });
 }
 
+/// Applies cursor click-through (`set_ignore_cursor_events`) on the main UI thread.
+/// Never falsely reports success when disabling click-through fails.
+pub fn apply_click_through_checked(app: &AppHandle, label: &str, enabled: bool) -> AppResult<()> {
+    let (tx, rx) = mpsc::sync_channel::<AppResult<()>>(1);
+    let app_clone = app.clone();
+    let label_owned = label.to_string();
+    app.run_on_main_thread(move || {
+        let res = match app_clone.get_webview_window(&label_owned) {
+            Some(window) => match window.set_ignore_cursor_events(enabled) {
+                Ok(()) => Ok(()),
+                Err(err) => {
+                    if enabled {
+                        // Fail safe to interactive mode when enabling fails.
+                        let _ = window.set_ignore_cursor_events(false);
+                    }
+                    Err(AppError::Window(format!(
+                        "Failed to set click-through={enabled} for '{label_owned}': {err}"
+                    )))
+                }
+            },
+            None => Ok(()),
+        };
+        let _ = tx.send(res);
+    })
+    .map_err(|err| AppError::Window(format!("Failed to dispatch click-through change: {err}")))?;
+
+    rx.recv_timeout(Duration::from_secs(2))
+        .map_err(|_| AppError::Window("Timed out applying click-through on UI thread.".into()))?
+}
+
 /// Applies a mutually exclusive window mode to a top-level Dewdrop widget or sticky note window.
 ///
 /// Uses officially supported Win32 APIs (`SetWindowPos` with `HWND_BOTTOM`, `SetWindowSubclass`

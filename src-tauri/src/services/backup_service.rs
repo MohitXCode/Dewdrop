@@ -679,11 +679,11 @@ pub fn import_backup_from_str_with_options(
                         "
                         INSERT OR IGNORE INTO desktop_widgets (
                             id, window_label, name, list_id, pos_x, pos_y,
-                            logical_width, logical_height, always_on_top, window_mode, visible,
+                            logical_width, logical_height, always_on_top, window_mode, click_through, visible,
                             restore_on_startup, theme_override, accent_override, opacity_override,
                             show_completed, sort_order, created_at, updated_at
                         )
-                        VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15, ?16, ?17, ?18, ?19)
+                        VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15, ?16, ?17, ?18, ?19, ?20)
                         ",
                         params![
                             w.id,
@@ -696,6 +696,7 @@ pub fn import_backup_from_str_with_options(
                             i64::from(w.logical_height.max(340)),
                             if w.window_mode.is_always_on_top() { 1_i64 } else { 0_i64 },
                             w.window_mode.as_str(),
+                            if w.click_through { 1_i64 } else { 0_i64 },
                             if w.visible { 1_i64 } else { 0_i64 },
                             if w.restore_on_startup { 1_i64 } else { 0_i64 },
                             w.theme_override,
@@ -744,11 +745,11 @@ pub fn import_backup_from_str_with_options(
                         INSERT INTO sticky_notes (
                             id, window_label, title, content_json, content_text,
                             content_format_version, color_preset, theme_override, font_size, opacity,
-                            always_on_top, window_mode, pos_x, pos_y, logical_width, logical_height,
+                            always_on_top, window_mode, click_through, pos_x, pos_y, logical_width, logical_height,
                             visible, restore_on_startup, archived, deleted_at, revision,
                             created_at, updated_at
                         )
-                        VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15, ?16, ?17, ?18, ?19, ?20, ?21, ?22, ?23)
+                        VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15, ?16, ?17, ?18, ?19, ?20, ?21, ?22, ?23, ?24)
                         ",
                         params![
                             n.id,
@@ -763,6 +764,7 @@ pub fn import_backup_from_str_with_options(
                             n.opacity.clamp(0.5, 1.0),
                             if n.window_mode.is_always_on_top() { 1_i64 } else { 0_i64 },
                             n.window_mode.as_str(),
+                            if n.click_through { 1_i64 } else { 0_i64 },
                             n.pos_x,
                             n.pos_y,
                             i64::from(n.logical_width.max(220)),
@@ -1069,11 +1071,11 @@ pub fn import_backup_from_str_with_options(
                     INSERT INTO sticky_notes (
                         id, window_label, title, content_json, content_text,
                         content_format_version, color_preset, theme_override, font_size, opacity,
-                        always_on_top, window_mode, pos_x, pos_y, logical_width, logical_height,
+                        always_on_top, window_mode, click_through, pos_x, pos_y, logical_width, logical_height,
                         visible, restore_on_startup, archived, deleted_at, revision,
                         created_at, updated_at
                     )
-                    VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15, ?16, ?17, ?18, ?19, ?20, ?21, ?22, ?23)
+                    VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15, ?16, ?17, ?18, ?19, ?20, ?21, ?22, ?23, ?24)
                     ",
                     params![
                         insert_id,
@@ -1088,6 +1090,7 @@ pub fn import_backup_from_str_with_options(
                         n.opacity.clamp(0.5, 1.0),
                         if n.window_mode.is_always_on_top() { 1_i64 } else { 0_i64 },
                         n.window_mode.as_str(),
+                        if n.click_through { 1_i64 } else { 0_i64 },
                         n.pos_x,
                         n.pos_y,
                         i64::from(n.logical_width.max(220)),

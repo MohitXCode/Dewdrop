@@ -35,6 +35,7 @@ const TRAY_MENU_INSIGHTS: &str = "open_insights";
 const TRAY_MENU_WIDGETS_SHOW_ALL: &str = "widgets_show_all";
 const TRAY_MENU_WIDGETS_HIDE_ALL: &str = "widgets_hide_all";
 const TRAY_MENU_WIDGETS_RESET_MODES: &str = "widgets_reset_modes";
+const TRAY_MENU_WIDGETS_DISABLE_CLICK_THROUGH: &str = "widgets_disable_click_through";
 const TRAY_MENU_WIDGETS_RECOVER_OFFSCREEN: &str = "widgets_recover_offscreen";
 const TRAY_MENU_WIDGETS_NEW: &str = "widgets_new";
 const TRAY_MENU_WIDGETS_MANAGE: &str = "widgets_manage";
@@ -1646,6 +1647,13 @@ fn setup_tray(app: &AppHandle) -> tauri::Result<()> {
         true,
         None::<&str>,
     )?;
+    let widgets_disable_ct_item = MenuItem::with_id(
+        app,
+        TRAY_MENU_WIDGETS_DISABLE_CLICK_THROUGH,
+        "Disable click-through for all windows",
+        true,
+        None::<&str>,
+    )?;
     let widgets_recover_offscreen_item = MenuItem::with_id(
         app,
         TRAY_MENU_WIDGETS_RECOVER_OFFSCREEN,
@@ -1721,6 +1729,7 @@ fn setup_tray(app: &AppHandle) -> tauri::Result<()> {
             &widgets_show_all_item,
             &widgets_hide_all_item,
             &widgets_reset_modes_item,
+            &widgets_disable_ct_item,
             &widgets_recover_offscreen_item,
             &widgets_new_item,
             &widgets_manage_item,
@@ -1946,6 +1955,65 @@ fn setup_tray(app: &AppHandle) -> tauri::Result<()> {
                                 );
                             }
                         }
+                    }
+                    rebuild_tray_widgets_menu(&app_clone);
+                    let _ = app_clone.emit("dewdrop://widgets-changed", ());
+                    let _ = app_clone.emit("dewdrop://notes-changed", ());
+                });
+            }
+            TRAY_MENU_WIDGETS_DISABLE_CLICK_THROUGH => {
+                let app_clone = app.clone();
+                tauri::async_runtime::spawn(async move {
+                    let db = app_clone.state::<Database>();
+                    // Always restore interactive mode without showing hidden windows.
+                    if let Ok(widgets) = services::widget_service::list_widgets(&db) {
+                        for w in widgets {
+                            if app_clone.get_webview_window(&w.window_label).is_some()
+                                && platform::window_mode::apply_click_through_checked(
+                                    &app_clone,
+                                    &w.window_label,
+                                    false,
+                                )
+                                .is_err()
+                            {
+                                continue;
+                            }
+                            let _ = services::widget_service::update_widget(
+                                &db,
+                                models::widget::UpdateWidgetInput {
+                                    id: w.id,
+                                    click_through: Some(false),
+                                    ..Default::default()
+                                },
+                            );
+                        }
+                    }
+                    let eligible_notes: Vec<(String, String)> = match db.lock() {
+                        Ok(conn) => services::note_service::list_all_notes_conn(&conn)
+                            .unwrap_or_default()
+                            .into_iter()
+                            .filter(|n| n.deleted_at.is_none() && !n.archived)
+                            .map(|n| (n.id, n.window_label))
+                            .collect(),
+                        Err(_) => Vec::new(),
+                    };
+                    for (note_id, label) in eligible_notes {
+                        if app_clone.get_webview_window(&label).is_some()
+                            && platform::window_mode::apply_click_through_checked(
+                                &app_clone, &label, false,
+                            )
+                            .is_err()
+                        {
+                            continue;
+                        }
+                        let _ = services::note_service::update_note(
+                            &db,
+                            models::note::UpdateNoteInput {
+                                id: note_id,
+                                click_through: Some(false),
+                                ..Default::default()
+                            },
+                        );
                     }
                     rebuild_tray_widgets_menu(&app_clone);
                     let _ = app_clone.emit("dewdrop://widgets-changed", ());
@@ -2489,6 +2557,17 @@ pub fn run() {
 
             app.manage(db);
             if let Some(db_state) = app.handle().try_state::<Database>() {
+                // Default safely to interactive windows on startup so users are never locked out.
+                if let Ok(conn) = db_state.lock() {
+                    let _ = conn.execute(
+                        "UPDATE desktop_widgets SET click_through = 0 WHERE click_through != 0",
+                        [],
+                    );
+                    let _ = conn.execute(
+                        "UPDATE sticky_notes SET click_through = 0 WHERE click_through != 0",
+                        [],
+                    );
+                }
                 let _ = services::widget_service::ensure_default_widget(&db_state);
                 if let Ok(widgets) = services::widget_service::list_widgets(&db_state) {
                     for w in widgets {
@@ -2552,6 +2631,7 @@ pub fn run() {
             commands::widgets::show_all_widgets,
             commands::widgets::bring_widget_to_front,
             commands::widgets::reset_all_window_modes,
+            commands::widgets::disable_all_click_through,
             commands::widgets::hide_all_widgets,
             commands::widgets::reset_widget_position,
             commands::widgets::bring_all_widgets_into_view,

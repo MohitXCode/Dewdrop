@@ -74,6 +74,7 @@ pub async fn update_note(
 ) -> AppResult<StickyNote> {
     let previous = note_service::get_note(&db, &input.id)?;
     let prev_mode = previous.as_ref().map(|p| p.window_mode);
+    let prev_ct = previous.as_ref().map(|p| p.click_through);
     let updated = note_service::update_note(&db, input)?;
     if let Some(window) = app.get_webview_window(&updated.window_label) {
         if prev_mode != Some(updated.window_mode) {
@@ -92,6 +93,26 @@ pub async fn update_note(
                         ..Default::default()
                     },
                 );
+                notify_notes_changed(&app);
+                return Err(err);
+            }
+        }
+        if prev_ct != Some(updated.click_through) {
+            if let Err(err) = crate::platform::window_mode::apply_click_through_checked(
+                &app,
+                &updated.window_label,
+                updated.click_through,
+            ) {
+                if updated.click_through {
+                    let _ = note_service::update_note(
+                        &db,
+                        UpdateNoteInput {
+                            id: updated.id.clone(),
+                            click_through: Some(false),
+                            ..Default::default()
+                        },
+                    );
+                }
                 notify_notes_changed(&app);
                 return Err(err);
             }
