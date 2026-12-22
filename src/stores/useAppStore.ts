@@ -643,6 +643,7 @@ export function createAppStore(adapter: DewdropAdapter = getDewdropAdapter()) {
           lastDeletedTaskTagIds: deletedTagIds,
           addingSubtaskForTaskId:
             state.addingSubtaskForTaskId === id ? null : state.addingSubtaskForTaskId,
+          attachmentsTaskId: state.attachmentsTaskId === id ? null : state.attachmentsTaskId,
           error: null,
         }));
       } catch (error) {
@@ -1080,7 +1081,13 @@ export function createAppStore(adapter: DewdropAdapter = getDewdropAdapter()) {
           jobs.push(
             adapter.listTasks().then((tasks) => {
               if (myRev.tasks === refreshRev.tasks) {
-                set({ tasks });
+                const openTaskId = get().attachmentsTaskId;
+                const taskStillExists =
+                  openTaskId === null || tasks.some((task) => task.id === openTaskId);
+                set({
+                  tasks,
+                  attachmentsTaskId: taskStillExists ? openTaskId : null,
+                });
               }
             }),
           );

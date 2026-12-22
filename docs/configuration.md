@@ -55,3 +55,7 @@ Dewdrop stores preferences locally in SQLite and requires no manual configuratio
 ## Environment Variables
 
 Dewdrop does not use `.env` files at runtime. The Vite dev server honors `TAURI_DEV_HOST` when set by the Tauri CLI for local development binding.
+
+## Attachment Security Defaults
+
+Task attachments (`011_task_attachments.sql`) require no configuration: they are reference-only, restrict web links to `http://`/`https://` without credentials, reject UNC/network/device paths, and reveal executable or script files in Windows Explorer instead of launching them directly. Native drag-and-drop onto task rows is disabled (`dragDropEnabled: false`) to preserve HTML5 task reordering; use the native file and folder pickers instead.
