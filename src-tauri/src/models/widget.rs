@@ -1,5 +1,7 @@
 use serde::{Deserialize, Serialize};
 
+use crate::models::window_mode::WindowMode;
+
 pub const MAIN_WIDGET_ID: &str = "main";
 pub const MAIN_WIDGET_LABEL: &str = "main";
 pub const DEFAULT_WIDGET_WIDTH: u32 = 320;
@@ -19,6 +21,8 @@ pub struct DesktopWidget {
     pub logical_width: u32,
     pub logical_height: u32,
     pub always_on_top: bool,
+    #[serde(default)]
+    pub window_mode: WindowMode,
     pub visible: bool,
     pub restore_on_startup: bool,
     pub theme_override: Option<String>,
@@ -39,6 +43,7 @@ pub struct CreateWidgetInput {
     pub theme_override: Option<String>,
     pub opacity_override: Option<f64>,
     pub always_on_top: Option<bool>,
+    pub window_mode: Option<WindowMode>,
     pub visible: Option<bool>,
     pub restore_on_startup: Option<bool>,
     pub pos_x: Option<i32>,
@@ -59,6 +64,7 @@ pub struct UpdateWidgetInput {
     pub logical_width: Option<u32>,
     pub logical_height: Option<u32>,
     pub always_on_top: Option<bool>,
+    pub window_mode: Option<WindowMode>,
     pub visible: Option<bool>,
     pub restore_on_startup: Option<bool>,
     pub theme_override: Option<String>,

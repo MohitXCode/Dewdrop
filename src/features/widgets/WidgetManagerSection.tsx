@@ -430,21 +430,48 @@ export function WidgetManagerSection() {
                       </option>
                     ))}
                   </select>
-                  <button
-                    type="button"
-                    onClick={() =>
-                      void callAction("update_widget", {
-                        input: { id: w.id, alwaysOnTop: !w.alwaysOnTop },
-                      })
-                    }
-                    className={`dewdrop-focus rounded px-2 py-0.5 text-[10.5px] font-medium ${
-                      w.alwaysOnTop
-                        ? "bg-[var(--accent-soft)] text-[var(--accent-primary)]"
-                        : "bg-[var(--surface-hover)] text-[var(--text-secondary)]"
-                    }`}
-                  >
-                    {w.alwaysOnTop ? "Pinned" : "Pin"}
-                  </button>
+                </div>
+
+                <div
+                  className="flex flex-wrap items-center gap-1"
+                  role="group"
+                  aria-label={`Window mode for ${w.name}`}
+                >
+                  {(
+                    [
+                      ["normal", "Normal", "Standard floating window"],
+                      ["always_on_top", "On Top", "Stays above other windows"],
+                      ["desktop", "Desktop", "Sits behind regular windows"],
+                    ] as const
+                  ).map(([val, label, tip]) => {
+                    const currentMode =
+                      w.windowMode ?? (w.alwaysOnTop ? "always_on_top" : "normal");
+                    const active = currentMode === val;
+                    return (
+                      <button
+                        key={val}
+                        type="button"
+                        title={tip}
+                        aria-pressed={active}
+                        onClick={() =>
+                          void callAction("update_widget", {
+                            input: {
+                              id: w.id,
+                              windowMode: val,
+                              alwaysOnTop: val === "always_on_top",
+                            },
+                          })
+                        }
+                        className={`dewdrop-focus rounded px-2 py-0.5 text-[10.5px] font-medium transition-colors ${
+                          active
+                            ? "bg-[var(--accent-primary)] text-[var(--accent-contrast)]"
+                            : "bg-[var(--surface-hover)] text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
+                        }`}
+                      >
+                        {label}
+                      </button>
+                    );
+                  })}
                 </div>
 
                 <div className="flex flex-wrap items-center gap-1.5">

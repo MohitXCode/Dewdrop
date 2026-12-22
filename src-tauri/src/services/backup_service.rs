@@ -192,8 +192,54 @@ pub fn export_markdown(db: &Database) -> AppResult<String> {
     Ok(out)
 }
 
+fn normalize_window_mode_in_array(arr: &mut [serde_json::Value]) -> AppResult<()> {
+    use crate::models::window_mode::WindowMode;
+    for entry in arr {
+        let Some(obj) = entry.as_object_mut() else {
+            continue;
+        };
+        let legacy_pin = obj
+            .get("alwaysOnTop")
+            .and_then(|v| v.as_bool())
+            .unwrap_or(false);
+        let resolved = match obj.get("windowMode") {
+            Some(serde_json::Value::String(s)) => WindowMode::validate(s)?,
+            Some(serde_json::Value::Null) | None => WindowMode::from_legacy_pin(legacy_pin),
+            Some(_) => {
+                return Err(AppError::Validation(
+                    "Invalid windowMode value in backup (expected string).".into(),
+                ));
+            }
+        };
+        obj.insert(
+            "windowMode".into(),
+            serde_json::Value::String(resolved.as_str().into()),
+        );
+        obj.insert(
+            "alwaysOnTop".into(),
+            serde_json::Value::Bool(resolved.is_always_on_top()),
+        );
+    }
+    Ok(())
+}
+
 pub fn parse_and_validate_backup(raw: &str) -> AppResult<BackupPayload> {
-    let mut payload: BackupPayload = serde_json::from_str(raw).map_err(|err| {
+    let mut raw_val: serde_json::Value = serde_json::from_str(raw).map_err(|err| {
+        AppError::Validation(format!("Backup file is not valid Dewdrop JSON: {err}"))
+    })?;
+    if let Some(arr) = raw_val
+        .get_mut("desktopWidgets")
+        .and_then(|v| v.as_array_mut())
+    {
+        normalize_window_mode_in_array(arr)?;
+    }
+    if let Some(arr) = raw_val
+        .get_mut("stickyNotes")
+        .and_then(|v| v.as_array_mut())
+    {
+        normalize_window_mode_in_array(arr)?;
+    }
+    let mut payload: BackupPayload = serde_json::from_value(raw_val).map_err(|err| {
         AppError::Validation(format!("Backup file is not valid Dewdrop JSON: {err}"))
     })?;
 
@@ -633,11 +679,11 @@ pub fn import_backup_from_str_with_options(
                         "
                         INSERT OR IGNORE INTO desktop_widgets (
                             id, window_label, name, list_id, pos_x, pos_y,
-                            logical_width, logical_height, always_on_top, visible,
+                            logical_width, logical_height, always_on_top, window_mode, visible,
                             restore_on_startup, theme_override, accent_override, opacity_override,
                             show_completed, sort_order, created_at, updated_at
                         )
-                        VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15, ?16, ?17, ?18)
+                        VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15, ?16, ?17, ?18, ?19)
                         ",
                         params![
                             w.id,
@@ -648,7 +694,8 @@ pub fn import_backup_from_str_with_options(
                             w.pos_y,
                             i64::from(w.logical_width.max(280)),
                             i64::from(w.logical_height.max(340)),
-                            if w.always_on_top { 1_i64 } else { 0_i64 },
+                            if w.window_mode.is_always_on_top() { 1_i64 } else { 0_i64 },
+                            w.window_mode.as_str(),
                             if w.visible { 1_i64 } else { 0_i64 },
                             if w.restore_on_startup { 1_i64 } else { 0_i64 },
                             w.theme_override,
@@ -697,11 +744,11 @@ pub fn import_backup_from_str_with_options(
                         INSERT INTO sticky_notes (
                             id, window_label, title, content_json, content_text,
                             content_format_version, color_preset, theme_override, font_size, opacity,
-                            always_on_top, pos_x, pos_y, logical_width, logical_height,
+                            always_on_top, window_mode, pos_x, pos_y, logical_width, logical_height,
                             visible, restore_on_startup, archived, deleted_at, revision,
                             created_at, updated_at
                         )
-                        VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15, ?16, ?17, ?18, ?19, ?20, ?21, ?22)
+                        VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15, ?16, ?17, ?18, ?19, ?20, ?21, ?22, ?23)
                         ",
                         params![
                             n.id,
@@ -714,7 +761,8 @@ pub fn import_backup_from_str_with_options(
                             n.theme_override,
                             font,
                             n.opacity.clamp(0.5, 1.0),
-                            if n.always_on_top { 1_i64 } else { 0_i64 },
+                            if n.window_mode.is_always_on_top() { 1_i64 } else { 0_i64 },
+                            n.window_mode.as_str(),
                             n.pos_x,
                             n.pos_y,
                             i64::from(n.logical_width.max(220)),
@@ -1021,11 +1069,11 @@ pub fn import_backup_from_str_with_options(
                     INSERT INTO sticky_notes (
                         id, window_label, title, content_json, content_text,
                         content_format_version, color_preset, theme_override, font_size, opacity,
-                        always_on_top, pos_x, pos_y, logical_width, logical_height,
+                        always_on_top, window_mode, pos_x, pos_y, logical_width, logical_height,
                         visible, restore_on_startup, archived, deleted_at, revision,
                         created_at, updated_at
                     )
-                    VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15, ?16, ?17, ?18, ?19, ?20, ?21, ?22)
+                    VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15, ?16, ?17, ?18, ?19, ?20, ?21, ?22, ?23)
                     ",
                     params![
                         insert_id,
@@ -1038,7 +1086,8 @@ pub fn import_backup_from_str_with_options(
                         n.theme_override,
                         font,
                         n.opacity.clamp(0.5, 1.0),
-                        if n.always_on_top { 1_i64 } else { 0_i64 },
+                        if n.window_mode.is_always_on_top() { 1_i64 } else { 0_i64 },
+                        n.window_mode.as_str(),
                         n.pos_x,
                         n.pos_y,
                         i64::from(n.logical_width.max(220)),
@@ -1661,5 +1710,175 @@ mod tests {
         let after_merge = attachment_service::list_attachments(&db, &task.id).unwrap();
         assert_eq!(after_merge.len(), 1);
         assert!(!after_merge[0].exists);
+    }
+
+    #[test]
+    fn preserves_window_mode_and_legacy_always_on_top_across_backup_replace_and_merge() {
+        let db = Database::open_in_memory().unwrap();
+        let desktop_widget = widget_service::create_widget(
+            &db,
+            crate::models::widget::CreateWidgetInput {
+                name: "Desktop Board".into(),
+                window_mode: Some(crate::models::window_mode::WindowMode::Desktop),
+                ..Default::default()
+            },
+        )
+        .unwrap();
+        let desktop_note = note_service::create_note(
+            &db,
+            crate::models::note::CreateNoteInput {
+                title: Some("Desktop Note".into()),
+                window_mode: Some(crate::models::window_mode::WindowMode::Desktop),
+                ..Default::default()
+            },
+        )
+        .unwrap();
+
+        let json = export_json(&db, "0.3.0").unwrap();
+
+        // Replace into fresh DB preserves Desktop Mode for both widget and note.
+        let db_replace = Database::open_in_memory().unwrap();
+        import_backup_from_str(&db_replace, &json, ImportMode::Replace, None, "0.3.0").unwrap();
+        let rw = widget_service::get_widget(&db_replace, &desktop_widget.id)
+            .unwrap()
+            .unwrap();
+        assert_eq!(
+            rw.window_mode,
+            crate::models::window_mode::WindowMode::Desktop
+        );
+        assert!(!rw.always_on_top);
+        let rn = note_service::get_note(&db_replace, &desktop_note.id)
+            .unwrap()
+            .unwrap();
+        assert_eq!(
+            rn.window_mode,
+            crate::models::window_mode::WindowMode::Desktop
+        );
+        assert!(!rn.always_on_top);
+
+        // Merge into fresh DB preserves Desktop Mode for Sticky Note.
+        let db_merge = Database::open_in_memory().unwrap();
+        import_backup_from_str(&db_merge, &json, ImportMode::Merge, None, "0.3.0").unwrap();
+        let mn = note_service::get_note(&db_merge, &desktop_note.id)
+            .unwrap()
+            .unwrap();
+        assert_eq!(
+            mn.window_mode,
+            crate::models::window_mode::WindowMode::Desktop
+        );
+
+        // Legacy backup with alwaysOnTop=true and omitted windowMode derives AlwaysOnTop.
+        let mut legacy = serde_json::to_value(build_backup_payload(&db, "0.3.0").unwrap()).unwrap();
+        if let Some(arr) = legacy
+            .get_mut("desktopWidgets")
+            .and_then(|v| v.as_array_mut())
+        {
+            for w in arr.iter_mut() {
+                let obj = w.as_object_mut().unwrap();
+                obj.remove("windowMode");
+                obj.insert("alwaysOnTop".into(), serde_json::Value::Bool(true));
+            }
+        }
+        if let Some(arr) = legacy.get_mut("stickyNotes").and_then(|v| v.as_array_mut()) {
+            for n in arr.iter_mut() {
+                let obj = n.as_object_mut().unwrap();
+                obj.remove("windowMode");
+                obj.insert("alwaysOnTop".into(), serde_json::Value::Bool(true));
+            }
+        }
+        let db_legacy = Database::open_in_memory().unwrap();
+        import_backup_from_str(
+            &db_legacy,
+            &legacy.to_string(),
+            ImportMode::Replace,
+            None,
+            "0.3.0",
+        )
+        .unwrap();
+        let lw = widget_service::get_widget(&db_legacy, &desktop_widget.id)
+            .unwrap()
+            .unwrap();
+        assert_eq!(
+            lw.window_mode,
+            crate::models::window_mode::WindowMode::AlwaysOnTop
+        );
+        assert!(lw.always_on_top);
+        let ln = note_service::get_note(&db_legacy, &desktop_note.id)
+            .unwrap()
+            .unwrap();
+        assert_eq!(
+            ln.window_mode,
+            crate::models::window_mode::WindowMode::AlwaysOnTop
+        );
+        assert!(ln.always_on_top);
+
+        // Explicit windowMode='normal' wins over conflicting alwaysOnTop=true.
+        let mut conflict =
+            serde_json::to_value(build_backup_payload(&db, "0.3.0").unwrap()).unwrap();
+        if let Some(arr) = conflict
+            .get_mut("desktopWidgets")
+            .and_then(|v| v.as_array_mut())
+        {
+            for w in arr.iter_mut() {
+                let obj = w.as_object_mut().unwrap();
+                obj.insert(
+                    "windowMode".into(),
+                    serde_json::Value::String("normal".into()),
+                );
+                obj.insert("alwaysOnTop".into(), serde_json::Value::Bool(true));
+            }
+        }
+        if let Some(arr) = conflict
+            .get_mut("stickyNotes")
+            .and_then(|v| v.as_array_mut())
+        {
+            for n in arr.iter_mut() {
+                let obj = n.as_object_mut().unwrap();
+                obj.insert(
+                    "windowMode".into(),
+                    serde_json::Value::String("normal".into()),
+                );
+                obj.insert("alwaysOnTop".into(), serde_json::Value::Bool(true));
+            }
+        }
+        let db_conflict = Database::open_in_memory().unwrap();
+        import_backup_from_str(
+            &db_conflict,
+            &conflict.to_string(),
+            ImportMode::Replace,
+            None,
+            "0.3.0",
+        )
+        .unwrap();
+        let cw = widget_service::get_widget(&db_conflict, &desktop_widget.id)
+            .unwrap()
+            .unwrap();
+        assert_eq!(
+            cw.window_mode,
+            crate::models::window_mode::WindowMode::Normal
+        );
+        assert!(!cw.always_on_top);
+        let cn = note_service::get_note(&db_conflict, &desktop_note.id)
+            .unwrap()
+            .unwrap();
+        assert_eq!(
+            cn.window_mode,
+            crate::models::window_mode::WindowMode::Normal
+        );
+        assert!(!cn.always_on_top);
+
+        // Invalid windowMode string is rejected cleanly.
+        let mut invalid =
+            serde_json::to_value(build_backup_payload(&db, "0.3.0").unwrap()).unwrap();
+        if let Some(arr) = invalid
+            .get_mut("desktopWidgets")
+            .and_then(|v| v.as_array_mut())
+        {
+            arr[0].as_object_mut().unwrap().insert(
+                "windowMode".into(),
+                serde_json::Value::String("floating".into()),
+            );
+        }
+        assert!(parse_and_validate_backup(&invalid.to_string()).is_err());
     }
 }

@@ -9,6 +9,7 @@ use crate::models::widget::{
     CreateWidgetInput, DesktopWidget, UpdateWidgetInput, DEFAULT_WIDGET_HEIGHT,
     DEFAULT_WIDGET_WIDTH, MAIN_WIDGET_ID, MAIN_WIDGET_LABEL, MIN_WIDGET_HEIGHT, MIN_WIDGET_WIDTH,
 };
+use crate::models::window_mode::WindowMode;
 use crate::services::preferences_service;
 
 const MAX_WIDGET_NAME_LEN: usize = 60;
@@ -97,6 +98,10 @@ fn resolve_existing_list_id(
 }
 
 fn map_widget_row(row: &Row<'_>) -> rusqlite::Result<DesktopWidget> {
+    let always_on_top = row.get::<_, i64>(8)? != 0;
+    let mode_str: String = row.get(18)?;
+    let window_mode =
+        WindowMode::parse(&mode_str).unwrap_or_else(|| WindowMode::from_legacy_pin(always_on_top));
     Ok(DesktopWidget {
         id: row.get(0)?,
         window_label: row.get(1)?,
@@ -106,7 +111,8 @@ fn map_widget_row(row: &Row<'_>) -> rusqlite::Result<DesktopWidget> {
         pos_y: row.get(5)?,
         logical_width: row.get::<_, i64>(6)?.max(i64::from(MIN_WIDGET_WIDTH)) as u32,
         logical_height: row.get::<_, i64>(7)?.max(i64::from(MIN_WIDGET_HEIGHT)) as u32,
-        always_on_top: row.get::<_, i64>(8)? != 0,
+        always_on_top: window_mode.is_always_on_top(),
+        window_mode,
         visible: row.get::<_, i64>(9)? != 0,
         restore_on_startup: row.get::<_, i64>(10)? != 0,
         theme_override: row.get(11)?,
@@ -123,7 +129,7 @@ const SELECT_WIDGET_COLS: &str = "
     id, window_label, name, list_id, pos_x, pos_y,
     logical_width, logical_height, always_on_top, visible,
     restore_on_startup, theme_override, accent_override, opacity_override,
-    show_completed, sort_order, created_at, updated_at
+    show_completed, sort_order, created_at, updated_at, window_mode
 ";
 
 /// Idempotently seeds the default `'main'` widget from existing single-widget preferences
@@ -164,15 +170,16 @@ pub fn ensure_default_widget(db: &Database) -> AppResult<DesktopWidget> {
     let width = prefs.window_width.max(MIN_WIDGET_WIDTH);
     let height = prefs.window_height.max(MIN_WIDGET_HEIGHT);
 
+    let default_mode = WindowMode::from_legacy_pin(prefs.always_on_top);
     conn.execute(
         "
         INSERT OR IGNORE INTO desktop_widgets (
             id, window_label, name, list_id, pos_x, pos_y,
-            logical_width, logical_height, always_on_top, visible,
+            logical_width, logical_height, always_on_top, window_mode, visible,
             restore_on_startup, theme_override, accent_override, opacity_override,
             show_completed, sort_order, created_at, updated_at
         )
-        VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, 1, 1, NULL, NULL, NULL, ?10, 0, ?11, ?11)
+        VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, 1, 1, NULL, NULL, NULL, ?11, 0, ?12, ?12)
         ",
         params![
             MAIN_WIDGET_ID,
@@ -183,7 +190,12 @@ pub fn ensure_default_widget(db: &Database) -> AppResult<DesktopWidget> {
             prefs.window_y,
             i64::from(width),
             i64::from(height),
-            if prefs.always_on_top { 1_i64 } else { 0_i64 },
+            if default_mode.is_always_on_top() {
+                1_i64
+            } else {
+                0_i64
+            },
+            default_mode.as_str(),
             if prefs.show_completed { 1_i64 } else { 0_i64 },
             now
         ],
@@ -262,15 +274,17 @@ pub fn create_widget(db: &Database, input: CreateWidgetInput) -> AppResult<Deskt
         |row| row.get(0),
     )?;
 
+    let window_mode =
+        WindowMode::resolve(input.window_mode, input.always_on_top, WindowMode::Normal);
     conn.execute(
         "
         INSERT INTO desktop_widgets (
             id, window_label, name, list_id, pos_x, pos_y,
-            logical_width, logical_height, always_on_top, visible,
+            logical_width, logical_height, always_on_top, window_mode, visible,
             restore_on_startup, theme_override, accent_override, opacity_override,
             show_completed, sort_order, created_at, updated_at
         )
-        VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, 1, ?15, ?16, ?16)
+        VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15, 1, ?16, ?17, ?17)
         ",
         params![
             id,
@@ -281,11 +295,12 @@ pub fn create_widget(db: &Database, input: CreateWidgetInput) -> AppResult<Deskt
             input.pos_y,
             i64::from(width),
             i64::from(height),
-            if input.always_on_top.unwrap_or(false) {
+            if window_mode.is_always_on_top() {
                 1_i64
             } else {
                 0_i64
             },
+            window_mode.as_str(),
             if input.visible.unwrap_or(true) {
                 1_i64
             } else {
@@ -370,15 +385,17 @@ pub fn update_widget(db: &Database, input: UpdateWidgetInput) -> AppResult<Deskt
         }
     };
 
+    let next_mode =
+        WindowMode::resolve(input.window_mode, input.always_on_top, current.window_mode);
     conn.execute(
         "
         UPDATE desktop_widgets
         SET name = ?1, list_id = ?2, pos_x = ?3, pos_y = ?4,
             logical_width = ?5, logical_height = ?6,
-            always_on_top = ?7, visible = ?8, restore_on_startup = ?9,
-            theme_override = ?10, accent_override = ?11, opacity_override = ?12,
-            show_completed = ?13, updated_at = ?14
-        WHERE id = ?15
+            always_on_top = ?7, window_mode = ?8, visible = ?9, restore_on_startup = ?10,
+            theme_override = ?11, accent_override = ?12, opacity_override = ?13,
+            show_completed = ?14, updated_at = ?15
+        WHERE id = ?16
         ",
         params![
             name,
@@ -387,11 +404,12 @@ pub fn update_widget(db: &Database, input: UpdateWidgetInput) -> AppResult<Deskt
             pos_y,
             i64::from(logical_width),
             i64::from(logical_height),
-            if input.always_on_top.unwrap_or(current.always_on_top) {
+            if next_mode.is_always_on_top() {
                 1_i64
             } else {
                 0_i64
             },
+            next_mode.as_str(),
             if input.visible.unwrap_or(current.visible) {
                 1_i64
             } else {
@@ -445,7 +463,8 @@ pub fn duplicate_widget(db: &Database, id: &str) -> AppResult<DesktopWidget> {
             accent_override: source.accent_override,
             theme_override: source.theme_override,
             opacity_override: source.opacity_override,
-            always_on_top: Some(source.always_on_top),
+            always_on_top: Some(source.window_mode.is_always_on_top()),
+            window_mode: Some(source.window_mode),
             visible: Some(true),
             restore_on_startup: Some(source.restore_on_startup),
             pos_x: source.pos_x.map(|x| x.saturating_add(WIDGET_OFFSET_PX)),
@@ -580,5 +599,53 @@ mod tests {
         // Secondary widgets can be removed cleanly without affecting main or task data.
         delete_widget(&db, &w1.id).expect("delete w1");
         assert_eq!(list_widgets(&db).expect("remaining").len(), 1);
+    }
+
+    #[test]
+    fn transitions_window_modes_independently_and_keeps_legacy_pin_in_sync() {
+        let db = Database::open_in_memory().expect("db");
+        let main = ensure_default_widget(&db).expect("main");
+        let secondary = create_widget(
+            &db,
+            CreateWidgetInput {
+                name: "Desktop Tasks".into(),
+                window_mode: Some(WindowMode::Desktop),
+                ..Default::default()
+            },
+        )
+        .expect("secondary");
+        assert_eq!(secondary.window_mode, WindowMode::Desktop);
+        assert!(!secondary.always_on_top);
+        assert_eq!(main.window_mode, WindowMode::Normal);
+
+        // Switching secondary to AlwaysOnTop sets always_on_top = true without touching main.
+        let pinned = update_widget(
+            &db,
+            UpdateWidgetInput {
+                id: secondary.id.clone(),
+                window_mode: Some(WindowMode::AlwaysOnTop),
+                ..Default::default()
+            },
+        )
+        .expect("pin");
+        assert_eq!(pinned.window_mode, WindowMode::AlwaysOnTop);
+        assert!(pinned.always_on_top);
+        assert_eq!(
+            get_widget(&db, &main.id).unwrap().unwrap().window_mode,
+            WindowMode::Normal
+        );
+
+        // Legacy always_on_top = false maps cleanly to Normal.
+        let reset = update_widget(
+            &db,
+            UpdateWidgetInput {
+                id: secondary.id.clone(),
+                always_on_top: Some(false),
+                ..Default::default()
+            },
+        )
+        .expect("reset");
+        assert_eq!(reset.window_mode, WindowMode::Normal);
+        assert!(!reset.always_on_top);
     }
 }

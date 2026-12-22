@@ -47,14 +47,35 @@ pub async fn update_widget(
     db: State<'_, Database>,
     input: UpdateWidgetInput,
 ) -> AppResult<DesktopWidget> {
+    let previous = widget_service::get_widget(&db, &input.id)?;
+    let prev_mode = previous.as_ref().map(|p| p.window_mode);
     let updated = widget_service::update_widget(&db, input)?;
     if let Some(window) = app.get_webview_window(&updated.window_label) {
-        let _ = window.set_always_on_top(updated.always_on_top);
         let _ = window.set_title(&updated.name);
         if updated.visible {
             let _ = window.show();
         } else {
             let _ = window.hide();
+        }
+        if prev_mode != Some(updated.window_mode) {
+            if let Err(err) = crate::platform::window_mode::apply_window_mode_checked(
+                &app,
+                &updated.window_label,
+                updated.window_mode,
+            ) {
+                // Native fallback forces Normal; persist Normal so native, DB, and UI agree.
+                let _ = widget_service::update_widget(
+                    &db,
+                    UpdateWidgetInput {
+                        id: updated.id.clone(),
+                        window_mode: Some(crate::models::window_mode::WindowMode::Normal),
+                        always_on_top: Some(false),
+                        ..Default::default()
+                    },
+                );
+                notify_widgets_changed(&app);
+                return Err(err);
+            }
         }
     } else if updated.visible {
         let _ = crate::open_widget_window(&app, &updated);
@@ -210,10 +231,100 @@ pub async fn bring_all_widgets_into_view(app: AppHandle, db: State<'_, Database>
         if let Some(window) = app.get_webview_window(&updated.window_label) {
             let _ = window.center();
             let _ = window.show();
+            crate::platform::window_mode::apply_window_mode_on_main_thread(
+                &app,
+                &updated.window_label,
+                updated.window_mode,
+            );
         } else {
             let _ = crate::open_widget_window(&app, &updated);
         }
     }
     notify_widgets_changed(&app);
+    Ok(())
+}
+
+#[tauri::command]
+pub async fn bring_widget_to_front(
+    app: AppHandle,
+    db: State<'_, Database>,
+    id: String,
+) -> AppResult<DesktopWidget> {
+    let updated = widget_service::update_widget(
+        &db,
+        UpdateWidgetInput {
+            id,
+            window_mode: Some(crate::models::window_mode::WindowMode::Normal),
+            always_on_top: Some(false),
+            visible: Some(true),
+            ..Default::default()
+        },
+    )?;
+    if let Some(window) = app.get_webview_window(&updated.window_label) {
+        let _ = window.show();
+        let _ = window.unminimize();
+        crate::platform::window_mode::apply_window_mode_on_main_thread(
+            &app,
+            &updated.window_label,
+            crate::models::window_mode::WindowMode::Normal,
+        );
+        let _ = window.set_focus();
+    } else {
+        let _ = crate::open_widget_window(&app, &updated);
+    }
+    notify_widgets_changed(&app);
+    Ok(updated)
+}
+
+#[tauri::command]
+pub async fn reset_all_window_modes(app: AppHandle, db: State<'_, Database>) -> AppResult<()> {
+    // Preserve intentionally hidden widget/note visibility while resetting modes to Normal.
+    for w in widget_service::list_widgets(&db)? {
+        let updated = widget_service::update_widget(
+            &db,
+            UpdateWidgetInput {
+                id: w.id,
+                window_mode: Some(crate::models::window_mode::WindowMode::Normal),
+                always_on_top: Some(false),
+                ..Default::default()
+            },
+        )?;
+        if app.get_webview_window(&updated.window_label).is_some() {
+            crate::platform::window_mode::apply_window_mode_on_main_thread(
+                &app,
+                &updated.window_label,
+                crate::models::window_mode::WindowMode::Normal,
+            );
+        }
+    }
+    let eligible_note_ids: Vec<String> = {
+        let conn = db.lock()?;
+        crate::services::note_service::list_all_notes_conn(&conn)?
+            .into_iter()
+            .filter(|n| n.deleted_at.is_none() && !n.archived)
+            .map(|n| n.id)
+            .collect()
+    };
+    for note_id in eligible_note_ids {
+        if let Ok(updated_n) = crate::services::note_service::update_note(
+            &db,
+            crate::models::note::UpdateNoteInput {
+                id: note_id,
+                window_mode: Some(crate::models::window_mode::WindowMode::Normal),
+                always_on_top: Some(false),
+                ..Default::default()
+            },
+        ) {
+            if app.get_webview_window(&updated_n.window_label).is_some() {
+                crate::platform::window_mode::apply_window_mode_on_main_thread(
+                    &app,
+                    &updated_n.window_label,
+                    crate::models::window_mode::WindowMode::Normal,
+                );
+            }
+        }
+    }
+    notify_widgets_changed(&app);
+    let _ = app.emit("dewdrop://notes-changed", ());
     Ok(())
 }

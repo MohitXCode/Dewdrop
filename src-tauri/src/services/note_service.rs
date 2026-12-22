@@ -11,6 +11,7 @@ use crate::models::note::{
     MAX_NOTE_CONTENT_BYTES, MAX_NOTE_TITLE_CHARS, MIN_NOTE_HEIGHT, MIN_NOTE_WIDTH,
     NOTE_CONTENT_FORMAT_VERSION,
 };
+use crate::models::window_mode::WindowMode;
 
 const VALID_COLORS: &[&str] = &[
     "sage",
@@ -268,6 +269,10 @@ pub fn extract_plain_text_from_validated_json(raw: &str) -> AppResult<String> {
 }
 
 fn map_note_row(row: &Row<'_>) -> rusqlite::Result<StickyNote> {
+    let always_on_top = row.get::<_, i64>(10)? != 0;
+    let mode_str: String = row.get(22)?;
+    let window_mode =
+        WindowMode::parse(&mode_str).unwrap_or_else(|| WindowMode::from_legacy_pin(always_on_top));
     Ok(StickyNote {
         id: row.get(0)?,
         window_label: row.get(1)?,
@@ -279,7 +284,8 @@ fn map_note_row(row: &Row<'_>) -> rusqlite::Result<StickyNote> {
         theme_override: row.get(7)?,
         font_size: row.get(8)?,
         opacity: row.get(9)?,
-        always_on_top: row.get::<_, i64>(10)? != 0,
+        always_on_top: window_mode.is_always_on_top(),
+        window_mode,
         pos_x: row.get(11)?,
         pos_y: row.get(12)?,
         logical_width: row.get::<_, i64>(13)?.max(i64::from(MIN_NOTE_WIDTH)) as u32,
@@ -299,7 +305,7 @@ const SELECT_NOTE_COLS: &str = "
     content_format_version, color_preset, theme_override, font_size, opacity,
     always_on_top, pos_x, pos_y, logical_width, logical_height,
     visible, restore_on_startup, archived, deleted_at, revision,
-    created_at, updated_at
+    created_at, updated_at, window_mode
 ";
 
 pub fn list_all_open_notes(db: &Database) -> AppResult<Vec<StickyNoteSummary>> {
@@ -309,13 +315,17 @@ pub fn list_all_open_notes(db: &Database) -> AppResult<Vec<StickyNoteSummary>> {
         SELECT id, window_label, title, SUBSTR(content_text, 1, 180),
                color_preset, theme_override, always_on_top, visible,
                restore_on_startup, archived, deleted_at, revision,
-               created_at, updated_at
+               created_at, updated_at, window_mode
         FROM sticky_notes
         WHERE deleted_at IS NULL AND archived = 0 AND visible = 1
         ORDER BY updated_at DESC, id ASC
         ",
     )?;
     let rows = stmt.query_map([], |row| {
+        let always_on_top = row.get::<_, i64>(6)? != 0;
+        let mode_str: String = row.get(14)?;
+        let window_mode = WindowMode::parse(&mode_str)
+            .unwrap_or_else(|| WindowMode::from_legacy_pin(always_on_top));
         Ok(StickyNoteSummary {
             id: row.get(0)?,
             window_label: row.get(1)?,
@@ -323,7 +333,8 @@ pub fn list_all_open_notes(db: &Database) -> AppResult<Vec<StickyNoteSummary>> {
             preview: row.get(3)?,
             color_preset: row.get(4)?,
             theme_override: row.get(5)?,
-            always_on_top: row.get::<_, i64>(6)? != 0,
+            always_on_top: window_mode.is_always_on_top(),
+            window_mode,
             visible: row.get::<_, i64>(7)? != 0,
             restore_on_startup: row.get::<_, i64>(8)? != 0,
             archived: row.get::<_, i64>(9)? != 0,
@@ -393,6 +404,10 @@ pub fn list_notes_page(db: &Database, query: ListNotesQuery) -> AppResult<ListNo
     };
 
     let map_summary = |row: &Row<'_>| -> rusqlite::Result<StickyNoteSummary> {
+        let always_on_top = row.get::<_, i64>(6)? != 0;
+        let mode_str: String = row.get(14)?;
+        let window_mode = WindowMode::parse(&mode_str)
+            .unwrap_or_else(|| WindowMode::from_legacy_pin(always_on_top));
         Ok(StickyNoteSummary {
             id: row.get(0)?,
             window_label: row.get(1)?,
@@ -400,7 +415,8 @@ pub fn list_notes_page(db: &Database, query: ListNotesQuery) -> AppResult<ListNo
             preview: row.get(3)?,
             color_preset: row.get(4)?,
             theme_override: row.get(5)?,
-            always_on_top: row.get::<_, i64>(6)? != 0,
+            always_on_top: window_mode.is_always_on_top(),
+            window_mode,
             visible: row.get::<_, i64>(7)? != 0,
             restore_on_startup: row.get::<_, i64>(8)? != 0,
             archived: row.get::<_, i64>(9)? != 0,
@@ -418,7 +434,7 @@ pub fn list_notes_page(db: &Database, query: ListNotesQuery) -> AppResult<ListNo
             SELECT id, window_label, title, SUBSTR(content_text, 1, 180),
                    color_preset, theme_override, always_on_top, visible,
                    restore_on_startup, archived, deleted_at, revision,
-                   created_at, updated_at
+                   created_at, updated_at, window_mode
             FROM sticky_notes
             WHERE {where_clause}
               AND (LOWER(title) LIKE ?1 OR LOWER(content_text) LIKE ?1)
@@ -436,7 +452,7 @@ pub fn list_notes_page(db: &Database, query: ListNotesQuery) -> AppResult<ListNo
             SELECT id, window_label, title, SUBSTR(content_text, 1, 180),
                    color_preset, theme_override, always_on_top, visible,
                    restore_on_startup, archived, deleted_at, revision,
-                   created_at, updated_at
+                   created_at, updated_at, window_mode
             FROM sticky_notes
             WHERE {where_clause}
             ORDER BY {order_by}
@@ -487,7 +503,7 @@ pub fn list_notes(db: &Database, query: ListNotesQuery) -> AppResult<Vec<StickyN
             SELECT id, window_label, title, SUBSTR(content_text, 1, 180),
                    color_preset, theme_override, always_on_top, visible,
                    restore_on_startup, archived, deleted_at, revision,
-                   created_at, updated_at
+                   created_at, updated_at, window_mode
             FROM sticky_notes
             WHERE {where_clause}
               AND (LOWER(title) LIKE ?1 OR LOWER(content_text) LIKE ?1)
@@ -501,7 +517,7 @@ pub fn list_notes(db: &Database, query: ListNotesQuery) -> AppResult<Vec<StickyN
             SELECT id, window_label, title, SUBSTR(content_text, 1, 180),
                    color_preset, theme_override, always_on_top, visible,
                    restore_on_startup, archived, deleted_at, revision,
-                   created_at, updated_at
+                   created_at, updated_at, window_mode
             FROM sticky_notes
             WHERE {where_clause}
             ORDER BY {order_by}
@@ -511,6 +527,10 @@ pub fn list_notes(db: &Database, query: ListNotesQuery) -> AppResult<Vec<StickyN
     };
 
     let map_summary = |row: &Row<'_>| -> rusqlite::Result<StickyNoteSummary> {
+        let always_on_top = row.get::<_, i64>(6)? != 0;
+        let mode_str: String = row.get(14)?;
+        let window_mode = WindowMode::parse(&mode_str)
+            .unwrap_or_else(|| WindowMode::from_legacy_pin(always_on_top));
         Ok(StickyNoteSummary {
             id: row.get(0)?,
             window_label: row.get(1)?,
@@ -518,7 +538,8 @@ pub fn list_notes(db: &Database, query: ListNotesQuery) -> AppResult<Vec<StickyN
             preview: row.get(3)?,
             color_preset: row.get(4)?,
             theme_override: row.get(5)?,
-            always_on_top: row.get::<_, i64>(6)? != 0,
+            always_on_top: window_mode.is_always_on_top(),
+            window_mode,
             visible: row.get::<_, i64>(7)? != 0,
             restore_on_startup: row.get::<_, i64>(8)? != 0,
             archived: row.get::<_, i64>(9)? != 0,
@@ -610,17 +631,19 @@ pub fn create_note(db: &Database, input: CreateNoteInput) -> AppResult<StickyNot
     let id = Uuid::new_v4().to_string();
     let window_label = format!("note-{id}");
 
+    let window_mode =
+        WindowMode::resolve(input.window_mode, input.always_on_top, WindowMode::Normal);
     let conn = db.lock()?;
     conn.execute(
         "
         INSERT INTO sticky_notes (
             id, window_label, title, content_json, content_text,
             content_format_version, color_preset, theme_override, font_size, opacity,
-            always_on_top, pos_x, pos_y, logical_width, logical_height,
+            always_on_top, window_mode, pos_x, pos_y, logical_width, logical_height,
             visible, restore_on_startup, archived, deleted_at, revision,
             created_at, updated_at
         )
-        VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15, ?16, ?17, 0, NULL, 1, ?18, ?18)
+        VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15, ?16, ?17, ?18, 0, NULL, 1, ?19, ?19)
         ",
         params![
             id,
@@ -633,7 +656,8 @@ pub fn create_note(db: &Database, input: CreateNoteInput) -> AppResult<StickyNot
             theme_override,
             font_size,
             opacity,
-            if input.always_on_top.unwrap_or(false) { 1_i64 } else { 0_i64 },
+            if window_mode.is_always_on_top() { 1_i64 } else { 0_i64 },
+            window_mode.as_str(),
             input.pos_x,
             input.pos_y,
             i64::from(width),
@@ -771,7 +795,8 @@ pub fn update_note(db: &Database, input: UpdateNoteInput) -> AppResult<StickyNot
         .logical_height
         .unwrap_or(current.logical_height)
         .clamp(MIN_NOTE_HEIGHT, 1200);
-    let always_on_top = input.always_on_top.unwrap_or(current.always_on_top);
+    let next_mode =
+        WindowMode::resolve(input.window_mode, input.always_on_top, current.window_mode);
     let archived = input.archived.unwrap_or(current.archived);
     let visible = if archived {
         false
@@ -786,8 +811,8 @@ pub fn update_note(db: &Database, input: UpdateNoteInput) -> AppResult<StickyNot
         "
         UPDATE sticky_notes
         SET title = ?2, color_preset = ?3, theme_override = ?4, font_size = ?5, opacity = ?6,
-            always_on_top = ?7, pos_x = ?8, pos_y = ?9, logical_width = ?10, logical_height = ?11,
-            visible = ?12, restore_on_startup = ?13, archived = ?14, updated_at = ?15
+            always_on_top = ?7, window_mode = ?8, pos_x = ?9, pos_y = ?10, logical_width = ?11, logical_height = ?12,
+            visible = ?13, restore_on_startup = ?14, archived = ?15, updated_at = ?16
         WHERE id = ?1
         ",
         params![
@@ -797,7 +822,8 @@ pub fn update_note(db: &Database, input: UpdateNoteInput) -> AppResult<StickyNot
             theme_override,
             font_size,
             opacity,
-            if always_on_top { 1_i64 } else { 0_i64 },
+            if next_mode.is_always_on_top() { 1_i64 } else { 0_i64 },
+            next_mode.as_str(),
             pos_x,
             pos_y,
             i64::from(logical_width),
@@ -839,7 +865,8 @@ pub fn duplicate_note(db: &Database, id: &str) -> AppResult<StickyNote> {
             theme_override: source.theme_override,
             font_size: Some(source.font_size),
             opacity: Some(source.opacity),
-            always_on_top: Some(source.always_on_top),
+            always_on_top: Some(source.window_mode.is_always_on_top()),
+            window_mode: Some(source.window_mode),
             visible: Some(true),
             restore_on_startup: Some(source.restore_on_startup),
             pos_x: source.pos_x.map(|x| x.saturating_add(32)),

@@ -13,7 +13,6 @@ import {
   ListOrdered,
   MoreVertical,
   Palette,
-  Pin,
   Plus,
   StickyNote as StickyNoteIcon,
   Strikethrough,
@@ -21,6 +20,7 @@ import {
   Underline,
   X,
 } from "lucide-react";
+import { WindowModeMenu } from "@/components/layout/WindowModeMenu";
 import {
   createNoteAutosaveController,
   type AutosaveController,
@@ -373,19 +373,10 @@ export default function StickyNoteApp() {
           maxLength={120}
           className="min-w-0 flex-1 bg-transparent text-[13px] font-semibold outline-none placeholder:opacity-50"
         />
-        <button
-          type="button"
-          aria-label={note.alwaysOnTop ? "Unpin note" : "Pin note on top"}
-          aria-pressed={note.alwaysOnTop}
-          onClick={() => void updateMeta({ alwaysOnTop: !note.alwaysOnTop })}
-          className="rounded p-1 transition-colors"
-          style={{
-            color: note.alwaysOnTop ? palette.accent : palette.muted,
-            backgroundColor: note.alwaysOnTop ? palette.hover : "transparent",
-          }}
-        >
-          <Pin className="h-3.5 w-3.5" />
-        </button>
+        <WindowModeMenu
+          mode={note.windowMode ?? (note.alwaysOnTop ? "always_on_top" : "normal")}
+          onChange={(m) => void updateMeta({ windowMode: m, alwaysOnTop: m === "always_on_top" })}
+        />
         <button
           type="button"
           aria-label="Note color"

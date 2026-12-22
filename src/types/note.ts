@@ -34,6 +34,8 @@ export interface NoteDocument {
   blocks: NoteBlock[];
 }
 
+import type { WindowMode } from "@/types/widget";
+
 export interface StickyNote {
   id: string;
   windowLabel: string;
@@ -46,6 +48,7 @@ export interface StickyNote {
   fontSize: NoteFontSize;
   opacity: number;
   alwaysOnTop: boolean;
+  windowMode?: WindowMode;
   posX: number | null;
   posY: number | null;
   logicalWidth: number;
@@ -67,6 +70,7 @@ export interface StickyNoteSummary {
   colorPreset: NoteColorPreset;
   themeOverride: "light" | "dark" | "system" | null;
   alwaysOnTop: boolean;
+  windowMode?: WindowMode;
   visible: boolean;
   restoreOnStartup: boolean;
   archived: boolean;

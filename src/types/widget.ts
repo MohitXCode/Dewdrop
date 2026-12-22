@@ -1,3 +1,5 @@
+export type WindowMode = "normal" | "always_on_top" | "desktop";
+
 export interface DesktopWidget {
   id: string;
   windowLabel: string;
@@ -8,6 +10,7 @@ export interface DesktopWidget {
   logicalWidth: number;
   logicalHeight: number;
   alwaysOnTop: boolean;
+  windowMode?: WindowMode;
   visible: boolean;
   restoreOnStartup: boolean;
   themeOverride: string | null;
@@ -26,6 +29,7 @@ export interface CreateWidgetInput {
   themeOverride?: string | null;
   opacityOverride?: number | null;
   alwaysOnTop?: boolean;
+  windowMode?: WindowMode;
   visible?: boolean;
   restoreOnStartup?: boolean;
 }
@@ -36,6 +40,7 @@ export interface UpdateWidgetInput {
   listId?: string | null;
   clearPosition?: boolean;
   alwaysOnTop?: boolean;
+  windowMode?: WindowMode;
   visible?: boolean;
   restoreOnStartup?: boolean;
   themeOverride?: string | null;

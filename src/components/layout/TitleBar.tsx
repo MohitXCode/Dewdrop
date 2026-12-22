@@ -17,7 +17,6 @@ import {
   Layers,
   MoreVertical,
   Pencil,
-  Pin,
   Plus,
   Settings,
   Timer,
@@ -25,6 +24,7 @@ import {
   X,
 } from "lucide-react";
 import { invoke } from "@tauri-apps/api/core";
+import { WindowModeMenu } from "@/components/layout/WindowModeMenu";
 import { BrandMark } from "@/components/ui/BrandMark";
 import { IconButton } from "@/components/ui/IconButton";
 import { isTauriRuntime } from "@/services/dewdropService";
@@ -80,6 +80,8 @@ export function TitleBar() {
   const selectedListId = useAppStore((state) => state.preferences.selectedListId);
   const activeSmartView = useAppStore((state) => state.activeSmartView);
   const alwaysOnTop = useAppStore((state) => state.preferences.alwaysOnTop);
+  const activeWidgetMode = useAppStore((state) => state.activeWidget?.windowMode);
+  const windowMode = activeWidgetMode ?? (alwaysOnTop ? "always_on_top" : "normal");
   const lockPosition = useAppStore((state) => state.preferences.lockPosition);
   const showTaskCount = useAppStore((state) => state.preferences.showTaskCount);
   const isSettingsOpen = useAppStore((state) => state.isSettingsOpen);
@@ -104,7 +106,7 @@ export function TitleBar() {
   const createList = useAppStore((state) => state.createList);
   const renameList = useAppStore((state) => state.renameList);
   const deleteList = useAppStore((state) => state.deleteList);
-  const togglePin = useAppStore((state) => state.togglePin);
+  const setWindowMode = useAppStore((state) => state.setWindowMode);
   const toggleSettings = useAppStore((state) => state.toggleSettings);
   const hideWindow = useAppStore((state) => state.hideWindow);
   const startWindowDrag = useAppStore((state) => state.startWindowDrag);
@@ -468,14 +470,7 @@ export function TitleBar() {
           </div>
         )}
 
-        <IconButton
-          label={alwaysOnTop ? "Unpin window" : "Pin window on top"}
-          active={alwaysOnTop}
-          aria-pressed={alwaysOnTop}
-          onClick={() => void togglePin()}
-        >
-          <Pin className="h-3.5 w-3.5" aria-hidden="true" />
-        </IconButton>
+        <WindowModeMenu mode={windowMode} onChange={(m) => void setWindowMode(m)} />
 
         <IconButton
           label="Settings"

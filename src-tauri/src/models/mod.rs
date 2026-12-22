@@ -10,3 +10,4 @@ pub mod tag;
 pub mod task;
 pub mod time_tracking;
 pub mod widget;
+pub mod window_mode;

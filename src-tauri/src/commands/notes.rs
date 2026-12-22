@@ -72,9 +72,30 @@ pub async fn update_note(
     db: State<'_, Database>,
     input: UpdateNoteInput,
 ) -> AppResult<StickyNote> {
+    let previous = note_service::get_note(&db, &input.id)?;
+    let prev_mode = previous.as_ref().map(|p| p.window_mode);
     let updated = note_service::update_note(&db, input)?;
     if let Some(window) = app.get_webview_window(&updated.window_label) {
-        let _ = window.set_always_on_top(updated.always_on_top);
+        if prev_mode != Some(updated.window_mode) {
+            if let Err(err) = crate::platform::window_mode::apply_window_mode_checked(
+                &app,
+                &updated.window_label,
+                updated.window_mode,
+            ) {
+                // Native fallback forces Normal; persist Normal so native, DB, and UI agree.
+                let _ = note_service::update_note(
+                    &db,
+                    UpdateNoteInput {
+                        id: updated.id.clone(),
+                        window_mode: Some(crate::models::window_mode::WindowMode::Normal),
+                        always_on_top: Some(false),
+                        ..Default::default()
+                    },
+                );
+                notify_notes_changed(&app);
+                return Err(err);
+            }
+        }
         let title = if updated.title.is_empty() {
             "Dewdrop Note".to_string()
         } else {
