@@ -6,6 +6,7 @@ Dewdrop evolves conservatively so the widget remains small, fast, and uncluttere
 
 - **Multiple Desktop Widgets** (`009_desktop_widgets.sql`) with independent per-widget list assignment, pinning, appearance overrides, logical size/position persistence, **Settings → Widgets** manager, tray **Widgets** submenu, and `v0.3.0 -> current` upgrade tests (merged via PR #31)
 - **Sticky Notes** (`010_sticky_notes.sql`) with versioned structured JSON documents (mixed rich text formatting, checklists, Unicode/emoji), 10 coordinated light/dark presets, serialized IME-safe autosave, real async flush acknowledgments before close/hide/delete/quit, paginated **Settings → Notes** manager (`2,000+` notes), configurable note defaults, opt-in `Ctrl+Shift+N` shortcut, privacy-safe tray menu, and backward-compatible JSON backup support (PR #32)
+- **Task Links & Attachments** (`011_task_attachments.sql`) with reference-only HTTP/HTTPS URLs, local files, and local folders, native pickers, missing-file detection and relink, unsafe-extension reveal fallback, multi-widget sync, and backward-compatible JSON backup support
 
 ## Released — `v0.3.0` Focus & Productivity Update (Public Beta)
 

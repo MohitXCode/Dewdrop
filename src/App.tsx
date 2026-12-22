@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { listen } from "@tauri-apps/api/event";
 import { TitleBar } from "@/components/layout/TitleBar";
+import { TaskAttachmentsPanel } from "@/features/attachments/TaskAttachmentsPanel";
 import { CompactFocusBar } from "@/features/focus/CompactFocusBar";
 import { FocusModeView } from "@/features/focus/FocusModeView";
 import { SettingsPanel } from "@/features/settings/SettingsPanel";
@@ -21,6 +22,7 @@ export function App() {
   const isSettingsOpen = useAppStore((state) => state.isSettingsOpen);
   const isFocusOpen = useAppStore((state) => state.isFocusOpen);
   const timeHistoryTaskId = useAppStore((state) => state.timeHistoryTaskId);
+  const attachmentsTaskId = useAppStore((state) => state.attachmentsTaskId);
   const toggleSettings = useAppStore((state) => state.toggleSettings);
   const preferences = useAppStore((state) => state.preferences);
   const shortcutStatus = useAppStore((state) => state.shortcutStatus);
@@ -204,6 +206,8 @@ export function App() {
         <FocusModeView />
       ) : timeHistoryTaskId ? (
         <TimeHistoryPanel />
+      ) : attachmentsTaskId ? (
+        <TaskAttachmentsPanel />
       ) : (
         <>
           {flushWarning && (

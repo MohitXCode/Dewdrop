@@ -14,7 +14,19 @@ SQLite runs with `PRAGMA foreign_keys = ON`, `PRAGMA journal_mode = WAL`, `PRAGM
 
 > In browser-only preview mode (`pnpm dev` outside Tauri), data is stored in `window.localStorage` under `dewdrop.preview.*` keys.
 
-## Current Schema (Migrations `001`–`008`)
+## Current Schema (Migrations `001`–`011`)
+
+### `task_attachments` (`011_task_attachments.sql`)
+
+Stores reference-only task attachments (`id`, `task_id` `REFERENCES tasks(id) ON DELETE CASCADE`, `kind` `'url' | 'file' | 'folder'`, `title`, `target`, `position`, `created_at`, `updated_at`), indexed by `idx_task_attachments_task_pos`. Original local files and folders are never copied, moved, modified, or deleted. URLs are validated with the `url` crate (`http`/`https` only, no credentials/whitespace/control chars); UNC, network share, and device paths are rejected. `exists` and `unsafe_to_open` are computed dynamically outside the SQLite lock.
+
+### `sticky_notes` (`010_sticky_notes.sql`)
+
+Stores independent local-first sticky notes (`id`, `window_label`, `title`, `content_json`, `content_text`, `color_preset`, `font_size`, `opacity`, `always_on_top`, window bounds, `visible`, `restore_on_startup`, `archived`, `deleted_at`, `revision`).
+
+### `desktop_widgets` (`009_desktop_widgets.sql`)
+
+Stores independent desktop widget configurations (`id`, `window_label`, `name`, `list_id`, appearance overrides, `always_on_top`, `visible`, `restore_on_startup`, logical bounds, `show_completed`, `sort_mode`).
 
 ### `task_completion_events` (`008_task_completion_events.sql`)
 
