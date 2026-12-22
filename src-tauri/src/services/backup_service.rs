@@ -6,6 +6,7 @@ use rusqlite::{params, OptionalExtension};
 use serde::{Deserialize, Serialize};
 
 use crate::database::Database;
+use crate::models::attachment::TaskAttachment;
 use crate::models::error::{AppError, AppResult};
 use crate::models::focus::FocusSession;
 use crate::models::insights::TaskCompletionEvent;
@@ -18,8 +19,9 @@ use crate::models::task::{Task, TaskPriority};
 use crate::models::time_tracking::TimeEntry;
 use crate::models::widget::DesktopWidget;
 use crate::services::{
-    focus_service, insights_service, list_service, note_service, preferences_service,
-    subtask_service, tag_service, task_service, time_tracking_service, widget_service,
+    attachment_service, focus_service, insights_service, list_service, note_service,
+    preferences_service, subtask_service, tag_service, task_service, time_tracking_service,
+    widget_service,
 };
 
 pub const BACKUP_SCHEMA_VERSION: u32 = 1;
@@ -48,6 +50,8 @@ pub struct BackupPayload {
     pub desktop_widgets: Vec<DesktopWidget>,
     #[serde(default)]
     pub sticky_notes: Option<Vec<StickyNote>>,
+    #[serde(default)]
+    pub task_attachments: Option<Vec<TaskAttachment>>,
     pub preferences: Option<AppPreferences>,
 }
 
@@ -94,7 +98,14 @@ pub fn build_backup_payload(db: &Database, app_version: &str) -> AppResult<Backu
     let task_tags = tag_service::list_task_tags(db)?;
     let preferences = preferences_service::get_preferences(db)?;
     // Read all historical tables without arbitrary limits on a single locked connection.
-    let (focus_sessions, time_entries, task_completion_events, desktop_widgets, sticky_notes) = {
+    let (
+        focus_sessions,
+        time_entries,
+        task_completion_events,
+        desktop_widgets,
+        sticky_notes,
+        task_attachments,
+    ) = {
         let conn = db.lock()?;
         (
             focus_service::list_all_focus_sessions_conn(&conn)?,
@@ -102,6 +113,7 @@ pub fn build_backup_payload(db: &Database, app_version: &str) -> AppResult<Backu
             insights_service::list_all_completion_events_conn(&conn)?,
             widget_service::list_widgets_conn(&conn)?,
             note_service::list_all_notes_conn(&conn)?,
+            attachment_service::list_all_attachments_conn(&conn)?,
         )
     };
     Ok(BackupPayload {
@@ -118,6 +130,7 @@ pub fn build_backup_payload(db: &Database, app_version: &str) -> AppResult<Backu
         task_completion_events,
         desktop_widgets,
         sticky_notes: Some(sticky_notes),
+        task_attachments: Some(task_attachments),
         preferences: Some(preferences),
     })
 }
@@ -361,6 +374,32 @@ pub fn import_backup_from_str_with_options(
 
     let (lists_imported, tasks_imported) = match mode {
         ImportMode::Replace => {
+            // Preserve existing attachments for legacy backups that omit taskAttachments,
+            // because deleting tasks below would otherwise cascade-delete them.
+            let legacy_preserved_attachments = if payload.task_attachments.is_none() {
+                attachment_service::list_all_attachments_conn(&tx)?
+            } else {
+                Vec::new()
+            };
+            // Strictly validate modern backup attachments before deleting any rows.
+            let validated_attachments = if let Some(ref items) = payload.task_attachments {
+                let mut seen_ids = HashSet::new();
+                let mut out = Vec::with_capacity(items.len());
+                for a in items {
+                    if a.id.trim().is_empty() || !seen_ids.insert(a.id.clone()) {
+                        return Err(AppError::Validation(format!(
+                            "Backup contains empty or duplicate attachment ID '{}'.",
+                            a.id
+                        )));
+                    }
+                    let target = attachment_service::validate_target(a.kind, &a.target)?;
+                    let title = attachment_service::validate_attachment_title(&a.title)?;
+                    out.push((a, title, target));
+                }
+                Some(out)
+            } else {
+                None
+            };
             tx.execute("DELETE FROM task_tags", [])?;
             tx.execute("DELETE FROM tags", [])?;
             tx.execute("DELETE FROM tasks", [])?;
@@ -692,6 +731,51 @@ pub fn import_backup_from_str_with_options(
                 }
             }
 
+            let valid_task_ids: HashSet<&str> =
+                payload.tasks.iter().map(|t| t.id.as_str()).collect();
+            if let Some(items) = validated_attachments {
+                tx.execute("DELETE FROM task_attachments", [])?;
+                for (a, title, target) in items {
+                    if !valid_task_ids.contains(a.task_id.as_str()) {
+                        continue;
+                    }
+                    tx.execute(
+                        "INSERT INTO task_attachments (id, task_id, kind, title, target, position, created_at, updated_at)
+                         VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8)",
+                        params![
+                            a.id,
+                            a.task_id,
+                            a.kind.as_str(),
+                            title,
+                            target,
+                            a.position.max(0),
+                            a.created_at,
+                            a.updated_at
+                        ],
+                    )?;
+                }
+            } else {
+                for a in legacy_preserved_attachments {
+                    if !valid_task_ids.contains(a.task_id.as_str()) {
+                        continue;
+                    }
+                    tx.execute(
+                        "INSERT OR IGNORE INTO task_attachments (id, task_id, kind, title, target, position, created_at, updated_at)
+                         VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8)",
+                        params![
+                            a.id,
+                            a.task_id,
+                            a.kind.as_str(),
+                            a.title,
+                            a.target,
+                            a.position.max(0),
+                            a.created_at,
+                            a.updated_at
+                        ],
+                    )?;
+                }
+            }
+
             (payload.lists.len(), payload.tasks.len())
         }
         ImportMode::Merge => {
@@ -966,6 +1050,46 @@ pub fn import_backup_from_str_with_options(
                         n.revision.max(1),
                         n.created_at,
                         n.updated_at
+                    ],
+                )?;
+            }
+
+            for a in payload.task_attachments.as_deref().unwrap_or(&[]) {
+                let task_exists: bool = tx.query_row(
+                    "SELECT EXISTS(SELECT 1 FROM tasks WHERE id = ?1)",
+                    [&a.task_id],
+                    |row| row.get(0),
+                )?;
+                if !task_exists {
+                    continue;
+                }
+                let target = attachment_service::validate_target(a.kind, &a.target)?;
+                let title = attachment_service::validate_attachment_title(&a.title)?;
+                let dup: bool = tx.query_row(
+                    "SELECT EXISTS(SELECT 1 FROM task_attachments WHERE task_id = ?1 AND kind = ?2 AND target = ?3)",
+                    params![a.task_id, a.kind.as_str(), target],
+                    |row| row.get(0),
+                )?;
+                if dup {
+                    continue;
+                }
+                let next_pos: i64 = tx.query_row(
+                    "SELECT COALESCE(MAX(position), -1) + 1 FROM task_attachments WHERE task_id = ?1",
+                    [&a.task_id],
+                    |row| row.get(0),
+                )?;
+                tx.execute(
+                    "INSERT INTO task_attachments (id, task_id, kind, title, target, position, created_at, updated_at)
+                     VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8)",
+                    params![
+                        uuid::Uuid::new_v4().to_string(),
+                        a.task_id,
+                        a.kind.as_str(),
+                        title,
+                        target,
+                        next_pos,
+                        a.created_at,
+                        a.updated_at
                     ],
                 )?;
             }
@@ -1430,5 +1554,73 @@ mod tests {
 
         let after = note_service::get_note(&db, &existing.id).unwrap().unwrap();
         assert_eq!(after.title, "Keep Me");
+    }
+
+    #[test]
+    fn task_attachments_backup_legacy_replace_merge_and_validation() {
+        let db = Database::open_in_memory().unwrap();
+        let task = task_service::create_task(
+            &db,
+            CreateTaskInput {
+                title: "Design portfolio".into(),
+                ..Default::default()
+            },
+        )
+        .unwrap();
+        let created = attachment_service::create_attachment(
+            &db,
+            crate::models::attachment::CreateAttachmentInput {
+                task_id: task.id.clone(),
+                kind: crate::models::attachment::AttachmentKind::Url,
+                title: Some("Docs".into()),
+                target: "https://example.com".into(),
+            },
+        )
+        .unwrap();
+
+        // Legacy backup (taskAttachments omitted) preserves existing attachments on Replace.
+        let mut legacy = serde_json::to_value(build_backup_payload(&db, "0.3.0").unwrap()).unwrap();
+        legacy.as_object_mut().unwrap().remove("taskAttachments");
+        import_backup_from_str(&db, &legacy.to_string(), ImportMode::Replace, None, "0.3.0")
+            .unwrap();
+        assert_eq!(
+            attachment_service::list_attachments(&db, &task.id)
+                .unwrap()
+                .len(),
+            1
+        );
+
+        // Merge skips duplicate URL attachments.
+        let full_json = export_json(&db, "0.3.0").unwrap();
+        import_backup_from_str(&db, &full_json, ImportMode::Merge, None, "0.3.0").unwrap();
+        assert_eq!(
+            attachment_service::list_attachments(&db, &task.id)
+                .unwrap()
+                .len(),
+            1
+        );
+
+        // Invalid URL scheme is rejected without losing existing attachment.
+        let mut bad = build_backup_payload(&db, "0.3.0").unwrap();
+        bad.task_attachments.as_mut().unwrap()[0].target = "javascript:alert(1)".into();
+        let bad_json = serde_json::to_string(&bad).unwrap();
+        assert!(
+            import_backup_from_str(&db, &bad_json, ImportMode::Replace, None, "0.3.0").is_err()
+        );
+        let kept = attachment_service::list_attachments(&db, &task.id).unwrap();
+        assert_eq!(kept.len(), 1);
+        assert_eq!(kept[0].target, created.target);
+
+        // Modern backup explicitly containing taskAttachments: [] clears attachments on Replace.
+        let mut empty_modern = build_backup_payload(&db, "0.3.0").unwrap();
+        empty_modern.task_attachments = Some(vec![]);
+        let empty_json = serde_json::to_string(&empty_modern).unwrap();
+        import_backup_from_str(&db, &empty_json, ImportMode::Replace, None, "0.3.0").unwrap();
+        assert_eq!(
+            attachment_service::list_attachments(&db, &task.id)
+                .unwrap()
+                .len(),
+            0
+        );
     }
 }

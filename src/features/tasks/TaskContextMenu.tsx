@@ -9,6 +9,7 @@ import {
   FolderInput,
   Hash,
   ListPlus,
+  Paperclip,
   Pencil,
   Repeat,
   Timer,
@@ -66,6 +67,7 @@ export function TaskContextMenu({ task, anchorX, anchorY, onEdit, onClose }: Tas
   const startFocus = useAppStore((state) => state.startFocus);
   const startStopwatch = useAppStore((state) => state.startStopwatch);
   const openTimeHistory = useAppStore((state) => state.openTimeHistory);
+  const openAttachments = useAppStore((state) => state.openAttachments);
   const removeTask = useAppStore((state) => state.removeTask);
   const removeFutureOccurrences = useAppStore((state) => state.removeFutureOccurrences);
 
@@ -449,6 +451,19 @@ export function TaskContextMenu({ task, anchorX, anchorY, onEdit, onClose }: Tas
               Manage tags
             </span>
             <ChevronRight className="h-3.5 w-3.5 opacity-60" aria-hidden="true" />
+          </button>
+
+          <button
+            type="button"
+            role="menuitem"
+            onClick={() => {
+              openAttachments(task.id);
+              onClose();
+            }}
+            className="dewdrop-focus flex w-full items-center gap-2 rounded-[var(--radius-sm)] px-2 py-1.5 text-left hover:bg-white/10"
+          >
+            <Paperclip className="h-3.5 w-3.5 opacity-80" aria-hidden="true" />
+            Links &amp; Files
           </button>
 
           {/* Priority */}

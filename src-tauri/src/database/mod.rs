@@ -62,6 +62,11 @@ const MIGRATIONS: &[Migration] = &[
         name: "010_sticky_notes",
         sql: include_str!("../../migrations/010_sticky_notes.sql"),
     },
+    Migration {
+        version: 11,
+        name: "011_task_attachments",
+        sql: include_str!("../../migrations/011_task_attachments.sql"),
+    },
 ];
 
 pub struct Database {

@@ -14,6 +14,7 @@ import {
   Clock,
   GripVertical,
   MoreHorizontal,
+  Paperclip,
   Repeat,
   Trash2,
 } from "lucide-react";
@@ -81,6 +82,7 @@ export const TaskItem = memo(function TaskItem({
   const [showAllTags, setShowAllTags] = useState(false);
   const trackedMs = useAppStore((s) => s.taskTimeTotals[task.id]?.totalMs ?? 0);
   const showTrackedTime = useAppStore((s) => s.preferences.showTrackedTimeOnTasks);
+  const attachmentCount = useAppStore((s) => s.attachmentCounts[task.id] ?? 0);
 
   const startEditing = () => {
     setDraftTitle(task.title);
@@ -250,6 +252,7 @@ export const TaskItem = memo(function TaskItem({
               task.reminderAt != null ||
               task.recurrenceRule != null ||
               (showTrackedTime && trackedMs > 0) ||
+              attachmentCount > 0 ||
               (showTags && taskTags.length > 0)) && (
               <div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1">
                 {task.priority !== "none" && (
@@ -320,6 +323,22 @@ export const TaskItem = memo(function TaskItem({
                   >
                     <Clock className="h-2.5 w-2.5" aria-hidden="true" />
                     {formatDurationCompact(trackedMs)}
+                  </button>
+                )}
+
+                {attachmentCount > 0 && (
+                  <button
+                    type="button"
+                    title={`${attachmentCount} attachment${attachmentCount === 1 ? "" : "s"}`}
+                    aria-label={`Open ${attachmentCount} attachment${attachmentCount === 1 ? "" : "s"} for "${task.title}"`}
+                    onClick={(event) => {
+                      event.stopPropagation();
+                      appStore.getState().openAttachments(task.id);
+                    }}
+                    className="dewdrop-focus inline-flex items-center gap-1 rounded px-1 text-[length:var(--font-size-meta)] text-[var(--text-muted)] tabular-nums hover:bg-[var(--surface-hover)] hover:text-[var(--text-primary)]"
+                  >
+                    <Paperclip className="h-2.5 w-2.5" aria-hidden="true" />
+                    {attachmentCount}
                   </button>
                 )}
 

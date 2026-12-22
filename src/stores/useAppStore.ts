@@ -6,6 +6,7 @@ import {
   type DewdropAdapter,
   type NotificationPermissionState,
 } from "@/services/dewdropService";
+import type { TaskAttachmentCount } from "@/types/attachment";
 import type { BackupPreview, ImportMode } from "@/types/backup";
 import {
   DEFAULT_FOCUS_SNAPSHOT,
@@ -89,6 +90,8 @@ export interface AppState {
   stopwatchState: ActiveStopwatchSnapshot;
   stopwatchReceivedAt: number;
   taskTimeTotals: Record<string, TaskTimeTotal>;
+  attachmentCounts: Record<string, number>;
+  attachmentsTaskId: string | null;
   timeHistoryTaskId: string | null;
   timeHistory: TaskTimeHistory | null;
   pendingStopwatchSwitch: { taskId: string; taskTitle: string | null } | null;
@@ -190,6 +193,9 @@ export interface AppState {
   stopStopwatch: () => Promise<void>;
   openTimeHistory: (taskId: string) => Promise<void>;
   closeTimeHistory: () => void;
+  openAttachments: (taskId: string) => void;
+  closeAttachments: () => void;
+  refreshAttachmentCounts: () => Promise<void>;
   addManualTimeEntry: (input: AddManualTimeInput) => Promise<boolean>;
   updateTimeEntry: (input: UpdateTimeEntryInput) => Promise<boolean>;
   deleteTimeEntry: (id: string) => Promise<boolean>;
@@ -223,6 +229,7 @@ export function createAppStore(adapter: DewdropAdapter = getDewdropAdapter()) {
     lists: 0,
     tags: 0,
     totals: 0,
+    attachments: 0,
     preferences: 0,
   };
   return createStore<AppState>((set, get) => ({
@@ -248,6 +255,8 @@ export function createAppStore(adapter: DewdropAdapter = getDewdropAdapter()) {
     stopwatchState: { ...DEFAULT_STOPWATCH_SNAPSHOT },
     stopwatchReceivedAt: 0,
     taskTimeTotals: {},
+    attachmentCounts: {},
+    attachmentsTaskId: null,
     timeHistoryTaskId: null,
     timeHistory: null,
     pendingStopwatchSwitch: null,
@@ -320,6 +329,17 @@ export function createAppStore(adapter: DewdropAdapter = getDewdropAdapter()) {
           adapter.getStopwatchState().catch(() => ({ ...DEFAULT_STOPWATCH_SNAPSHOT })),
           adapter.listTaskTimeTotals().catch(() => [] as TaskTimeTotal[]),
         ]);
+        const attachmentCounts: Record<string, number> = {};
+        if (isTauriRuntime()) {
+          try {
+            const counts = await invoke<TaskAttachmentCount[]>("list_attachment_counts");
+            for (const row of counts) {
+              attachmentCounts[row.taskId] = row.count;
+            }
+          } catch {
+            // Keep empty counts on transient read failure.
+          }
+        }
         const taskTimeTotals: Record<string, TaskTimeTotal> = {};
         for (const row of totalsList) {
           taskTimeTotals[row.taskId] = row;
@@ -349,6 +369,7 @@ export function createAppStore(adapter: DewdropAdapter = getDewdropAdapter()) {
           stopwatchState,
           stopwatchReceivedAt: typeof performance !== "undefined" ? performance.now() : Date.now(),
           taskTimeTotals,
+          attachmentCounts,
           isLoading: false,
         });
       } catch (error) {
@@ -1039,6 +1060,8 @@ export function createAppStore(adapter: DewdropAdapter = getDewdropAdapter()) {
           scope.includes("time") ||
           scope.includes("focus") ||
           scope.includes("backup");
+        const needAttachments =
+          scope.includes("attachments") || scope.includes("tasks") || scope.includes("backup");
         const needPrefs = scope.includes("preferences") || scope.includes("backup");
 
         const myRev = {
@@ -1047,6 +1070,7 @@ export function createAppStore(adapter: DewdropAdapter = getDewdropAdapter()) {
           lists: needLists ? ++refreshRev.lists : 0,
           tags: needTags ? ++refreshRev.tags : 0,
           totals: needTotals ? ++refreshRev.totals : 0,
+          attachments: needAttachments ? ++refreshRev.attachments : 0,
           preferences: needPrefs ? ++refreshRev.preferences : 0,
         };
 
@@ -1102,6 +1126,22 @@ export function createAppStore(adapter: DewdropAdapter = getDewdropAdapter()) {
               })
               .catch(() => {
                 // Keep previous totals on transient read error.
+              }),
+          );
+        }
+        if (needAttachments && isTauriRuntime()) {
+          jobs.push(
+            invoke<TaskAttachmentCount[]>("list_attachment_counts")
+              .then((rows) => {
+                if (myRev.attachments !== refreshRev.attachments) return;
+                const nextCounts: Record<string, number> = {};
+                for (const row of rows) {
+                  nextCounts[row.taskId] = row.count;
+                }
+                set({ attachmentCounts: nextCounts });
+              })
+              .catch(() => {
+                // Keep previous counts on transient read error.
               }),
           );
         }
@@ -1532,6 +1572,34 @@ export function createAppStore(adapter: DewdropAdapter = getDewdropAdapter()) {
 
     closeTimeHistory() {
       set({ timeHistoryTaskId: null, timeHistory: null });
+    },
+
+    openAttachments(taskId: string) {
+      set({
+        attachmentsTaskId: taskId,
+        isSettingsOpen: false,
+        isFocusOpen: false,
+        timeHistoryTaskId: null,
+        timeHistory: null,
+      });
+    },
+
+    closeAttachments() {
+      set({ attachmentsTaskId: null });
+    },
+
+    async refreshAttachmentCounts() {
+      if (!isTauriRuntime()) return;
+      try {
+        const rows = await invoke<TaskAttachmentCount[]>("list_attachment_counts");
+        const nextCounts: Record<string, number> = {};
+        for (const row of rows) {
+          nextCounts[row.taskId] = row.count;
+        }
+        set({ attachmentCounts: nextCounts });
+      } catch {
+        // Keep previous counts on transient read error.
+      }
     },
 
     async addManualTimeEntry(input: AddManualTimeInput) {

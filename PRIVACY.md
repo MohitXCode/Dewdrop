@@ -6,7 +6,7 @@ Dewdrop is designed to keep your tasks and preferences strictly on your own devi
 
 Dewdrop stores the following information locally in a SQLite database (`dewdrop.db`) inside your operating system's application data directory:
 
-- Task titles, completion state, display order, priorities, due dates, reminder timestamps, recurrence rules, subtasks, tags, focus/time history, desktop widgets, sticky notes (including formatted JSON content, appearance, archived/soft-deleted state), and creation/update timestamps.
+- Task titles, completion state, display order, priorities, due dates, reminder timestamps, recurrence rules, subtasks, tags, reference-only task attachments (URLs, local file/folder paths, display labels), focus/time history, desktop widgets, sticky notes (including formatted JSON content, appearance, archived/soft-deleted state), and creation/update timestamps.
 - Application preferences, including theme selection, background opacity, always-on-top setting, reminder preferences, note defaults, opt-in shortcuts, and window position and dimensions.
 - **Sticky notes in the system tray:** By default, private note titles and content are never shown in system tray menus (`Show note titles in tray menu` is disabled by default).
 - **Backup confidentiality:** Exported JSON backups are unencrypted plaintext files and may contain private tasks and sticky notes.
