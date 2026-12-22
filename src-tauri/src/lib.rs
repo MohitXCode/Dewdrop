@@ -88,12 +88,50 @@ struct PendingQuitFlush {
 
 struct NoteFlushCoordinator {
     state: Mutex<Option<PendingQuitFlush>>,
+    pending_actions:
+        Mutex<std::collections::HashMap<String, (String, std::sync::mpsc::SyncSender<bool>)>>,
 }
 
 impl NoteFlushCoordinator {
     fn new() -> Self {
         Self {
             state: Mutex::new(None),
+            pending_actions: Mutex::new(std::collections::HashMap::new()),
+        }
+    }
+
+    fn register_action(
+        &self,
+        request_id: String,
+        window_label: String,
+    ) -> std::sync::mpsc::Receiver<bool> {
+        let (tx, rx) = std::sync::mpsc::sync_channel(1);
+        if let Ok(mut map) = self.pending_actions.lock() {
+            map.insert(request_id, (window_label, tx));
+        }
+        rx
+    }
+
+    fn resolve_action(&self, request_id: &str, caller_label: &str, ok: bool) -> bool {
+        let Ok(mut map) = self.pending_actions.lock() else {
+            return false;
+        };
+        let matches = map
+            .get(request_id)
+            .is_some_and(|(expected, _)| expected == caller_label);
+        if !matches {
+            return false;
+        }
+        if let Some((_, tx)) = map.remove(request_id) {
+            let _ = tx.try_send(ok);
+            return true;
+        }
+        false
+    }
+
+    fn remove_action(&self, request_id: &str) {
+        if let Ok(mut map) = self.pending_actions.lock() {
+            map.remove(request_id);
         }
     }
 }
@@ -102,6 +140,10 @@ pub fn handle_note_flush_ack(app: &AppHandle, request_id: &str, window_label: &s
     let Some(coord) = app.try_state::<NoteFlushCoordinator>() else {
         return;
     };
+    // Individual manager actions are strictly separate from app-wide quit flushes.
+    if coord.resolve_action(request_id, window_label, ok) {
+        return;
+    }
     let should_exit: Option<bool> = {
         let Ok(mut guard) = coord.state.lock() else {
             return;
@@ -110,6 +152,9 @@ pub fn handle_note_flush_ack(app: &AppHandle, request_id: &str, window_label: &s
             return;
         };
         if pending.request_id != request_id {
+            return;
+        }
+        if !pending.expected.contains(window_label) {
             return;
         }
         pending.acked.insert(window_label.to_string(), ok);
@@ -138,17 +183,60 @@ pub fn handle_note_flush_ack(app: &AppHandle, request_id: &str, window_label: &s
     }
 }
 
-/// Requests an open note window to flush unsaved edits before destructive manager actions.
-pub fn flush_note_window_before_action(app: &AppHandle, window_label: &str) -> AppResult<()> {
+/// Registers a request-specific flush acknowledgment channel, emits the flush event,
+/// and awaits confirmation asynchronously without blocking the UI thread or holding DB locks.
+pub async fn flush_note_window_before_action(app: &AppHandle, window_label: &str) -> AppResult<()> {
+    let Some(coord) = app.try_state::<NoteFlushCoordinator>() else {
+        return Err(AppError::Window(
+            "Note save coordinator is unavailable.".into(),
+        ));
+    };
     let request_id = uuid::Uuid::new_v4().to_string();
-    let _ = app.emit_to(
+    let rx = coord.register_action(request_id.clone(), window_label.to_string());
+
+    if let Err(err) = app.emit_to(
         window_label,
         "dewdrop://request-note-flush",
         serde_json::json!({ "requestId": request_id, "windowLabel": window_label }),
-    );
-    // Allow the webview a brief window to commit its serialized autosave to SQLite.
-    std::thread::sleep(Duration::from_millis(120));
-    Ok(())
+    ) {
+        coord.remove_action(&request_id);
+        return Err(AppError::Window(format!(
+            "Failed to request save before closing note: {err}"
+        )));
+    }
+
+    let wait_result =
+        tauri::async_runtime::spawn_blocking(move || rx.recv_timeout(Duration::from_millis(3000)))
+            .await
+            .map_err(|err| {
+                coord.remove_action(&request_id);
+                AppError::Window(format!("Save confirmation task failed: {err}"))
+            })?;
+
+    coord.remove_action(&request_id);
+
+    match wait_result {
+        Ok(true) => Ok(()),
+        Ok(false) => {
+            if let Some(win) = app.get_webview_window(window_label) {
+                let _ = win.show();
+                let _ = win.set_focus();
+            }
+            Err(AppError::Window(
+                "Could not save pending note changes. Please retry inside the note before proceeding."
+                    .into(),
+            ))
+        }
+        Err(_) => {
+            if let Some(win) = app.get_webview_window(window_label) {
+                let _ = win.show();
+                let _ = win.set_focus();
+            }
+            Err(AppError::Window(
+                "Timed out waiting for note to finish saving. Your note was kept open.".into(),
+            ))
+        }
+    }
 }
 
 fn request_graceful_quit(app: &AppHandle) {
@@ -2703,5 +2791,36 @@ mod tests {
             .expected
             .iter()
             .all(|l| pending.acked.contains_key(l)));
+    }
+
+    #[test]
+    fn note_flush_action_validates_window_identity_supports_delay_and_rejects_duplicates() {
+        let coord = NoteFlushCoordinator::new();
+        let rx_a = coord.register_action("act-1".into(), "note-a".into());
+        let rx_b = coord.register_action("act-2".into(), "note-b".into());
+
+        // Forged window label MUST be rejected without resolving act-1.
+        assert!(!coord.resolve_action("act-1", "note-evil", true));
+        // Wrong request ID MUST be rejected.
+        assert!(!coord.resolve_action("act-stale", "note-a", true));
+
+        // Delayed valid ack (> 120ms) succeeds cleanly.
+        let handle = std::thread::spawn(move || rx_a.recv_timeout(Duration::from_millis(500)));
+        std::thread::sleep(Duration::from_millis(160));
+        assert!(coord.resolve_action("act-1", "note-a", true));
+        // Duplicate ack is rejected cleanly.
+        assert!(!coord.resolve_action("act-1", "note-a", false));
+        assert_eq!(handle.join().unwrap(), Ok(true));
+
+        // Explicit failure resolves ok=false and keeps quit state untouched.
+        assert!(coord.resolve_action("act-2", "note-b", false));
+        assert_eq!(rx_b.recv_timeout(Duration::from_millis(100)), Ok(false));
+        assert!(coord.state.lock().unwrap().is_none());
+
+        // Timeout cleans up pending entry cleanly.
+        let rx_t = coord.register_action("act-timeout".into(), "note-c".into());
+        assert!(rx_t.recv_timeout(Duration::from_millis(40)).is_err());
+        coord.remove_action("act-timeout");
+        assert!(coord.pending_actions.lock().unwrap().is_empty());
     }
 }

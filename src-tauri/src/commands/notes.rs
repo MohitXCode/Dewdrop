@@ -99,6 +99,11 @@ pub async fn duplicate_note(
     db: State<'_, Database>,
     id: String,
 ) -> AppResult<StickyNote> {
+    if let Some(existing) = note_service::get_note(&db, &id)? {
+        if app.get_webview_window(&existing.window_label).is_some() {
+            crate::flush_note_window_before_action(&app, &existing.window_label).await?;
+        }
+    }
     let note = note_service::duplicate_note(&db, &id)?;
     if let Err(err) = crate::open_note_window(&app, &note) {
         let _ = note_service::delete_note_permanently(&db, &note.id);
@@ -193,6 +198,11 @@ pub async fn hide_all_notes(app: AppHandle, db: State<'_, Database>) -> AppResul
             ..Default::default()
         },
     )?;
+    for n in &notes {
+        if app.get_webview_window(&n.window_label).is_some() {
+            crate::flush_note_window_before_action(&app, &n.window_label).await?;
+        }
+    }
     for n in notes {
         let _ = note_service::update_note(
             &db,
@@ -203,7 +213,11 @@ pub async fn hide_all_notes(app: AppHandle, db: State<'_, Database>) -> AppResul
             },
         );
         if let Some(window) = app.get_webview_window(&n.window_label) {
-            let _ = window.hide();
+            if let Some(debouncer) = app.try_state::<std::sync::Arc<crate::WindowBoundsDebouncer>>()
+            {
+                debouncer.cancel_note(&n.window_label);
+            }
+            let _ = window.destroy();
         }
     }
     notify_notes_changed(&app);
@@ -218,7 +232,7 @@ pub async fn soft_delete_note(
 ) -> AppResult<StickyNote> {
     if let Some(existing) = note_service::get_note(&db, &id)? {
         if app.get_webview_window(&existing.window_label).is_some() {
-            crate::flush_note_window_before_action(&app, &existing.window_label)?;
+            crate::flush_note_window_before_action(&app, &existing.window_label).await?;
         }
     }
     let target = note_service::soft_delete_note(&db, &id)?;
