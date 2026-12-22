@@ -230,10 +230,17 @@ pub fn rebuild_tray_notes_menu(app: &AppHandle) {
             let _ = state.submenu.remove(&item);
         }
     }
+    let show_titles = preferences_service::get_preferences(&db)
+        .map(|p| p.show_note_titles_in_tray)
+        .unwrap_or(false);
     let total = notes.len();
     for (idx, n) in notes.into_iter().take(MAX_TRAY_NOTE_ITEMS).enumerate() {
-        // Privacy-safe default: never expose private note titles or body text in system tray labels.
-        let base_title = format!("Sticky Note {}", idx + 1);
+        // Privacy-safe default: only expose note titles in tray when explicitly enabled by user.
+        let base_title = if show_titles && !n.title.trim().is_empty() {
+            n.title.trim().to_string()
+        } else {
+            format!("Sticky Note {}", idx + 1)
+        };
         let label = if n.visible {
             base_title
         } else {
@@ -1335,6 +1342,52 @@ pub fn sync_quick_capture_shortcut(app: &AppHandle, prefs: &AppPreferences) -> A
     )
 }
 
+pub fn sync_new_note_shortcut(app: &AppHandle, prefs: &AppPreferences) -> AppResult<()> {
+    #[cfg(any(target_os = "macos", windows, target_os = "linux"))]
+    {
+        let manager = app.global_shortcut();
+        let trimmed = prefs.new_note_shortcut.trim();
+        if let Ok(parsed) = trimmed.parse::<Shortcut>() {
+            let _ = manager.unregister(parsed);
+            if prefs.new_note_shortcut_enabled && validate_shortcut_syntax(trimmed).is_ok() {
+                let _ = manager.on_shortcut(parsed, |app_handle, _s, event| {
+                    if event.state == ShortcutState::Pressed {
+                        if let Some(db) = app_handle.try_state::<Database>() {
+                            let p = preferences_service::get_preferences(&db).unwrap_or_default();
+                            if let Ok(note) = services::note_service::create_note(
+                                &db,
+                                models::note::CreateNoteInput {
+                                    color_preset: Some(p.default_note_color),
+                                    theme_override: if p.default_note_theme == "system" {
+                                        None
+                                    } else {
+                                        Some(p.default_note_theme)
+                                    },
+                                    font_size: Some(p.default_note_font_size),
+                                    logical_width: Some(p.default_note_width),
+                                    logical_height: Some(p.default_note_height),
+                                    opacity: Some(p.default_note_opacity),
+                                    always_on_top: Some(p.default_note_always_on_top),
+                                    visible: Some(true),
+                                    restore_on_startup: Some(p.restore_open_notes_on_startup),
+                                    ..Default::default()
+                                },
+                            ) {
+                                let _ = open_note_window(app_handle, &note);
+                                rebuild_tray_notes_menu(app_handle);
+                                let _ = app_handle.emit("dewdrop://notes-changed", ());
+                            }
+                        }
+                    }
+                });
+            }
+        }
+    }
+    #[cfg(not(any(target_os = "macos", windows, target_os = "linux")))]
+    let _ = (app, prefs);
+    Ok(())
+}
+
 pub fn is_production_identifier(identifier: &str) -> bool {
     identifier == PRODUCTION_IDENTIFIER
 }
@@ -2164,6 +2217,7 @@ pub fn run() {
             if let Ok(prefs) = preferences_service::get_preferences(&db) {
                 let _ = sync_global_shortcut(app.handle(), &prefs);
                 let _ = sync_quick_capture_shortcut(app.handle(), &prefs);
+                let _ = sync_new_note_shortcut(app.handle(), &prefs);
             }
 
             let scheduler = services::reminder_scheduler::ReminderScheduler::new();
@@ -2201,9 +2255,14 @@ pub fn run() {
                         }
                     }
                 }
-                if let Ok(notes) = services::note_service::list_startup_notes(&db_state) {
-                    for n in notes {
-                        let _ = open_note_window(app.handle(), &n);
+                let restore_notes = preferences_service::get_preferences(&db_state)
+                    .map(|p| p.restore_open_notes_on_startup)
+                    .unwrap_or(true);
+                if restore_notes {
+                    if let Ok(notes) = services::note_service::list_startup_notes(&db_state) {
+                        for n in notes {
+                            let _ = open_note_window(app.handle(), &n);
+                        }
                     }
                 }
             }
@@ -2250,6 +2309,7 @@ pub fn run() {
             commands::widgets::reset_widget_position,
             commands::widgets::bring_all_widgets_into_view,
             commands::notes::list_notes,
+            commands::notes::list_notes_page,
             commands::notes::get_note,
             commands::notes::create_note,
             commands::notes::save_note_content,

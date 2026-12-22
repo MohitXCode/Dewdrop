@@ -28,6 +28,9 @@ Dewdrop supports independent, local-first sticky notes running inside the same a
 - **Backup Replace:** Distinguishes legacy backups omitting `stickyNotes` (preserves existing notes) from modern backups containing an explicit `stickyNotes` array — including empty `[]` (restores zero notes after confirmation). Strictly validates every note before deleting rows inside a single transaction.
 - Exported backups are plain JSON and may contain private notes.
 
-## Privacy
+## Privacy & Defaults
 
-All note content stays strictly local — no telemetry, external requests, AI services, cloud sync, or note content in diagnostic logs. By default, the system tray **Notes** submenu uses generic labels (`Sticky Note 1`, `Sticky Note 2 (hidden)`) and never exposes private note titles or body text.
+- All note content stays strictly local — no telemetry, external requests, AI services, cloud sync, or note content in diagnostic logs.
+- **Settings → Notes → Defaults** configures default color, theme, font size, dimensions, opacity, always-on-top, **Restore open notes on startup**, opt-in global **New-note shortcut** (`Ctrl+Shift+N`, disabled by default), and **Show note titles in tray menu** (disabled by default for privacy).
+- **Notes Manager** uses server-side pagination (`list_notes_page`, `50` items per page with exact `totalCount` and **Load more**) so collections of 2,000+ notes remain browsable and searchable without loading full document bodies.
+- Closing a note persists pending edits and destroys its inactive WebView window so hidden notes consume zero renderer RAM while staying safely stored in SQLite.

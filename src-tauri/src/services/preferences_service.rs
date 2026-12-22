@@ -358,6 +358,42 @@ pub fn update_preferences(
     if let Some(v) = input.show_tracked_time_on_tasks {
         current.show_tracked_time_on_tasks = v;
     }
+    if let Some(ref c) = input.default_note_color {
+        current.default_note_color = crate::services::note_service::validate_color_preset(c)?;
+    }
+    if let Some(ref t) = input.default_note_theme {
+        current.default_note_theme = crate::services::note_service::validate_theme_override(t)?;
+    }
+    if let Some(ref f) = input.default_note_font_size {
+        current.default_note_font_size = crate::services::note_service::validate_font_size(f)?;
+    }
+    if let Some(w) = input.default_note_width {
+        current.default_note_width = w.clamp(crate::models::note::MIN_NOTE_WIDTH, 1200);
+    }
+    if let Some(h) = input.default_note_height {
+        current.default_note_height = h.clamp(crate::models::note::MIN_NOTE_HEIGHT, 1200);
+    }
+    if let Some(o) = input.default_note_opacity {
+        current.default_note_opacity = crate::services::note_service::validate_opacity(o)?;
+    }
+    if let Some(v) = input.default_note_always_on_top {
+        current.default_note_always_on_top = v;
+    }
+    if let Some(v) = input.restore_open_notes_on_startup {
+        current.restore_open_notes_on_startup = v;
+    }
+    if let Some(v) = input.show_note_titles_in_tray {
+        current.show_note_titles_in_tray = v;
+    }
+    if let Some(v) = input.new_note_shortcut_enabled {
+        current.new_note_shortcut_enabled = v;
+    }
+    if let Some(ref s) = input.new_note_shortcut {
+        let trimmed = s.trim();
+        if !trimmed.is_empty() {
+            current.new_note_shortcut = trimmed.to_string();
+        }
+    }
     if let Some(v) = input.show_task_estimates {
         current.show_task_estimates = v;
     }

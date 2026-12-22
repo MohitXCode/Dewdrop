@@ -78,3 +78,9 @@ export interface StickyNoteSummary {
 
 export type NoteListFilter = "all" | "open" | "pinned" | "archived" | "deleted";
 export type NoteSortOption = "updated" | "created" | "title";
+
+export interface ListNotesPage {
+  items: StickyNoteSummary[];
+  totalCount: number;
+  hasMore: boolean;
+}

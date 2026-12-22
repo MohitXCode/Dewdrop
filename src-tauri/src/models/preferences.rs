@@ -13,6 +13,7 @@ pub const DEFAULT_LIST_ID: &str = "default";
 pub const MAX_LIST_TITLE_CHARS: usize = 40;
 pub const DEFAULT_GLOBAL_SHORTCUT: &str = "Ctrl+Shift+Space";
 pub const DEFAULT_QUICK_CAPTURE_SHORTCUT: &str = "Ctrl+Shift+A";
+pub const DEFAULT_NEW_NOTE_SHORTCUT: &str = "Ctrl+Shift+N";
 
 #[derive(Debug, Clone, Copy, Serialize, Deserialize, PartialEq, Eq, Default)]
 #[serde(rename_all = "camelCase")]
@@ -207,6 +208,56 @@ pub struct AppPreferences {
     pub window_height: u32,
     #[serde(default)]
     pub window_bounds_version: u32,
+    #[serde(default = "default_note_color")]
+    pub default_note_color: String,
+    #[serde(default = "default_note_theme")]
+    pub default_note_theme: String,
+    #[serde(default = "default_note_font_size")]
+    pub default_note_font_size: String,
+    #[serde(default = "default_note_width")]
+    pub default_note_width: u32,
+    #[serde(default = "default_note_height")]
+    pub default_note_height: u32,
+    #[serde(default = "default_note_opacity")]
+    pub default_note_opacity: f64,
+    #[serde(default)]
+    pub default_note_always_on_top: bool,
+    #[serde(default = "default_true_flag")]
+    pub restore_open_notes_on_startup: bool,
+    #[serde(default)]
+    pub show_note_titles_in_tray: bool,
+    #[serde(default)]
+    pub new_note_shortcut_enabled: bool,
+    #[serde(default = "default_new_note_shortcut")]
+    pub new_note_shortcut: String,
+}
+
+fn default_note_color() -> String {
+    "sage".to_string()
+}
+
+fn default_note_theme() -> String {
+    "system".to_string()
+}
+
+fn default_note_font_size() -> String {
+    "md".to_string()
+}
+
+fn default_note_width() -> u32 {
+    crate::models::note::DEFAULT_NOTE_WIDTH
+}
+
+fn default_note_height() -> u32 {
+    crate::models::note::DEFAULT_NOTE_HEIGHT
+}
+
+fn default_note_opacity() -> f64 {
+    0.96
+}
+
+fn default_new_note_shortcut() -> String {
+    DEFAULT_NEW_NOTE_SHORTCUT.to_string()
 }
 
 fn default_true_flag() -> bool {
@@ -305,6 +356,17 @@ impl Default for AppPreferences {
             window_width: DEFAULT_WINDOW_WIDTH,
             window_height: DEFAULT_WINDOW_HEIGHT,
             window_bounds_version: WINDOW_BOUNDS_FORMAT_LOGICAL,
+            default_note_color: default_note_color(),
+            default_note_theme: default_note_theme(),
+            default_note_font_size: default_note_font_size(),
+            default_note_width: default_note_width(),
+            default_note_height: default_note_height(),
+            default_note_opacity: default_note_opacity(),
+            default_note_always_on_top: false,
+            restore_open_notes_on_startup: true,
+            show_note_titles_in_tray: false,
+            new_note_shortcut_enabled: false,
+            new_note_shortcut: default_new_note_shortcut(),
         }
     }
 }
@@ -379,4 +441,15 @@ pub struct UpdatePreferencesInput {
     pub window_width: Option<u32>,
     pub window_height: Option<u32>,
     pub window_bounds_version: Option<u32>,
+    pub default_note_color: Option<String>,
+    pub default_note_theme: Option<String>,
+    pub default_note_font_size: Option<String>,
+    pub default_note_width: Option<u32>,
+    pub default_note_height: Option<u32>,
+    pub default_note_opacity: Option<f64>,
+    pub default_note_always_on_top: Option<bool>,
+    pub restore_open_notes_on_startup: Option<bool>,
+    pub show_note_titles_in_tray: Option<bool>,
+    pub new_note_shortcut_enabled: Option<bool>,
+    pub new_note_shortcut: Option<String>,
 }

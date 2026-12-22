@@ -3,10 +3,10 @@ use tauri::{AppHandle, Emitter, Manager, State};
 use crate::database::Database;
 use crate::models::error::{AppError, AppResult};
 use crate::models::note::{
-    CreateNoteInput, ListNotesQuery, SaveNoteContentInput, StickyNote, StickyNoteSummary,
-    UpdateNoteInput,
+    CreateNoteInput, ListNotesPage, ListNotesQuery, SaveNoteContentInput, StickyNote,
+    StickyNoteSummary, UpdateNoteInput,
 };
-use crate::services::note_service;
+use crate::services::{note_service, preferences_service};
 
 fn notify_notes_changed(app: &AppHandle) {
     crate::rebuild_tray_notes_menu(app);
@@ -22,6 +22,14 @@ pub fn list_notes(
 }
 
 #[tauri::command]
+pub fn list_notes_page(
+    db: State<'_, Database>,
+    query: Option<ListNotesQuery>,
+) -> AppResult<ListNotesPage> {
+    note_service::list_notes_page(&db, query.unwrap_or_default())
+}
+
+#[tauri::command]
 pub fn get_note(db: State<'_, Database>, id_or_label: String) -> AppResult<Option<StickyNote>> {
     note_service::get_note(&db, &id_or_label)
 }
@@ -30,8 +38,24 @@ pub fn get_note(db: State<'_, Database>, id_or_label: String) -> AppResult<Optio
 pub async fn create_note(
     app: AppHandle,
     db: State<'_, Database>,
-    input: CreateNoteInput,
+    mut input: CreateNoteInput,
 ) -> AppResult<StickyNote> {
+    if let Ok(prefs) = preferences_service::get_preferences(&db) {
+        input.color_preset = input.color_preset.or(Some(prefs.default_note_color));
+        if input.theme_override.is_none() && prefs.default_note_theme != "system" {
+            input.theme_override = Some(prefs.default_note_theme);
+        }
+        input.font_size = input.font_size.or(Some(prefs.default_note_font_size));
+        input.logical_width = input.logical_width.or(Some(prefs.default_note_width));
+        input.logical_height = input.logical_height.or(Some(prefs.default_note_height));
+        input.opacity = input.opacity.or(Some(prefs.default_note_opacity));
+        input.always_on_top = input
+            .always_on_top
+            .or(Some(prefs.default_note_always_on_top));
+        input.restore_on_startup = input
+            .restore_on_startup
+            .or(Some(prefs.restore_open_notes_on_startup));
+    }
     let open_now = input.visible.unwrap_or(true);
     let note = note_service::create_note(&db, input)?;
     if open_now {
@@ -136,7 +160,11 @@ pub async fn hide_note(
         },
     )?;
     if let Some(window) = app.get_webview_window(&updated.window_label) {
-        let _ = window.hide();
+        if let Some(debouncer) = app.try_state::<std::sync::Arc<crate::WindowBoundsDebouncer>>() {
+            debouncer.cancel_note(&updated.window_label);
+        }
+        // Destroy inactive note WebView after persistence so hidden notes consume zero renderer RAM.
+        let _ = window.destroy();
     }
     notify_notes_changed(&app);
     Ok(updated)

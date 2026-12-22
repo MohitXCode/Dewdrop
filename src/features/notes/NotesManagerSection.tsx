@@ -13,12 +13,26 @@ import {
   StickyNote as StickyNoteIcon,
   Trash2,
 } from "lucide-react";
-import { NOTE_PRESETS } from "@/features/notes/noteColors";
+import { NOTE_COLOR_LIST, NOTE_PRESETS } from "@/features/notes/noteColors";
 import { isTauriRuntime } from "@/services/dewdropService";
-import type { NoteListFilter, NoteSortOption, StickyNoteSummary } from "@/types/note";
+import { useAppStore } from "@/stores/useAppStore";
+import type {
+  ListNotesPage,
+  NoteColorPreset,
+  NoteListFilter,
+  NoteSortOption,
+  StickyNoteSummary,
+} from "@/types/note";
+
+const PAGE_SIZE = 50;
 
 export function NotesManagerSection() {
+  const globalPrefs = useAppStore((s) => s.globalPreferences);
+  const updatePreferences = useAppStore((s) => s.updatePreferences);
   const [notes, setNotes] = useState<StickyNoteSummary[]>([]);
+  const [totalCount, setTotalCount] = useState(0);
+  const [hasMore, setHasMore] = useState(false);
+  const [showDefaults, setShowDefaults] = useState(false);
   const [filter, setFilter] = useState<NoteListFilter>("all");
   const [sort, setSort] = useState<NoteSortOption>("updated");
   const [search, setSearch] = useState("");
@@ -26,18 +40,29 @@ export function NotesManagerSection() {
   const [confirmPermDeleteId, setConfirmPermDeleteId] = useState<string | null>(null);
   const [lastDeletedId, setLastDeletedId] = useState<string | null>(null);
 
-  const loadNotes = useCallback(async () => {
-    if (!isTauriRuntime()) return;
-    try {
-      const data = await invoke<StickyNoteSummary[]>("list_notes", {
-        query: { filter, sort, search: search.trim() || undefined },
-      });
-      setNotes(data);
-      setError(null);
-    } catch (err) {
-      setError(err instanceof Error ? err.message : String(err));
-    }
-  }, [filter, sort, search]);
+  const loadNotes = useCallback(
+    async (offset = 0, append = false) => {
+      if (!isTauriRuntime()) return;
+      try {
+        const page = await invoke<ListNotesPage>("list_notes_page", {
+          query: {
+            filter,
+            sort,
+            search: search.trim() || undefined,
+            limit: PAGE_SIZE,
+            offset,
+          },
+        });
+        setNotes((prev) => (append ? [...prev, ...page.items] : page.items));
+        setTotalCount(page.totalCount);
+        setHasMore(page.hasMore);
+        setError(null);
+      } catch (err) {
+        setError(err instanceof Error ? err.message : String(err));
+      }
+    },
+    [filter, sort, search],
+  );
 
   useEffect(() => {
     const id = window.setTimeout(() => void loadNotes(), 80);
@@ -76,17 +101,26 @@ export function NotesManagerSection() {
           <div className="flex items-center gap-1.5">
             <StickyNoteIcon className="h-3.5 w-3.5 text-[var(--accent-primary)]" />
             <span className="text-[11px] font-semibold uppercase tracking-wider text-[var(--text-muted)]">
-              Sticky Notes ({notes.length})
+              Sticky Notes ({totalCount})
             </span>
           </div>
-          <button
-            type="button"
-            onClick={() => void callAction("create_note", { input: { visible: true } })}
-            className="dewdrop-focus inline-flex items-center gap-1 rounded-[var(--radius-sm)] bg-[var(--accent-primary)] px-2 py-1 text-[11px] font-medium text-[var(--accent-contrast)] hover:opacity-90"
-          >
-            <Plus className="h-3 w-3" />
-            New
-          </button>
+          <div className="flex items-center gap-1">
+            <button
+              type="button"
+              onClick={() => setShowDefaults((v) => !v)}
+              className="dewdrop-focus rounded-[var(--radius-sm)] bg-[var(--surface-hover)] px-2 py-1 text-[11px] font-medium text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
+            >
+              Defaults
+            </button>
+            <button
+              type="button"
+              onClick={() => void callAction("create_note", { input: { visible: true } })}
+              className="dewdrop-focus inline-flex items-center gap-1 rounded-[var(--radius-sm)] bg-[var(--accent-primary)] px-2 py-1 text-[11px] font-medium text-[var(--accent-contrast)] hover:opacity-90"
+            >
+              <Plus className="h-3 w-3" />
+              New
+            </button>
+          </div>
         </div>
 
         <div className="relative">
@@ -136,6 +170,141 @@ export function NotesManagerSection() {
           </select>
         </div>
       </div>
+
+      {showDefaults && (
+        <div className="dewdrop-surface space-y-2 p-3 text-[11.5px]">
+          <div className="flex items-center justify-between">
+            <span className="font-semibold text-[var(--text-primary)]">New note defaults</span>
+            <button
+              type="button"
+              onClick={() =>
+                void updatePreferences({
+                  defaultNoteColor: "sage",
+                  defaultNoteTheme: "system",
+                  defaultNoteFontSize: "md",
+                  defaultNoteWidth: 280,
+                  defaultNoteHeight: 300,
+                  defaultNoteOpacity: 0.96,
+                  defaultNoteAlwaysOnTop: false,
+                  restoreOpenNotesOnStartup: true,
+                  showNoteTitlesInTray: false,
+                  newNoteShortcutEnabled: false,
+                  newNoteShortcut: "Ctrl+Shift+N",
+                })
+              }
+              className="text-[10.5px] text-[var(--text-muted)] underline hover:text-[var(--text-primary)]"
+            >
+              Reset
+            </button>
+          </div>
+          <div className="grid grid-cols-2 gap-1.5">
+            <select
+              aria-label="Default note color"
+              value={globalPrefs.defaultNoteColor ?? "sage"}
+              onChange={(e) =>
+                void updatePreferences({ defaultNoteColor: e.target.value as NoteColorPreset })
+              }
+              className="rounded border border-[var(--border-subtle)] bg-[var(--surface-row)] px-1.5 py-1 text-[11px]"
+            >
+              {NOTE_COLOR_LIST.map((c) => (
+                <option key={c} value={c}>
+                  {NOTE_PRESETS[c].light.label}
+                </option>
+              ))}
+            </select>
+            <select
+              aria-label="Default note theme"
+              value={globalPrefs.defaultNoteTheme ?? "system"}
+              onChange={(e) =>
+                void updatePreferences({
+                  defaultNoteTheme: e.target.value as "system" | "light" | "dark",
+                })
+              }
+              className="rounded border border-[var(--border-subtle)] bg-[var(--surface-row)] px-1.5 py-1 text-[11px]"
+            >
+              <option value="system">Theme: System</option>
+              <option value="light">Light</option>
+              <option value="dark">Dark</option>
+            </select>
+            <select
+              aria-label="Default note font size"
+              value={globalPrefs.defaultNoteFontSize ?? "md"}
+              onChange={(e) =>
+                void updatePreferences({
+                  defaultNoteFontSize: e.target.value as "sm" | "md" | "lg",
+                })
+              }
+              className="rounded border border-[var(--border-subtle)] bg-[var(--surface-row)] px-1.5 py-1 text-[11px]"
+            >
+              <option value="sm">Font: Small</option>
+              <option value="md">Font: Medium</option>
+              <option value="lg">Font: Large</option>
+            </select>
+            <input
+              type="text"
+              aria-label="New note shortcut"
+              value={globalPrefs.newNoteShortcut ?? "Ctrl+Shift+N"}
+              onChange={(e) => void updatePreferences({ newNoteShortcut: e.target.value })}
+              placeholder="Ctrl+Shift+N"
+              className="rounded border border-[var(--border-subtle)] bg-[var(--surface-row)] px-1.5 py-1 text-[11px]"
+            />
+          </div>
+          <label className="flex items-center justify-between text-[11px]">
+            <span>
+              Default opacity ({Math.round((globalPrefs.defaultNoteOpacity ?? 0.96) * 100)}%)
+            </span>
+            <input
+              type="range"
+              min={50}
+              max={100}
+              step={5}
+              value={Math.round((globalPrefs.defaultNoteOpacity ?? 0.96) * 100)}
+              onChange={(e) =>
+                void updatePreferences({ defaultNoteOpacity: Number(e.target.value) / 100 })
+              }
+              className="w-24 accent-[var(--accent-primary)]"
+            />
+          </label>
+          <label className="flex items-center justify-between text-[11px]">
+            <span>Default always on top</span>
+            <input
+              type="checkbox"
+              checked={Boolean(globalPrefs.defaultNoteAlwaysOnTop)}
+              onChange={(e) => void updatePreferences({ defaultNoteAlwaysOnTop: e.target.checked })}
+              className="accent-[var(--accent-primary)]"
+            />
+          </label>
+          <label className="flex items-center justify-between text-[11px]">
+            <span>Restore open notes on startup</span>
+            <input
+              type="checkbox"
+              checked={globalPrefs.restoreOpenNotesOnStartup ?? true}
+              onChange={(e) =>
+                void updatePreferences({ restoreOpenNotesOnStartup: e.target.checked })
+              }
+              className="accent-[var(--accent-primary)]"
+            />
+          </label>
+          <label className="flex items-center justify-between text-[11px]">
+            <span>Enable global new-note shortcut</span>
+            <input
+              type="checkbox"
+              checked={Boolean(globalPrefs.newNoteShortcutEnabled)}
+              onChange={(e) => void updatePreferences({ newNoteShortcutEnabled: e.target.checked })}
+              className="accent-[var(--accent-primary)]"
+            />
+          </label>
+          <label className="flex items-center justify-between text-[11px]">
+            <span>Show note titles in tray menu</span>
+            <input
+              type="checkbox"
+              checked={Boolean(globalPrefs.showNoteTitlesInTray)}
+              onChange={(e) => void updatePreferences({ showNoteTitlesInTray: e.target.checked })}
+              className="accent-[var(--accent-primary)]"
+            />
+          </label>
+        </div>
+      )}
 
       {lastDeletedId && (
         <div className="dewdrop-surface flex items-center justify-between gap-2 px-3 py-2 text-[11px]">
@@ -292,6 +461,15 @@ export function NotesManagerSection() {
               </div>
             );
           })}
+          {hasMore && (
+            <button
+              type="button"
+              onClick={() => void loadNotes(notes.length, true)}
+              className="dewdrop-focus w-full rounded-[var(--radius-sm)] bg-[var(--surface-hover)] py-1.5 text-[11px] font-medium text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
+            >
+              Load more ({totalCount - notes.length} remaining)
+            </button>
+          )}
         </div>
       )}
     </div>

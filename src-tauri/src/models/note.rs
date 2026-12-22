@@ -113,4 +113,13 @@ pub struct ListNotesQuery {
     pub search: Option<String>,
     pub sort: Option<String>, // "updated" | "created" | "title"
     pub limit: Option<u32>,
+    pub offset: Option<u32>,
+}
+
+#[derive(Debug, Clone, Serialize, PartialEq)]
+#[serde(rename_all = "camelCase")]
+pub struct ListNotesPage {
+    pub items: Vec<StickyNoteSummary>,
+    pub total_count: u64,
+    pub has_more: bool,
 }

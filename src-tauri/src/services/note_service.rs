@@ -6,9 +6,10 @@ use uuid::Uuid;
 use crate::database::Database;
 use crate::models::error::{AppError, AppResult};
 use crate::models::note::{
-    CreateNoteInput, ListNotesQuery, SaveNoteContentInput, StickyNote, StickyNoteSummary,
-    UpdateNoteInput, DEFAULT_NOTE_HEIGHT, DEFAULT_NOTE_WIDTH, MAX_NOTE_CONTENT_BYTES,
-    MAX_NOTE_TITLE_CHARS, MIN_NOTE_HEIGHT, MIN_NOTE_WIDTH, NOTE_CONTENT_FORMAT_VERSION,
+    CreateNoteInput, ListNotesPage, ListNotesQuery, SaveNoteContentInput, StickyNote,
+    StickyNoteSummary, UpdateNoteInput, DEFAULT_NOTE_HEIGHT, DEFAULT_NOTE_WIDTH,
+    MAX_NOTE_CONTENT_BYTES, MAX_NOTE_TITLE_CHARS, MIN_NOTE_HEIGHT, MIN_NOTE_WIDTH,
+    NOTE_CONTENT_FORMAT_VERSION,
 };
 
 const VALID_COLORS: &[&str] = &[
@@ -283,6 +284,112 @@ pub fn list_all_notes_conn(conn: &Connection) -> AppResult<Vec<StickyNote>> {
         out.push(r?);
     }
     Ok(out)
+}
+
+pub fn list_notes_page(db: &Database, query: ListNotesQuery) -> AppResult<ListNotesPage> {
+    let conn = db.lock()?;
+    let filter = query.filter.as_deref().unwrap_or("all");
+    let search = query
+        .search
+        .as_deref()
+        .map(str::trim)
+        .filter(|s| !s.is_empty())
+        .map(|s| format!("%{}%", s.to_ascii_lowercase()));
+    let order_by = match query.sort.as_deref() {
+        Some("created") => "created_at DESC, id ASC",
+        Some("title") => "LOWER(title) ASC, updated_at DESC, id ASC",
+        _ => "updated_at DESC, id ASC",
+    };
+    let where_clause = match filter {
+        "open" => "deleted_at IS NULL AND archived = 0 AND visible = 1",
+        "pinned" => "deleted_at IS NULL AND archived = 0 AND always_on_top = 1",
+        "archived" => "deleted_at IS NULL AND archived = 1",
+        "deleted" => "deleted_at IS NOT NULL",
+        _ => "deleted_at IS NULL AND archived = 0",
+    };
+    let limit = i64::from(query.limit.unwrap_or(50).clamp(1, 500));
+    let offset = i64::from(query.offset.unwrap_or(0));
+
+    let total_count: i64 = if let Some(ref pattern) = search {
+        conn.query_row(
+            &format!(
+                "SELECT COUNT(*) FROM sticky_notes WHERE {where_clause} AND (LOWER(title) LIKE ?1 OR LOWER(content_text) LIKE ?1)"
+            ),
+            params![pattern],
+            |row| row.get(0),
+        )?
+    } else {
+        conn.query_row(
+            &format!("SELECT COUNT(*) FROM sticky_notes WHERE {where_clause}"),
+            [],
+            |row| row.get(0),
+        )?
+    };
+
+    let map_summary = |row: &Row<'_>| -> rusqlite::Result<StickyNoteSummary> {
+        Ok(StickyNoteSummary {
+            id: row.get(0)?,
+            window_label: row.get(1)?,
+            title: row.get(2)?,
+            preview: row.get(3)?,
+            color_preset: row.get(4)?,
+            theme_override: row.get(5)?,
+            always_on_top: row.get::<_, i64>(6)? != 0,
+            visible: row.get::<_, i64>(7)? != 0,
+            restore_on_startup: row.get::<_, i64>(8)? != 0,
+            archived: row.get::<_, i64>(9)? != 0,
+            deleted_at: row.get(10)?,
+            revision: row.get(11)?,
+            created_at: row.get(12)?,
+            updated_at: row.get(13)?,
+        })
+    };
+
+    let mut items = Vec::new();
+    if let Some(ref pattern) = search {
+        let mut stmt = conn.prepare(&format!(
+            "
+            SELECT id, window_label, title, SUBSTR(content_text, 1, 180),
+                   color_preset, theme_override, always_on_top, visible,
+                   restore_on_startup, archived, deleted_at, revision,
+                   created_at, updated_at
+            FROM sticky_notes
+            WHERE {where_clause}
+              AND (LOWER(title) LIKE ?1 OR LOWER(content_text) LIKE ?1)
+            ORDER BY {order_by}
+            LIMIT ?2 OFFSET ?3
+            "
+        ))?;
+        let rows = stmt.query_map(params![pattern, limit, offset], map_summary)?;
+        for r in rows {
+            items.push(r?);
+        }
+    } else {
+        let mut stmt = conn.prepare(&format!(
+            "
+            SELECT id, window_label, title, SUBSTR(content_text, 1, 180),
+                   color_preset, theme_override, always_on_top, visible,
+                   restore_on_startup, archived, deleted_at, revision,
+                   created_at, updated_at
+            FROM sticky_notes
+            WHERE {where_clause}
+            ORDER BY {order_by}
+            LIMIT ?1 OFFSET ?2
+            "
+        ))?;
+        let rows = stmt.query_map(params![limit, offset], map_summary)?;
+        for r in rows {
+            items.push(r?);
+        }
+    }
+
+    let total_u64 = total_count.max(0) as u64;
+    let has_more = (offset as u64) + (items.len() as u64) < total_u64;
+    Ok(ListNotesPage {
+        items,
+        total_count: total_u64,
+        has_more,
+    })
 }
 
 pub fn list_notes(db: &Database, query: ListNotesQuery) -> AppResult<Vec<StickyNoteSummary>> {
@@ -864,5 +971,84 @@ mod tests {
             }
         )
         .is_err());
+    }
+
+    #[test]
+    fn paginates_over_2000_notes_with_accurate_totals_and_reaches_oldest_note() {
+        let db = Database::open_in_memory().unwrap();
+        let json = empty_note_document_json();
+        {
+            let mut conn = db.lock().unwrap();
+            let tx = conn.transaction().unwrap();
+            for i in 0..2_050_i64 {
+                let id = format!("pg-{i:04}");
+                tx.execute(
+                    "
+                    INSERT INTO sticky_notes (
+                        id, window_label, title, content_json, content_text,
+                        content_format_version, color_preset, theme_override, font_size, opacity,
+                        always_on_top, pos_x, pos_y, logical_width, logical_height,
+                        visible, restore_on_startup, archived, deleted_at, revision,
+                        created_at, updated_at
+                    )
+                    VALUES (?1, ?2, ?3, ?4, ?5, 1, 'sage', NULL, 'md', 0.96, 0, NULL, NULL, 280, 300, 0, 0, 0, NULL, 1, ?6, ?6)
+                    ",
+                    params![
+                        id,
+                        format!("note-{id}"),
+                        format!("Note {i:04}"),
+                        json,
+                        format!("Body {i:04}"),
+                        1_700_000_000_000_i64 + i
+                    ],
+                )
+                .unwrap();
+            }
+            tx.commit().unwrap();
+        }
+
+        let first = list_notes_page(
+            &db,
+            ListNotesQuery {
+                filter: Some("all".into()),
+                limit: Some(50),
+                offset: Some(0),
+                ..Default::default()
+            },
+        )
+        .unwrap();
+        assert_eq!(first.total_count, 2_050);
+        assert_eq!(first.items.len(), 50);
+        assert!(first.has_more);
+        assert_eq!(first.items[0].id, "pg-2049");
+
+        // Reach the very last page containing the oldest note.
+        let last = list_notes_page(
+            &db,
+            ListNotesQuery {
+                filter: Some("all".into()),
+                limit: Some(50),
+                offset: Some(2_000),
+                ..Default::default()
+            },
+        )
+        .unwrap();
+        assert_eq!(last.total_count, 2_050);
+        assert_eq!(last.items.len(), 50);
+        assert!(!last.has_more);
+        assert_eq!(last.items.last().unwrap().id, "pg-0000");
+
+        // Search across the entire collection finds the oldest note directly.
+        let search_hit = list_notes_page(
+            &db,
+            ListNotesQuery {
+                filter: Some("all".into()),
+                search: Some("Body 0000".into()),
+                ..Default::default()
+            },
+        )
+        .unwrap();
+        assert_eq!(search_hit.total_count, 1);
+        assert_eq!(search_hit.items[0].id, "pg-0000");
     }
 }
