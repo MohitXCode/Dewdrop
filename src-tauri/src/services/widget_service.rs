@@ -457,8 +457,15 @@ pub fn duplicate_widget(db: &Database, id: &str) -> AppResult<DesktopWidget> {
 }
 
 /// Removes a widget configuration while preserving its list, tasks, and all history.
-/// Refuses to delete the final remaining widget so Dewdrop always keeps a recoverable workspace.
+/// Protects the primary `'main'` host widget and refuses to delete the final remaining widget
+/// so Dewdrop always remains recoverable.
 pub fn delete_widget(db: &Database, id: &str) -> AppResult<()> {
+    if id == MAIN_WIDGET_ID {
+        return Err(AppError::Validation(
+            "The main Dewdrop widget cannot be removed. Hide it instead if you want it out of sight."
+                .into(),
+        ));
+    }
     let conn = db.lock()?;
     let total: i64 =
         conn.query_row("SELECT COUNT(*) FROM desktop_widgets", [], |row| row.get(0))?;
@@ -566,9 +573,12 @@ mod tests {
         let after = get_widget(&db, &w1.id).expect("get").expect("exists");
         assert_eq!(after.list_id, None);
 
-        // Protect the final remaining widget.
+        // Protect the main host widget even while secondary widgets exist.
+        let main_err = delete_widget(&db, &main.id).expect_err("cannot delete main host");
+        assert!(matches!(main_err, AppError::Validation(_)));
+
+        // Secondary widgets can be removed cleanly without affecting main or task data.
         delete_widget(&db, &w1.id).expect("delete w1");
-        let err = delete_widget(&db, &main.id).expect_err("cannot delete last");
-        assert!(matches!(err, AppError::Validation(_)));
+        assert_eq!(list_widgets(&db).expect("remaining").len(), 1);
     }
 }

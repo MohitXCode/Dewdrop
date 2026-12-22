@@ -256,8 +256,9 @@ struct PendingBounds {
     height: Option<u32>,
 }
 
-struct WindowBoundsDebouncer {
+pub(crate) struct WindowBoundsDebouncer {
     pending: Mutex<PendingBounds>,
+    pending_widgets: Mutex<std::collections::HashMap<String, PendingBounds>>,
     generation: AtomicU64,
     worker_running: AtomicBool,
 }
@@ -266,6 +267,7 @@ impl WindowBoundsDebouncer {
     fn new() -> Self {
         Self {
             pending: Mutex::new(PendingBounds::default()),
+            pending_widgets: Mutex::new(std::collections::HashMap::new()),
             generation: AtomicU64::new(0),
             worker_running: AtomicBool::new(false),
         }
@@ -285,6 +287,30 @@ impl WindowBoundsDebouncer {
             pending.height = Some(height);
         }
         self.schedule_flush(app);
+    }
+
+    fn record_widget_move(&self, app: &AppHandle, label: &str, x: i32, y: i32) {
+        if let Ok(mut map) = self.pending_widgets.lock() {
+            let entry = map.entry(label.to_string()).or_default();
+            entry.x = Some(x);
+            entry.y = Some(y);
+        }
+        self.schedule_flush(app);
+    }
+
+    fn record_widget_resize(&self, app: &AppHandle, label: &str, width: u32, height: u32) {
+        if let Ok(mut map) = self.pending_widgets.lock() {
+            let entry = map.entry(label.to_string()).or_default();
+            entry.width = Some(width);
+            entry.height = Some(height);
+        }
+        self.schedule_flush(app);
+    }
+
+    pub fn cancel_widget(&self, label: &str) {
+        if let Ok(mut map) = self.pending_widgets.lock() {
+            map.remove(label);
+        }
     }
 
     fn schedule_flush(&self, app: &AppHandle) {
@@ -311,6 +337,10 @@ impl WindowBoundsDebouncer {
                 Ok(mut guard) => std::mem::take(&mut *guard),
                 Err(_) => PendingBounds::default(),
             };
+            let widget_snapshots = match state.pending_widgets.lock() {
+                Ok(mut guard) => std::mem::take(&mut *guard),
+                Err(_) => std::collections::HashMap::new(),
+            };
 
             state.worker_running.store(false, Ordering::SeqCst);
 
@@ -324,12 +354,30 @@ impl WindowBoundsDebouncer {
                 continue;
             }
 
+            let db = app_handle.state::<Database>();
+            if !widget_snapshots.is_empty() {
+                for (label, bounds) in widget_snapshots {
+                    if let Ok(Some(w)) = services::widget_service::get_widget(&db, &label) {
+                        let _ = services::widget_service::update_widget(
+                            &db,
+                            models::widget::UpdateWidgetInput {
+                                id: w.id,
+                                pos_x: bounds.x,
+                                pos_y: bounds.y,
+                                logical_width: bounds.width,
+                                logical_height: bounds.height,
+                                ..Default::default()
+                            },
+                        );
+                    }
+                }
+            }
+
             if snapshot.x.is_some()
                 || snapshot.y.is_some()
                 || snapshot.width.is_some()
                 || snapshot.height.is_some()
             {
-                let db = app_handle.state::<Database>();
                 if let Ok(prefs) = preferences_service::get_preferences(&db) {
                     let input = UpdatePreferencesInput {
                         window_x: if prefs.remember_position && !prefs.lock_position {
@@ -1462,41 +1510,18 @@ fn restore_window_state(window: &WebviewWindow, db: &Database) {
 fn handle_window_event(window: &tauri::Window, event: &WindowEvent) {
     let label = window.label().to_string();
     if label.starts_with("widget-") {
+        let debouncer = window.state::<Arc<WindowBoundsDebouncer>>();
         match event {
             WindowEvent::Moved(pos)
                 if pos.x > MIN_VALID_WINDOW_COORD && pos.y > MIN_VALID_WINDOW_COORD =>
             {
-                if let Some(db) = window.app_handle().try_state::<Database>() {
-                    if let Ok(Some(w)) = services::widget_service::get_widget(&db, &label) {
-                        let _ = services::widget_service::update_widget(
-                            &db,
-                            models::widget::UpdateWidgetInput {
-                                id: w.id,
-                                pos_x: Some(pos.x),
-                                pos_y: Some(pos.y),
-                                ..Default::default()
-                            },
-                        );
-                    }
-                }
+                debouncer.record_widget_move(window.app_handle(), &label, pos.x, pos.y);
             }
             WindowEvent::Resized(size) if size.width > 0 && size.height > 0 => {
                 let scale = window.scale_factor().unwrap_or(1.0);
                 let logical_w = physical_to_logical(size.width, scale, MIN_WINDOW_WIDTH);
                 let logical_h = physical_to_logical(size.height, scale, MIN_WINDOW_HEIGHT);
-                if let Some(db) = window.app_handle().try_state::<Database>() {
-                    if let Ok(Some(w)) = services::widget_service::get_widget(&db, &label) {
-                        let _ = services::widget_service::update_widget(
-                            &db,
-                            models::widget::UpdateWidgetInput {
-                                id: w.id,
-                                logical_width: Some(logical_w),
-                                logical_height: Some(logical_h),
-                                ..Default::default()
-                            },
-                        );
-                    }
-                }
+                debouncer.record_widget_resize(window.app_handle(), &label, logical_w, logical_h);
             }
             _ => {}
         }

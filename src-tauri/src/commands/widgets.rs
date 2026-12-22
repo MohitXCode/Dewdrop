@@ -69,7 +69,10 @@ pub async fn duplicate_widget(
     id: String,
 ) -> AppResult<DesktopWidget> {
     let widget = widget_service::duplicate_widget(&db, &id)?;
-    let _ = crate::open_widget_window(&app, &widget);
+    if let Err(err) = crate::open_widget_window(&app, &widget) {
+        let _ = widget_service::delete_widget(&db, &widget.id);
+        return Err(err);
+    }
     notify_widgets_changed(&app);
     Ok(widget)
 }
@@ -78,6 +81,9 @@ pub async fn duplicate_widget(
 pub async fn delete_widget(app: AppHandle, db: State<'_, Database>, id: String) -> AppResult<()> {
     let target = widget_service::get_widget(&db, &id)?
         .ok_or_else(|| AppError::NotFound(format!("Widget '{id}' not found.")))?;
+    if let Some(debouncer) = app.try_state::<std::sync::Arc<crate::WindowBoundsDebouncer>>() {
+        debouncer.cancel_widget(&target.window_label);
+    }
     widget_service::delete_widget(&db, &id)?;
     if let Some(window) = app.get_webview_window(&target.window_label) {
         let _ = window.destroy();
