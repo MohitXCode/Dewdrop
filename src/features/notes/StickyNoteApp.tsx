@@ -198,7 +198,6 @@ export default function StickyNoteApp() {
         const ok = await flushSave();
         await invoke("acknowledge_note_flush", {
           requestId: event.payload.requestId,
-          windowLabel: event.payload.windowLabel,
           ok,
         }).catch(() => {});
       },

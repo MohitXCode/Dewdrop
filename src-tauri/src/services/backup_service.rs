@@ -886,13 +886,29 @@ pub fn import_backup_from_str_with_options(
                         // Identical record: skip to avoid duplicates on repeated imports.
                         continue;
                     }
-                    // Also skip if a previous conflicting import already saved the exact same content.
+                    // Also skip only if a previous conflicting import saved the exact same title AND content.
+                    let imported_title = if n.title.trim().is_empty() {
+                        "Imported note".to_string()
+                    } else {
+                        format!("{} (Imported)", n.title.trim())
+                    };
                     let already_imported: bool = tx.query_row(
                         "SELECT EXISTS(
                             SELECT 1 FROM sticky_notes
-                            WHERE content_json = ?1 AND color_preset = ?2 AND archived = ?3 AND deleted_at IS ?4
+                            WHERE (title = ?1 OR title = ?2)
+                              AND content_json = ?3
+                              AND color_preset = ?4
+                              AND archived = ?5
+                              AND deleted_at IS ?6
                         )",
-                        params![content_json, color, archived_i64, n.deleted_at],
+                        params![
+                            n.title,
+                            imported_title,
+                            content_json,
+                            color,
+                            archived_i64,
+                            n.deleted_at
+                        ],
                         |row| row.get(0),
                     )?;
                     if already_imported {
@@ -901,13 +917,7 @@ pub fn import_backup_from_str_with_options(
                     // Conflicting content for same ID: preserve both with a fresh UUID and window label.
                     let new_id = uuid::Uuid::new_v4().to_string();
                     let new_label = format!("note-{new_id}");
-                    let suffix = " (Imported)";
-                    let new_title = if n.title.trim().is_empty() {
-                        "Imported note".to_string()
-                    } else {
-                        format!("{}{}", n.title.trim(), suffix)
-                    };
-                    (new_id, new_label, new_title)
+                    (new_id, new_label, imported_title)
                 } else {
                     let label_taken: bool = tx.query_row(
                         "SELECT EXISTS(SELECT 1 FROM sticky_notes WHERE window_label = ?1)",
@@ -1328,6 +1338,19 @@ mod tests {
                 .unwrap()
                 .len(),
             4
+        );
+
+        // A differently titled note with identical content MUST still be preserved.
+        let mut diff_title = build_backup_payload(&src, "0.3.0").unwrap();
+        diff_title.sticky_notes.as_mut().unwrap()[0].title = "Distinct Title".into();
+        diff_title.sticky_notes.as_mut().unwrap()[0].content_json = r#"{"version":1,"blocks":[{"id":"1","type":"paragraph","spans":[{"text":"Gamma Modified"}]}]}"#.into();
+        let diff_title_json = serde_json::to_string(&diff_title).unwrap();
+        import_backup_from_str(&db, &diff_title_json, ImportMode::Merge, None, "0.3.0").unwrap();
+        assert_eq!(
+            note_service::list_all_notes_conn(&db.lock().unwrap())
+                .unwrap()
+                .len(),
+            5
         );
     }
 

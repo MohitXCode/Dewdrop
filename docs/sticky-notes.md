@@ -16,7 +16,7 @@ Dewdrop supports independent, local-first sticky notes running inside the same a
 - IME composition pauses autosave until composition finishes.
 - **Mixed rich text formatting:** Selection-aware span formatting (`Ctrl+B`, `Ctrl+I`, `Ctrl+U`, plus toolbar **Bold / Italic / Underline / Strikethrough**) applies strictly to the selected slice while preserving surrounding spans, caret, Undo/Redo, and multiline editing. Plain-text edits diff minimal prefix/suffix changes so unaffected spans keep their formatting.
 - Closing (`X` or `Alt+F4` / `WM_CLOSE`), archiving, duplicating, or deleting waits for `flush()` to succeed and refuses to hide/discard the note if saving fails, keeping **Retry save** visible.
-- **Coordinated tray quit:** Choosing **Quit** from the system tray emits `dewdrop://request-note-flush` to every open note window and waits for explicit acknowledgments (bounded `2.5 s` timeout). If any note reports a save failure, quit is aborted and that note is focused so edits are never discarded.
+- **Coordinated tray quit:** Choosing **Quit** from the system tray emits `dewdrop://request-note-flush` to every open note window and waits for explicit native-identity acknowledgments (`2.5 s` bounded timeout). If any note reports a save failure or times out, shutdown is **aborted** and the unresponsive/failing note window is focused so unsaved edits are never silently discarded.
 - **Data loss window:** Unflushed edits in the `350 ms` debounce window could be lost only on sudden forced termination (e.g., power loss). Saved edits are committed atomically to SQLite.
 
 ## Deletion, Archive & Backups

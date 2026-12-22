@@ -249,10 +249,11 @@ pub async fn delete_note_permanently(
 #[tauri::command]
 pub fn acknowledge_note_flush(
     app: AppHandle,
+    window: tauri::WebviewWindow,
     request_id: String,
-    window_label: String,
     ok: bool,
 ) -> AppResult<()> {
-    crate::handle_note_flush_ack(&app, &request_id, &window_label, ok);
+    // Use the native calling window identity so one window cannot forge another's flush ack.
+    crate::handle_note_flush_ack(&app, &request_id, window.label(), ok);
     Ok(())
 }

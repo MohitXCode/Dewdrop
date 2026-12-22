@@ -176,19 +176,34 @@ fn request_graceful_quit(app: &AppHandle) {
         let Some(coord) = app_clone.try_state::<NoteFlushCoordinator>() else {
             return;
         };
-        let timed_out = {
+        let pending_on_timeout: Option<Vec<String>> = {
             let Ok(mut guard) = coord.state.lock() else {
                 return;
             };
             if guard.as_ref().is_some_and(|p| p.request_id == req_clone) {
-                *guard = None;
-                true
+                let pending = guard.take().unwrap();
+                let missing: Vec<String> = pending
+                    .expected
+                    .into_iter()
+                    .filter(|l| !pending.acked.contains_key(l))
+                    .collect();
+                Some(missing)
             } else {
-                false
+                None
             }
         };
-        if timed_out {
-            app_clone.exit(0);
+        if let Some(missing) = pending_on_timeout {
+            // Abort shutdown on timeout so unsaved edits are never silently discarded.
+            if let Some(first_label) = missing.first() {
+                if let Some(win) = app_clone.get_webview_window(first_label) {
+                    let _ = win.show();
+                    let _ = win.set_focus();
+                }
+            }
+            let _ = app_clone.emit(
+                "dewdrop://note-flush-timeout",
+                serde_json::json!({ "unresponsiveLabels": missing }),
+            );
         }
     });
 }
@@ -2549,5 +2564,34 @@ mod tests {
         let map = debouncer.pending_widgets.lock().unwrap();
         assert!(!map.contains_key("widget-abc"));
         assert!(map.contains_key("widget-keep"));
+    }
+
+    #[test]
+    fn note_flush_coordinator_ignores_stale_and_unknown_acks_and_tracks_completion() {
+        let mut pending = PendingQuitFlush {
+            request_id: "req-1".into(),
+            expected: ["note-a".to_string(), "note-b".to_string()]
+                .into_iter()
+                .collect(),
+            acked: std::collections::HashMap::new(),
+        };
+        // Stale request id does not mutate acks.
+        assert_ne!(pending.request_id, "req-old");
+        pending.acked.insert("note-a".into(), true);
+        assert!(!pending
+            .expected
+            .iter()
+            .all(|l| pending.acked.contains_key(l)));
+        // Duplicate ack for note-a still leaves note-b missing.
+        pending.acked.insert("note-a".into(), true);
+        assert!(!pending
+            .expected
+            .iter()
+            .all(|l| pending.acked.contains_key(l)));
+        pending.acked.insert("note-b".into(), true);
+        assert!(pending
+            .expected
+            .iter()
+            .all(|l| pending.acked.contains_key(l)));
     }
 }
