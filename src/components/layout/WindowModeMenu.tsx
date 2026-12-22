@@ -49,9 +49,21 @@ export function WindowModeMenu({
 }: WindowModeMenuProps) {
   const [open, setOpen] = useState(false);
   const containerRef = useRef<HTMLDivElement>(null);
+  const menuRef = useRef<HTMLDivElement>(null);
+
+  const restoreTriggerFocus = () => {
+    window.setTimeout(() => {
+      containerRef.current?.querySelector<HTMLButtonElement>("button")?.focus();
+    }, 0);
+  };
 
   useEffect(() => {
     if (!open) return;
+    const focusables =
+      menuRef.current?.querySelectorAll<HTMLButtonElement>('[role="menuitemradio"]');
+    const activeIndex = MODE_OPTIONS.findIndex((o) => o.value === mode);
+    focusables?.[activeIndex >= 0 ? activeIndex : 0]?.focus();
+
     const handleMouseDown = (event: MouseEvent) => {
       if (containerRef.current && !containerRef.current.contains(event.target as Node)) {
         setOpen(false);
@@ -61,6 +73,19 @@ export function WindowModeMenu({
       if (event.key === "Escape") {
         event.preventDefault();
         setOpen(false);
+        restoreTriggerFocus();
+        return;
+      }
+      if (event.key === "ArrowDown" || event.key === "ArrowUp") {
+        const items = Array.from(
+          menuRef.current?.querySelectorAll<HTMLButtonElement>('[role="menuitemradio"]') ?? [],
+        );
+        if (items.length === 0) return;
+        event.preventDefault();
+        const cur = items.indexOf(document.activeElement as HTMLButtonElement);
+        const delta = event.key === "ArrowDown" ? 1 : -1;
+        const next = cur === -1 ? 0 : (cur + delta + items.length) % items.length;
+        items[next]?.focus();
       }
     };
     document.addEventListener("mousedown", handleMouseDown);
@@ -69,7 +94,7 @@ export function WindowModeMenu({
       document.removeEventListener("mousedown", handleMouseDown);
       document.removeEventListener("keydown", handleKeyDown);
     };
-  }, [open]);
+  }, [open, mode]);
 
   const currentLabel = MODE_OPTIONS.find((o) => o.value === mode)?.label ?? "Normal";
 
@@ -89,11 +114,12 @@ export function WindowModeMenu({
 
       {open && (
         <div
+          ref={menuRef}
           role="menu"
           aria-label="Window mode"
-          className="dewdrop-panel-enter absolute top-full right-0 z-40 mt-1 w-48 rounded-[var(--radius-md)] border border-[var(--border-subtle)] bg-[var(--surface-toast)] p-1 text-[11.5px] text-[var(--text-toast)] shadow-xl backdrop-blur-md"
+          className="dewdrop-panel-enter absolute top-full right-0 z-40 mt-1 w-48 max-w-[calc(100vw-16px)] rounded-[var(--radius-md)] border border-[var(--border-subtle)] bg-[var(--surface-elevated)] p-1 text-[11.5px] text-[var(--text-primary)] shadow-xl backdrop-blur-md"
         >
-          <p className="px-2 pt-1 pb-0.5 text-[10px] font-semibold tracking-wider uppercase opacity-60">
+          <p className="px-2 pt-1 pb-0.5 text-[10px] font-semibold tracking-wider text-[var(--text-muted)] uppercase">
             Window mode
           </p>
           {MODE_OPTIONS.map((opt) => {
@@ -106,9 +132,14 @@ export function WindowModeMenu({
                 aria-checked={active}
                 onClick={() => {
                   setOpen(false);
+                  restoreTriggerFocus();
                   if (!active) onChange(opt.value);
                 }}
-                className="dewdrop-focus flex w-full items-start gap-2 rounded-[var(--radius-sm)] px-2 py-1.5 text-left hover:bg-white/10"
+                className={`dewdrop-focus flex w-full items-start gap-2 rounded-[var(--radius-sm)] px-2 py-1.5 text-left transition-colors ${
+                  active
+                    ? "bg-[var(--accent-soft)] text-[var(--text-primary)]"
+                    : "hover:bg-[var(--surface-hover)]"
+                }`}
               >
                 <span className="mt-0.5 flex h-3.5 w-3.5 shrink-0 items-center justify-center">
                   {active ? (
@@ -117,12 +148,12 @@ export function WindowModeMenu({
                       aria-hidden="true"
                     />
                   ) : (
-                    renderModeIcon(opt.value, "h-3 w-3 opacity-65")
+                    renderModeIcon(opt.value, "h-3 w-3 text-[var(--text-muted)]")
                   )}
                 </span>
                 <span className="min-w-0 flex-1">
                   <span className="block font-medium leading-tight">{opt.label}</span>
-                  <span className="block text-[10px] leading-tight opacity-65">
+                  <span className="block text-[10px] leading-tight text-[var(--text-muted)]">
                     {opt.description}
                   </span>
                 </span>

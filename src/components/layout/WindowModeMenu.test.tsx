@@ -37,4 +37,32 @@ describe("WindowModeMenu", () => {
     fireEvent.click(screen.getByRole("menuitemradio", { name: /Always on Top/ }));
     expect(onChange).not.toHaveBeenCalled();
   });
+
+  it("supports arrow key navigation and restores focus on Escape", async () => {
+    vi.useFakeTimers();
+    try {
+      render(<WindowModeMenu mode="normal" onChange={vi.fn()} />);
+      const trigger = screen.getByRole("button", { name: "Window mode: Normal" });
+      fireEvent.click(trigger);
+
+      const normalItem = screen.getByRole("menuitemradio", { name: /Normal/ });
+      const topItem = screen.getByRole("menuitemradio", { name: /Always on Top/ });
+      const desktopItem = screen.getByRole("menuitemradio", { name: /Desktop Mode/ });
+
+      expect(normalItem).toHaveFocus();
+      fireEvent.keyDown(document, { key: "ArrowDown" });
+      expect(topItem).toHaveFocus();
+      fireEvent.keyDown(document, { key: "ArrowDown" });
+      expect(desktopItem).toHaveFocus();
+      fireEvent.keyDown(document, { key: "ArrowUp" });
+      expect(topItem).toHaveFocus();
+
+      fireEvent.keyDown(document, { key: "Escape" });
+      expect(screen.queryByRole("menu")).not.toBeInTheDocument();
+      vi.runAllTimers();
+      expect(trigger).toHaveFocus();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
 });

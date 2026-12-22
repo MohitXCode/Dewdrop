@@ -1,9 +1,42 @@
+use std::sync::mpsc;
+use std::time::Duration;
+
 use tauri::{AppHandle, Manager, WebviewWindow};
 
-use crate::models::error::AppResult;
+use crate::models::error::{AppError, AppResult};
 use crate::models::window_mode::WindowMode;
 
-/// Dispatches `apply_window_mode` safely onto the main UI thread (required for Win32 `SetWindowSubclass`).
+/// Dispatches `apply_window_mode` onto the main UI thread and waits briefly for the actual result.
+/// Returns `Err` if main-thread dispatch fails, times out, or the native Win32 call fails so callers
+/// can roll back persisted state and keep native window, database, and UI synchronized.
+pub fn apply_window_mode_checked(app: &AppHandle, label: &str, mode: WindowMode) -> AppResult<()> {
+    let (tx, rx) = mpsc::sync_channel::<AppResult<()>>(1);
+    let app_clone = app.clone();
+    let label_owned = label.to_string();
+    app.run_on_main_thread(move || {
+        let res = match app_clone.get_webview_window(&label_owned) {
+            Some(window) => match apply_window_mode(&window, mode) {
+                Ok(()) => Ok(()),
+                Err(err) => {
+                    eprintln!(
+                        "[dewdrop] window mode '{:?}' failed for '{label_owned}': {err}; falling back to Normal",
+                        mode
+                    );
+                    let _ = apply_window_mode(&window, WindowMode::Normal);
+                    Err(err)
+                }
+            },
+            None => Ok(()),
+        };
+        let _ = tx.send(res);
+    })
+    .map_err(|err| AppError::Window(format!("Failed to dispatch window mode change: {err}")))?;
+
+    rx.recv_timeout(Duration::from_secs(2))
+        .map_err(|_| AppError::Window("Timed out applying window mode on UI thread.".into()))?
+}
+
+/// Best-effort main-thread dispatch for startup/lifecycle hooks where rollback is not applicable.
 pub fn apply_window_mode_on_main_thread(app: &AppHandle, label: &str, mode: WindowMode) {
     let app_clone = app.clone();
     let label_owned = label.to_string();

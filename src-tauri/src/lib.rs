@@ -1891,6 +1891,7 @@ fn setup_tray(app: &AppHandle) -> tauri::Result<()> {
                 let app_clone = app.clone();
                 tauri::async_runtime::spawn(async move {
                     let db = app_clone.state::<Database>();
+                    // Preserve intentionally hidden widget/note visibility during mode reset.
                     if let Ok(widgets) = services::widget_service::list_widgets(&db) {
                         for w in widgets {
                             if let Ok(updated) = services::widget_service::update_widget(
@@ -1899,7 +1900,6 @@ fn setup_tray(app: &AppHandle) -> tauri::Result<()> {
                                     id: w.id,
                                     window_mode: Some(models::window_mode::WindowMode::Normal),
                                     always_on_top: Some(false),
-                                    visible: Some(true),
                                     ..Default::default()
                                 },
                             ) {
@@ -1912,33 +1912,38 @@ fn setup_tray(app: &AppHandle) -> tauri::Result<()> {
                                         &updated.window_label,
                                         models::window_mode::WindowMode::Normal,
                                     );
-                                } else {
-                                    let _ = open_widget_window(&app_clone, &updated);
                                 }
                             }
                         }
                     }
-                    if let Ok(notes) = services::note_service::list_all_open_notes(&db) {
-                        for n in notes {
-                            if let Ok(updated_n) = services::note_service::update_note(
-                                &db,
-                                models::note::UpdateNoteInput {
-                                    id: n.id,
-                                    window_mode: Some(models::window_mode::WindowMode::Normal),
-                                    always_on_top: Some(false),
-                                    ..Default::default()
-                                },
-                            ) {
-                                if app_clone
-                                    .get_webview_window(&updated_n.window_label)
-                                    .is_some()
-                                {
-                                    platform::window_mode::apply_window_mode_on_main_thread(
-                                        &app_clone,
-                                        &updated_n.window_label,
-                                        models::window_mode::WindowMode::Normal,
-                                    );
-                                }
+                    let eligible_note_ids: Vec<String> = match db.lock() {
+                        Ok(conn) => services::note_service::list_all_notes_conn(&conn)
+                            .unwrap_or_default()
+                            .into_iter()
+                            .filter(|n| n.deleted_at.is_none() && !n.archived)
+                            .map(|n| n.id)
+                            .collect(),
+                        Err(_) => Vec::new(),
+                    };
+                    for note_id in eligible_note_ids {
+                        if let Ok(updated_n) = services::note_service::update_note(
+                            &db,
+                            models::note::UpdateNoteInput {
+                                id: note_id,
+                                window_mode: Some(models::window_mode::WindowMode::Normal),
+                                always_on_top: Some(false),
+                                ..Default::default()
+                            },
+                        ) {
+                            if app_clone
+                                .get_webview_window(&updated_n.window_label)
+                                .is_some()
+                            {
+                                platform::window_mode::apply_window_mode_on_main_thread(
+                                    &app_clone,
+                                    &updated_n.window_label,
+                                    models::window_mode::WindowMode::Normal,
+                                );
                             }
                         }
                     }

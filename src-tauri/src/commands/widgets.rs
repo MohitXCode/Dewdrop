@@ -47,14 +47,31 @@ pub async fn update_widget(
     db: State<'_, Database>,
     input: UpdateWidgetInput,
 ) -> AppResult<DesktopWidget> {
+    let previous = widget_service::get_widget(&db, &input.id)?;
     let updated = widget_service::update_widget(&db, input)?;
     if let Some(window) = app.get_webview_window(&updated.window_label) {
         let _ = window.set_title(&updated.name);
-        crate::platform::window_mode::apply_window_mode_on_main_thread(
+        if let Err(err) = crate::platform::window_mode::apply_window_mode_checked(
             &app,
             &updated.window_label,
             updated.window_mode,
-        );
+        ) {
+            let fallback_mode = previous
+                .map(|p| p.window_mode)
+                .filter(|m| !m.is_desktop())
+                .unwrap_or(crate::models::window_mode::WindowMode::Normal);
+            let _ = widget_service::update_widget(
+                &db,
+                UpdateWidgetInput {
+                    id: updated.id.clone(),
+                    window_mode: Some(fallback_mode),
+                    always_on_top: Some(fallback_mode.is_always_on_top()),
+                    ..Default::default()
+                },
+            );
+            notify_widgets_changed(&app);
+            return Err(err);
+        }
         if updated.visible {
             let _ = window.show();
         } else {
@@ -261,6 +278,7 @@ pub async fn bring_widget_to_front(
 
 #[tauri::command]
 pub async fn reset_all_window_modes(app: AppHandle, db: State<'_, Database>) -> AppResult<()> {
+    // Preserve intentionally hidden widget/note visibility while resetting modes to Normal.
     for w in widget_service::list_widgets(&db)? {
         let updated = widget_service::update_widget(
             &db,
@@ -268,7 +286,6 @@ pub async fn reset_all_window_modes(app: AppHandle, db: State<'_, Database>) -> 
                 id: w.id,
                 window_mode: Some(crate::models::window_mode::WindowMode::Normal),
                 always_on_top: Some(false),
-                visible: Some(true),
                 ..Default::default()
             },
         )?;
@@ -278,28 +295,32 @@ pub async fn reset_all_window_modes(app: AppHandle, db: State<'_, Database>) -> 
                 &updated.window_label,
                 crate::models::window_mode::WindowMode::Normal,
             );
-        } else {
-            let _ = crate::open_widget_window(&app, &updated);
         }
     }
-    if let Ok(notes) = crate::services::note_service::list_all_open_notes(&db) {
-        for n in notes {
-            if let Ok(updated_n) = crate::services::note_service::update_note(
-                &db,
-                crate::models::note::UpdateNoteInput {
-                    id: n.id,
-                    window_mode: Some(crate::models::window_mode::WindowMode::Normal),
-                    always_on_top: Some(false),
-                    ..Default::default()
-                },
-            ) {
-                if app.get_webview_window(&updated_n.window_label).is_some() {
-                    crate::platform::window_mode::apply_window_mode_on_main_thread(
-                        &app,
-                        &updated_n.window_label,
-                        crate::models::window_mode::WindowMode::Normal,
-                    );
-                }
+    let eligible_note_ids: Vec<String> = {
+        let conn = db.lock()?;
+        crate::services::note_service::list_all_notes_conn(&conn)?
+            .into_iter()
+            .filter(|n| n.deleted_at.is_none() && !n.archived)
+            .map(|n| n.id)
+            .collect()
+    };
+    for note_id in eligible_note_ids {
+        if let Ok(updated_n) = crate::services::note_service::update_note(
+            &db,
+            crate::models::note::UpdateNoteInput {
+                id: note_id,
+                window_mode: Some(crate::models::window_mode::WindowMode::Normal),
+                always_on_top: Some(false),
+                ..Default::default()
+            },
+        ) {
+            if app.get_webview_window(&updated_n.window_label).is_some() {
+                crate::platform::window_mode::apply_window_mode_on_main_thread(
+                    &app,
+                    &updated_n.window_label,
+                    crate::models::window_mode::WindowMode::Normal,
+                );
             }
         }
     }
