@@ -1,0 +1,707 @@
+use std::time::{SystemTime, UNIX_EPOCH};
+
+use rusqlite::{params, Connection, OptionalExtension, Row};
+use uuid::Uuid;
+
+use crate::database::Database;
+use crate::models::error::{AppError, AppResult};
+use crate::models::note::{
+    CreateNoteInput, ListNotesQuery, SaveNoteContentInput, StickyNote, StickyNoteSummary,
+    UpdateNoteInput, DEFAULT_NOTE_HEIGHT, DEFAULT_NOTE_WIDTH, MAX_NOTE_CONTENT_BYTES,
+    MAX_NOTE_TITLE_CHARS, MIN_NOTE_HEIGHT, MIN_NOTE_WIDTH, NOTE_CONTENT_FORMAT_VERSION,
+};
+
+const VALID_COLORS: &[&str] = &[
+    "sage",
+    "yellow",
+    "peach",
+    "blush",
+    "lavender",
+    "sky",
+    "mint",
+    "warm_gray",
+    "charcoal",
+    "inherit",
+];
+
+fn now_unix_millis() -> AppResult<i64> {
+    let duration = SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .map_err(|err| AppError::Validation(format!("System clock error: {err}")))?;
+    Ok(duration.as_millis() as i64)
+}
+
+pub fn empty_note_document_json() -> String {
+    r#"{"version":1,"blocks":[{"id":"b-1","type":"paragraph","spans":[{"text":""}]}]}"#.to_string()
+}
+
+pub fn validate_note_title(raw: &str) -> AppResult<String> {
+    let normalized = raw.split_whitespace().collect::<Vec<_>>().join(" ");
+    if normalized.chars().count() > MAX_NOTE_TITLE_CHARS {
+        return Err(AppError::Validation(format!(
+            "Note title must be {MAX_NOTE_TITLE_CHARS} characters or fewer."
+        )));
+    }
+    Ok(normalized)
+}
+
+pub fn validate_color_preset(raw: &str) -> AppResult<String> {
+    let normalized = raw.trim().to_ascii_lowercase();
+    if VALID_COLORS.contains(&normalized.as_str()) {
+        return Ok(normalized);
+    }
+    Err(AppError::Validation(format!(
+        "Invalid note color preset '{raw}'."
+    )))
+}
+
+pub fn validate_theme_override(raw: &str) -> AppResult<String> {
+    match raw.trim().to_ascii_lowercase().as_str() {
+        "light" => Ok("light".into()),
+        "dark" => Ok("dark".into()),
+        "system" => Ok("system".into()),
+        other => Err(AppError::Validation(format!(
+            "Invalid theme override '{other}'."
+        ))),
+    }
+}
+
+pub fn validate_font_size(raw: &str) -> AppResult<String> {
+    match raw.trim().to_ascii_lowercase().as_str() {
+        "sm" => Ok("sm".into()),
+        "md" => Ok("md".into()),
+        "lg" => Ok("lg".into()),
+        other => Err(AppError::Validation(format!(
+            "Invalid note font size '{other}'."
+        ))),
+    }
+}
+
+pub fn validate_opacity(val: f64) -> AppResult<f64> {
+    if !val.is_finite() {
+        return Err(AppError::Validation(
+            "Opacity must be a valid number.".into(),
+        ));
+    }
+    Ok(val.clamp(0.5, 1.0))
+}
+
+pub fn validate_content_json(raw: &str) -> AppResult<String> {
+    if raw.len() > MAX_NOTE_CONTENT_BYTES {
+        return Err(AppError::Validation(format!(
+            "Note content exceeds maximum size of {MAX_NOTE_CONTENT_BYTES} bytes."
+        )));
+    }
+    let parsed: serde_json::Value = serde_json::from_str(raw)
+        .map_err(|err| AppError::Validation(format!("Invalid note document JSON: {err}")))?;
+    if !parsed.is_object() {
+        return Err(AppError::Validation(
+            "Note document must be a JSON object.".into(),
+        ));
+    }
+    Ok(raw.to_string())
+}
+
+fn map_note_row(row: &Row<'_>) -> rusqlite::Result<StickyNote> {
+    Ok(StickyNote {
+        id: row.get(0)?,
+        window_label: row.get(1)?,
+        title: row.get(2)?,
+        content_json: row.get(3)?,
+        content_text: row.get(4)?,
+        content_format_version: row.get(5)?,
+        color_preset: row.get(6)?,
+        theme_override: row.get(7)?,
+        font_size: row.get(8)?,
+        opacity: row.get(9)?,
+        always_on_top: row.get::<_, i64>(10)? != 0,
+        pos_x: row.get(11)?,
+        pos_y: row.get(12)?,
+        logical_width: row.get::<_, i64>(13)?.max(i64::from(MIN_NOTE_WIDTH)) as u32,
+        logical_height: row.get::<_, i64>(14)?.max(i64::from(MIN_NOTE_HEIGHT)) as u32,
+        visible: row.get::<_, i64>(15)? != 0,
+        restore_on_startup: row.get::<_, i64>(16)? != 0,
+        archived: row.get::<_, i64>(17)? != 0,
+        deleted_at: row.get(18)?,
+        revision: row.get(19)?,
+        created_at: row.get(20)?,
+        updated_at: row.get(21)?,
+    })
+}
+
+const SELECT_NOTE_COLS: &str = "
+    id, window_label, title, content_json, content_text,
+    content_format_version, color_preset, theme_override, font_size, opacity,
+    always_on_top, pos_x, pos_y, logical_width, logical_height,
+    visible, restore_on_startup, archived, deleted_at, revision,
+    created_at, updated_at
+";
+
+pub fn list_all_notes_conn(conn: &Connection) -> AppResult<Vec<StickyNote>> {
+    let mut stmt = conn.prepare(&format!(
+        "SELECT {SELECT_NOTE_COLS} FROM sticky_notes ORDER BY updated_at DESC, id ASC"
+    ))?;
+    let rows = stmt.query_map([], map_note_row)?;
+    let mut out = Vec::new();
+    for r in rows {
+        out.push(r?);
+    }
+    Ok(out)
+}
+
+pub fn list_notes(db: &Database, query: ListNotesQuery) -> AppResult<Vec<StickyNoteSummary>> {
+    let conn = db.lock()?;
+    let filter = query.filter.as_deref().unwrap_or("all");
+    let search = query
+        .search
+        .as_deref()
+        .map(str::trim)
+        .filter(|s| !s.is_empty())
+        .map(|s| format!("%{}%", s.to_ascii_lowercase()));
+    let order_by = match query.sort.as_deref() {
+        Some("created") => "created_at DESC, id ASC",
+        Some("title") => "LOWER(title) ASC, updated_at DESC",
+        _ => "updated_at DESC, id ASC",
+    };
+    let where_clause = match filter {
+        "open" => "deleted_at IS NULL AND archived = 0 AND visible = 1",
+        "pinned" => "deleted_at IS NULL AND archived = 0 AND always_on_top = 1",
+        "archived" => "deleted_at IS NULL AND archived = 1",
+        "deleted" => "deleted_at IS NOT NULL",
+        _ => "deleted_at IS NULL AND archived = 0",
+    };
+    let limit = i64::from(query.limit.unwrap_or(500).clamp(1, 2000));
+
+    let sql = if search.is_some() {
+        format!(
+            "
+            SELECT id, window_label, title, SUBSTR(content_text, 1, 180),
+                   color_preset, theme_override, always_on_top, visible,
+                   restore_on_startup, archived, deleted_at, revision,
+                   created_at, updated_at
+            FROM sticky_notes
+            WHERE {where_clause}
+              AND (LOWER(title) LIKE ?1 OR LOWER(content_text) LIKE ?1)
+            ORDER BY {order_by}
+            LIMIT ?2
+            "
+        )
+    } else {
+        format!(
+            "
+            SELECT id, window_label, title, SUBSTR(content_text, 1, 180),
+                   color_preset, theme_override, always_on_top, visible,
+                   restore_on_startup, archived, deleted_at, revision,
+                   created_at, updated_at
+            FROM sticky_notes
+            WHERE {where_clause}
+            ORDER BY {order_by}
+            LIMIT ?1
+            "
+        )
+    };
+
+    let map_summary = |row: &Row<'_>| -> rusqlite::Result<StickyNoteSummary> {
+        Ok(StickyNoteSummary {
+            id: row.get(0)?,
+            window_label: row.get(1)?,
+            title: row.get(2)?,
+            preview: row.get(3)?,
+            color_preset: row.get(4)?,
+            theme_override: row.get(5)?,
+            always_on_top: row.get::<_, i64>(6)? != 0,
+            visible: row.get::<_, i64>(7)? != 0,
+            restore_on_startup: row.get::<_, i64>(8)? != 0,
+            archived: row.get::<_, i64>(9)? != 0,
+            deleted_at: row.get(10)?,
+            revision: row.get(11)?,
+            created_at: row.get(12)?,
+            updated_at: row.get(13)?,
+        })
+    };
+
+    let mut stmt = conn.prepare(&sql)?;
+    let mut out = Vec::new();
+    if let Some(ref pattern) = search {
+        let rows = stmt.query_map(params![pattern, limit], map_summary)?;
+        for r in rows {
+            out.push(r?);
+        }
+    } else {
+        let rows = stmt.query_map(params![limit], map_summary)?;
+        for r in rows {
+            out.push(r?);
+        }
+    }
+    Ok(out)
+}
+
+pub fn list_startup_notes(db: &Database) -> AppResult<Vec<StickyNote>> {
+    let conn = db.lock()?;
+    let mut stmt = conn.prepare(&format!(
+        "SELECT {SELECT_NOTE_COLS} FROM sticky_notes
+         WHERE deleted_at IS NULL AND archived = 0 AND visible = 1 AND restore_on_startup = 1
+         ORDER BY updated_at ASC"
+    ))?;
+    let rows = stmt.query_map([], map_note_row)?;
+    let mut out = Vec::new();
+    for r in rows {
+        out.push(r?);
+    }
+    Ok(out)
+}
+
+pub fn get_note(db: &Database, id_or_label: &str) -> AppResult<Option<StickyNote>> {
+    let conn = db.lock()?;
+    conn.query_row(
+        &format!(
+            "SELECT {SELECT_NOTE_COLS} FROM sticky_notes
+             WHERE id = ?1 OR window_label = ?1 LIMIT 1"
+        ),
+        [id_or_label],
+        map_note_row,
+    )
+    .optional()
+    .map_err(Into::into)
+}
+
+pub fn create_note(db: &Database, input: CreateNoteInput) -> AppResult<StickyNote> {
+    let title = match input.title {
+        Some(t) => validate_note_title(&t)?,
+        None => String::new(),
+    };
+    let content_json = match input.content_json {
+        Some(j) => validate_content_json(&j)?,
+        None => empty_note_document_json(),
+    };
+    let content_text = input.content_text.unwrap_or_default();
+    let color_preset = match input.color_preset {
+        Some(c) => validate_color_preset(&c)?,
+        None => "sage".to_string(),
+    };
+    let theme_override = input
+        .theme_override
+        .as_deref()
+        .map(validate_theme_override)
+        .transpose()?;
+    let font_size = match input.font_size {
+        Some(f) => validate_font_size(&f)?,
+        None => "md".to_string(),
+    };
+    let opacity = validate_opacity(input.opacity.unwrap_or(0.96))?;
+    let width = input
+        .logical_width
+        .unwrap_or(DEFAULT_NOTE_WIDTH)
+        .clamp(MIN_NOTE_WIDTH, 1200);
+    let height = input
+        .logical_height
+        .unwrap_or(DEFAULT_NOTE_HEIGHT)
+        .clamp(MIN_NOTE_HEIGHT, 1200);
+    let now = now_unix_millis()?;
+    let id = Uuid::new_v4().to_string();
+    let window_label = format!("note-{}", &id[..8]);
+
+    let conn = db.lock()?;
+    conn.execute(
+        "
+        INSERT INTO sticky_notes (
+            id, window_label, title, content_json, content_text,
+            content_format_version, color_preset, theme_override, font_size, opacity,
+            always_on_top, pos_x, pos_y, logical_width, logical_height,
+            visible, restore_on_startup, archived, deleted_at, revision,
+            created_at, updated_at
+        )
+        VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15, ?16, ?17, 0, NULL, 1, ?18, ?18)
+        ",
+        params![
+            id,
+            window_label,
+            title,
+            content_json,
+            content_text,
+            NOTE_CONTENT_FORMAT_VERSION,
+            color_preset,
+            theme_override,
+            font_size,
+            opacity,
+            if input.always_on_top.unwrap_or(false) { 1_i64 } else { 0_i64 },
+            input.pos_x,
+            input.pos_y,
+            i64::from(width),
+            i64::from(height),
+            if input.visible.unwrap_or(true) { 1_i64 } else { 0_i64 },
+            if input.restore_on_startup.unwrap_or(true) { 1_i64 } else { 0_i64 },
+            now
+        ],
+    )?;
+
+    conn.query_row(
+        &format!("SELECT {SELECT_NOTE_COLS} FROM sticky_notes WHERE id = ?1"),
+        [&id],
+        map_note_row,
+    )
+    .map_err(Into::into)
+}
+
+pub fn save_note_content(db: &Database, input: SaveNoteContentInput) -> AppResult<StickyNote> {
+    let content_json = validate_content_json(&input.content_json)?;
+    if input.content_text.len() > MAX_NOTE_CONTENT_BYTES {
+        return Err(AppError::Validation(
+            "Note plain text exceeds maximum allowed size.".into(),
+        ));
+    }
+    let title_opt = input
+        .title
+        .as_deref()
+        .map(validate_note_title)
+        .transpose()?;
+    let now = now_unix_millis()?;
+    let version = input
+        .content_format_version
+        .unwrap_or(NOTE_CONTENT_FORMAT_VERSION);
+
+    let conn = db.lock()?;
+    let current: StickyNote = conn
+        .query_row(
+            &format!("SELECT {SELECT_NOTE_COLS} FROM sticky_notes WHERE id = ?1"),
+            [&input.id],
+            map_note_row,
+        )
+        .optional()?
+        .ok_or_else(|| AppError::NotFound(format!("Note '{}' not found.", input.id)))?;
+
+    if let Some(expected) = input.expected_revision {
+        if current.revision != expected {
+            return Err(AppError::Validation(format!(
+                "Stale save rejected (expected revision {expected}, current {}).",
+                current.revision
+            )));
+        }
+    }
+
+    let next_title = title_opt.unwrap_or(current.title);
+    let next_rev = current.revision + 1;
+
+    conn.execute(
+        "
+        UPDATE sticky_notes
+        SET title = ?2,
+            content_json = ?3,
+            content_text = ?4,
+            content_format_version = ?5,
+            revision = ?6,
+            updated_at = ?7
+        WHERE id = ?1
+        ",
+        params![
+            input.id,
+            next_title,
+            content_json,
+            input.content_text,
+            version,
+            next_rev,
+            now
+        ],
+    )?;
+
+    conn.query_row(
+        &format!("SELECT {SELECT_NOTE_COLS} FROM sticky_notes WHERE id = ?1"),
+        [&input.id],
+        map_note_row,
+    )
+    .map_err(Into::into)
+}
+
+pub fn update_note(db: &Database, input: UpdateNoteInput) -> AppResult<StickyNote> {
+    let now = now_unix_millis()?;
+    let conn = db.lock()?;
+    let current: StickyNote = conn
+        .query_row(
+            &format!("SELECT {SELECT_NOTE_COLS} FROM sticky_notes WHERE id = ?1"),
+            [&input.id],
+            map_note_row,
+        )
+        .optional()?
+        .ok_or_else(|| AppError::NotFound(format!("Note '{}' not found.", input.id)))?;
+
+    let title = match input.title {
+        Some(t) => validate_note_title(&t)?,
+        None => current.title,
+    };
+    let color_preset = match input.color_preset {
+        Some(c) => validate_color_preset(&c)?,
+        None => current.color_preset,
+    };
+    let theme_override = if input.clear_theme_override.unwrap_or(false) {
+        None
+    } else {
+        match input.theme_override {
+            Some(t) => Some(validate_theme_override(&t)?),
+            None => current.theme_override,
+        }
+    };
+    let font_size = match input.font_size {
+        Some(f) => validate_font_size(&f)?,
+        None => current.font_size,
+    };
+    let opacity = match input.opacity {
+        Some(o) => validate_opacity(o)?,
+        None => current.opacity,
+    };
+    let (pos_x, pos_y) = if input.clear_position.unwrap_or(false) {
+        (None, None)
+    } else {
+        (input.pos_x.or(current.pos_x), input.pos_y.or(current.pos_y))
+    };
+    let logical_width = input
+        .logical_width
+        .unwrap_or(current.logical_width)
+        .clamp(MIN_NOTE_WIDTH, 1200);
+    let logical_height = input
+        .logical_height
+        .unwrap_or(current.logical_height)
+        .clamp(MIN_NOTE_HEIGHT, 1200);
+    let always_on_top = input.always_on_top.unwrap_or(current.always_on_top);
+    let archived = input.archived.unwrap_or(current.archived);
+    let visible = if archived {
+        false
+    } else {
+        input.visible.unwrap_or(current.visible)
+    };
+    let restore_on_startup = input
+        .restore_on_startup
+        .unwrap_or(current.restore_on_startup);
+
+    conn.execute(
+        "
+        UPDATE sticky_notes
+        SET title = ?2, color_preset = ?3, theme_override = ?4, font_size = ?5, opacity = ?6,
+            always_on_top = ?7, pos_x = ?8, pos_y = ?9, logical_width = ?10, logical_height = ?11,
+            visible = ?12, restore_on_startup = ?13, archived = ?14, updated_at = ?15
+        WHERE id = ?1
+        ",
+        params![
+            input.id,
+            title,
+            color_preset,
+            theme_override,
+            font_size,
+            opacity,
+            if always_on_top { 1_i64 } else { 0_i64 },
+            pos_x,
+            pos_y,
+            i64::from(logical_width),
+            i64::from(logical_height),
+            if visible { 1_i64 } else { 0_i64 },
+            if restore_on_startup { 1_i64 } else { 0_i64 },
+            if archived { 1_i64 } else { 0_i64 },
+            now
+        ],
+    )?;
+
+    conn.query_row(
+        &format!("SELECT {SELECT_NOTE_COLS} FROM sticky_notes WHERE id = ?1"),
+        [&input.id],
+        map_note_row,
+    )
+    .map_err(Into::into)
+}
+
+pub fn duplicate_note(db: &Database, id: &str) -> AppResult<StickyNote> {
+    let source =
+        get_note(db, id)?.ok_or_else(|| AppError::NotFound(format!("Note '{id}' not found.")))?;
+    let next_title = if source.title.is_empty() {
+        String::new()
+    } else {
+        let candidate = format!("{} (Copy)", source.title);
+        candidate
+            .chars()
+            .take(MAX_NOTE_TITLE_CHARS)
+            .collect::<String>()
+    };
+    create_note(
+        db,
+        CreateNoteInput {
+            title: Some(next_title),
+            content_json: Some(source.content_json),
+            content_text: Some(source.content_text),
+            color_preset: Some(source.color_preset),
+            theme_override: source.theme_override,
+            font_size: Some(source.font_size),
+            opacity: Some(source.opacity),
+            always_on_top: Some(source.always_on_top),
+            visible: Some(true),
+            restore_on_startup: Some(source.restore_on_startup),
+            pos_x: source.pos_x.map(|x| x.saturating_add(32)),
+            pos_y: source.pos_y.map(|y| y.saturating_add(32)),
+            logical_width: Some(source.logical_width),
+            logical_height: Some(source.logical_height),
+        },
+    )
+}
+
+pub fn soft_delete_note(db: &Database, id: &str) -> AppResult<StickyNote> {
+    let now = now_unix_millis()?;
+    let conn = db.lock()?;
+    let updated = conn.execute(
+        "UPDATE sticky_notes SET deleted_at = ?2, visible = 0, updated_at = ?2 WHERE id = ?1",
+        params![id, now],
+    )?;
+    if updated == 0 {
+        return Err(AppError::NotFound(format!("Note '{id}' not found.")));
+    }
+    conn.query_row(
+        &format!("SELECT {SELECT_NOTE_COLS} FROM sticky_notes WHERE id = ?1"),
+        [id],
+        map_note_row,
+    )
+    .map_err(Into::into)
+}
+
+pub fn restore_note(db: &Database, id: &str) -> AppResult<StickyNote> {
+    let now = now_unix_millis()?;
+    let conn = db.lock()?;
+    let updated = conn.execute(
+        "UPDATE sticky_notes SET deleted_at = NULL, archived = 0, visible = 1, updated_at = ?2 WHERE id = ?1",
+        params![id, now],
+    )?;
+    if updated == 0 {
+        return Err(AppError::NotFound(format!("Note '{id}' not found.")));
+    }
+    conn.query_row(
+        &format!("SELECT {SELECT_NOTE_COLS} FROM sticky_notes WHERE id = ?1"),
+        [id],
+        map_note_row,
+    )
+    .map_err(Into::into)
+}
+
+pub fn delete_note_permanently(db: &Database, id: &str) -> AppResult<()> {
+    let conn = db.lock()?;
+    let deleted = conn.execute("DELETE FROM sticky_notes WHERE id = ?1", [id])?;
+    if deleted == 0 {
+        return Err(AppError::NotFound(format!("Note '{id}' not found.")));
+    }
+    Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn creates_saves_with_revision_check_and_rejects_stale_overwrite() {
+        let db = Database::open_in_memory().unwrap();
+        let note = create_note(
+            &db,
+            CreateNoteInput {
+                title: Some("Ideas".into()),
+                color_preset: Some("lavender".into()),
+                content_text: Some("Initial".into()),
+                ..Default::default()
+            },
+        )
+        .unwrap();
+        assert_eq!(note.revision, 1);
+        assert_eq!(note.color_preset, "lavender");
+
+        let saved = save_note_content(
+            &db,
+            SaveNoteContentInput {
+                id: note.id.clone(),
+                title: Some("Ideas Updated".into()),
+                content_json: r#"{"version":1,"blocks":[{"id":"1","type":"paragraph","spans":[{"text":"Hello 🚀 世界"}]}]}"#.into(),
+                content_text: "Hello 🚀 世界".into(),
+                expected_revision: Some(1),
+                ..Default::default()
+            },
+        )
+        .unwrap();
+        assert_eq!(saved.revision, 2);
+        assert_eq!(saved.content_text, "Hello 🚀 世界");
+
+        let stale = save_note_content(
+            &db,
+            SaveNoteContentInput {
+                id: note.id.clone(),
+                content_json: r#"{"version":1,"blocks":[]}"#.into(),
+                content_text: "Stale".into(),
+                expected_revision: Some(1),
+                ..Default::default()
+            },
+        );
+        assert!(stale.is_err());
+    }
+
+    #[test]
+    fn supports_archive_soft_delete_restore_duplicate_and_search() {
+        let db = Database::open_in_memory().unwrap();
+        let a = create_note(
+            &db,
+            CreateNoteInput {
+                title: Some("Meeting Notes".into()),
+                content_text: Some("Quarterly roadmap review".into()),
+                always_on_top: Some(true),
+                ..Default::default()
+            },
+        )
+        .unwrap();
+        let b = duplicate_note(&db, &a.id).unwrap();
+        assert!(b.title.contains("(Copy)"));
+
+        let hits = list_notes(
+            &db,
+            ListNotesQuery {
+                search: Some("roadmap".into()),
+                ..Default::default()
+            },
+        )
+        .unwrap();
+        assert_eq!(hits.len(), 2);
+
+        let archived = update_note(
+            &db,
+            UpdateNoteInput {
+                id: a.id.clone(),
+                archived: Some(true),
+                ..Default::default()
+            },
+        )
+        .unwrap();
+        assert!(archived.archived);
+        assert!(!archived.visible);
+
+        let deleted = soft_delete_note(&db, &b.id).unwrap();
+        assert!(deleted.deleted_at.is_some());
+        assert!(!deleted.visible);
+        assert_eq!(list_startup_notes(&db).unwrap().len(), 0);
+
+        let restored = restore_note(&db, &b.id).unwrap();
+        assert!(restored.deleted_at.is_none());
+        assert!(restored.visible);
+
+        delete_note_permanently(&db, &a.id).unwrap();
+        assert!(get_note(&db, &a.id).unwrap().is_none());
+    }
+
+    #[test]
+    fn rejects_invalid_document_json_and_color_presets() {
+        let db = Database::open_in_memory().unwrap();
+        assert!(create_note(
+            &db,
+            CreateNoteInput {
+                content_json: Some("not-json".into()),
+                ..Default::default()
+            }
+        )
+        .is_err());
+        assert!(create_note(
+            &db,
+            CreateNoteInput {
+                color_preset: Some("neon-purple".into()),
+                ..Default::default()
+            }
+        )
+        .is_err());
+    }
+}

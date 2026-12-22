@@ -1,0 +1,247 @@
+use tauri::{AppHandle, Emitter, Manager, State};
+
+use crate::database::Database;
+use crate::models::error::{AppError, AppResult};
+use crate::models::note::{
+    CreateNoteInput, ListNotesQuery, SaveNoteContentInput, StickyNote, StickyNoteSummary,
+    UpdateNoteInput,
+};
+use crate::services::note_service;
+
+fn notify_notes_changed(app: &AppHandle) {
+    crate::rebuild_tray_notes_menu(app);
+    let _ = app.emit("dewdrop://notes-changed", ());
+}
+
+#[tauri::command]
+pub fn list_notes(
+    db: State<'_, Database>,
+    query: Option<ListNotesQuery>,
+) -> AppResult<Vec<StickyNoteSummary>> {
+    note_service::list_notes(&db, query.unwrap_or_default())
+}
+
+#[tauri::command]
+pub fn get_note(db: State<'_, Database>, id_or_label: String) -> AppResult<Option<StickyNote>> {
+    note_service::get_note(&db, &id_or_label)
+}
+
+#[tauri::command]
+pub async fn create_note(
+    app: AppHandle,
+    db: State<'_, Database>,
+    input: CreateNoteInput,
+) -> AppResult<StickyNote> {
+    let open_now = input.visible.unwrap_or(true);
+    let note = note_service::create_note(&db, input)?;
+    if open_now {
+        if let Err(err) = crate::open_note_window(&app, &note) {
+            let _ = note_service::delete_note_permanently(&db, &note.id);
+            return Err(err);
+        }
+    }
+    notify_notes_changed(&app);
+    Ok(note)
+}
+
+#[tauri::command]
+pub fn save_note_content(
+    app: AppHandle,
+    db: State<'_, Database>,
+    input: SaveNoteContentInput,
+) -> AppResult<StickyNote> {
+    let saved = note_service::save_note_content(&db, input)?;
+    notify_notes_changed(&app);
+    Ok(saved)
+}
+
+#[tauri::command]
+pub async fn update_note(
+    app: AppHandle,
+    db: State<'_, Database>,
+    input: UpdateNoteInput,
+) -> AppResult<StickyNote> {
+    let updated = note_service::update_note(&db, input)?;
+    if let Some(window) = app.get_webview_window(&updated.window_label) {
+        let _ = window.set_always_on_top(updated.always_on_top);
+        let title = if updated.title.is_empty() {
+            "Dewdrop Note".to_string()
+        } else {
+            updated.title.clone()
+        };
+        let _ = window.set_title(&title);
+        if updated.visible && updated.deleted_at.is_none() && !updated.archived {
+            let _ = window.show();
+        } else {
+            let _ = window.hide();
+        }
+    } else if updated.visible && updated.deleted_at.is_none() && !updated.archived {
+        let _ = crate::open_note_window(&app, &updated);
+    }
+    notify_notes_changed(&app);
+    Ok(updated)
+}
+
+#[tauri::command]
+pub async fn duplicate_note(
+    app: AppHandle,
+    db: State<'_, Database>,
+    id: String,
+) -> AppResult<StickyNote> {
+    let note = note_service::duplicate_note(&db, &id)?;
+    if let Err(err) = crate::open_note_window(&app, &note) {
+        let _ = note_service::delete_note_permanently(&db, &note.id);
+        return Err(err);
+    }
+    notify_notes_changed(&app);
+    Ok(note)
+}
+
+#[tauri::command]
+pub async fn show_note(
+    app: AppHandle,
+    db: State<'_, Database>,
+    id: String,
+) -> AppResult<StickyNote> {
+    let updated = note_service::update_note(
+        &db,
+        UpdateNoteInput {
+            id,
+            visible: Some(true),
+            ..Default::default()
+        },
+    )?;
+    if updated.deleted_at.is_some() || updated.archived {
+        return Err(AppError::Validation(
+            "Restore this note before opening it.".into(),
+        ));
+    }
+    crate::open_note_window(&app, &updated)?;
+    notify_notes_changed(&app);
+    Ok(updated)
+}
+
+#[tauri::command]
+pub async fn hide_note(
+    app: AppHandle,
+    db: State<'_, Database>,
+    id: String,
+) -> AppResult<StickyNote> {
+    let updated = note_service::update_note(
+        &db,
+        UpdateNoteInput {
+            id,
+            visible: Some(false),
+            ..Default::default()
+        },
+    )?;
+    if let Some(window) = app.get_webview_window(&updated.window_label) {
+        let _ = window.hide();
+    }
+    notify_notes_changed(&app);
+    Ok(updated)
+}
+
+#[tauri::command]
+pub async fn show_all_notes(app: AppHandle, db: State<'_, Database>) -> AppResult<()> {
+    let notes = note_service::list_notes(
+        &db,
+        ListNotesQuery {
+            filter: Some("all".into()),
+            limit: Some(25),
+            ..Default::default()
+        },
+    )?;
+    for n in notes {
+        if let Ok(updated) = note_service::update_note(
+            &db,
+            UpdateNoteInput {
+                id: n.id,
+                visible: Some(true),
+                ..Default::default()
+            },
+        ) {
+            let _ = crate::open_note_window(&app, &updated);
+        }
+    }
+    notify_notes_changed(&app);
+    Ok(())
+}
+
+#[tauri::command]
+pub async fn hide_all_notes(app: AppHandle, db: State<'_, Database>) -> AppResult<()> {
+    let notes = note_service::list_notes(
+        &db,
+        ListNotesQuery {
+            filter: Some("open".into()),
+            limit: Some(200),
+            ..Default::default()
+        },
+    )?;
+    for n in notes {
+        let _ = note_service::update_note(
+            &db,
+            UpdateNoteInput {
+                id: n.id,
+                visible: Some(false),
+                ..Default::default()
+            },
+        );
+        if let Some(window) = app.get_webview_window(&n.window_label) {
+            let _ = window.hide();
+        }
+    }
+    notify_notes_changed(&app);
+    Ok(())
+}
+
+#[tauri::command]
+pub async fn soft_delete_note(
+    app: AppHandle,
+    db: State<'_, Database>,
+    id: String,
+) -> AppResult<StickyNote> {
+    let target = note_service::soft_delete_note(&db, &id)?;
+    if let Some(debouncer) = app.try_state::<std::sync::Arc<crate::WindowBoundsDebouncer>>() {
+        debouncer.cancel_note(&target.window_label);
+    }
+    if let Some(window) = app.get_webview_window(&target.window_label) {
+        let _ = window.destroy();
+    }
+    notify_notes_changed(&app);
+    Ok(target)
+}
+
+#[tauri::command]
+pub async fn restore_note(
+    app: AppHandle,
+    db: State<'_, Database>,
+    id: String,
+) -> AppResult<StickyNote> {
+    let restored = note_service::restore_note(&db, &id)?;
+    let _ = crate::open_note_window(&app, &restored);
+    notify_notes_changed(&app);
+    Ok(restored)
+}
+
+#[tauri::command]
+pub async fn delete_note_permanently(
+    app: AppHandle,
+    db: State<'_, Database>,
+    id: String,
+) -> AppResult<()> {
+    let target = note_service::get_note(&db, &id)?;
+    if let Some(ref n) = target {
+        if let Some(debouncer) = app.try_state::<std::sync::Arc<crate::WindowBoundsDebouncer>>() {
+            debouncer.cancel_note(&n.window_label);
+        }
+    }
+    note_service::delete_note_permanently(&db, &id)?;
+    if let Some(n) = target {
+        if let Some(window) = app.get_webview_window(&n.window_label) {
+            let _ = window.destroy();
+        }
+    }
+    notify_notes_changed(&app);
+    Ok(())
+}

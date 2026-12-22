@@ -2,6 +2,7 @@ pub mod error;
 pub mod focus;
 pub mod insights;
 pub mod list;
+pub mod note;
 pub mod preferences;
 pub mod subtask;
 pub mod tag;

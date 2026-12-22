@@ -37,6 +37,12 @@ const TRAY_MENU_WIDGETS_NEW: &str = "widgets_new";
 const TRAY_MENU_WIDGETS_MANAGE: &str = "widgets_manage";
 const TRAY_WIDGET_PREFIX: &str = "tray_widget:";
 const MAX_TRAY_WIDGET_ITEMS: usize = 15;
+const TRAY_MENU_NOTES_NEW: &str = "notes_new";
+const TRAY_MENU_NOTES_MANAGE: &str = "notes_manage";
+const TRAY_MENU_NOTES_SHOW_ALL: &str = "notes_show_all";
+const TRAY_MENU_NOTES_HIDE_ALL: &str = "notes_hide_all";
+const TRAY_NOTE_PREFIX: &str = "tray_note:";
+const MAX_TRAY_NOTE_ITEMS: usize = 15;
 pub const INSIGHTS_LABEL: &str = "insights";
 pub const INSIGHTS_DEFAULT_WIDTH: f64 = 900.0;
 pub const INSIGHTS_DEFAULT_HEIGHT: f64 = 680.0;
@@ -67,6 +73,65 @@ struct TrayTrackingItems {
 
 struct TrayWidgetsMenu {
     submenu: Submenu<tauri::Wry>,
+}
+
+struct TrayNotesMenu {
+    submenu: Submenu<tauri::Wry>,
+}
+
+pub fn rebuild_tray_notes_menu(app: &AppHandle) {
+    let Some(state) = app.try_state::<TrayNotesMenu>() else {
+        return;
+    };
+    let Some(db) = app.try_state::<Database>() else {
+        return;
+    };
+    let Ok(notes) = services::note_service::list_notes(
+        &db,
+        models::note::ListNotesQuery {
+            filter: Some("all".into()),
+            limit: Some(MAX_TRAY_NOTE_ITEMS as u32 + 1),
+            ..Default::default()
+        },
+    ) else {
+        return;
+    };
+    if let Ok(existing) = state.submenu.items() {
+        for item in existing {
+            let _ = state.submenu.remove(&item);
+        }
+    }
+    let total = notes.len();
+    for n in notes.into_iter().take(MAX_TRAY_NOTE_ITEMS) {
+        let base_title = if n.title.trim().is_empty() {
+            "Untitled note".to_string()
+        } else {
+            n.title.trim().to_string()
+        };
+        let label = if n.visible {
+            base_title
+        } else {
+            format!("{base_title} (hidden)")
+        };
+        let item_id = format!("{TRAY_NOTE_PREFIX}{}", n.id);
+        if let Ok(item) = MenuItem::with_id(app, item_id, label, true, None::<&str>) {
+            let _ = state.submenu.append(&item);
+        }
+    }
+    if total > MAX_TRAY_NOTE_ITEMS {
+        if let Ok(sep) = PredefinedMenuItem::separator(app) {
+            let _ = state.submenu.append(&sep);
+        }
+        if let Ok(more) = MenuItem::with_id(
+            app,
+            TRAY_MENU_NOTES_MANAGE,
+            "Manage all notes...",
+            true,
+            None::<&str>,
+        ) {
+            let _ = state.submenu.append(&more);
+        }
+    }
 }
 
 pub fn rebuild_tray_widgets_menu(app: &AppHandle) {
@@ -309,6 +374,7 @@ struct PendingBounds {
 pub(crate) struct WindowBoundsDebouncer {
     pending: Mutex<PendingBounds>,
     pending_widgets: Mutex<std::collections::HashMap<String, PendingBounds>>,
+    pending_notes: Mutex<std::collections::HashMap<String, PendingBounds>>,
     generation: AtomicU64,
     worker_running: AtomicBool,
 }
@@ -318,6 +384,7 @@ impl WindowBoundsDebouncer {
         Self {
             pending: Mutex::new(PendingBounds::default()),
             pending_widgets: Mutex::new(std::collections::HashMap::new()),
+            pending_notes: Mutex::new(std::collections::HashMap::new()),
             generation: AtomicU64::new(0),
             worker_running: AtomicBool::new(false),
         }
@@ -363,6 +430,30 @@ impl WindowBoundsDebouncer {
         }
     }
 
+    fn record_note_move(&self, app: &AppHandle, label: &str, x: i32, y: i32) {
+        if let Ok(mut map) = self.pending_notes.lock() {
+            let entry = map.entry(label.to_string()).or_default();
+            entry.x = Some(x);
+            entry.y = Some(y);
+        }
+        self.schedule_flush(app);
+    }
+
+    fn record_note_resize(&self, app: &AppHandle, label: &str, width: u32, height: u32) {
+        if let Ok(mut map) = self.pending_notes.lock() {
+            let entry = map.entry(label.to_string()).or_default();
+            entry.width = Some(width);
+            entry.height = Some(height);
+        }
+        self.schedule_flush(app);
+    }
+
+    pub fn cancel_note(&self, label: &str) {
+        if let Ok(mut map) = self.pending_notes.lock() {
+            map.remove(label);
+        }
+    }
+
     fn schedule_flush(&self, app: &AppHandle) {
         self.generation.fetch_add(1, Ordering::SeqCst);
         if self
@@ -391,6 +482,10 @@ impl WindowBoundsDebouncer {
                 Ok(mut guard) => std::mem::take(&mut *guard),
                 Err(_) => std::collections::HashMap::new(),
             };
+            let note_snapshots = match state.pending_notes.lock() {
+                Ok(mut guard) => std::mem::take(&mut *guard),
+                Err(_) => std::collections::HashMap::new(),
+            };
 
             state.worker_running.store(false, Ordering::SeqCst);
 
@@ -412,6 +507,23 @@ impl WindowBoundsDebouncer {
                             &db,
                             models::widget::UpdateWidgetInput {
                                 id: w.id,
+                                pos_x: bounds.x,
+                                pos_y: bounds.y,
+                                logical_width: bounds.width,
+                                logical_height: bounds.height,
+                                ..Default::default()
+                            },
+                        );
+                    }
+                }
+            }
+            if !note_snapshots.is_empty() {
+                for (label, bounds) in note_snapshots {
+                    if let Ok(Some(n)) = services::note_service::get_note(&db, &label) {
+                        let _ = services::note_service::update_note(
+                            &db,
+                            models::note::UpdateNoteInput {
+                                id: n.id,
                                 pos_x: bounds.x,
                                 pos_y: bounds.y,
                                 logical_width: bounds.width,
@@ -1218,6 +1330,35 @@ fn setup_tray(app: &AppHandle) -> tauri::Result<()> {
         None::<&str>,
     )?;
     let widgets_submenu = Submenu::with_id(app, "widgets_submenu", "Widgets", true)?;
+    let notes_new_item = MenuItem::with_id(
+        app,
+        TRAY_MENU_NOTES_NEW,
+        "New sticky note",
+        true,
+        None::<&str>,
+    )?;
+    let notes_manage_item = MenuItem::with_id(
+        app,
+        TRAY_MENU_NOTES_MANAGE,
+        "Manage notes...",
+        true,
+        None::<&str>,
+    )?;
+    let notes_show_all_item = MenuItem::with_id(
+        app,
+        TRAY_MENU_NOTES_SHOW_ALL,
+        "Show all notes",
+        true,
+        None::<&str>,
+    )?;
+    let notes_hide_all_item = MenuItem::with_id(
+        app,
+        TRAY_MENU_NOTES_HIDE_ALL,
+        "Hide all notes",
+        true,
+        None::<&str>,
+    )?;
+    let notes_submenu = Submenu::with_id(app, "notes_submenu", "Notes", true)?;
     let sep_widgets = PredefinedMenuItem::separator(app)?;
     let quick_capture_item = MenuItem::with_id(
         app,
@@ -1249,6 +1390,11 @@ fn setup_tray(app: &AppHandle) -> tauri::Result<()> {
             &widgets_new_item,
             &widgets_manage_item,
             &widgets_submenu,
+            &notes_new_item,
+            &notes_manage_item,
+            &notes_show_all_item,
+            &notes_hide_all_item,
+            &notes_submenu,
             &sep_widgets,
             &insights_item,
             &quick_capture_item,
@@ -1259,7 +1405,11 @@ fn setup_tray(app: &AppHandle) -> tauri::Result<()> {
     app.manage(TrayWidgetsMenu {
         submenu: widgets_submenu,
     });
+    app.manage(TrayNotesMenu {
+        submenu: notes_submenu,
+    });
     rebuild_tray_widgets_menu(app);
+    rebuild_tray_notes_menu(app);
     app.manage(TrayFocusItems {
         status: focus_status_item,
         toggle: focus_toggle_item,
@@ -1425,6 +1575,97 @@ fn setup_tray(app: &AppHandle) -> tauri::Result<()> {
                     serde_json::json!({ "section": "widgets" }),
                 );
             }
+            TRAY_MENU_NOTES_NEW => {
+                let db = app.state::<Database>();
+                if let Ok(note) = services::note_service::create_note(
+                    &db,
+                    models::note::CreateNoteInput {
+                        visible: Some(true),
+                        restore_on_startup: Some(true),
+                        ..Default::default()
+                    },
+                ) {
+                    let _ = open_note_window(app, &note);
+                    rebuild_tray_notes_menu(app);
+                    let _ = app.emit("dewdrop://notes-changed", ());
+                }
+            }
+            TRAY_MENU_NOTES_MANAGE => {
+                reveal_main_window(app, false);
+                let _ = app.emit(
+                    "dewdrop://open-settings-section",
+                    serde_json::json!({ "section": "notes" }),
+                );
+            }
+            TRAY_MENU_NOTES_SHOW_ALL => {
+                let db = app.state::<Database>();
+                if let Ok(notes) = services::note_service::list_notes(
+                    &db,
+                    models::note::ListNotesQuery {
+                        filter: Some("all".into()),
+                        limit: Some(25),
+                        ..Default::default()
+                    },
+                ) {
+                    for n in notes {
+                        if let Ok(updated) = services::note_service::update_note(
+                            &db,
+                            models::note::UpdateNoteInput {
+                                id: n.id,
+                                visible: Some(true),
+                                ..Default::default()
+                            },
+                        ) {
+                            let _ = open_note_window(app, &updated);
+                        }
+                    }
+                    rebuild_tray_notes_menu(app);
+                    let _ = app.emit("dewdrop://notes-changed", ());
+                }
+            }
+            TRAY_MENU_NOTES_HIDE_ALL => {
+                let db = app.state::<Database>();
+                if let Ok(notes) = services::note_service::list_notes(
+                    &db,
+                    models::note::ListNotesQuery {
+                        filter: Some("open".into()),
+                        limit: Some(200),
+                        ..Default::default()
+                    },
+                ) {
+                    for n in notes {
+                        let _ = services::note_service::update_note(
+                            &db,
+                            models::note::UpdateNoteInput {
+                                id: n.id,
+                                visible: Some(false),
+                                ..Default::default()
+                            },
+                        );
+                        if let Some(win) = app.get_webview_window(&n.window_label) {
+                            let _ = win.hide();
+                        }
+                    }
+                    rebuild_tray_notes_menu(app);
+                    let _ = app.emit("dewdrop://notes-changed", ());
+                }
+            }
+            id if id.starts_with(TRAY_NOTE_PREFIX) => {
+                let note_id = &id[TRAY_NOTE_PREFIX.len()..];
+                let db = app.state::<Database>();
+                if let Ok(updated) = services::note_service::update_note(
+                    &db,
+                    models::note::UpdateNoteInput {
+                        id: note_id.to_string(),
+                        visible: Some(true),
+                        ..Default::default()
+                    },
+                ) {
+                    let _ = open_note_window(app, &updated);
+                    rebuild_tray_notes_menu(app);
+                    let _ = app.emit("dewdrop://notes-changed", ());
+                }
+            }
             TRAY_MENU_INSIGHTS => {
                 let _ = open_insights_window(app);
             }
@@ -1467,6 +1708,57 @@ fn setup_tray(app: &AppHandle) -> tauri::Result<()> {
     }
 
     builder.build(app)?;
+    Ok(())
+}
+
+pub fn open_note_window(app: &AppHandle, note: &models::note::StickyNote) -> AppResult<()> {
+    if let Some(existing) = app.get_webview_window(&note.window_label) {
+        let _ = existing.show();
+        let _ = existing.unminimize();
+        let _ = existing.set_focus();
+        return Ok(());
+    }
+    let url = format!("index.html?view=note&noteId={}", note.id);
+    let title = if note.title.trim().is_empty() {
+        "Dewdrop Note"
+    } else {
+        note.title.trim()
+    };
+    let mut builder = tauri::WebviewWindowBuilder::new(
+        app,
+        &note.window_label,
+        tauri::WebviewUrl::App(url.into()),
+    )
+    .title(title)
+    .inner_size(
+        f64::from(note.logical_width),
+        f64::from(note.logical_height),
+    )
+    .min_inner_size(
+        f64::from(models::note::MIN_NOTE_WIDTH),
+        f64::from(models::note::MIN_NOTE_HEIGHT),
+    )
+    .decorations(false)
+    .transparent(true)
+    .disable_drag_drop_handler()
+    .resizable(true)
+    .always_on_top(note.always_on_top)
+    .shadow(true);
+
+    if let (Some(x), Some(y)) = (note.pos_x, note.pos_y) {
+        if x > MIN_VALID_WINDOW_COORD && y > MIN_VALID_WINDOW_COORD {
+            builder = builder.position(f64::from(x), f64::from(y));
+        } else {
+            builder = builder.center();
+        }
+    } else {
+        builder = builder.center();
+    }
+
+    let window = builder
+        .build()
+        .map_err(|err| AppError::Window(format!("Failed to open sticky note window: {err}")))?;
+    let _ = window.set_focus();
     Ok(())
 }
 
@@ -1621,6 +1913,27 @@ fn restore_window_state(window: &WebviewWindow, db: &Database) {
 
 fn handle_window_event(window: &tauri::Window, event: &WindowEvent) {
     let label = window.label().to_string();
+    if label.starts_with("note-") {
+        let debouncer = window.state::<Arc<WindowBoundsDebouncer>>();
+        match event {
+            WindowEvent::Moved(pos)
+                if pos.x > MIN_VALID_WINDOW_COORD && pos.y > MIN_VALID_WINDOW_COORD =>
+            {
+                debouncer.record_note_move(window.app_handle(), &label, pos.x, pos.y);
+            }
+            WindowEvent::Resized(size) if size.width > 0 && size.height > 0 => {
+                let scale = window.scale_factor().unwrap_or(1.0);
+                let logical_w =
+                    physical_to_logical(size.width, scale, models::note::MIN_NOTE_WIDTH);
+                let logical_h =
+                    physical_to_logical(size.height, scale, models::note::MIN_NOTE_HEIGHT);
+                debouncer.record_note_resize(window.app_handle(), &label, logical_w, logical_h);
+            }
+            _ => {}
+        }
+        return;
+    }
+
     if label.starts_with("widget-") {
         let debouncer = window.state::<Arc<WindowBoundsDebouncer>>();
         match event {
@@ -1761,6 +2074,11 @@ pub fn run() {
                         }
                     }
                 }
+                if let Ok(notes) = services::note_service::list_startup_notes(&db_state) {
+                    for n in notes {
+                        let _ = open_note_window(app.handle(), &n);
+                    }
+                }
             }
             setup_tray(app.handle())?;
             if let Some(sw) = app
@@ -1804,6 +2122,19 @@ pub fn run() {
             commands::widgets::hide_all_widgets,
             commands::widgets::reset_widget_position,
             commands::widgets::bring_all_widgets_into_view,
+            commands::notes::list_notes,
+            commands::notes::get_note,
+            commands::notes::create_note,
+            commands::notes::save_note_content,
+            commands::notes::update_note,
+            commands::notes::duplicate_note,
+            commands::notes::show_note,
+            commands::notes::hide_note,
+            commands::notes::show_all_notes,
+            commands::notes::hide_all_notes,
+            commands::notes::soft_delete_note,
+            commands::notes::restore_note,
+            commands::notes::delete_note_permanently,
             commands::time_tracking::get_stopwatch_state,
             commands::time_tracking::start_stopwatch,
             commands::time_tracking::pause_stopwatch,

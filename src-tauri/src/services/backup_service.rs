@@ -10,6 +10,7 @@ use crate::models::error::{AppError, AppResult};
 use crate::models::focus::FocusSession;
 use crate::models::insights::TaskCompletionEvent;
 use crate::models::list::TaskList;
+use crate::models::note::StickyNote;
 use crate::models::preferences::{AppPreferences, UpdatePreferencesInput};
 use crate::models::subtask::Subtask;
 use crate::models::tag::{Tag, TaskTagLink};
@@ -17,8 +18,8 @@ use crate::models::task::{Task, TaskPriority};
 use crate::models::time_tracking::TimeEntry;
 use crate::models::widget::DesktopWidget;
 use crate::services::{
-    focus_service, insights_service, list_service, preferences_service, subtask_service,
-    tag_service, task_service, time_tracking_service, widget_service,
+    focus_service, insights_service, list_service, note_service, preferences_service,
+    subtask_service, tag_service, task_service, time_tracking_service, widget_service,
 };
 
 pub const BACKUP_SCHEMA_VERSION: u32 = 1;
@@ -45,6 +46,8 @@ pub struct BackupPayload {
     pub task_completion_events: Vec<TaskCompletionEvent>,
     #[serde(default)]
     pub desktop_widgets: Vec<DesktopWidget>,
+    #[serde(default)]
+    pub sticky_notes: Vec<StickyNote>,
     pub preferences: Option<AppPreferences>,
 }
 
@@ -91,13 +94,14 @@ pub fn build_backup_payload(db: &Database, app_version: &str) -> AppResult<Backu
     let task_tags = tag_service::list_task_tags(db)?;
     let preferences = preferences_service::get_preferences(db)?;
     // Read all historical tables without arbitrary limits on a single locked connection.
-    let (focus_sessions, time_entries, task_completion_events, desktop_widgets) = {
+    let (focus_sessions, time_entries, task_completion_events, desktop_widgets, sticky_notes) = {
         let conn = db.lock()?;
         (
             focus_service::list_all_focus_sessions_conn(&conn)?,
             time_tracking_service::list_all_time_entries_conn(&conn)?,
             insights_service::list_all_completion_events_conn(&conn)?,
             widget_service::list_widgets_conn(&conn)?,
+            note_service::list_all_notes_conn(&conn)?,
         )
     };
     Ok(BackupPayload {
@@ -113,6 +117,7 @@ pub fn build_backup_payload(db: &Database, app_version: &str) -> AppResult<Backu
         time_entries,
         task_completion_events,
         desktop_widgets,
+        sticky_notes,
         preferences: Some(preferences),
     })
 }
@@ -619,6 +624,58 @@ pub fn import_backup_from_str_with_options(
                 }
             }
 
+            if !payload.sticky_notes.is_empty() {
+                tx.execute("DELETE FROM sticky_notes", [])?;
+                let mut seen_note_labels = HashSet::new();
+                for n in &payload.sticky_notes {
+                    if !seen_note_labels.insert(n.window_label.clone()) {
+                        continue;
+                    }
+                    let color = note_service::validate_color_preset(&n.color_preset)
+                        .unwrap_or_else(|_| "sage".into());
+                    let font = note_service::validate_font_size(&n.font_size)
+                        .unwrap_or_else(|_| "md".into());
+                    let content_json = note_service::validate_content_json(&n.content_json)
+                        .unwrap_or_else(|_| note_service::empty_note_document_json());
+                    tx.execute(
+                        "
+                        INSERT OR IGNORE INTO sticky_notes (
+                            id, window_label, title, content_json, content_text,
+                            content_format_version, color_preset, theme_override, font_size, opacity,
+                            always_on_top, pos_x, pos_y, logical_width, logical_height,
+                            visible, restore_on_startup, archived, deleted_at, revision,
+                            created_at, updated_at
+                        )
+                        VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15, ?16, ?17, ?18, ?19, ?20, ?21, ?22)
+                        ",
+                        params![
+                            n.id,
+                            n.window_label,
+                            n.title,
+                            content_json,
+                            n.content_text,
+                            n.content_format_version,
+                            color,
+                            n.theme_override,
+                            font,
+                            n.opacity.clamp(0.5, 1.0),
+                            if n.always_on_top { 1_i64 } else { 0_i64 },
+                            n.pos_x,
+                            n.pos_y,
+                            i64::from(n.logical_width.max(220)),
+                            i64::from(n.logical_height.max(200)),
+                            if n.visible { 1_i64 } else { 0_i64 },
+                            if n.restore_on_startup { 1_i64 } else { 0_i64 },
+                            if n.archived { 1_i64 } else { 0_i64 },
+                            n.deleted_at,
+                            n.revision.max(1),
+                            n.created_at,
+                            n.updated_at
+                        ],
+                    )?;
+                }
+            }
+
             (payload.lists.len(), payload.tasks.len())
         }
         ImportMode::Merge => {
@@ -729,6 +786,58 @@ pub fn import_backup_from_str_with_options(
                             subtask.created_at,
                             now,
                             subtask.completed_at
+                        ],
+                    )?;
+                }
+            }
+
+            if !payload.sticky_notes.is_empty() {
+                tx.execute("DELETE FROM sticky_notes", [])?;
+                let mut seen_note_labels = HashSet::new();
+                for n in &payload.sticky_notes {
+                    if !seen_note_labels.insert(n.window_label.clone()) {
+                        continue;
+                    }
+                    let color = note_service::validate_color_preset(&n.color_preset)
+                        .unwrap_or_else(|_| "sage".into());
+                    let font = note_service::validate_font_size(&n.font_size)
+                        .unwrap_or_else(|_| "md".into());
+                    let content_json = note_service::validate_content_json(&n.content_json)
+                        .unwrap_or_else(|_| note_service::empty_note_document_json());
+                    tx.execute(
+                        "
+                        INSERT OR IGNORE INTO sticky_notes (
+                            id, window_label, title, content_json, content_text,
+                            content_format_version, color_preset, theme_override, font_size, opacity,
+                            always_on_top, pos_x, pos_y, logical_width, logical_height,
+                            visible, restore_on_startup, archived, deleted_at, revision,
+                            created_at, updated_at
+                        )
+                        VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15, ?16, ?17, ?18, ?19, ?20, ?21, ?22)
+                        ",
+                        params![
+                            n.id,
+                            n.window_label,
+                            n.title,
+                            content_json,
+                            n.content_text,
+                            n.content_format_version,
+                            color,
+                            n.theme_override,
+                            font,
+                            n.opacity.clamp(0.5, 1.0),
+                            if n.always_on_top { 1_i64 } else { 0_i64 },
+                            n.pos_x,
+                            n.pos_y,
+                            i64::from(n.logical_width.max(220)),
+                            i64::from(n.logical_height.max(200)),
+                            if n.visible { 1_i64 } else { 0_i64 },
+                            if n.restore_on_startup { 1_i64 } else { 0_i64 },
+                            if n.archived { 1_i64 } else { 0_i64 },
+                            n.deleted_at,
+                            n.revision.max(1),
+                            n.created_at,
+                            n.updated_at
                         ],
                     )?;
                 }
