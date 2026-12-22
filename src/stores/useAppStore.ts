@@ -216,7 +216,14 @@ function getErrorMessage(error: unknown): string {
 }
 
 export function createAppStore(adapter: DewdropAdapter = getDewdropAdapter()) {
-  let externalRefreshSeq = 0;
+  const refreshRev = {
+    tasks: 0,
+    subtasks: 0,
+    lists: 0,
+    tags: 0,
+    totals: 0,
+    preferences: 0,
+  };
   return createStore<AppState>((set, get) => ({
     lists: [],
     tasks: [],
@@ -1020,7 +1027,6 @@ export function createAppStore(adapter: DewdropAdapter = getDewdropAdapter()) {
     },
 
     async refreshFromExternalEvent(scope: string) {
-      const seq = ++externalRefreshSeq;
       try {
         const needTasks = scope.includes("tasks") || scope.includes("backup");
         const needSubtasks =
@@ -1034,32 +1040,82 @@ export function createAppStore(adapter: DewdropAdapter = getDewdropAdapter()) {
           scope.includes("backup");
         const needPrefs = scope.includes("preferences") || scope.includes("backup");
 
-        if (needTasks || needSubtasks || needLists || needTags || needTotals) {
-          const [tasks, subtasks, lists, tags, taskTags, totalsList] = await Promise.all([
-            needTasks ? adapter.listTasks() : Promise.resolve(get().tasks),
-            needSubtasks ? adapter.listSubtasks() : Promise.resolve(get().subtasks),
-            needLists ? adapter.listLists() : Promise.resolve(get().lists),
-            needTags ? adapter.listTags() : Promise.resolve(get().tags),
-            needTags ? adapter.listTaskTags() : Promise.resolve(get().taskTags),
-            needTotals ? adapter.listTaskTimeTotals().catch(() => null) : Promise.resolve(null),
-          ]);
-          if (seq !== externalRefreshSeq) return;
-          const nextTotals: Record<string, TaskTimeTotal> =
-            totalsList === null ? get().taskTimeTotals : {};
-          if (totalsList !== null) {
-            for (const row of totalsList) {
-              nextTotals[row.taskId] = row;
-            }
-          }
-          set({ tasks, subtasks, lists, tags, taskTags, taskTimeTotals: nextTotals });
+        const myRev = {
+          tasks: needTasks ? ++refreshRev.tasks : 0,
+          subtasks: needSubtasks ? ++refreshRev.subtasks : 0,
+          lists: needLists ? ++refreshRev.lists : 0,
+          tags: needTags ? ++refreshRev.tags : 0,
+          totals: needTotals ? ++refreshRev.totals : 0,
+          preferences: needPrefs ? ++refreshRev.preferences : 0,
+        };
+
+        const jobs: Promise<void>[] = [];
+
+        if (needTasks) {
+          jobs.push(
+            adapter.listTasks().then((tasks) => {
+              if (myRev.tasks === refreshRev.tasks) {
+                set({ tasks });
+              }
+            }),
+          );
+        }
+        if (needSubtasks) {
+          jobs.push(
+            adapter.listSubtasks().then((subtasks) => {
+              if (myRev.subtasks === refreshRev.subtasks) {
+                set({ subtasks });
+              }
+            }),
+          );
+        }
+        if (needLists) {
+          jobs.push(
+            adapter.listLists().then((lists) => {
+              if (myRev.lists === refreshRev.lists) {
+                set({ lists });
+              }
+            }),
+          );
+        }
+        if (needTags) {
+          jobs.push(
+            Promise.all([adapter.listTags(), adapter.listTaskTags()]).then(([tags, taskTags]) => {
+              if (myRev.tags === refreshRev.tags) {
+                set({ tags, taskTags });
+              }
+            }),
+          );
+        }
+        if (needTotals) {
+          jobs.push(
+            adapter
+              .listTaskTimeTotals()
+              .then((totalsList) => {
+                if (myRev.totals !== refreshRev.totals) return;
+                const nextTotals: Record<string, TaskTimeTotal> = {};
+                for (const row of totalsList) {
+                  nextTotals[row.taskId] = row;
+                }
+                set({ taskTimeTotals: nextTotals });
+              })
+              .catch(() => {
+                // Keep previous totals on transient read error.
+              }),
+          );
         }
         if (needPrefs) {
-          const globalPrefs = await adapter.getPreferences();
-          if (seq !== externalRefreshSeq) return;
-          const effective = resolveEffectivePreferences(globalPrefs, get().activeWidget);
-          applyVisualPreferences(effective);
-          set({ globalPreferences: globalPrefs, preferences: effective });
+          jobs.push(
+            adapter.getPreferences().then((globalPrefs) => {
+              if (myRev.preferences !== refreshRev.preferences) return;
+              const effective = resolveEffectivePreferences(globalPrefs, get().activeWidget);
+              applyVisualPreferences(effective);
+              set({ globalPreferences: globalPrefs, preferences: effective });
+            }),
+          );
         }
+
+        await Promise.all(jobs);
       } catch {
         // Ignore transient background refresh failures; next interaction will retry.
       }

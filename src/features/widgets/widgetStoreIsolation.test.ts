@@ -133,4 +133,42 @@ describe("useAppStore multi-widget isolation", () => {
     await firstPromise;
     expect(store.getState().tasks.map((t) => t.id)).toEqual(["fresh-task"]);
   });
+
+  it("does not discard an in-flight tasks refresh when an unrelated preferences refresh completes", async () => {
+    const adapter = getDewdropAdapter();
+    const store = createAppStore(adapter);
+    await store.getState().initialize();
+
+    let resolveTasks!: (val: Awaited<ReturnType<typeof adapter.listTasks>>) => void;
+    vi.spyOn(adapter, "listTasks").mockImplementationOnce(
+      () =>
+        new Promise((resolve) => {
+          resolveTasks = resolve;
+        }),
+    );
+
+    const tasksPromise = store.getState().refreshFromExternalEvent("tasks");
+    // Unrelated preferences refresh completes while tasks refresh is still in flight.
+    await store.getState().refreshFromExternalEvent("preferences");
+
+    resolveTasks([
+      {
+        id: "interleaved-task",
+        listId: "default",
+        title: "Kept",
+        completed: false,
+        position: 0,
+        priority: "none",
+        dueDate: null,
+        reminderAt: null,
+        reminderFiredAt: null,
+        recurrenceRule: null,
+        recurrenceSeriesId: null,
+        createdAt: 1,
+        updatedAt: 2,
+      },
+    ]);
+    await tasksPromise;
+    expect(store.getState().tasks.map((t) => t.id)).toEqual(["interleaved-task"]);
+  });
 });
