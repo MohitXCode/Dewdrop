@@ -302,6 +302,44 @@ const SELECT_NOTE_COLS: &str = "
     created_at, updated_at
 ";
 
+pub fn list_all_open_notes(db: &Database) -> AppResult<Vec<StickyNoteSummary>> {
+    let conn = db.lock()?;
+    let mut stmt = conn.prepare(
+        "
+        SELECT id, window_label, title, SUBSTR(content_text, 1, 180),
+               color_preset, theme_override, always_on_top, visible,
+               restore_on_startup, archived, deleted_at, revision,
+               created_at, updated_at
+        FROM sticky_notes
+        WHERE deleted_at IS NULL AND archived = 0 AND visible = 1
+        ORDER BY updated_at DESC, id ASC
+        ",
+    )?;
+    let rows = stmt.query_map([], |row| {
+        Ok(StickyNoteSummary {
+            id: row.get(0)?,
+            window_label: row.get(1)?,
+            title: row.get(2)?,
+            preview: row.get(3)?,
+            color_preset: row.get(4)?,
+            theme_override: row.get(5)?,
+            always_on_top: row.get::<_, i64>(6)? != 0,
+            visible: row.get::<_, i64>(7)? != 0,
+            restore_on_startup: row.get::<_, i64>(8)? != 0,
+            archived: row.get::<_, i64>(9)? != 0,
+            deleted_at: row.get(10)?,
+            revision: row.get(11)?,
+            created_at: row.get(12)?,
+            updated_at: row.get(13)?,
+        })
+    })?;
+    let mut out = Vec::new();
+    for r in rows {
+        out.push(r?);
+    }
+    Ok(out)
+}
+
 pub fn list_all_notes_conn(conn: &Connection) -> AppResult<Vec<StickyNote>> {
     let mut stmt = conn.prepare(&format!(
         "SELECT {SELECT_NOTE_COLS} FROM sticky_notes ORDER BY updated_at DESC, id ASC"

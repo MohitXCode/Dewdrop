@@ -1941,31 +1941,10 @@ fn setup_tray(app: &AppHandle) -> tauri::Result<()> {
                 }
             }
             TRAY_MENU_NOTES_HIDE_ALL => {
-                let db = app.state::<Database>();
-                if let Ok(notes) = services::note_service::list_notes(
-                    &db,
-                    models::note::ListNotesQuery {
-                        filter: Some("open".into()),
-                        limit: Some(200),
-                        ..Default::default()
-                    },
-                ) {
-                    for n in notes {
-                        let _ = services::note_service::update_note(
-                            &db,
-                            models::note::UpdateNoteInput {
-                                id: n.id,
-                                visible: Some(false),
-                                ..Default::default()
-                            },
-                        );
-                        if let Some(win) = app.get_webview_window(&n.window_label) {
-                            let _ = win.hide();
-                        }
-                    }
-                    rebuild_tray_notes_menu(app);
-                    let _ = app.emit("dewdrop://notes-changed", ());
-                }
+                let app_clone = app.clone();
+                tauri::async_runtime::spawn(async move {
+                    let _ = commands::notes::hide_all_notes_impl(&app_clone).await;
+                });
             }
             id if id.starts_with(TRAY_NOTE_PREFIX) => {
                 let note_id = &id[TRAY_NOTE_PREFIX.len()..];

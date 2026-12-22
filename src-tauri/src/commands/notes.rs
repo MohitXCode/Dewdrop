@@ -137,16 +137,18 @@ pub async fn show_note(
     Ok(updated)
 }
 
-#[tauri::command]
-pub async fn hide_note(
-    app: AppHandle,
-    db: State<'_, Database>,
-    id: String,
-) -> AppResult<StickyNote> {
+/// Shared async hide operation used by both UI commands and system tray actions.
+pub async fn hide_note_by_id(app: &AppHandle, id: &str) -> AppResult<StickyNote> {
+    let db = app.state::<Database>();
+    if let Some(existing) = note_service::get_note(&db, id)? {
+        if app.get_webview_window(&existing.window_label).is_some() {
+            crate::flush_note_window_before_action(app, &existing.window_label).await?;
+        }
+    }
     let updated = note_service::update_note(
         &db,
         UpdateNoteInput {
-            id,
+            id: id.to_string(),
             visible: Some(false),
             ..Default::default()
         },
@@ -158,8 +160,13 @@ pub async fn hide_note(
         // Destroy inactive note WebView after persistence so hidden notes consume zero renderer RAM.
         let _ = window.destroy();
     }
-    notify_notes_changed(&app);
+    notify_notes_changed(app);
     Ok(updated)
+}
+
+#[tauri::command]
+pub async fn hide_note(app: AppHandle, id: String) -> AppResult<StickyNote> {
+    hide_note_by_id(&app, &id).await
 }
 
 #[tauri::command]
@@ -188,30 +195,27 @@ pub async fn show_all_notes(app: AppHandle, db: State<'_, Database>) -> AppResul
     Ok(())
 }
 
-#[tauri::command]
-pub async fn hide_all_notes(app: AppHandle, db: State<'_, Database>) -> AppResult<()> {
-    let notes = note_service::list_notes(
-        &db,
-        ListNotesQuery {
-            filter: Some("open".into()),
-            limit: Some(200),
-            ..Default::default()
-        },
-    )?;
+/// Shared async bulk-hide operation (no arbitrary record limit) used by UI and system tray.
+pub async fn hide_all_notes_impl(app: &AppHandle) -> AppResult<()> {
+    let notes = {
+        let db = app.state::<Database>();
+        note_service::list_all_open_notes(&db)?
+    };
     for n in &notes {
         if app.get_webview_window(&n.window_label).is_some() {
-            crate::flush_note_window_before_action(&app, &n.window_label).await?;
+            crate::flush_note_window_before_action(app, &n.window_label).await?;
         }
     }
+    let db = app.state::<Database>();
     for n in notes {
-        let _ = note_service::update_note(
+        note_service::update_note(
             &db,
             UpdateNoteInput {
                 id: n.id,
                 visible: Some(false),
                 ..Default::default()
             },
-        );
+        )?;
         if let Some(window) = app.get_webview_window(&n.window_label) {
             if let Some(debouncer) = app.try_state::<std::sync::Arc<crate::WindowBoundsDebouncer>>()
             {
@@ -220,8 +224,13 @@ pub async fn hide_all_notes(app: AppHandle, db: State<'_, Database>) -> AppResul
             let _ = window.destroy();
         }
     }
-    notify_notes_changed(&app);
+    notify_notes_changed(app);
     Ok(())
+}
+
+#[tauri::command]
+pub async fn hide_all_notes(app: AppHandle) -> AppResult<()> {
+    hide_all_notes_impl(&app).await
 }
 
 #[tauri::command]
