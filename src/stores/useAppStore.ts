@@ -32,7 +32,7 @@ import {
   type TimeEntry,
   type UpdateTimeEntryInput,
 } from "@/types/timeTracking";
-import type { DesktopWidget } from "@/types/widget";
+import type { DesktopWidget, WindowMode } from "@/types/widget";
 import { applyVisualPreferences, resolveEffectivePreferences } from "@/utils/theme";
 
 function getUrlWidgetId(): string {
@@ -160,6 +160,7 @@ export interface AppState {
   reorderTaskIds: (orderedIds: string[]) => Promise<void>;
   updatePreferences: (input: UpdatePreferencesInput) => Promise<void>;
   togglePin: () => Promise<void>;
+  setWindowMode: (mode: WindowMode) => Promise<void>;
   retryGlobalShortcut: () => Promise<void>;
   retryQuickCaptureShortcut: () => Promise<void>;
   openQuickCapture: () => Promise<void>;
@@ -1005,11 +1006,19 @@ export function createAppStore(adapter: DewdropAdapter = getDewdropAdapter()) {
 
     async togglePin() {
       const current = get().preferences.alwaysOnTop;
+      await get().setWindowMode(current ? "normal" : "always_on_top");
+    },
+
+    async setWindowMode(mode: WindowMode) {
       const activeWidget = get().activeWidget;
       if (isTauriRuntime() && activeWidget) {
         try {
           const updatedWidget = await invoke<DesktopWidget>("update_widget", {
-            input: { id: activeWidget.id, alwaysOnTop: !activeWidget.alwaysOnTop },
+            input: {
+              id: activeWidget.id,
+              windowMode: mode,
+              alwaysOnTop: mode === "always_on_top",
+            },
           });
           const effective = resolveEffectivePreferences(get().globalPreferences, updatedWidget);
           applyVisualPreferences(effective);
@@ -1020,7 +1029,7 @@ export function createAppStore(adapter: DewdropAdapter = getDewdropAdapter()) {
           return;
         }
       }
-      await get().updatePreferences({ alwaysOnTop: !current });
+      await get().updatePreferences({ alwaysOnTop: mode === "always_on_top" });
     },
 
     async retryGlobalShortcut() {
