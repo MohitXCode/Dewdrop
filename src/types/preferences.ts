@@ -75,6 +75,17 @@ export interface AppPreferences {
   windowWidth: number;
   windowHeight: number;
   windowBoundsVersion?: number;
+  defaultNoteColor?: string;
+  defaultNoteTheme?: "system" | "light" | "dark";
+  defaultNoteFontSize?: "sm" | "md" | "lg";
+  defaultNoteWidth?: number;
+  defaultNoteHeight?: number;
+  defaultNoteOpacity?: number;
+  defaultNoteAlwaysOnTop?: boolean;
+  restoreOpenNotesOnStartup?: boolean;
+  showNoteTitlesInTray?: boolean;
+  newNoteShortcutEnabled?: boolean;
+  newNoteShortcut?: string;
 }
 
 export interface GlobalShortcutStatus {
@@ -153,6 +164,17 @@ export interface UpdatePreferencesInput {
   windowWidth?: number;
   windowHeight?: number;
   windowBoundsVersion?: number;
+  defaultNoteColor?: string;
+  defaultNoteTheme?: "system" | "light" | "dark";
+  defaultNoteFontSize?: "sm" | "md" | "lg";
+  defaultNoteWidth?: number;
+  defaultNoteHeight?: number;
+  defaultNoteOpacity?: number;
+  defaultNoteAlwaysOnTop?: boolean;
+  restoreOpenNotesOnStartup?: boolean;
+  showNoteTitlesInTray?: boolean;
+  newNoteShortcutEnabled?: boolean;
+  newNoteShortcut?: string;
 }
 
 export const DEFAULT_PREFERENCES: AppPreferences = {
@@ -220,4 +242,15 @@ export const DEFAULT_PREFERENCES: AppPreferences = {
   windowY: null,
   windowWidth: 320,
   windowHeight: 420,
+  defaultNoteColor: "sage",
+  defaultNoteTheme: "system",
+  defaultNoteFontSize: "md",
+  defaultNoteWidth: 280,
+  defaultNoteHeight: 300,
+  defaultNoteOpacity: 0.96,
+  defaultNoteAlwaysOnTop: false,
+  restoreOpenNotesOnStartup: true,
+  showNoteTitlesInTray: false,
+  newNoteShortcutEnabled: false,
+  newNoteShortcut: "Ctrl+Shift+N",
 };

@@ -128,6 +128,9 @@ pub fn update_preferences(
         input.global_shortcut_enabled.is_some() || input.global_shortcut.is_some();
     let qc_shortcut_changed =
         input.quick_capture_enabled.is_some() || input.quick_capture_shortcut.is_some();
+    let note_shortcut_changed =
+        input.new_note_shortcut_enabled.is_some() || input.new_note_shortcut.is_some();
+    let tray_titles_changed = input.show_note_titles_in_tray.is_some();
 
     let updated = preferences_service::update_preferences(&db, input)?;
 
@@ -179,6 +182,23 @@ pub fn update_preferences(
     }
 
     scheduler.notify();
+    if note_shortcut_changed {
+        if let Err(err) = crate::sync_new_note_shortcut(&app, &updated) {
+            let _ = crate::sync_new_note_shortcut(&app, &previous);
+            let _ = preferences_service::update_preferences(
+                &db,
+                UpdatePreferencesInput {
+                    new_note_shortcut_enabled: Some(previous.new_note_shortcut_enabled),
+                    new_note_shortcut: Some(previous.new_note_shortcut),
+                    ..Default::default()
+                },
+            );
+            return Err(err);
+        }
+    }
+    if tray_titles_changed {
+        crate::rebuild_tray_notes_menu(&app);
+    }
     emit_data_changed(&app, "preferences");
     Ok(updated)
 }

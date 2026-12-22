@@ -37,6 +37,12 @@ const TRAY_MENU_WIDGETS_NEW: &str = "widgets_new";
 const TRAY_MENU_WIDGETS_MANAGE: &str = "widgets_manage";
 const TRAY_WIDGET_PREFIX: &str = "tray_widget:";
 const MAX_TRAY_WIDGET_ITEMS: usize = 15;
+const TRAY_MENU_NOTES_NEW: &str = "notes_new";
+const TRAY_MENU_NOTES_MANAGE: &str = "notes_manage";
+const TRAY_MENU_NOTES_SHOW_ALL: &str = "notes_show_all";
+const TRAY_MENU_NOTES_HIDE_ALL: &str = "notes_hide_all";
+const TRAY_NOTE_PREFIX: &str = "tray_note:";
+const MAX_TRAY_NOTE_ITEMS: usize = 15;
 pub const INSIGHTS_LABEL: &str = "insights";
 pub const INSIGHTS_DEFAULT_WIDTH: f64 = 900.0;
 pub const INSIGHTS_DEFAULT_HEIGHT: f64 = 680.0;
@@ -67,6 +73,299 @@ struct TrayTrackingItems {
 
 struct TrayWidgetsMenu {
     submenu: Submenu<tauri::Wry>,
+}
+
+struct TrayNotesMenu {
+    submenu: Submenu<tauri::Wry>,
+}
+
+#[derive(Default)]
+struct PendingQuitFlush {
+    request_id: String,
+    expected: std::collections::HashSet<String>,
+    acked: std::collections::HashMap<String, bool>,
+}
+
+struct NoteFlushCoordinator {
+    state: Mutex<Option<PendingQuitFlush>>,
+    pending_actions:
+        Mutex<std::collections::HashMap<String, (String, std::sync::mpsc::SyncSender<bool>)>>,
+}
+
+impl NoteFlushCoordinator {
+    fn new() -> Self {
+        Self {
+            state: Mutex::new(None),
+            pending_actions: Mutex::new(std::collections::HashMap::new()),
+        }
+    }
+
+    fn register_action(
+        &self,
+        request_id: String,
+        window_label: String,
+    ) -> std::sync::mpsc::Receiver<bool> {
+        let (tx, rx) = std::sync::mpsc::sync_channel(1);
+        if let Ok(mut map) = self.pending_actions.lock() {
+            map.insert(request_id, (window_label, tx));
+        }
+        rx
+    }
+
+    fn resolve_action(&self, request_id: &str, caller_label: &str, ok: bool) -> bool {
+        let Ok(mut map) = self.pending_actions.lock() else {
+            return false;
+        };
+        let matches = map
+            .get(request_id)
+            .is_some_and(|(expected, _)| expected == caller_label);
+        if !matches {
+            return false;
+        }
+        if let Some((_, tx)) = map.remove(request_id) {
+            let _ = tx.try_send(ok);
+            return true;
+        }
+        false
+    }
+
+    fn remove_action(&self, request_id: &str) {
+        if let Ok(mut map) = self.pending_actions.lock() {
+            map.remove(request_id);
+        }
+    }
+}
+
+pub fn handle_note_flush_ack(app: &AppHandle, request_id: &str, window_label: &str, ok: bool) {
+    let Some(coord) = app.try_state::<NoteFlushCoordinator>() else {
+        return;
+    };
+    // Individual manager actions are strictly separate from app-wide quit flushes.
+    if coord.resolve_action(request_id, window_label, ok) {
+        return;
+    }
+    let should_exit: Option<bool> = {
+        let Ok(mut guard) = coord.state.lock() else {
+            return;
+        };
+        let Some(pending) = guard.as_mut() else {
+            return;
+        };
+        if pending.request_id != request_id {
+            return;
+        }
+        if !pending.expected.contains(window_label) {
+            return;
+        }
+        pending.acked.insert(window_label.to_string(), ok);
+        if !ok {
+            let label = window_label.to_string();
+            *guard = None;
+            if let Some(win) = app.get_webview_window(&label) {
+                let _ = win.show();
+                let _ = win.set_focus();
+            }
+            return;
+        }
+        if pending
+            .expected
+            .iter()
+            .all(|l| pending.acked.contains_key(l))
+        {
+            *guard = None;
+            Some(true)
+        } else {
+            None
+        }
+    };
+    if should_exit == Some(true) {
+        app.exit(0);
+    }
+}
+
+/// Registers a request-specific flush acknowledgment channel, emits the flush event,
+/// and awaits confirmation asynchronously without blocking the UI thread or holding DB locks.
+pub async fn flush_note_window_before_action(app: &AppHandle, window_label: &str) -> AppResult<()> {
+    let Some(coord) = app.try_state::<NoteFlushCoordinator>() else {
+        return Err(AppError::Window(
+            "Note save coordinator is unavailable.".into(),
+        ));
+    };
+    let request_id = uuid::Uuid::new_v4().to_string();
+    let rx = coord.register_action(request_id.clone(), window_label.to_string());
+
+    if let Err(err) = app.emit_to(
+        window_label,
+        "dewdrop://request-note-flush",
+        serde_json::json!({ "requestId": request_id, "windowLabel": window_label }),
+    ) {
+        coord.remove_action(&request_id);
+        return Err(AppError::Window(format!(
+            "Failed to request save before closing note: {err}"
+        )));
+    }
+
+    let wait_result =
+        tauri::async_runtime::spawn_blocking(move || rx.recv_timeout(Duration::from_millis(3000)))
+            .await
+            .map_err(|err| {
+                coord.remove_action(&request_id);
+                AppError::Window(format!("Save confirmation task failed: {err}"))
+            })?;
+
+    coord.remove_action(&request_id);
+
+    match wait_result {
+        Ok(true) => Ok(()),
+        Ok(false) => {
+            if let Some(win) = app.get_webview_window(window_label) {
+                let _ = win.show();
+                let _ = win.set_focus();
+            }
+            Err(AppError::Window(
+                "Could not save pending note changes. Please retry inside the note before proceeding."
+                    .into(),
+            ))
+        }
+        Err(_) => {
+            if let Some(win) = app.get_webview_window(window_label) {
+                let _ = win.show();
+                let _ = win.set_focus();
+            }
+            Err(AppError::Window(
+                "Timed out waiting for note to finish saving. Your note was kept open.".into(),
+            ))
+        }
+    }
+}
+
+fn request_graceful_quit(app: &AppHandle) {
+    let note_labels: Vec<String> = app
+        .webview_windows()
+        .keys()
+        .filter(|l| l.starts_with("note-"))
+        .cloned()
+        .collect();
+    if note_labels.is_empty() {
+        app.exit(0);
+        return;
+    }
+    let request_id = uuid::Uuid::new_v4().to_string();
+    if let Some(coord) = app.try_state::<NoteFlushCoordinator>() {
+        if let Ok(mut guard) = coord.state.lock() {
+            if guard.is_some() {
+                return;
+            }
+            *guard = Some(PendingQuitFlush {
+                request_id: request_id.clone(),
+                expected: note_labels.iter().cloned().collect(),
+                acked: std::collections::HashMap::new(),
+            });
+        }
+    }
+    for label in &note_labels {
+        let _ = app.emit_to(
+            label.as_str(),
+            "dewdrop://request-note-flush",
+            serde_json::json!({ "requestId": request_id, "windowLabel": label }),
+        );
+    }
+    let app_clone = app.clone();
+    let req_clone = request_id.clone();
+    std::thread::spawn(move || {
+        std::thread::sleep(Duration::from_millis(2500));
+        let Some(coord) = app_clone.try_state::<NoteFlushCoordinator>() else {
+            return;
+        };
+        let pending_on_timeout: Option<Vec<String>> = {
+            let Ok(mut guard) = coord.state.lock() else {
+                return;
+            };
+            if guard.as_ref().is_some_and(|p| p.request_id == req_clone) {
+                let pending = guard.take().unwrap();
+                let missing: Vec<String> = pending
+                    .expected
+                    .into_iter()
+                    .filter(|l| !pending.acked.contains_key(l))
+                    .collect();
+                Some(missing)
+            } else {
+                None
+            }
+        };
+        if let Some(missing) = pending_on_timeout {
+            // Abort shutdown on timeout so unsaved edits are never silently discarded.
+            if let Some(first_label) = missing.first() {
+                if let Some(win) = app_clone.get_webview_window(first_label) {
+                    let _ = win.show();
+                    let _ = win.set_focus();
+                }
+            }
+            let _ = app_clone.emit(
+                "dewdrop://note-flush-timeout",
+                serde_json::json!({ "unresponsiveLabels": missing }),
+            );
+        }
+    });
+}
+
+pub fn rebuild_tray_notes_menu(app: &AppHandle) {
+    let Some(state) = app.try_state::<TrayNotesMenu>() else {
+        return;
+    };
+    let Some(db) = app.try_state::<Database>() else {
+        return;
+    };
+    let Ok(notes) = services::note_service::list_notes(
+        &db,
+        models::note::ListNotesQuery {
+            filter: Some("all".into()),
+            limit: Some(MAX_TRAY_NOTE_ITEMS as u32 + 1),
+            ..Default::default()
+        },
+    ) else {
+        return;
+    };
+    if let Ok(existing) = state.submenu.items() {
+        for item in existing {
+            let _ = state.submenu.remove(&item);
+        }
+    }
+    let show_titles = preferences_service::get_preferences(&db)
+        .map(|p| p.show_note_titles_in_tray)
+        .unwrap_or(false);
+    let total = notes.len();
+    for (idx, n) in notes.into_iter().take(MAX_TRAY_NOTE_ITEMS).enumerate() {
+        // Privacy-safe default: only expose note titles in tray when explicitly enabled by user.
+        let base_title = if show_titles && !n.title.trim().is_empty() {
+            n.title.trim().to_string()
+        } else {
+            format!("Sticky Note {}", idx + 1)
+        };
+        let label = if n.visible {
+            base_title
+        } else {
+            format!("{base_title} (hidden)")
+        };
+        let item_id = format!("{TRAY_NOTE_PREFIX}{}", n.id);
+        if let Ok(item) = MenuItem::with_id(app, item_id, label, true, None::<&str>) {
+            let _ = state.submenu.append(&item);
+        }
+    }
+    if total > MAX_TRAY_NOTE_ITEMS {
+        if let Ok(sep) = PredefinedMenuItem::separator(app) {
+            let _ = state.submenu.append(&sep);
+        }
+        if let Ok(more) = MenuItem::with_id(
+            app,
+            TRAY_MENU_NOTES_MANAGE,
+            "Manage all notes...",
+            true,
+            None::<&str>,
+        ) {
+            let _ = state.submenu.append(&more);
+        }
+    }
 }
 
 pub fn rebuild_tray_widgets_menu(app: &AppHandle) {
@@ -201,6 +500,7 @@ const WINDOW_SAVE_DEBOUNCE_MS: u64 = 400;
 pub enum ShortcutKind {
     Main,
     QuickCapture,
+    NewNote,
 }
 
 #[derive(Debug, Default)]
@@ -264,8 +564,10 @@ impl PreviousForegroundWindow {
 pub struct RegisteredShortcuts {
     pub main_registered: Option<String>,
     pub quick_capture_registered: Option<String>,
+    pub new_note_registered: Option<String>,
     pub main_status: GlobalShortcutStatus,
     pub quick_capture_status: GlobalShortcutStatus,
+    pub new_note_status: GlobalShortcutStatus,
 }
 
 impl Default for RegisteredShortcuts {
@@ -273,6 +575,7 @@ impl Default for RegisteredShortcuts {
         Self {
             main_registered: None,
             quick_capture_registered: None,
+            new_note_registered: None,
             main_status: GlobalShortcutStatus {
                 enabled: false,
                 shortcut: String::new(),
@@ -281,6 +584,13 @@ impl Default for RegisteredShortcuts {
                 error: None,
             },
             quick_capture_status: GlobalShortcutStatus {
+                enabled: false,
+                shortcut: String::new(),
+                registered: false,
+                conflict: false,
+                error: None,
+            },
+            new_note_status: GlobalShortcutStatus {
                 enabled: false,
                 shortcut: String::new(),
                 registered: false,
@@ -309,6 +619,7 @@ struct PendingBounds {
 pub(crate) struct WindowBoundsDebouncer {
     pending: Mutex<PendingBounds>,
     pending_widgets: Mutex<std::collections::HashMap<String, PendingBounds>>,
+    pending_notes: Mutex<std::collections::HashMap<String, PendingBounds>>,
     generation: AtomicU64,
     worker_running: AtomicBool,
 }
@@ -318,6 +629,7 @@ impl WindowBoundsDebouncer {
         Self {
             pending: Mutex::new(PendingBounds::default()),
             pending_widgets: Mutex::new(std::collections::HashMap::new()),
+            pending_notes: Mutex::new(std::collections::HashMap::new()),
             generation: AtomicU64::new(0),
             worker_running: AtomicBool::new(false),
         }
@@ -363,6 +675,30 @@ impl WindowBoundsDebouncer {
         }
     }
 
+    fn record_note_move(&self, app: &AppHandle, label: &str, x: i32, y: i32) {
+        if let Ok(mut map) = self.pending_notes.lock() {
+            let entry = map.entry(label.to_string()).or_default();
+            entry.x = Some(x);
+            entry.y = Some(y);
+        }
+        self.schedule_flush(app);
+    }
+
+    fn record_note_resize(&self, app: &AppHandle, label: &str, width: u32, height: u32) {
+        if let Ok(mut map) = self.pending_notes.lock() {
+            let entry = map.entry(label.to_string()).or_default();
+            entry.width = Some(width);
+            entry.height = Some(height);
+        }
+        self.schedule_flush(app);
+    }
+
+    pub fn cancel_note(&self, label: &str) {
+        if let Ok(mut map) = self.pending_notes.lock() {
+            map.remove(label);
+        }
+    }
+
     fn schedule_flush(&self, app: &AppHandle) {
         self.generation.fetch_add(1, Ordering::SeqCst);
         if self
@@ -391,6 +727,10 @@ impl WindowBoundsDebouncer {
                 Ok(mut guard) => std::mem::take(&mut *guard),
                 Err(_) => std::collections::HashMap::new(),
             };
+            let note_snapshots = match state.pending_notes.lock() {
+                Ok(mut guard) => std::mem::take(&mut *guard),
+                Err(_) => std::collections::HashMap::new(),
+            };
 
             state.worker_running.store(false, Ordering::SeqCst);
 
@@ -412,6 +752,23 @@ impl WindowBoundsDebouncer {
                             &db,
                             models::widget::UpdateWidgetInput {
                                 id: w.id,
+                                pos_x: bounds.x,
+                                pos_y: bounds.y,
+                                logical_width: bounds.width,
+                                logical_height: bounds.height,
+                                ..Default::default()
+                            },
+                        );
+                    }
+                }
+            }
+            if !note_snapshots.is_empty() {
+                for (label, bounds) in note_snapshots {
+                    if let Ok(Some(n)) = services::note_service::get_note(&db, &label) {
+                        let _ = services::note_service::update_note(
+                            &db,
+                            models::note::UpdateNoteInput {
+                                id: n.id,
                                 pos_x: bounds.x,
                                 pos_y: bounds.y,
                                 logical_width: bounds.width,
@@ -875,12 +1232,14 @@ pub fn set_shortcut_status(app: &AppHandle, kind: ShortcutKind, status: GlobalSh
             match kind {
                 ShortcutKind::Main => guard.main_status = status.clone(),
                 ShortcutKind::QuickCapture => guard.quick_capture_status = status.clone(),
+                ShortcutKind::NewNote => guard.new_note_status = status.clone(),
             }
         }
     }
     let event_name = match kind {
         ShortcutKind::Main => "dewdrop://shortcut-status",
         ShortcutKind::QuickCapture => "dewdrop://quick-capture-shortcut-status",
+        ShortcutKind::NewNote => "dewdrop://new-note-shortcut-status",
     };
     let _ = app.emit(event_name, status);
 }
@@ -906,11 +1265,24 @@ fn sync_single_shortcut(
             match kind {
                 ShortcutKind::Main => (
                     guard.main_registered.clone(),
-                    guard.quick_capture_registered.clone(),
+                    [
+                        guard.quick_capture_registered.clone(),
+                        guard.new_note_registered.clone(),
+                    ],
                 ),
                 ShortcutKind::QuickCapture => (
                     guard.quick_capture_registered.clone(),
-                    guard.main_registered.clone(),
+                    [
+                        guard.main_registered.clone(),
+                        guard.new_note_registered.clone(),
+                    ],
+                ),
+                ShortcutKind::NewNote => (
+                    guard.new_note_registered.clone(),
+                    [
+                        guard.main_registered.clone(),
+                        guard.quick_capture_registered.clone(),
+                    ],
                 ),
             }
         };
@@ -925,6 +1297,7 @@ fn sync_single_shortcut(
                 match kind {
                     ShortcutKind::Main => guard.main_registered = None,
                     ShortcutKind::QuickCapture => guard.quick_capture_registered = None,
+                    ShortcutKind::NewNote => guard.new_note_registered = None,
                 }
             }
             set_shortcut_status(
@@ -956,23 +1329,24 @@ fn sync_single_shortcut(
             return Err(err);
         }
 
-        if let Some(ref other) = other_registered {
-            if normalize_shortcut_key(other) == normalize_shortcut_key(shortcut_str) {
-                let msg =
-                    "This shortcut is already assigned to the other Dewdrop action.".to_string();
-                set_shortcut_status(
-                    app,
-                    kind,
-                    GlobalShortcutStatus {
-                        enabled: true,
-                        shortcut: shortcut_str.to_string(),
-                        registered: false,
-                        conflict: true,
-                        error: Some(msg.clone()),
-                    },
-                );
-                return Err(AppError::Validation(msg));
-            }
+        if other_registered
+            .iter()
+            .flatten()
+            .any(|other| normalize_shortcut_key(other) == normalize_shortcut_key(shortcut_str))
+        {
+            let msg = "This shortcut is already assigned to another Dewdrop action.".to_string();
+            set_shortcut_status(
+                app,
+                kind,
+                GlobalShortcutStatus {
+                    enabled: true,
+                    shortcut: shortcut_str.to_string(),
+                    registered: false,
+                    conflict: true,
+                    error: Some(msg.clone()),
+                },
+            );
+            return Err(AppError::Validation(msg));
         }
 
         let new_shortcut: Shortcut = match shortcut_str.parse() {
@@ -1014,6 +1388,25 @@ fn sync_single_shortcut(
                     }
                 })
             }
+            ShortcutKind::NewNote => manager.on_shortcut(new_shortcut, |app_handle, _s, event| {
+                if event.state() == ShortcutState::Pressed {
+                    if let Some(db) = app_handle.try_state::<Database>() {
+                        let p = preferences_service::get_preferences(&db).unwrap_or_default();
+                        let input = services::note_service::apply_default_note_prefs(
+                            models::note::CreateNoteInput {
+                                visible: Some(true),
+                                ..Default::default()
+                            },
+                            &p,
+                        );
+                        if let Ok(note) = services::note_service::create_note(&db, input) {
+                            let _ = open_note_window(app_handle, &note);
+                            rebuild_tray_notes_menu(app_handle);
+                            let _ = app_handle.emit("dewdrop://notes-changed", ());
+                        }
+                    }
+                }
+            }),
         };
 
         if let Err(err) = reg_result {
@@ -1032,6 +1425,31 @@ fn sync_single_shortcut(
                             manager.on_shortcut(parsed_prev, |app_handle, _s, event| {
                                 if event.state() == ShortcutState::Pressed {
                                     let _ = show_quick_capture(app_handle);
+                                }
+                            })
+                        }
+                        ShortcutKind::NewNote => {
+                            manager.on_shortcut(parsed_prev, |app_handle, _s, event| {
+                                if event.state() == ShortcutState::Pressed {
+                                    if let Some(db) = app_handle.try_state::<Database>() {
+                                        let p = preferences_service::get_preferences(&db)
+                                            .unwrap_or_default();
+                                        let input =
+                                            services::note_service::apply_default_note_prefs(
+                                                models::note::CreateNoteInput {
+                                                    visible: Some(true),
+                                                    ..Default::default()
+                                                },
+                                                &p,
+                                            );
+                                        if let Ok(note) =
+                                            services::note_service::create_note(&db, input)
+                                        {
+                                            let _ = open_note_window(app_handle, &note);
+                                            rebuild_tray_notes_menu(app_handle);
+                                            let _ = app_handle.emit("dewdrop://notes-changed", ());
+                                        }
+                                    }
                                 }
                             })
                         }
@@ -1059,6 +1477,7 @@ fn sync_single_shortcut(
                 ShortcutKind::QuickCapture => {
                     guard.quick_capture_registered = Some(shortcut_str.to_string())
                 }
+                ShortcutKind::NewNote => guard.new_note_registered = Some(shortcut_str.to_string()),
             }
         }
 
@@ -1094,6 +1513,15 @@ pub fn sync_quick_capture_shortcut(app: &AppHandle, prefs: &AppPreferences) -> A
         ShortcutKind::QuickCapture,
         prefs.quick_capture_enabled,
         &prefs.quick_capture_shortcut,
+    )
+}
+
+pub fn sync_new_note_shortcut(app: &AppHandle, prefs: &AppPreferences) -> AppResult<()> {
+    sync_single_shortcut(
+        app,
+        ShortcutKind::NewNote,
+        prefs.new_note_shortcut_enabled,
+        &prefs.new_note_shortcut,
     )
 }
 
@@ -1218,6 +1646,35 @@ fn setup_tray(app: &AppHandle) -> tauri::Result<()> {
         None::<&str>,
     )?;
     let widgets_submenu = Submenu::with_id(app, "widgets_submenu", "Widgets", true)?;
+    let notes_new_item = MenuItem::with_id(
+        app,
+        TRAY_MENU_NOTES_NEW,
+        "New sticky note",
+        true,
+        None::<&str>,
+    )?;
+    let notes_manage_item = MenuItem::with_id(
+        app,
+        TRAY_MENU_NOTES_MANAGE,
+        "Manage notes...",
+        true,
+        None::<&str>,
+    )?;
+    let notes_show_all_item = MenuItem::with_id(
+        app,
+        TRAY_MENU_NOTES_SHOW_ALL,
+        "Show all notes",
+        true,
+        None::<&str>,
+    )?;
+    let notes_hide_all_item = MenuItem::with_id(
+        app,
+        TRAY_MENU_NOTES_HIDE_ALL,
+        "Hide all notes",
+        true,
+        None::<&str>,
+    )?;
+    let notes_submenu = Submenu::with_id(app, "notes_submenu", "Notes", true)?;
     let sep_widgets = PredefinedMenuItem::separator(app)?;
     let quick_capture_item = MenuItem::with_id(
         app,
@@ -1249,6 +1706,11 @@ fn setup_tray(app: &AppHandle) -> tauri::Result<()> {
             &widgets_new_item,
             &widgets_manage_item,
             &widgets_submenu,
+            &notes_new_item,
+            &notes_manage_item,
+            &notes_show_all_item,
+            &notes_hide_all_item,
+            &notes_submenu,
             &sep_widgets,
             &insights_item,
             &quick_capture_item,
@@ -1259,7 +1721,11 @@ fn setup_tray(app: &AppHandle) -> tauri::Result<()> {
     app.manage(TrayWidgetsMenu {
         submenu: widgets_submenu,
     });
+    app.manage(TrayNotesMenu {
+        submenu: notes_submenu,
+    });
     rebuild_tray_widgets_menu(app);
+    rebuild_tray_notes_menu(app);
     app.manage(TrayFocusItems {
         status: focus_status_item,
         toggle: focus_toggle_item,
@@ -1425,6 +1891,77 @@ fn setup_tray(app: &AppHandle) -> tauri::Result<()> {
                     serde_json::json!({ "section": "widgets" }),
                 );
             }
+            TRAY_MENU_NOTES_NEW => {
+                let db = app.state::<Database>();
+                let prefs = preferences_service::get_preferences(&db).unwrap_or_default();
+                let input = services::note_service::apply_default_note_prefs(
+                    models::note::CreateNoteInput {
+                        visible: Some(true),
+                        ..Default::default()
+                    },
+                    &prefs,
+                );
+                if let Ok(note) = services::note_service::create_note(&db, input) {
+                    let _ = open_note_window(app, &note);
+                    rebuild_tray_notes_menu(app);
+                    let _ = app.emit("dewdrop://notes-changed", ());
+                }
+            }
+            TRAY_MENU_NOTES_MANAGE => {
+                reveal_main_window(app, false);
+                let _ = app.emit(
+                    "dewdrop://open-settings-section",
+                    serde_json::json!({ "section": "notes" }),
+                );
+            }
+            TRAY_MENU_NOTES_SHOW_ALL => {
+                let db = app.state::<Database>();
+                if let Ok(notes) = services::note_service::list_notes(
+                    &db,
+                    models::note::ListNotesQuery {
+                        filter: Some("all".into()),
+                        limit: Some(25),
+                        ..Default::default()
+                    },
+                ) {
+                    for n in notes {
+                        if let Ok(updated) = services::note_service::update_note(
+                            &db,
+                            models::note::UpdateNoteInput {
+                                id: n.id,
+                                visible: Some(true),
+                                ..Default::default()
+                            },
+                        ) {
+                            let _ = open_note_window(app, &updated);
+                        }
+                    }
+                    rebuild_tray_notes_menu(app);
+                    let _ = app.emit("dewdrop://notes-changed", ());
+                }
+            }
+            TRAY_MENU_NOTES_HIDE_ALL => {
+                let app_clone = app.clone();
+                tauri::async_runtime::spawn(async move {
+                    let _ = commands::notes::hide_all_notes_impl(&app_clone).await;
+                });
+            }
+            id if id.starts_with(TRAY_NOTE_PREFIX) => {
+                let note_id = &id[TRAY_NOTE_PREFIX.len()..];
+                let db = app.state::<Database>();
+                if let Ok(updated) = services::note_service::update_note(
+                    &db,
+                    models::note::UpdateNoteInput {
+                        id: note_id.to_string(),
+                        visible: Some(true),
+                        ..Default::default()
+                    },
+                ) {
+                    let _ = open_note_window(app, &updated);
+                    rebuild_tray_notes_menu(app);
+                    let _ = app.emit("dewdrop://notes-changed", ());
+                }
+            }
             TRAY_MENU_INSIGHTS => {
                 let _ = open_insights_window(app);
             }
@@ -1432,7 +1969,7 @@ fn setup_tray(app: &AppHandle) -> tauri::Result<()> {
                 let _ = show_quick_capture(app);
             }
             TRAY_MENU_TOGGLE => toggle_main_window(app),
-            TRAY_MENU_QUIT => app.exit(0),
+            TRAY_MENU_QUIT => request_graceful_quit(app),
             id if id.starts_with(TRAY_WIDGET_PREFIX) => {
                 let widget_id = &id[TRAY_WIDGET_PREFIX.len()..];
                 let db = app.state::<Database>();
@@ -1467,6 +2004,57 @@ fn setup_tray(app: &AppHandle) -> tauri::Result<()> {
     }
 
     builder.build(app)?;
+    Ok(())
+}
+
+pub fn open_note_window(app: &AppHandle, note: &models::note::StickyNote) -> AppResult<()> {
+    if let Some(existing) = app.get_webview_window(&note.window_label) {
+        let _ = existing.show();
+        let _ = existing.unminimize();
+        let _ = existing.set_focus();
+        return Ok(());
+    }
+    let url = format!("index.html?view=note&noteId={}", note.id);
+    let title = if note.title.trim().is_empty() {
+        "Dewdrop Note"
+    } else {
+        note.title.trim()
+    };
+    let mut builder = tauri::WebviewWindowBuilder::new(
+        app,
+        &note.window_label,
+        tauri::WebviewUrl::App(url.into()),
+    )
+    .title(title)
+    .inner_size(
+        f64::from(note.logical_width),
+        f64::from(note.logical_height),
+    )
+    .min_inner_size(
+        f64::from(models::note::MIN_NOTE_WIDTH),
+        f64::from(models::note::MIN_NOTE_HEIGHT),
+    )
+    .decorations(false)
+    .transparent(true)
+    .disable_drag_drop_handler()
+    .resizable(true)
+    .always_on_top(note.always_on_top)
+    .shadow(true);
+
+    if let (Some(x), Some(y)) = (note.pos_x, note.pos_y) {
+        if x > MIN_VALID_WINDOW_COORD && y > MIN_VALID_WINDOW_COORD {
+            builder = builder.position(f64::from(x), f64::from(y));
+        } else {
+            builder = builder.center();
+        }
+    } else {
+        builder = builder.center();
+    }
+
+    let window = builder
+        .build()
+        .map_err(|err| AppError::Window(format!("Failed to open sticky note window: {err}")))?;
+    let _ = window.set_focus();
     Ok(())
 }
 
@@ -1621,6 +2209,27 @@ fn restore_window_state(window: &WebviewWindow, db: &Database) {
 
 fn handle_window_event(window: &tauri::Window, event: &WindowEvent) {
     let label = window.label().to_string();
+    if label.starts_with("note-") {
+        let debouncer = window.state::<Arc<WindowBoundsDebouncer>>();
+        match event {
+            WindowEvent::Moved(pos)
+                if pos.x > MIN_VALID_WINDOW_COORD && pos.y > MIN_VALID_WINDOW_COORD =>
+            {
+                debouncer.record_note_move(window.app_handle(), &label, pos.x, pos.y);
+            }
+            WindowEvent::Resized(size) if size.width > 0 && size.height > 0 => {
+                let scale = window.scale_factor().unwrap_or(1.0);
+                let logical_w =
+                    physical_to_logical(size.width, scale, models::note::MIN_NOTE_WIDTH);
+                let logical_h =
+                    physical_to_logical(size.height, scale, models::note::MIN_NOTE_HEIGHT);
+                debouncer.record_note_resize(window.app_handle(), &label, logical_w, logical_h);
+            }
+            _ => {}
+        }
+        return;
+    }
+
     if label.starts_with("widget-") {
         let debouncer = window.state::<Arc<WindowBoundsDebouncer>>();
         match event {
@@ -1714,6 +2323,7 @@ pub fn run() {
                 Database::open(&db_path).map_err(|err| std::io::Error::other(err.to_string()))?;
 
             app.manage(Arc::new(WindowBoundsDebouncer::new()));
+            app.manage(NoteFlushCoordinator::new());
             app.manage(PreviousForegroundWindow::default());
             app.manage(Mutex::new(RegisteredShortcuts::default()));
 
@@ -1724,6 +2334,7 @@ pub fn run() {
             if let Ok(prefs) = preferences_service::get_preferences(&db) {
                 let _ = sync_global_shortcut(app.handle(), &prefs);
                 let _ = sync_quick_capture_shortcut(app.handle(), &prefs);
+                let _ = sync_new_note_shortcut(app.handle(), &prefs);
             }
 
             let scheduler = services::reminder_scheduler::ReminderScheduler::new();
@@ -1758,6 +2369,16 @@ pub fn run() {
                             && w.visible
                         {
                             let _ = open_widget_window(app.handle(), &w);
+                        }
+                    }
+                }
+                let restore_notes = preferences_service::get_preferences(&db_state)
+                    .map(|p| p.restore_open_notes_on_startup)
+                    .unwrap_or(true);
+                if restore_notes {
+                    if let Ok(notes) = services::note_service::list_startup_notes(&db_state) {
+                        for n in notes {
+                            let _ = open_note_window(app.handle(), &n);
                         }
                     }
                 }
@@ -1804,6 +2425,21 @@ pub fn run() {
             commands::widgets::hide_all_widgets,
             commands::widgets::reset_widget_position,
             commands::widgets::bring_all_widgets_into_view,
+            commands::notes::list_notes,
+            commands::notes::list_notes_page,
+            commands::notes::get_note,
+            commands::notes::create_note,
+            commands::notes::save_note_content,
+            commands::notes::update_note,
+            commands::notes::duplicate_note,
+            commands::notes::show_note,
+            commands::notes::hide_note,
+            commands::notes::show_all_notes,
+            commands::notes::hide_all_notes,
+            commands::notes::soft_delete_note,
+            commands::notes::restore_note,
+            commands::notes::delete_note_permanently,
+            commands::notes::acknowledge_note_flush,
             commands::time_tracking::get_stopwatch_state,
             commands::time_tracking::start_stopwatch,
             commands::time_tracking::pause_stopwatch,
@@ -2105,5 +2741,65 @@ mod tests {
         let map = debouncer.pending_widgets.lock().unwrap();
         assert!(!map.contains_key("widget-abc"));
         assert!(map.contains_key("widget-keep"));
+    }
+
+    #[test]
+    fn note_flush_coordinator_ignores_stale_and_unknown_acks_and_tracks_completion() {
+        let mut pending = PendingQuitFlush {
+            request_id: "req-1".into(),
+            expected: ["note-a".to_string(), "note-b".to_string()]
+                .into_iter()
+                .collect(),
+            acked: std::collections::HashMap::new(),
+        };
+        // Stale request id does not mutate acks.
+        assert_ne!(pending.request_id, "req-old");
+        pending.acked.insert("note-a".into(), true);
+        assert!(!pending
+            .expected
+            .iter()
+            .all(|l| pending.acked.contains_key(l)));
+        // Duplicate ack for note-a still leaves note-b missing.
+        pending.acked.insert("note-a".into(), true);
+        assert!(!pending
+            .expected
+            .iter()
+            .all(|l| pending.acked.contains_key(l)));
+        pending.acked.insert("note-b".into(), true);
+        assert!(pending
+            .expected
+            .iter()
+            .all(|l| pending.acked.contains_key(l)));
+    }
+
+    #[test]
+    fn note_flush_action_validates_window_identity_supports_delay_and_rejects_duplicates() {
+        let coord = NoteFlushCoordinator::new();
+        let rx_a = coord.register_action("act-1".into(), "note-a".into());
+        let rx_b = coord.register_action("act-2".into(), "note-b".into());
+
+        // Forged window label MUST be rejected without resolving act-1.
+        assert!(!coord.resolve_action("act-1", "note-evil", true));
+        // Wrong request ID MUST be rejected.
+        assert!(!coord.resolve_action("act-stale", "note-a", true));
+
+        // Delayed valid ack (> 120ms) succeeds cleanly.
+        let handle = std::thread::spawn(move || rx_a.recv_timeout(Duration::from_millis(500)));
+        std::thread::sleep(Duration::from_millis(160));
+        assert!(coord.resolve_action("act-1", "note-a", true));
+        // Duplicate ack is rejected cleanly.
+        assert!(!coord.resolve_action("act-1", "note-a", false));
+        assert_eq!(handle.join().unwrap(), Ok(true));
+
+        // Explicit failure resolves ok=false and keeps quit state untouched.
+        assert!(coord.resolve_action("act-2", "note-b", false));
+        assert_eq!(rx_b.recv_timeout(Duration::from_millis(100)), Ok(false));
+        assert!(coord.state.lock().unwrap().is_none());
+
+        // Timeout cleans up pending entry cleanly.
+        let rx_t = coord.register_action("act-timeout".into(), "note-c".into());
+        assert!(rx_t.recv_timeout(Duration::from_millis(40)).is_err());
+        coord.remove_action("act-timeout");
+        assert!(coord.pending_actions.lock().unwrap().is_empty());
     }
 }

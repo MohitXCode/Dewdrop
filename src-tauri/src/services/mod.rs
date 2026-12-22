@@ -2,6 +2,7 @@ pub mod backup_service;
 pub mod focus_service;
 pub mod insights_service;
 pub mod list_service;
+pub mod note_service;
 pub mod preferences_service;
 pub mod recurrence_service;
 pub mod reminder_scheduler;

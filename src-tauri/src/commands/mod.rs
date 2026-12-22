@@ -2,6 +2,7 @@ pub mod backup;
 pub mod focus;
 pub mod insights;
 pub mod lists;
+pub mod notes;
 pub mod preferences;
 pub mod subtasks;
 pub mod tags;

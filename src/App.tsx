@@ -1,4 +1,4 @@
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
 import { listen } from "@tauri-apps/api/event";
 import { TitleBar } from "@/components/layout/TitleBar";
 import { CompactFocusBar } from "@/features/focus/CompactFocusBar";
@@ -28,6 +28,7 @@ export function App() {
   const updatePreferences = useAppStore((state) => state.updatePreferences);
   const widgetHydrationError = useAppStore((state) => state.widgetHydrationError);
   const hideWindow = useAppStore((state) => state.hideWindow);
+  const [flushWarning, setFlushWarning] = useState<string | null>(null);
 
   useEffect(() => {
     void initialize();
@@ -131,6 +132,7 @@ export function App() {
               | "appearance"
               | "general"
               | "widgets"
+              | "notes"
               | "tasks"
               | "reminders"
               | "focus"
@@ -139,6 +141,15 @@ export function App() {
               | "about",
           });
         }
+      }),
+    );
+    track(
+      listen<{ unresponsiveLabels?: string[] }>("dewdrop://note-flush-timeout", (event) => {
+        if (cancelled) return;
+        const count = event.payload.unresponsiveLabels?.length ?? 1;
+        setFlushWarning(
+          `Quit cancelled: ${count} open note${count === 1 ? "" : "s"} did not finish saving in time. Please check your note${count === 1 ? "" : "s"} and try again.`,
+        );
       }),
     );
     return () => {
@@ -195,6 +206,21 @@ export function App() {
         <TimeHistoryPanel />
       ) : (
         <>
+          {flushWarning && (
+            <div
+              role="alert"
+              className="mx-4 mt-2 flex items-start justify-between gap-2 rounded-[var(--radius-sm)] border border-[var(--border-subtle)] bg-[var(--danger-soft)] px-2.5 py-1.5 text-[11px] text-[var(--danger-text)]"
+            >
+              <span className="leading-snug">{flushWarning}</span>
+              <button
+                type="button"
+                onClick={() => setFlushWarning(null)}
+                className="shrink-0 font-medium underline"
+              >
+                Dismiss
+              </button>
+            </div>
+          )}
           {showShortcutWarning && (
             <div
               role="status"
