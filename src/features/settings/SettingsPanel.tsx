@@ -1,5 +1,16 @@
 import { useEffect, useState, type KeyboardEvent } from "react";
-import { ArrowLeft, Bell, Check, Download, FileText, RotateCcw, Upload } from "lucide-react";
+import {
+  ArrowLeft,
+  Bell,
+  Check,
+  ChevronRight,
+  Download,
+  FileText,
+  RotateCcw,
+  Upload,
+} from "lucide-react";
+import { BackgroundSettingsSection } from "@/features/appearance/BackgroundSettingsSection";
+import { getPresetById } from "@/features/appearance/backgroundPresets";
 import { NotesManagerSection } from "@/features/notes/NotesManagerSection";
 import { TagManager } from "@/features/tags/TagManager";
 import { WidgetManagerSection } from "@/features/widgets/WidgetManagerSection";
@@ -128,6 +139,8 @@ function SettingToggle({ label, checked, onChange }: SettingToggleProps) {
 
 export function SettingsPanel() {
   const preferences = useAppStore((state) => state.preferences);
+  const globalPreferences = useAppStore((state) => state.globalPreferences);
+  const activeWidget = useAppStore((state) => state.activeWidget);
   const error = useAppStore((state) => state.error);
   const settingsSection = useAppStore((state) => state.settingsSection);
   const setSettingsSection = useAppStore((state) => state.setSettingsSection);
@@ -152,6 +165,7 @@ export function SettingsPanel() {
   const sendTestNotification = useAppStore((state) => state.sendTestNotification);
 
   const [isCapturingShortcut, setIsCapturingShortcut] = useState(false);
+  const [isBackgroundSubpage, setIsBackgroundSubpage] = useState(false);
   const [isCapturingQcShortcut, setIsCapturingQcShortcut] = useState(false);
   const [hexDraft, setHexDraft] = useState(preferences.customAccentColor ?? "");
   const [hexError, setHexError] = useState<string | null>(null);
@@ -206,6 +220,10 @@ export function SettingsPanel() {
     void updatePreferences({ customAccentColor: normalized });
   };
 
+  if (settingsSection === "appearance" && isBackgroundSubpage) {
+    return <BackgroundSettingsSection onBack={() => setIsBackgroundSubpage(false)} />;
+  }
+
   return (
     <section
       aria-label="Settings"
@@ -249,7 +267,7 @@ export function SettingsPanel() {
         </div>
       </div>
 
-      <div className="dewdrop-scroll flex-1 space-y-3 overflow-y-auto px-4 py-3">
+      <div className="dewdrop-scroll flex-1 space-y-3 overflow-x-hidden overflow-y-auto px-4 py-3">
         {settingsSection === "appearance" && (
           <div role="tabpanel" aria-label="Appearance settings" className="space-y-3">
             {/* Theme Presets */}
@@ -315,6 +333,38 @@ export function SettingsPanel() {
                   );
                 })}
               </div>
+            </div>
+
+            {/* Custom Widget Backgrounds Entry (Phase 33A) */}
+            <div className="dewdrop-surface flex items-center justify-between gap-2 p-3">
+              <div className="min-w-0 flex-1">
+                <span className="block text-[12px] font-medium text-[var(--text-primary)]">
+                  Custom background
+                </span>
+                <span className="block truncate text-[11px] text-[var(--text-muted)]">
+                  {(() => {
+                    const effectiveBg =
+                      activeWidget?.backgroundConfig ?? globalPreferences.backgroundConfig ?? null;
+                    const preset = getPresetById(effectiveBg?.presetId);
+                    const label = preset
+                      ? preset.label
+                      : effectiveBg && effectiveBg.mode !== "default"
+                        ? effectiveBg.mode
+                        : "Default";
+                    return activeWidget?.backgroundConfig
+                      ? `Custom (${label})`
+                      : `Inherits global (${label})`;
+                  })()}
+                </span>
+              </div>
+              <button
+                type="button"
+                onClick={() => setIsBackgroundSubpage(true)}
+                className="dewdrop-focus inline-flex shrink-0 items-center gap-1 rounded-[var(--radius-sm)] bg-[var(--accent-primary)] px-2.5 py-1 text-[11.5px] font-medium text-[var(--accent-contrast)] hover:opacity-90"
+              >
+                <span>Customize</span>
+                <ChevronRight className="h-3.5 w-3.5" aria-hidden="true" />
+              </button>
             </div>
 
             {/* Colors */}

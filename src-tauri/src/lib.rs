@@ -2862,6 +2862,7 @@ pub fn run() {
             commands::widgets::create_widget,
             commands::widgets::update_widget,
             commands::widgets::duplicate_widget,
+            commands::widgets::apply_background_to_all_widgets,
             commands::widgets::delete_widget,
             commands::widgets::show_widget,
             commands::widgets::hide_widget,
