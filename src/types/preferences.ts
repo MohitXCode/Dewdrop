@@ -1,3 +1,5 @@
+import type { BackgroundConfig } from "@/types/background";
+
 export type ThemeMode = "system" | "light" | "dark";
 export type ThemePreset =
   "dewdrop" | "midnight" | "lavender" | "ocean" | "forest" | "rose" | "sand" | "graphite";
@@ -89,6 +91,8 @@ export interface AppPreferences {
   restoreClickThroughOnStartup?: boolean;
   clickThroughRecoveryShortcutEnabled?: boolean;
   clickThroughRecoveryShortcut?: string;
+  backgroundConfig?: BackgroundConfig | null;
+  clearBackgroundConfig?: boolean;
 }
 
 export interface GlobalShortcutStatus {
@@ -181,6 +185,8 @@ export interface UpdatePreferencesInput {
   restoreClickThroughOnStartup?: boolean;
   clickThroughRecoveryShortcutEnabled?: boolean;
   clickThroughRecoveryShortcut?: string;
+  backgroundConfig?: BackgroundConfig | null;
+  clearBackgroundConfig?: boolean;
 }
 
 export const DEFAULT_PREFERENCES: AppPreferences = {
@@ -262,4 +268,5 @@ export const DEFAULT_PREFERENCES: AppPreferences = {
   restoreClickThroughOnStartup: false,
   clickThroughRecoveryShortcutEnabled: false,
   clickThroughRecoveryShortcut: "Ctrl+Shift+L",
+  backgroundConfig: null,
 };

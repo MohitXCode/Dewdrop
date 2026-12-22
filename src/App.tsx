@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { listen } from "@tauri-apps/api/event";
+import { BackgroundLayer } from "@/components/layout/BackgroundLayer";
 import { TitleBar } from "@/components/layout/TitleBar";
 import { TaskAttachmentsPanel } from "@/features/attachments/TaskAttachmentsPanel";
 import { CompactFocusBar } from "@/features/focus/CompactFocusBar";
@@ -25,6 +26,14 @@ export function App() {
   const attachmentsTaskId = useAppStore((state) => state.attachmentsTaskId);
   const toggleSettings = useAppStore((state) => state.toggleSettings);
   const preferences = useAppStore((state) => state.preferences);
+  const globalPreferences = useAppStore((state) => state.globalPreferences);
+  const activeWidget = useAppStore((state) => state.activeWidget);
+  const draftBackgroundPreview = useAppStore((state) => state.draftBackgroundPreview);
+  const activeBackgroundConfig =
+    draftBackgroundPreview ??
+    activeWidget?.backgroundConfig ??
+    globalPreferences.backgroundConfig ??
+    null;
   const shortcutStatus = useAppStore((state) => state.shortcutStatus);
   const retryGlobalShortcut = useAppStore((state) => state.retryGlobalShortcut);
   const updatePreferences = useAppStore((state) => state.updatePreferences);
@@ -210,74 +219,80 @@ export function App() {
   }
 
   return (
-    <main className="dewdrop-shell flex h-full w-full flex-col overflow-hidden">
-      <TitleBar />
-      {isSettingsOpen ? (
-        <SettingsPanel />
-      ) : isFocusOpen ? (
-        <FocusModeView />
-      ) : timeHistoryTaskId ? (
-        <TimeHistoryPanel />
-      ) : attachmentsTaskId ? (
-        <TaskAttachmentsPanel />
-      ) : (
-        <>
-          {flushWarning && (
-            <div
-              role="alert"
-              className="mx-4 mt-2 flex items-start justify-between gap-2 rounded-[var(--radius-sm)] border border-[var(--border-subtle)] bg-[var(--danger-soft)] px-2.5 py-1.5 text-[11px] text-[var(--danger-text)]"
-            >
-              <span className="leading-snug">{flushWarning}</span>
-              <button
-                type="button"
-                onClick={() => setFlushWarning(null)}
-                className="shrink-0 font-medium underline"
+    <BackgroundLayer
+      config={activeBackgroundConfig}
+      themeMode={preferences.theme}
+      className="dewdrop-shell h-full w-full"
+    >
+      <main className="flex h-full w-full flex-col overflow-hidden">
+        <TitleBar />
+        {isSettingsOpen ? (
+          <SettingsPanel />
+        ) : isFocusOpen ? (
+          <FocusModeView />
+        ) : timeHistoryTaskId ? (
+          <TimeHistoryPanel />
+        ) : attachmentsTaskId ? (
+          <TaskAttachmentsPanel />
+        ) : (
+          <>
+            {flushWarning && (
+              <div
+                role="alert"
+                className="mx-4 mt-2 flex items-start justify-between gap-2 rounded-[var(--radius-sm)] border border-[var(--border-subtle)] bg-[var(--danger-soft)] px-2.5 py-1.5 text-[11px] text-[var(--danger-text)]"
               >
-                Dismiss
-              </button>
-            </div>
-          )}
-          {showShortcutWarning && (
-            <div
-              role="status"
-              className="mx-4 mt-2 flex flex-wrap items-center justify-between gap-1.5 rounded-[var(--radius-sm)] border border-[var(--border-subtle)] bg-[var(--danger-soft)] px-2.5 py-1.5 text-[11px] text-[var(--danger-text)]"
-            >
-              <span className="min-w-0 flex-1 leading-snug">{shortcutStatus.error}</span>
-              <div className="flex shrink-0 items-center gap-1.5 font-medium">
+                <span className="leading-snug">{flushWarning}</span>
                 <button
                   type="button"
-                  onClick={() =>
-                    appStore.setState({ isSettingsOpen: true, settingsSection: "general" })
-                  }
-                  className="dewdrop-focus rounded px-1.5 py-0.5 underline hover:bg-[var(--surface-hover)]"
+                  onClick={() => setFlushWarning(null)}
+                  className="shrink-0 font-medium underline"
                 >
-                  Settings
-                </button>
-                <button
-                  type="button"
-                  onClick={() => void retryGlobalShortcut()}
-                  className="dewdrop-focus rounded px-1.5 py-0.5 hover:bg-[var(--surface-hover)]"
-                >
-                  Retry
-                </button>
-                <button
-                  type="button"
-                  onClick={() => void updatePreferences({ globalShortcutEnabled: false })}
-                  className="dewdrop-focus rounded px-1.5 py-0.5 hover:bg-[var(--surface-hover)]"
-                >
-                  Disable
+                  Dismiss
                 </button>
               </div>
-            </div>
-          )}
-          <CompactFocusBar />
-          <CompactTrackingBar />
-          <SearchBar />
-          <TaskComposer />
-          <TaskList />
-        </>
-      )}
-    </main>
+            )}
+            {showShortcutWarning && (
+              <div
+                role="status"
+                className="mx-4 mt-2 flex flex-wrap items-center justify-between gap-1.5 rounded-[var(--radius-sm)] border border-[var(--border-subtle)] bg-[var(--danger-soft)] px-2.5 py-1.5 text-[11px] text-[var(--danger-text)]"
+              >
+                <span className="min-w-0 flex-1 leading-snug">{shortcutStatus.error}</span>
+                <div className="flex shrink-0 items-center gap-1.5 font-medium">
+                  <button
+                    type="button"
+                    onClick={() =>
+                      appStore.setState({ isSettingsOpen: true, settingsSection: "general" })
+                    }
+                    className="dewdrop-focus rounded px-1.5 py-0.5 underline hover:bg-[var(--surface-hover)]"
+                  >
+                    Settings
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => void retryGlobalShortcut()}
+                    className="dewdrop-focus rounded px-1.5 py-0.5 hover:bg-[var(--surface-hover)]"
+                  >
+                    Retry
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => void updatePreferences({ globalShortcutEnabled: false })}
+                    className="dewdrop-focus rounded px-1.5 py-0.5 hover:bg-[var(--surface-hover)]"
+                  >
+                    Disable
+                  </button>
+                </div>
+              </div>
+            )}
+            <CompactFocusBar />
+            <CompactTrackingBar />
+            <SearchBar />
+            <TaskComposer />
+            <TaskList />
+          </>
+        )}
+      </main>
+    </BackgroundLayer>
   );
 }
 

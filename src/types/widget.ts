@@ -1,3 +1,5 @@
+import type { BackgroundConfig } from "@/types/background";
+
 export type WindowMode = "normal" | "always_on_top" | "desktop";
 
 export interface DesktopWidget {
@@ -17,6 +19,7 @@ export interface DesktopWidget {
   themeOverride: string | null;
   accentOverride: string | null;
   opacityOverride: number | null;
+  backgroundConfig?: BackgroundConfig | null;
   showCompleted: boolean;
   sortOrder: number;
   createdAt: number;
@@ -29,6 +32,7 @@ export interface CreateWidgetInput {
   accentOverride?: string | null;
   themeOverride?: string | null;
   opacityOverride?: number | null;
+  backgroundConfig?: BackgroundConfig | null;
   alwaysOnTop?: boolean;
   windowMode?: WindowMode;
   clickThrough?: boolean;
@@ -52,5 +56,7 @@ export interface UpdateWidgetInput {
   clearAccentOverride?: boolean;
   opacityOverride?: number | null;
   clearOpacityOverride?: boolean;
+  backgroundConfig?: BackgroundConfig | null;
+  clearBackgroundConfig?: boolean;
   showCompleted?: boolean;
 }

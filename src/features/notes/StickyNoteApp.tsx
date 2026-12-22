@@ -20,7 +20,9 @@ import {
   Underline,
   X,
 } from "lucide-react";
+import { BackgroundLayer } from "@/components/layout/BackgroundLayer";
 import { WindowModeMenu } from "@/components/layout/WindowModeMenu";
+import { CURATED_BACKGROUND_PRESETS } from "@/features/appearance/backgroundPresets";
 import {
   createNoteAutosaveController,
   type AutosaveController,
@@ -339,469 +341,539 @@ export default function StickyNoteApp() {
         ? "text-[15px] leading-relaxed"
         : "text-[13px] leading-relaxed";
 
+  const hasCustomBg = Boolean(note.backgroundConfig && note.backgroundConfig.mode !== "default");
+
   return (
-    <main
-      className="flex h-full w-full flex-col overflow-hidden rounded-[var(--radius-lg)] border shadow-lg"
+    <BackgroundLayer
+      config={note.backgroundConfig ?? null}
+      themeMode={note.themeOverride ?? "system"}
+      className="h-full w-full rounded-[var(--radius-lg)] border shadow-lg"
       style={{
-        backgroundColor: palette.bg,
-        color: palette.fg,
-        borderColor: palette.border,
-        opacity: note.opacity,
+        borderColor: hasCustomBg ? "var(--border-subtle)" : palette.border,
       }}
     >
-      <header
-        data-tauri-drag-region
-        onMouseDown={(e) => {
-          if (e.button !== 0 || (e.target as HTMLElement).closest("button, input")) return;
-          if (isTauriRuntime()) void getCurrentWindow().startDragging();
-        }}
-        className="relative flex items-center gap-1.5 px-2.5 pt-2.5 pb-1.5"
-        style={{ borderBottom: `1px solid ${palette.border}` }}
+      <main
+        className="flex h-full w-full flex-col overflow-hidden"
+        style={
+          hasCustomBg
+            ? { color: "var(--text-primary)" }
+            : {
+                backgroundColor: palette.bg,
+                color: palette.fg,
+                opacity: note.opacity,
+              }
+        }
       >
-        <StickyNoteIcon className="h-3.5 w-3.5 shrink-0" style={{ color: palette.accent }} />
-        <input
-          type="text"
-          aria-label="Note title"
-          placeholder="Untitled note"
-          value={title}
-          onChange={(e) => {
-            const val = e.target.value;
-            setTitle(val);
-            scheduleSave(val, undefined);
+        <header
+          data-tauri-drag-region
+          onMouseDown={(e) => {
+            if (e.button !== 0 || (e.target as HTMLElement).closest("button, input")) return;
+            if (isTauriRuntime()) void getCurrentWindow().startDragging();
           }}
-          onBlur={() => void flushSave()}
-          maxLength={120}
-          className="min-w-0 flex-1 bg-transparent text-[13px] font-semibold outline-none placeholder:opacity-50"
-        />
-        <WindowModeMenu
-          mode={note.windowMode ?? (note.alwaysOnTop ? "always_on_top" : "normal")}
-          onChange={(m) => void updateMeta({ windowMode: m, alwaysOnTop: m === "always_on_top" })}
-          clickThrough={note.clickThrough ?? false}
-          onToggleClickThrough={async (enabled) => {
-            if (enabled) {
-              if (composingRef.current) {
-                setLoadError("Finish text composition before enabling click-through.");
-                return;
-              }
-              const ok = await flushSave();
-              if (!ok) {
-                setLoadError("Could not save pending note edits before enabling click-through.");
-                return;
-              }
-            }
-            await updateMeta({ clickThrough: enabled });
-          }}
-        />
-        <button
-          type="button"
-          aria-label="Note color"
-          onClick={() => {
-            setShowColors((v) => !v);
-            setShowMore(false);
-          }}
-          className="rounded p-1"
-          style={{ color: palette.muted }}
+          className="relative flex items-center gap-1.5 px-2.5 pt-2.5 pb-1.5"
+          style={{ borderBottom: `1px solid ${palette.border}` }}
         >
-          <Palette className="h-3.5 w-3.5" />
-        </button>
-        <button
-          type="button"
-          aria-label="More note actions"
-          onClick={() => {
-            setShowMore((v) => !v);
-            setShowColors(false);
-          }}
-          className="rounded p-1"
-          style={{ color: palette.muted }}
-        >
-          <MoreVertical className="h-3.5 w-3.5" />
-        </button>
-        <button
-          type="button"
-          aria-label="Close note"
-          onClick={() => void handleClose()}
-          className="rounded p-1"
-          style={{ color: palette.muted }}
-        >
-          <X className="h-3.5 w-3.5" />
-        </button>
-
-        {showColors && (
-          <div
-            role="dialog"
-            aria-label="Choose note color"
-            className="absolute top-9 right-8 z-30 grid grid-cols-5 gap-1.5 rounded-lg border p-2 shadow-lg"
-            style={{ backgroundColor: palette.bg, borderColor: palette.border }}
-          >
-            {NOTE_COLOR_LIST.map((preset) => {
-              const p = NOTE_PRESETS[preset].light;
-              const selected = note.colorPreset === preset;
-              return (
-                <button
-                  key={preset}
-                  type="button"
-                  title={p.label}
-                  aria-label={p.label}
-                  aria-pressed={selected}
-                  onClick={() => {
-                    void updateMeta({ colorPreset: preset });
-                    setShowColors(false);
-                  }}
-                  className="flex h-5 w-5 items-center justify-center rounded-full border"
-                  style={{
-                    backgroundColor: p.swatch,
-                    borderColor: selected ? palette.fg : palette.border,
-                  }}
-                >
-                  {selected && <Check className="h-3 w-3" style={{ color: p.fg }} />}
-                </button>
-              );
-            })}
-          </div>
-        )}
-
-        {showMore && (
-          <div
-            role="menu"
-            className="absolute top-9 right-2 z-30 w-44 rounded-lg border p-1 text-xs shadow-lg"
-            style={{ backgroundColor: palette.bg, borderColor: palette.border }}
-          >
-            <button
-              type="button"
-              role="menuitem"
-              onClick={() => {
-                const selection = window.getSelection()?.toString().trim();
-                setConvertText(
-                  selection || title || extractNotePlainText(doc).split("\n")[0] || "",
-                );
-                setShowMore(false);
-              }}
-              className="flex w-full items-center gap-2 rounded px-2 py-1.5 text-left hover:opacity-80"
-            >
-              <CheckSquare className="h-3.5 w-3.5" />
-              Convert to task
-            </button>
-            <button
-              type="button"
-              role="menuitem"
-              onClick={() => {
-                setShowMore(false);
-                void flushSave().then((ok) => {
-                  if (ok) void invoke("duplicate_note", { id: note.id });
-                });
-              }}
-              className="flex w-full items-center gap-2 rounded px-2 py-1.5 text-left hover:opacity-80"
-            >
-              <Copy className="h-3.5 w-3.5" />
-              Duplicate note
-            </button>
-            <button
-              type="button"
-              role="menuitem"
-              onClick={() => {
-                setShowMore(false);
-                void flushSave().then((ok) => {
-                  if (ok) void updateMeta({ archived: true });
-                });
-              }}
-              className="flex w-full items-center gap-2 rounded px-2 py-1.5 text-left hover:opacity-80"
-            >
-              <Archive className="h-3.5 w-3.5" />
-              Archive note
-            </button>
-            <button
-              type="button"
-              role="menuitem"
-              onClick={() => {
-                setShowMore(false);
-                void flushSave().then((ok) => {
-                  if (ok) void invoke("soft_delete_note", { id: note.id });
-                });
-              }}
-              className="flex w-full items-center gap-2 rounded px-2 py-1.5 text-left text-red-600 hover:opacity-80"
-            >
-              <Trash2 className="h-3.5 w-3.5" />
-              Delete note
-            </button>
-          </div>
-        )}
-      </header>
-
-      <div className={`dewdrop-scroll flex-1 space-y-1 overflow-y-auto px-3 py-2.5 ${fontClass}`}>
-        {doc.blocks.map((block, idx) => {
-          const text = spansToText(block.spans);
-
-          let numberedValue = 0;
-          if (block.type === "numbered") {
-            numberedValue = 1;
-            for (let j = idx - 1; j >= 0 && doc.blocks[j]?.type === "numbered"; j--) {
-              numberedValue += 1;
-            }
-          }
-
-          return (
-            <div key={block.id} className="group flex items-start gap-1.5">
-              {block.type === "checklist" && (
-                <input
-                  type="checkbox"
-                  aria-label="Checklist item complete"
-                  checked={Boolean(block.checked)}
-                  onChange={(e) =>
-                    updateBlock(block.id, (b) => ({ ...b, checked: e.target.checked }))
-                  }
-                  className="mt-1 shrink-0"
-                  style={{ accentColor: palette.accent }}
-                />
-              )}
-              {block.type === "bullet" && (
-                <span className="mt-0.5 shrink-0 select-none" style={{ color: palette.muted }}>
-                  •
-                </span>
-              )}
-              {block.type === "numbered" && (
-                <span
-                  className="mt-0.5 shrink-0 tabular-nums select-none"
-                  style={{ color: palette.muted }}
-                >
-                  {numberedValue}.
-                </span>
-              )}
-              <div className="relative min-w-0 flex-1" style={{ opacity: block.checked ? 0.6 : 1 }}>
-                {/* Read-only mixed-span rich text layer kept in identical metrics beneath transparent textarea */}
-                <div
-                  aria-hidden="true"
-                  className="pointer-events-none min-h-[1.5em] break-words whitespace-pre-wrap"
-                >
-                  {text.length === 0 ? (
-                    <span className="opacity-45">
-                      {doc.blocks.length === 1 ? "Write a note..." : "\u200b"}
-                    </span>
-                  ) : (
-                    block.spans.map((s, sIdx) => (
-                      <span
-                        key={sIdx}
-                        style={{
-                          fontWeight: s.bold ? 700 : 400,
-                          fontStyle: s.italic ? "italic" : "normal",
-                          textDecoration:
-                            [
-                              s.underline ? "underline" : "",
-                              s.strike || block.checked ? "line-through" : "",
-                            ]
-                              .filter(Boolean)
-                              .join(" ") || "none",
-                        }}
-                      >
-                        {s.text}
-                      </span>
-                    ))
-                  )}
-                </div>
-                <textarea
-                  rows={1}
-                  aria-label={block.type === "checklist" ? "Checklist item" : "Note text"}
-                  value={text}
-                  onFocus={() => setActiveBlockId(block.id)}
-                  onSelect={(e) => {
-                    const el = e.currentTarget;
-                    selectionRef.current = {
-                      blockId: block.id,
-                      start: el.selectionStart ?? 0,
-                      end: el.selectionEnd ?? 0,
-                    };
-                  }}
-                  onCompositionStart={() => {
-                    composingRef.current = true;
-                  }}
-                  onCompositionEnd={() => {
-                    composingRef.current = false;
-                    scheduleSave();
-                  }}
-                  onChange={(e) => {
-                    const val = e.target.value;
-                    updateBlock(block.id, (b) => ({
-                      ...b,
-                      spans: spliceSpansText(b.spans, val),
-                    }));
-                  }}
-                  onKeyDown={(e) => {
-                    if ((e.ctrlKey || e.metaKey) && !e.shiftKey && !e.altKey) {
-                      const lower = e.key.toLowerCase();
-                      if (lower === "b" || lower === "i" || lower === "u") {
-                        e.preventDefault();
-                        const el = e.currentTarget;
-                        selectionRef.current = {
-                          blockId: block.id,
-                          start: el.selectionStart ?? 0,
-                          end: el.selectionEnd ?? 0,
-                        };
-                        toggleActiveSpanStyle(
-                          lower === "b" ? "bold" : lower === "i" ? "italic" : "underline",
-                        );
-                        return;
-                      }
-                    }
-                    if (e.key === "Enter" && !e.shiftKey && !composingRef.current) {
-                      e.preventDefault();
-                      addBlock(block.type, block.id);
-                    } else if (e.key === "Backspace" && text === "" && doc.blocks.length > 1) {
-                      e.preventDefault();
-                      removeBlock(block.id);
-                    }
-                  }}
-                  className="absolute inset-0 h-full w-full resize-none overflow-hidden bg-transparent text-transparent outline-none"
-                  style={{ caretColor: palette.fg }}
-                />
-              </div>
-              {block.type === "checklist" && text.trim() && (
-                <button
-                  type="button"
-                  title="Convert to task"
-                  aria-label="Convert checklist item to task"
-                  onClick={() => setConvertText(text.trim())}
-                  className="mt-0.5 hidden shrink-0 rounded p-0.5 group-hover:inline-flex"
-                  style={{ color: palette.muted }}
-                >
-                  <Plus className="h-3 w-3" />
-                </button>
-              )}
-            </div>
-          );
-        })}
-      </div>
-
-      {convertText !== null && (
-        <div
-          role="dialog"
-          aria-label="Convert to task"
-          className="space-y-2 border-t px-3 py-2 text-xs"
-          style={{ borderColor: palette.border }}
-        >
-          <p className="font-medium">Convert to task</p>
+          <StickyNoteIcon className="h-3.5 w-3.5 shrink-0" style={{ color: palette.accent }} />
           <input
             type="text"
-            aria-label="Task title"
-            value={convertText}
-            onChange={(e) => setConvertText(e.target.value)}
-            className="w-full rounded border bg-transparent px-2 py-1 text-xs outline-none"
-            style={{ borderColor: palette.border }}
+            aria-label="Note title"
+            placeholder="Untitled note"
+            value={title}
+            onChange={(e) => {
+              const val = e.target.value;
+              setTitle(val);
+              scheduleSave(val, undefined);
+            }}
+            onBlur={() => void flushSave()}
+            maxLength={120}
+            className="min-w-0 flex-1 bg-transparent text-[13px] font-semibold outline-none placeholder:opacity-50"
           />
-          <div className="flex items-center gap-1.5">
-            <select
-              aria-label="Destination list"
-              value={convertListId}
-              onChange={(e) => setConvertListId(e.target.value)}
-              className="min-w-0 flex-1 rounded border bg-transparent px-1.5 py-1 text-[11px]"
-              style={{ borderColor: palette.border }}
+          <WindowModeMenu
+            mode={note.windowMode ?? (note.alwaysOnTop ? "always_on_top" : "normal")}
+            onChange={(m) => void updateMeta({ windowMode: m, alwaysOnTop: m === "always_on_top" })}
+            clickThrough={note.clickThrough ?? false}
+            onToggleClickThrough={async (enabled) => {
+              if (enabled) {
+                if (composingRef.current) {
+                  setLoadError("Finish text composition before enabling click-through.");
+                  return;
+                }
+                const ok = await flushSave();
+                if (!ok) {
+                  setLoadError("Could not save pending note edits before enabling click-through.");
+                  return;
+                }
+              }
+              await updateMeta({ clickThrough: enabled });
+            }}
+          />
+          <button
+            type="button"
+            aria-label="Note color"
+            onClick={() => {
+              setShowColors((v) => !v);
+              setShowMore(false);
+            }}
+            className="rounded p-1"
+            style={{ color: palette.muted }}
+          >
+            <Palette className="h-3.5 w-3.5" />
+          </button>
+          <button
+            type="button"
+            aria-label="More note actions"
+            onClick={() => {
+              setShowMore((v) => !v);
+              setShowColors(false);
+            }}
+            className="rounded p-1"
+            style={{ color: palette.muted }}
+          >
+            <MoreVertical className="h-3.5 w-3.5" />
+          </button>
+          <button
+            type="button"
+            aria-label="Close note"
+            onClick={() => void handleClose()}
+            className="rounded p-1"
+            style={{ color: palette.muted }}
+          >
+            <X className="h-3.5 w-3.5" />
+          </button>
+
+          {showColors && (
+            <div
+              role="dialog"
+              aria-label="Choose note color"
+              className="absolute top-9 right-8 z-30 w-44 space-y-2 rounded-lg border p-2 shadow-lg"
+              style={{ backgroundColor: palette.bg, borderColor: palette.border }}
             >
-              {lists.map((l) => (
-                <option key={l.id} value={l.id} style={{ color: "#111" }}>
-                  {l.name}
-                </option>
-              ))}
-            </select>
+              <div className="grid grid-cols-5 gap-1.5">
+                {NOTE_COLOR_LIST.map((preset) => {
+                  const p = NOTE_PRESETS[preset].light;
+                  const selected = !hasCustomBg && note.colorPreset === preset;
+                  return (
+                    <button
+                      key={preset}
+                      type="button"
+                      title={p.label}
+                      aria-label={p.label}
+                      aria-pressed={selected}
+                      onClick={() => {
+                        void updateMeta({ colorPreset: preset, clearBackgroundConfig: true });
+                        setShowColors(false);
+                      }}
+                      className="flex h-5 w-5 items-center justify-center rounded-full border"
+                      style={{
+                        backgroundColor: p.swatch,
+                        borderColor: selected ? palette.fg : palette.border,
+                      }}
+                    >
+                      {selected && <Check className="h-3 w-3" style={{ color: p.fg }} />}
+                    </button>
+                  );
+                })}
+              </div>
+              <div className="border-t pt-1.5" style={{ borderColor: palette.border }}>
+                <div className="mb-1 flex items-center justify-between text-[10px] font-semibold opacity-75">
+                  <span>Themes</span>
+                  {hasCustomBg && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        void updateMeta({ clearBackgroundConfig: true });
+                        setShowColors(false);
+                      }}
+                      className="underline"
+                    >
+                      Reset
+                    </button>
+                  )}
+                </div>
+                <div className="grid grid-cols-6 gap-1">
+                  {CURATED_BACKGROUND_PRESETS.slice(0, 6).map((preset) => {
+                    const selected = note.backgroundConfig?.presetId === preset.id;
+                    const swatchBg =
+                      preset.config.mode === "gradient" && preset.config.gradientStops
+                        ? `linear-gradient(135deg, ${preset.config.gradientStops[0]?.color}, ${preset.config.gradientStops[1]?.color})`
+                        : (preset.config.solidColor ?? preset.accentHex);
+                    return (
+                      <button
+                        key={preset.id}
+                        type="button"
+                        title={preset.label}
+                        aria-label={`${preset.label} note background`}
+                        aria-pressed={selected}
+                        onClick={() => {
+                          void updateMeta({ backgroundConfig: preset.config });
+                          setShowColors(false);
+                        }}
+                        className="flex h-5 w-5 items-center justify-center rounded border"
+                        style={{
+                          background: swatchBg,
+                          borderColor: selected ? palette.fg : palette.border,
+                        }}
+                      >
+                        {selected && (
+                          <Check
+                            className="h-2.5 w-2.5"
+                            style={{ color: preset.tone === "dark" ? "#fff" : "#16181d" }}
+                          />
+                        )}
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+            </div>
+          )}
+
+          {showMore && (
+            <div
+              role="menu"
+              className="absolute top-9 right-2 z-30 w-44 rounded-lg border p-1 text-xs shadow-lg"
+              style={{ backgroundColor: palette.bg, borderColor: palette.border }}
+            >
+              <button
+                type="button"
+                role="menuitem"
+                onClick={() => {
+                  const selection = window.getSelection()?.toString().trim();
+                  setConvertText(
+                    selection || title || extractNotePlainText(doc).split("\n")[0] || "",
+                  );
+                  setShowMore(false);
+                }}
+                className="flex w-full items-center gap-2 rounded px-2 py-1.5 text-left hover:opacity-80"
+              >
+                <CheckSquare className="h-3.5 w-3.5" />
+                Convert to task
+              </button>
+              <button
+                type="button"
+                role="menuitem"
+                onClick={() => {
+                  setShowMore(false);
+                  void flushSave().then((ok) => {
+                    if (ok) void invoke("duplicate_note", { id: note.id });
+                  });
+                }}
+                className="flex w-full items-center gap-2 rounded px-2 py-1.5 text-left hover:opacity-80"
+              >
+                <Copy className="h-3.5 w-3.5" />
+                Duplicate note
+              </button>
+              <button
+                type="button"
+                role="menuitem"
+                onClick={() => {
+                  setShowMore(false);
+                  void flushSave().then((ok) => {
+                    if (ok) void updateMeta({ archived: true });
+                  });
+                }}
+                className="flex w-full items-center gap-2 rounded px-2 py-1.5 text-left hover:opacity-80"
+              >
+                <Archive className="h-3.5 w-3.5" />
+                Archive note
+              </button>
+              <button
+                type="button"
+                role="menuitem"
+                onClick={() => {
+                  setShowMore(false);
+                  void flushSave().then((ok) => {
+                    if (ok) void invoke("soft_delete_note", { id: note.id });
+                  });
+                }}
+                className="flex w-full items-center gap-2 rounded px-2 py-1.5 text-left text-red-600 hover:opacity-80"
+              >
+                <Trash2 className="h-3.5 w-3.5" />
+                Delete note
+              </button>
+            </div>
+          )}
+        </header>
+
+        <div className={`dewdrop-scroll flex-1 space-y-1 overflow-y-auto px-3 py-2.5 ${fontClass}`}>
+          {doc.blocks.map((block, idx) => {
+            const text = spansToText(block.spans);
+
+            let numberedValue = 0;
+            if (block.type === "numbered") {
+              numberedValue = 1;
+              for (let j = idx - 1; j >= 0 && doc.blocks[j]?.type === "numbered"; j--) {
+                numberedValue += 1;
+              }
+            }
+
+            return (
+              <div key={block.id} className="group flex items-start gap-1.5">
+                {block.type === "checklist" && (
+                  <input
+                    type="checkbox"
+                    aria-label="Checklist item complete"
+                    checked={Boolean(block.checked)}
+                    onChange={(e) =>
+                      updateBlock(block.id, (b) => ({ ...b, checked: e.target.checked }))
+                    }
+                    className="mt-1 shrink-0"
+                    style={{ accentColor: palette.accent }}
+                  />
+                )}
+                {block.type === "bullet" && (
+                  <span className="mt-0.5 shrink-0 select-none" style={{ color: palette.muted }}>
+                    •
+                  </span>
+                )}
+                {block.type === "numbered" && (
+                  <span
+                    className="mt-0.5 shrink-0 tabular-nums select-none"
+                    style={{ color: palette.muted }}
+                  >
+                    {numberedValue}.
+                  </span>
+                )}
+                <div
+                  className="relative min-w-0 flex-1"
+                  style={{ opacity: block.checked ? 0.6 : 1 }}
+                >
+                  {/* Read-only mixed-span rich text layer kept in identical metrics beneath transparent textarea */}
+                  <div
+                    aria-hidden="true"
+                    className="pointer-events-none min-h-[1.5em] break-words whitespace-pre-wrap"
+                  >
+                    {text.length === 0 ? (
+                      <span className="opacity-45">
+                        {doc.blocks.length === 1 ? "Write a note..." : "\u200b"}
+                      </span>
+                    ) : (
+                      block.spans.map((s, sIdx) => (
+                        <span
+                          key={sIdx}
+                          style={{
+                            fontWeight: s.bold ? 700 : 400,
+                            fontStyle: s.italic ? "italic" : "normal",
+                            textDecoration:
+                              [
+                                s.underline ? "underline" : "",
+                                s.strike || block.checked ? "line-through" : "",
+                              ]
+                                .filter(Boolean)
+                                .join(" ") || "none",
+                          }}
+                        >
+                          {s.text}
+                        </span>
+                      ))
+                    )}
+                  </div>
+                  <textarea
+                    rows={1}
+                    aria-label={block.type === "checklist" ? "Checklist item" : "Note text"}
+                    value={text}
+                    onFocus={() => setActiveBlockId(block.id)}
+                    onSelect={(e) => {
+                      const el = e.currentTarget;
+                      selectionRef.current = {
+                        blockId: block.id,
+                        start: el.selectionStart ?? 0,
+                        end: el.selectionEnd ?? 0,
+                      };
+                    }}
+                    onCompositionStart={() => {
+                      composingRef.current = true;
+                    }}
+                    onCompositionEnd={() => {
+                      composingRef.current = false;
+                      scheduleSave();
+                    }}
+                    onChange={(e) => {
+                      const val = e.target.value;
+                      updateBlock(block.id, (b) => ({
+                        ...b,
+                        spans: spliceSpansText(b.spans, val),
+                      }));
+                    }}
+                    onKeyDown={(e) => {
+                      if ((e.ctrlKey || e.metaKey) && !e.shiftKey && !e.altKey) {
+                        const lower = e.key.toLowerCase();
+                        if (lower === "b" || lower === "i" || lower === "u") {
+                          e.preventDefault();
+                          const el = e.currentTarget;
+                          selectionRef.current = {
+                            blockId: block.id,
+                            start: el.selectionStart ?? 0,
+                            end: el.selectionEnd ?? 0,
+                          };
+                          toggleActiveSpanStyle(
+                            lower === "b" ? "bold" : lower === "i" ? "italic" : "underline",
+                          );
+                          return;
+                        }
+                      }
+                      if (e.key === "Enter" && !e.shiftKey && !composingRef.current) {
+                        e.preventDefault();
+                        addBlock(block.type, block.id);
+                      } else if (e.key === "Backspace" && text === "" && doc.blocks.length > 1) {
+                        e.preventDefault();
+                        removeBlock(block.id);
+                      }
+                    }}
+                    className="absolute inset-0 h-full w-full resize-none overflow-hidden bg-transparent text-transparent outline-none"
+                    style={{ caretColor: palette.fg }}
+                  />
+                </div>
+                {block.type === "checklist" && text.trim() && (
+                  <button
+                    type="button"
+                    title="Convert to task"
+                    aria-label="Convert checklist item to task"
+                    onClick={() => setConvertText(text.trim())}
+                    className="mt-0.5 hidden shrink-0 rounded p-0.5 group-hover:inline-flex"
+                    style={{ color: palette.muted }}
+                  >
+                    <Plus className="h-3 w-3" />
+                  </button>
+                )}
+              </div>
+            );
+          })}
+        </div>
+
+        {convertText !== null && (
+          <div
+            role="dialog"
+            aria-label="Convert to task"
+            className="space-y-2 border-t px-3 py-2 text-xs"
+            style={{ borderColor: palette.border }}
+          >
+            <p className="font-medium">Convert to task</p>
+            <input
+              type="text"
+              aria-label="Task title"
+              value={convertText}
+              onChange={(e) => setConvertText(e.target.value)}
+              className="w-full rounded border bg-transparent px-2 py-1 text-xs outline-none"
+              style={{ borderColor: palette.border }}
+            />
+            <div className="flex items-center gap-1.5">
+              <select
+                aria-label="Destination list"
+                value={convertListId}
+                onChange={(e) => setConvertListId(e.target.value)}
+                className="min-w-0 flex-1 rounded border bg-transparent px-1.5 py-1 text-[11px]"
+                style={{ borderColor: palette.border }}
+              >
+                {lists.map((l) => (
+                  <option key={l.id} value={l.id} style={{ color: "#111" }}>
+                    {l.name}
+                  </option>
+                ))}
+              </select>
+              <button
+                type="button"
+                disabled={!convertText.trim() || convertBusy}
+                onClick={() => void handleConvertToTask()}
+                className="rounded px-2 py-1 text-[11px] font-medium text-white disabled:opacity-50"
+                style={{ backgroundColor: palette.accent }}
+              >
+                Add
+              </button>
+              <button
+                type="button"
+                onClick={() => setConvertText(null)}
+                className="rounded px-1.5 py-1 text-[11px]"
+                style={{ color: palette.muted }}
+              >
+                Cancel
+              </button>
+            </div>
+          </div>
+        )}
+
+        <footer
+          className="flex items-center justify-between gap-1 px-2.5 py-1.5 text-[10.5px]"
+          style={{ borderTop: `1px solid ${palette.border}`, color: palette.muted }}
+        >
+          <div className="flex items-center gap-0.5">
             <button
               type="button"
-              disabled={!convertText.trim() || convertBusy}
-              onClick={() => void handleConvertToTask()}
-              className="rounded px-2 py-1 text-[11px] font-medium text-white disabled:opacity-50"
-              style={{ backgroundColor: palette.accent }}
+              aria-label="Bold"
+              onClick={() => toggleActiveSpanStyle("bold")}
+              className="rounded p-1 hover:opacity-80"
             >
-              Add
+              <Bold className="h-3 w-3" />
             </button>
             <button
               type="button"
-              onClick={() => setConvertText(null)}
-              className="rounded px-1.5 py-1 text-[11px]"
-              style={{ color: palette.muted }}
+              aria-label="Italic"
+              onClick={() => toggleActiveSpanStyle("italic")}
+              className="rounded p-1 hover:opacity-80"
             >
-              Cancel
+              <Italic className="h-3 w-3" />
+            </button>
+            <button
+              type="button"
+              aria-label="Underline"
+              onClick={() => toggleActiveSpanStyle("underline")}
+              className="rounded p-1 hover:opacity-80"
+            >
+              <Underline className="h-3 w-3" />
+            </button>
+            <button
+              type="button"
+              aria-label="Strikethrough"
+              onClick={() => toggleActiveSpanStyle("strike")}
+              className="rounded p-1 hover:opacity-80"
+            >
+              <Strikethrough className="h-3 w-3" />
+            </button>
+            <button
+              type="button"
+              aria-label="Add bullet item"
+              onClick={() => addBlock("bullet", activeBlockId)}
+              className="rounded p-1 hover:opacity-80"
+            >
+              <List className="h-3 w-3" />
+            </button>
+            <button
+              type="button"
+              aria-label="Add numbered item"
+              onClick={() => addBlock("numbered", activeBlockId)}
+              className="rounded p-1 hover:opacity-80"
+            >
+              <ListOrdered className="h-3 w-3" />
+            </button>
+            <button
+              type="button"
+              aria-label="Add checklist item"
+              onClick={() => addBlock("checklist", activeBlockId)}
+              className="rounded p-1 hover:opacity-80"
+            >
+              <CheckSquare className="h-3 w-3" />
             </button>
           </div>
-        </div>
-      )}
-
-      <footer
-        className="flex items-center justify-between gap-1 px-2.5 py-1.5 text-[10.5px]"
-        style={{ borderTop: `1px solid ${palette.border}`, color: palette.muted }}
-      >
-        <div className="flex items-center gap-0.5">
-          <button
-            type="button"
-            aria-label="Bold"
-            onClick={() => toggleActiveSpanStyle("bold")}
-            className="rounded p-1 hover:opacity-80"
-          >
-            <Bold className="h-3 w-3" />
-          </button>
-          <button
-            type="button"
-            aria-label="Italic"
-            onClick={() => toggleActiveSpanStyle("italic")}
-            className="rounded p-1 hover:opacity-80"
-          >
-            <Italic className="h-3 w-3" />
-          </button>
-          <button
-            type="button"
-            aria-label="Underline"
-            onClick={() => toggleActiveSpanStyle("underline")}
-            className="rounded p-1 hover:opacity-80"
-          >
-            <Underline className="h-3 w-3" />
-          </button>
-          <button
-            type="button"
-            aria-label="Strikethrough"
-            onClick={() => toggleActiveSpanStyle("strike")}
-            className="rounded p-1 hover:opacity-80"
-          >
-            <Strikethrough className="h-3 w-3" />
-          </button>
-          <button
-            type="button"
-            aria-label="Add bullet item"
-            onClick={() => addBlock("bullet", activeBlockId)}
-            className="rounded p-1 hover:opacity-80"
-          >
-            <List className="h-3 w-3" />
-          </button>
-          <button
-            type="button"
-            aria-label="Add numbered item"
-            onClick={() => addBlock("numbered", activeBlockId)}
-            className="rounded p-1 hover:opacity-80"
-          >
-            <ListOrdered className="h-3 w-3" />
-          </button>
-          <button
-            type="button"
-            aria-label="Add checklist item"
-            onClick={() => addBlock("checklist", activeBlockId)}
-            className="rounded p-1 hover:opacity-80"
-          >
-            <CheckSquare className="h-3 w-3" />
-          </button>
-        </div>
-        <div className="shrink-0">
-          {saveState === "error" ? (
-            <button
-              type="button"
-              onClick={() => void flushSave()}
-              className="underline text-red-600"
-              title={saveError ?? "Save failed"}
-            >
-              Retry save
-            </button>
-          ) : saveState === "saving" ? (
-            <span>Saving…</span>
-          ) : saveState === "dirty" ? (
-            <span>Unsaved…</span>
-          ) : (
-            <span>Saved</span>
-          )}
-        </div>
-      </footer>
-    </main>
+          <div className="shrink-0">
+            {saveState === "error" ? (
+              <button
+                type="button"
+                onClick={() => void flushSave()}
+                className="underline text-red-600"
+                title={saveError ?? "Save failed"}
+              >
+                Retry save
+              </button>
+            ) : saveState === "saving" ? (
+              <span>Saving…</span>
+            ) : saveState === "dirty" ? (
+              <span>Unsaved…</span>
+            ) : (
+              <span>Saved</span>
+            )}
+          </div>
+        </footer>
+      </main>
+    </BackgroundLayer>
   );
 }

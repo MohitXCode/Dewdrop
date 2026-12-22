@@ -8,6 +8,7 @@ import {
 } from "@/services/dewdropService";
 import type { TaskAttachmentCount } from "@/types/attachment";
 import type { BackupPreview, ImportMode } from "@/types/backup";
+import type { BackgroundConfig } from "@/types/background";
 import {
   DEFAULT_FOCUS_SNAPSHOT,
   type FocusTimerSnapshot,
@@ -98,6 +99,7 @@ export interface AppState {
   pendingStopwatchSwitch: { taskId: string; taskTitle: string | null } | null;
   lastDeletedTimeEntry: TimeEntry | null;
   settingsSection: SettingsSection;
+  draftBackgroundPreview: BackgroundConfig | null;
   activeSmartView: SmartViewId | null;
   isSearchOpen: boolean;
   searchQuery: string;
@@ -218,6 +220,9 @@ export interface AppState {
     activateReminders?: boolean,
   ) => Promise<string | null>;
   clearError: () => void;
+  setDraftBackgroundPreview: (config: BackgroundConfig | null) => void;
+  setActiveWidgetBackground: (config: BackgroundConfig | null) => Promise<boolean>;
+  applyBackgroundToAllWidgets: (config: BackgroundConfig | null) => Promise<boolean>;
 }
 
 function getErrorMessage(error: unknown): string {
@@ -243,6 +248,7 @@ export function createAppStore(adapter: DewdropAdapter = getDewdropAdapter()) {
     tags: [],
     taskTags: [],
     preferences: { ...DEFAULT_PREFERENCES },
+    draftBackgroundPreview: null,
     activeWidget: null,
     globalPreferences: { ...DEFAULT_PREFERENCES },
     shortcutStatus: null,
@@ -1051,6 +1057,81 @@ export function createAppStore(adapter: DewdropAdapter = getDewdropAdapter()) {
       await get().updatePreferences({ alwaysOnTop: mode === "always_on_top" });
     },
 
+    setDraftBackgroundPreview(config) {
+      set({ draftBackgroundPreview: config });
+    },
+
+    async setActiveWidgetBackground(config) {
+      const activeWidget = get().activeWidget;
+      if (!activeWidget) {
+        return false;
+      }
+      if (!isTauriRuntime()) {
+        const updatedWidget = { ...activeWidget, backgroundConfig: config };
+        set({
+          activeWidget: updatedWidget,
+          draftBackgroundPreview: null,
+          error: null,
+        });
+        return true;
+      }
+      try {
+        const updatedWidget = await invoke<DesktopWidget>("update_widget", {
+          input: config
+            ? { id: activeWidget.id, backgroundConfig: config }
+            : { id: activeWidget.id, clearBackgroundConfig: true },
+        });
+        set({
+          activeWidget: updatedWidget,
+          draftBackgroundPreview: null,
+          error: null,
+        });
+        return true;
+      } catch (error) {
+        set({ error: getErrorMessage(error) });
+        return false;
+      }
+    },
+
+    async applyBackgroundToAllWidgets(config) {
+      if (!isTauriRuntime()) {
+        const nextPrefs = await adapter.updatePreferences(
+          config ? { backgroundConfig: config } : { clearBackgroundConfig: true },
+        );
+        const currentActive = get().activeWidget;
+        const nextActive = currentActive ? { ...currentActive, backgroundConfig: null } : null;
+        set({
+          globalPreferences: nextPrefs,
+          preferences: resolveEffectivePreferences(nextPrefs, nextActive),
+          activeWidget: nextActive,
+          draftBackgroundPreview: null,
+          error: null,
+        });
+        return true;
+      }
+      try {
+        const nextPrefs = await adapter.updatePreferences(
+          config ? { backgroundConfig: config } : { clearBackgroundConfig: true },
+        );
+        const updatedWidgets = await invoke<DesktopWidget[]>("apply_background_to_all_widgets", {
+          config: null,
+        });
+        const nextActive =
+          updatedWidgets.find((w) => w.id === get().activeWidget?.id) ?? get().activeWidget;
+        set({
+          globalPreferences: nextPrefs,
+          preferences: resolveEffectivePreferences(nextPrefs, nextActive),
+          activeWidget: nextActive ?? null,
+          draftBackgroundPreview: null,
+          error: null,
+        });
+        return true;
+      } catch (error) {
+        set({ error: getErrorMessage(error) });
+        return false;
+      }
+    },
+
     async setClickThrough(enabled: boolean) {
       const activeWidget = get().activeWidget;
       if (enabled && get().isSettingsOpen) {
@@ -1292,7 +1373,11 @@ export function createAppStore(adapter: DewdropAdapter = getDewdropAdapter()) {
     },
 
     toggleSettings() {
-      set((state) => ({ isSettingsOpen: !state.isSettingsOpen, isFocusOpen: false }));
+      set((state) => ({
+        isSettingsOpen: !state.isSettingsOpen,
+        isFocusOpen: false,
+        draftBackgroundPreview: state.isSettingsOpen ? null : state.draftBackgroundPreview,
+      }));
     },
 
     openFocus() {

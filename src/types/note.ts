@@ -34,6 +34,7 @@ export interface NoteDocument {
   blocks: NoteBlock[];
 }
 
+import type { BackgroundConfig } from "@/types/background";
 import type { WindowMode } from "@/types/widget";
 
 export interface StickyNote {
@@ -47,6 +48,7 @@ export interface StickyNote {
   themeOverride: "light" | "dark" | "system" | null;
   fontSize: NoteFontSize;
   opacity: number;
+  backgroundConfig?: BackgroundConfig | null;
   alwaysOnTop: boolean;
   windowMode?: WindowMode;
   clickThrough?: boolean;

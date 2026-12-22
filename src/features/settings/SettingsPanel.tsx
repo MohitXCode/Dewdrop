@@ -1,5 +1,6 @@
 import { useEffect, useState, type KeyboardEvent } from "react";
 import { ArrowLeft, Bell, Check, Download, FileText, RotateCcw, Upload } from "lucide-react";
+import { BackgroundSettingsSection } from "@/features/appearance/BackgroundSettingsSection";
 import { NotesManagerSection } from "@/features/notes/NotesManagerSection";
 import { TagManager } from "@/features/tags/TagManager";
 import { WidgetManagerSection } from "@/features/widgets/WidgetManagerSection";
@@ -316,6 +317,9 @@ export function SettingsPanel() {
                 })}
               </div>
             </div>
+
+            {/* Custom Widget Backgrounds (Phase 33A) */}
+            <BackgroundSettingsSection />
 
             {/* Colors */}
             <div className="dewdrop-surface space-y-2.5 p-3">
