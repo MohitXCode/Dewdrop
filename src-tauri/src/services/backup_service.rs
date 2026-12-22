@@ -1622,5 +1622,44 @@ mod tests {
                 .len(),
             0
         );
+
+        // UNC network paths in backups are rejected safely.
+        let mut unc_bad = build_backup_payload(&db, "0.3.0").unwrap();
+        unc_bad.task_attachments = Some(vec![crate::models::attachment::TaskAttachment {
+            id: uuid::Uuid::new_v4().to_string(),
+            task_id: task.id.clone(),
+            kind: crate::models::attachment::AttachmentKind::File,
+            title: "Share".into(),
+            target: r"\\evil-server\share\payload.pdf".into(),
+            position: 0,
+            created_at: 1,
+            updated_at: 1,
+            exists: false,
+            unsafe_to_open: false,
+        }]);
+        let unc_json = serde_json::to_string(&unc_bad).unwrap();
+        assert!(
+            import_backup_from_str(&db, &unc_json, ImportMode::Replace, None, "0.3.0").is_err()
+        );
+
+        // Missing local file paths are preserved on Merge so users can relink them.
+        let mut missing_ok = build_backup_payload(&db, "0.3.0").unwrap();
+        missing_ok.task_attachments = Some(vec![crate::models::attachment::TaskAttachment {
+            id: uuid::Uuid::new_v4().to_string(),
+            task_id: task.id.clone(),
+            kind: crate::models::attachment::AttachmentKind::File,
+            title: "Moved doc".into(),
+            target: r"C:\NonExistentDewdropQa\moved-doc.pdf".into(),
+            position: 0,
+            created_at: 1,
+            updated_at: 1,
+            exists: false,
+            unsafe_to_open: false,
+        }]);
+        let missing_json = serde_json::to_string(&missing_ok).unwrap();
+        import_backup_from_str(&db, &missing_json, ImportMode::Merge, None, "0.3.0").unwrap();
+        let after_merge = attachment_service::list_attachments(&db, &task.id).unwrap();
+        assert_eq!(after_merge.len(), 1);
+        assert!(!after_merge[0].exists);
     }
 }

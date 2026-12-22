@@ -64,27 +64,41 @@ pub fn reorder_attachments(
 }
 
 #[tauri::command]
-pub fn pick_attachment_file(app: AppHandle) -> AppResult<Option<String>> {
-    let picked = app.dialog().file().blocking_pick_file();
-    let Some(file) = picked else {
-        return Ok(None);
-    };
-    let path = file
-        .into_path()
-        .map_err(|err| AppError::Io(std::io::Error::other(err.to_string())))?;
-    Ok(Some(path.to_string_lossy().to_string()))
+pub async fn pick_attachment_file(app: AppHandle) -> AppResult<Option<String>> {
+    tauri::async_runtime::spawn_blocking(move || {
+        let picked = app.dialog().file().blocking_pick_file();
+        let Some(file) = picked else {
+            return Ok(None);
+        };
+        let path = file
+            .into_path()
+            .map_err(|err| AppError::Io(std::io::Error::other(err.to_string())))?;
+        let text = path.to_string_lossy().to_string();
+        let validated = attachment_service::validate_local_path(&text)?;
+        attachment_service::validate_existing_resource_type(AttachmentKind::File, &validated)?;
+        Ok(Some(validated))
+    })
+    .await
+    .map_err(|err| AppError::Io(std::io::Error::other(err.to_string())))?
 }
 
 #[tauri::command]
-pub fn pick_attachment_folder(app: AppHandle) -> AppResult<Option<String>> {
-    let picked = app.dialog().file().blocking_pick_folder();
-    let Some(folder) = picked else {
-        return Ok(None);
-    };
-    let path = folder
-        .into_path()
-        .map_err(|err| AppError::Io(std::io::Error::other(err.to_string())))?;
-    Ok(Some(path.to_string_lossy().to_string()))
+pub async fn pick_attachment_folder(app: AppHandle) -> AppResult<Option<String>> {
+    tauri::async_runtime::spawn_blocking(move || {
+        let picked = app.dialog().file().blocking_pick_folder();
+        let Some(folder) = picked else {
+            return Ok(None);
+        };
+        let path = folder
+            .into_path()
+            .map_err(|err| AppError::Io(std::io::Error::other(err.to_string())))?;
+        let text = path.to_string_lossy().to_string();
+        let validated = attachment_service::validate_local_path(&text)?;
+        attachment_service::validate_existing_resource_type(AttachmentKind::Folder, &validated)?;
+        Ok(Some(validated))
+    })
+    .await
+    .map_err(|err| AppError::Io(std::io::Error::other(err.to_string())))?
 }
 
 #[tauri::command]
@@ -98,6 +112,8 @@ pub fn open_attachment(db: State<'_, Database>, id: String) -> AppResult<()> {
             open_with_os(&valid_url)
         }
         AttachmentKind::File => {
+            let valid_path = attachment_service::validate_local_path(&item.target)?;
+            attachment_service::validate_existing_resource_type(AttachmentKind::File, &valid_path)?;
             if !item.exists {
                 return Err(AppError::Validation(
                     "File not found at the saved location. Use Relink to update it.".into(),
@@ -105,18 +121,23 @@ pub fn open_attachment(db: State<'_, Database>, id: String) -> AppResult<()> {
             }
             if item.unsafe_to_open {
                 // Never execute scripts, executables, or shortcuts directly; reveal in Explorer instead.
-                reveal_in_explorer(&item.target)
+                reveal_in_explorer(&valid_path)
             } else {
-                open_with_os(&item.target)
+                open_with_os(&valid_path)
             }
         }
         AttachmentKind::Folder => {
+            let valid_path = attachment_service::validate_local_path(&item.target)?;
+            attachment_service::validate_existing_resource_type(
+                AttachmentKind::Folder,
+                &valid_path,
+            )?;
             if !item.exists {
                 return Err(AppError::Validation(
                     "Folder not found at the saved location. Use Relink to update it.".into(),
                 ));
             }
-            open_with_os(&item.target)
+            open_with_os(&valid_path)
         }
     }
 }
@@ -128,12 +149,13 @@ pub fn reveal_attachment(db: State<'_, Database>, id: String) -> AppResult<()> {
     if item.kind == AttachmentKind::Url {
         return open_with_os(&attachment_service::validate_web_url(&item.target)?);
     }
+    let valid_path = attachment_service::validate_local_path(&item.target)?;
     if !item.exists {
         return Err(AppError::Validation(
             "Resource not found at the saved location.".into(),
         ));
     }
-    reveal_in_explorer(&item.target)
+    reveal_in_explorer(&valid_path)
 }
 
 #[cfg(windows)]

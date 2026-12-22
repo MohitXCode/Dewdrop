@@ -1,7 +1,9 @@
+use std::collections::HashSet;
 use std::path::Path;
 use std::time::{SystemTime, UNIX_EPOCH};
 
 use rusqlite::{params, Connection, OptionalExtension, Row};
+use url::Url;
 use uuid::Uuid;
 
 use crate::database::Database;
@@ -49,23 +51,22 @@ pub fn validate_web_url(raw: &str) -> AppResult<String> {
             "URL must not contain whitespace or control characters.".into(),
         ));
     }
-    let lower = trimmed.to_ascii_lowercase();
-    let rest = if let Some(r) = lower.strip_prefix("https://") {
-        r
-    } else if let Some(r) = lower.strip_prefix("http://") {
-        r
-    } else {
-        return Err(AppError::Validation(
-            "Only http:// and https:// web links are allowed.".into(),
-        ));
-    };
-    let authority = rest.split(['/', '?', '#']).next().unwrap_or("");
-    if authority.is_empty() {
+    let parsed =
+        Url::parse(trimmed).map_err(|err| AppError::Validation(format!("Invalid URL: {err}")))?;
+    match parsed.scheme() {
+        "http" | "https" => {}
+        _ => {
+            return Err(AppError::Validation(
+                "Only http:// and https:// web links are allowed.".into(),
+            ));
+        }
+    }
+    if parsed.host_str().is_none_or(|h| h.is_empty()) {
         return Err(AppError::Validation(
             "URL must include a valid host.".into(),
         ));
     }
-    if authority.contains('@') {
+    if !parsed.username().is_empty() || parsed.password().is_some() {
         return Err(AppError::Validation(
             "URLs with embedded credentials are not allowed.".into(),
         ));
@@ -83,18 +84,40 @@ pub fn validate_local_path(raw: &str) -> AppResult<String> {
             "Path exceeds maximum length of {MAX_ATTACHMENT_PATH_BYTES} bytes."
         )));
     }
-    if trimmed.contains('\0') {
+    if trimmed.chars().any(|c| c.is_control()) {
         return Err(AppError::Validation(
-            "Path contains invalid characters.".into(),
+            "Path contains invalid control characters.".into(),
+        ));
+    }
+    // Reject UNC paths (\\server\share, //server/share) and Windows device/extended-length paths (\\?\, \\.\).
+    if trimmed.starts_with(r"\\") || trimmed.starts_with("//") {
+        return Err(AppError::Validation(
+            "Network shares, UNC paths, and device paths are not supported.".into(),
         ));
     }
     let p = Path::new(trimmed);
     if !p.is_absolute() {
         return Err(AppError::Validation(
-            "Attachment path must be an absolute path.".into(),
+            "Attachment path must be an absolute local path.".into(),
         ));
     }
     Ok(trimmed.to_string())
+}
+
+pub fn validate_existing_resource_type(kind: AttachmentKind, target: &str) -> AppResult<()> {
+    let p = Path::new(target);
+    if !p.exists() {
+        return Ok(());
+    }
+    match kind {
+        AttachmentKind::File if !p.is_file() => Err(AppError::Validation(
+            "Selected path is a folder, not a file. Use Attach folder instead.".into(),
+        )),
+        AttachmentKind::Folder if !p.is_dir() => Err(AppError::Validation(
+            "Selected path is a file, not a folder. Use Attach file instead.".into(),
+        )),
+        _ => Ok(()),
+    }
 }
 
 pub fn is_unsafe_file_extension(target: &str) -> bool {
@@ -228,6 +251,9 @@ pub fn list_attachment_counts(db: &Database) -> AppResult<Vec<TaskAttachmentCoun
 
 pub fn create_attachment(db: &Database, input: CreateAttachmentInput) -> AppResult<TaskAttachment> {
     let target = validate_target(input.kind, &input.target)?;
+    if input.kind != AttachmentKind::Url {
+        validate_existing_resource_type(input.kind, &target)?;
+    }
     let title = match input.title {
         Some(t) if !t.trim().is_empty() => validate_attachment_title(&t)?,
         _ => default_title_for_target(input.kind, &target),
@@ -293,7 +319,13 @@ pub fn update_attachment(db: &Database, input: UpdateAttachmentInput) -> AppResu
             .ok_or_else(|| AppError::NotFound(format!("Attachment '{}' not found.", input.id)))?;
 
         let target = match input.target {
-            Some(ref raw) => validate_target(current.kind, raw)?,
+            Some(ref raw) => {
+                let validated = validate_target(current.kind, raw)?;
+                if current.kind != AttachmentKind::Url {
+                    validate_existing_resource_type(current.kind, &validated)?;
+                }
+                validated
+            }
             None => current.target,
         };
         let title = match input.title {
@@ -335,6 +367,36 @@ pub fn reorder_attachments(
     {
         let mut conn = db.lock()?;
         let tx = conn.transaction()?;
+
+        let mut stmt =
+            tx.prepare("SELECT id FROM task_attachments WHERE task_id = ?1 ORDER BY id ASC")?;
+        let existing_rows = stmt.query_map([&input.task_id], |row| row.get::<_, String>(0))?;
+        let mut existing: HashSet<String> = HashSet::new();
+        for row in existing_rows {
+            existing.insert(row?);
+        }
+        drop(stmt);
+
+        if input.ordered_ids.len() != existing.len() {
+            return Err(AppError::Validation(
+                "Attachment list changed in another window. Please refresh and try again.".into(),
+            ));
+        }
+
+        let mut seen: HashSet<&str> = HashSet::with_capacity(input.ordered_ids.len());
+        for id in &input.ordered_ids {
+            if !seen.insert(id.as_str()) {
+                return Err(AppError::Validation(
+                    "Duplicate attachment ID in reorder request.".into(),
+                ));
+            }
+            if !existing.contains(id.as_str()) {
+                return Err(AppError::Validation(
+                    "Reorder request contains an unknown or foreign attachment ID.".into(),
+                ));
+            }
+        }
+
         for (idx, id) in input.ordered_ids.iter().enumerate() {
             tx.execute(
                 "UPDATE task_attachments SET position = ?2, updated_at = ?3
@@ -371,12 +433,145 @@ mod tests {
     fn validates_http_urls_and_rejects_unsafe_schemes_credentials_and_whitespace() {
         assert!(validate_web_url("https://example.com/docs").is_ok());
         assert!(validate_web_url("http://localhost:3000/test").is_ok());
+        assert!(validate_web_url("https://[2001:db8::1]:8443/path").is_ok());
         assert!(validate_web_url("javascript:alert(1)").is_err());
         assert!(validate_web_url("data:text/html,hi").is_err());
         assert!(validate_web_url("file:///C:/Windows/System32").is_err());
         assert!(validate_web_url("https://user:pass@example.com").is_err());
+        assert!(validate_web_url("https://user@example.com").is_err());
+        assert!(validate_web_url("https://example.com:99999/badport").is_err());
+        assert!(validate_web_url("https://example.com:abc/badport").is_err());
         assert!(validate_web_url("https://example.com/a b").is_err());
+        assert!(validate_web_url("https://example.com/a\nb").is_err());
+        assert!(validate_web_url("https://").is_err());
         assert!(validate_web_url("").is_err());
+        let too_long = format!(
+            "https://example.com/{}",
+            "a".repeat(MAX_ATTACHMENT_URL_BYTES)
+        );
+        assert!(validate_web_url(&too_long).is_err());
+    }
+
+    #[test]
+    fn rejects_unc_device_network_and_relative_local_paths() {
+        assert!(validate_local_path(r"\\server\share\file.txt").is_err());
+        assert!(validate_local_path("//server/share/file.txt").is_err());
+        assert!(validate_local_path(r"\\?\C:\Temp\file.txt").is_err());
+        assert!(validate_local_path(r"\\.\pipe\something").is_err());
+        assert!(validate_local_path("relative/file.txt").is_err());
+        assert!(validate_local_path("C:\\Temp\\bad\0name.txt").is_err());
+        assert!(validate_local_path("C:\\Temp\\bad\nname.txt").is_err());
+        assert!(validate_local_path("").is_err());
+        assert!(validate_local_path(r"C:\Users\demo\notes.txt").is_ok());
+    }
+
+    #[test]
+    fn rejects_mismatched_file_and_folder_types() {
+        let dir = std::env::temp_dir().join(format!("dewdrop-attach-type-{}", Uuid::new_v4()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let file = dir.join("sample.txt");
+        std::fs::write(&file, "hello").unwrap();
+
+        assert!(
+            validate_existing_resource_type(AttachmentKind::File, &dir.to_string_lossy()).is_err()
+        );
+        assert!(
+            validate_existing_resource_type(AttachmentKind::Folder, &file.to_string_lossy())
+                .is_err()
+        );
+        assert!(
+            validate_existing_resource_type(AttachmentKind::File, &file.to_string_lossy()).is_ok()
+        );
+        assert!(
+            validate_existing_resource_type(AttachmentKind::Folder, &dir.to_string_lossy()).is_ok()
+        );
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn rejects_invalid_or_stale_reorder_requests() {
+        let db = Database::open_in_memory().unwrap();
+        let t1 = task_service::create_task(
+            &db,
+            CreateTaskInput {
+                title: "Task 1".into(),
+                ..Default::default()
+            },
+        )
+        .unwrap();
+        let t2 = task_service::create_task(
+            &db,
+            CreateTaskInput {
+                title: "Task 2".into(),
+                ..Default::default()
+            },
+        )
+        .unwrap();
+        let a1 = create_attachment(
+            &db,
+            CreateAttachmentInput {
+                task_id: t1.id.clone(),
+                kind: AttachmentKind::Url,
+                title: Some("One".into()),
+                target: "https://one.example.com".into(),
+            },
+        )
+        .unwrap();
+        let a2 = create_attachment(
+            &db,
+            CreateAttachmentInput {
+                task_id: t1.id.clone(),
+                kind: AttachmentKind::Url,
+                title: Some("Two".into()),
+                target: "https://two.example.com".into(),
+            },
+        )
+        .unwrap();
+        let foreign = create_attachment(
+            &db,
+            CreateAttachmentInput {
+                task_id: t2.id.clone(),
+                kind: AttachmentKind::Url,
+                title: Some("Foreign".into()),
+                target: "https://foreign.example.com".into(),
+            },
+        )
+        .unwrap();
+
+        // Incomplete / stale
+        assert!(reorder_attachments(
+            &db,
+            ReorderAttachmentsInput {
+                task_id: t1.id.clone(),
+                ordered_ids: vec![a1.id.clone()],
+            }
+        )
+        .is_err());
+
+        // Duplicate ID
+        assert!(reorder_attachments(
+            &db,
+            ReorderAttachmentsInput {
+                task_id: t1.id.clone(),
+                ordered_ids: vec![a1.id.clone(), a1.id.clone()],
+            }
+        )
+        .is_err());
+
+        // Foreign task ID
+        assert!(reorder_attachments(
+            &db,
+            ReorderAttachmentsInput {
+                task_id: t1.id.clone(),
+                ordered_ids: vec![a1.id.clone(), foreign.id.clone()],
+            }
+        )
+        .is_err());
+
+        // Original order remains intact
+        let unchanged = list_attachments(&db, &t1.id).unwrap();
+        assert_eq!(unchanged[0].id, a1.id);
+        assert_eq!(unchanged[1].id, a2.id);
     }
 
     #[test]
