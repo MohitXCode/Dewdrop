@@ -74,7 +74,11 @@ pub async fn update_note(
 ) -> AppResult<StickyNote> {
     let updated = note_service::update_note(&db, input)?;
     if let Some(window) = app.get_webview_window(&updated.window_label) {
-        let _ = window.set_always_on_top(updated.always_on_top);
+        crate::platform::window_mode::apply_window_mode_on_main_thread(
+            &app,
+            &updated.window_label,
+            updated.window_mode,
+        );
         let title = if updated.title.is_empty() {
             "Dewdrop Note".to_string()
         } else {

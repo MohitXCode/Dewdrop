@@ -1,6 +1,7 @@
 mod commands;
 mod database;
 mod models;
+pub mod platform;
 mod services;
 
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
@@ -33,6 +34,8 @@ const TRAY_MENU_QUICK_CAPTURE: &str = "quick_capture";
 const TRAY_MENU_INSIGHTS: &str = "open_insights";
 const TRAY_MENU_WIDGETS_SHOW_ALL: &str = "widgets_show_all";
 const TRAY_MENU_WIDGETS_HIDE_ALL: &str = "widgets_hide_all";
+const TRAY_MENU_WIDGETS_RESET_MODES: &str = "widgets_reset_modes";
+const TRAY_MENU_WIDGETS_RECOVER_OFFSCREEN: &str = "widgets_recover_offscreen";
 const TRAY_MENU_WIDGETS_NEW: &str = "widgets_new";
 const TRAY_MENU_WIDGETS_MANAGE: &str = "widgets_manage";
 const TRAY_WIDGET_PREFIX: &str = "tray_widget:";
@@ -1636,6 +1639,20 @@ fn setup_tray(app: &AppHandle) -> tauri::Result<()> {
         true,
         None::<&str>,
     )?;
+    let widgets_reset_modes_item = MenuItem::with_id(
+        app,
+        TRAY_MENU_WIDGETS_RESET_MODES,
+        "Reset all window modes to Normal",
+        true,
+        None::<&str>,
+    )?;
+    let widgets_recover_offscreen_item = MenuItem::with_id(
+        app,
+        TRAY_MENU_WIDGETS_RECOVER_OFFSCREEN,
+        "Recover off-screen windows",
+        true,
+        None::<&str>,
+    )?;
     let widgets_new_item =
         MenuItem::with_id(app, TRAY_MENU_WIDGETS_NEW, "New widget", true, None::<&str>)?;
     let widgets_manage_item = MenuItem::with_id(
@@ -1703,6 +1720,8 @@ fn setup_tray(app: &AppHandle) -> tauri::Result<()> {
             &tracking_stop_item,
             &widgets_show_all_item,
             &widgets_hide_all_item,
+            &widgets_reset_modes_item,
+            &widgets_recover_offscreen_item,
             &widgets_new_item,
             &widgets_manage_item,
             &widgets_submenu,
@@ -1862,6 +1881,96 @@ fn setup_tray(app: &AppHandle) -> tauri::Result<()> {
                         );
                         if let Some(win) = app.get_webview_window(&w.window_label) {
                             let _ = win.hide();
+                        }
+                    }
+                    rebuild_tray_widgets_menu(app);
+                    let _ = app.emit("dewdrop://widgets-changed", ());
+                }
+            }
+            TRAY_MENU_WIDGETS_RESET_MODES => {
+                let app_clone = app.clone();
+                tauri::async_runtime::spawn(async move {
+                    let db = app_clone.state::<Database>();
+                    if let Ok(widgets) = services::widget_service::list_widgets(&db) {
+                        for w in widgets {
+                            if let Ok(updated) = services::widget_service::update_widget(
+                                &db,
+                                models::widget::UpdateWidgetInput {
+                                    id: w.id,
+                                    window_mode: Some(models::window_mode::WindowMode::Normal),
+                                    always_on_top: Some(false),
+                                    visible: Some(true),
+                                    ..Default::default()
+                                },
+                            ) {
+                                if app_clone
+                                    .get_webview_window(&updated.window_label)
+                                    .is_some()
+                                {
+                                    platform::window_mode::apply_window_mode_on_main_thread(
+                                        &app_clone,
+                                        &updated.window_label,
+                                        models::window_mode::WindowMode::Normal,
+                                    );
+                                } else {
+                                    let _ = open_widget_window(&app_clone, &updated);
+                                }
+                            }
+                        }
+                    }
+                    if let Ok(notes) = services::note_service::list_all_open_notes(&db) {
+                        for n in notes {
+                            if let Ok(updated_n) = services::note_service::update_note(
+                                &db,
+                                models::note::UpdateNoteInput {
+                                    id: n.id,
+                                    window_mode: Some(models::window_mode::WindowMode::Normal),
+                                    always_on_top: Some(false),
+                                    ..Default::default()
+                                },
+                            ) {
+                                if app_clone
+                                    .get_webview_window(&updated_n.window_label)
+                                    .is_some()
+                                {
+                                    platform::window_mode::apply_window_mode_on_main_thread(
+                                        &app_clone,
+                                        &updated_n.window_label,
+                                        models::window_mode::WindowMode::Normal,
+                                    );
+                                }
+                            }
+                        }
+                    }
+                    rebuild_tray_widgets_menu(&app_clone);
+                    let _ = app_clone.emit("dewdrop://widgets-changed", ());
+                    let _ = app_clone.emit("dewdrop://notes-changed", ());
+                });
+            }
+            TRAY_MENU_WIDGETS_RECOVER_OFFSCREEN => {
+                let db = app.state::<Database>();
+                if let Ok(widgets) = services::widget_service::list_widgets(&db) {
+                    for w in widgets {
+                        if let Ok(updated) = services::widget_service::update_widget(
+                            &db,
+                            models::widget::UpdateWidgetInput {
+                                id: w.id,
+                                clear_position: Some(true),
+                                visible: Some(true),
+                                ..Default::default()
+                            },
+                        ) {
+                            if let Some(win) = app.get_webview_window(&updated.window_label) {
+                                let _ = win.center();
+                                let _ = win.show();
+                                platform::window_mode::apply_window_mode_on_main_thread(
+                                    app,
+                                    &updated.window_label,
+                                    updated.window_mode,
+                                );
+                            } else {
+                                let _ = open_widget_window(app, &updated);
+                            }
                         }
                     }
                     rebuild_tray_widgets_menu(app);
@@ -2054,7 +2163,14 @@ pub fn open_note_window(app: &AppHandle, note: &models::note::StickyNote) -> App
     let window = builder
         .build()
         .map_err(|err| AppError::Window(format!("Failed to open sticky note window: {err}")))?;
-    let _ = window.set_focus();
+    platform::window_mode::apply_window_mode_on_main_thread(
+        app,
+        &note.window_label,
+        note.window_mode,
+    );
+    if !note.window_mode.is_desktop() {
+        let _ = window.set_focus();
+    }
     Ok(())
 }
 
@@ -2108,7 +2224,14 @@ pub fn open_widget_window(
             apply_native_backdrop(&window, prefs.background_material);
         }
     }
-    let _ = window.set_focus();
+    platform::window_mode::apply_window_mode_on_main_thread(
+        app,
+        &widget.window_label,
+        widget.window_mode,
+    );
+    if !widget.window_mode.is_desktop() {
+        let _ = window.set_focus();
+    }
     Ok(())
 }
 
@@ -2422,6 +2545,8 @@ pub fn run() {
             commands::widgets::show_widget,
             commands::widgets::hide_widget,
             commands::widgets::show_all_widgets,
+            commands::widgets::bring_widget_to_front,
+            commands::widgets::reset_all_window_modes,
             commands::widgets::hide_all_widgets,
             commands::widgets::reset_widget_position,
             commands::widgets::bring_all_widgets_into_view,
