@@ -103,16 +103,15 @@ pub async fn update_note(
                 &updated.window_label,
                 updated.click_through,
             ) {
-                if updated.click_through {
-                    let _ = note_service::update_note(
-                        &db,
-                        UpdateNoteInput {
-                            id: updated.id.clone(),
-                            click_through: Some(false),
-                            ..Default::default()
-                        },
-                    );
-                }
+                // Roll back DB in BOTH directions so DB, native window, and frontend always agree.
+                let _ = note_service::update_note(
+                    &db,
+                    UpdateNoteInput {
+                        id: updated.id.clone(),
+                        click_through: Some(prev_ct.unwrap_or(false)),
+                        ..Default::default()
+                    },
+                );
                 notify_notes_changed(&app);
                 return Err(err);
             }

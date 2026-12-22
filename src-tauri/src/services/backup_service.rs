@@ -696,7 +696,7 @@ pub fn import_backup_from_str_with_options(
                             i64::from(w.logical_height.max(340)),
                             if w.window_mode.is_always_on_top() { 1_i64 } else { 0_i64 },
                             w.window_mode.as_str(),
-                            if w.click_through { 1_i64 } else { 0_i64 },
+                            0_i64, // Imported backups always start interactive to prevent silent lockouts.
                             if w.visible { 1_i64 } else { 0_i64 },
                             if w.restore_on_startup { 1_i64 } else { 0_i64 },
                             w.theme_override,
@@ -764,7 +764,7 @@ pub fn import_backup_from_str_with_options(
                             n.opacity.clamp(0.5, 1.0),
                             if n.window_mode.is_always_on_top() { 1_i64 } else { 0_i64 },
                             n.window_mode.as_str(),
-                            if n.click_through { 1_i64 } else { 0_i64 },
+                            0_i64, // Imported backups always start interactive to prevent silent lockouts.
                             n.pos_x,
                             n.pos_y,
                             i64::from(n.logical_width.max(220)),
@@ -1090,7 +1090,7 @@ pub fn import_backup_from_str_with_options(
                         n.opacity.clamp(0.5, 1.0),
                         if n.window_mode.is_always_on_top() { 1_i64 } else { 0_i64 },
                         n.window_mode.as_str(),
-                        if n.click_through { 1_i64 } else { 0_i64 },
+                        0_i64, // Imported backups always start interactive to prevent silent lockouts.
                         n.pos_x,
                         n.pos_y,
                         i64::from(n.logical_width.max(220)),
@@ -1883,5 +1883,36 @@ mod tests {
             );
         }
         assert!(parse_and_validate_backup(&invalid.to_string()).is_err());
+    }
+
+    #[test]
+    fn backup_import_resets_click_through_to_interactive_to_prevent_lockout() {
+        let db = Database::open_in_memory().unwrap();
+        let w = widget_service::create_widget(
+            &db,
+            crate::models::widget::CreateWidgetInput {
+                name: "Locked".into(),
+                click_through: Some(true),
+                ..Default::default()
+            },
+        )
+        .unwrap();
+        let n = note_service::create_note(
+            &db,
+            crate::models::note::CreateNoteInput {
+                title: Some("Locked Note".into()),
+                click_through: Some(true),
+                ..Default::default()
+            },
+        )
+        .unwrap();
+        let json = export_json(&db, "0.3.0").unwrap();
+
+        let db2 = Database::open_in_memory().unwrap();
+        import_backup_from_str(&db2, &json, ImportMode::Replace, None, "0.3.0").unwrap();
+        let rw = widget_service::get_widget(&db2, &w.id).unwrap().unwrap();
+        let rn = note_service::get_note(&db2, &n.id).unwrap().unwrap();
+        assert!(!rw.click_through);
+        assert!(!rn.click_through);
     }
 }

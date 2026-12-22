@@ -84,17 +84,15 @@ pub async fn update_widget(
                 &updated.window_label,
                 updated.click_through,
             ) {
-                // When enabling fails, roll back to interactive; when disabling fails, do not falsely claim success.
-                if updated.click_through {
-                    let _ = widget_service::update_widget(
-                        &db,
-                        UpdateWidgetInput {
-                            id: updated.id.clone(),
-                            click_through: Some(false),
-                            ..Default::default()
-                        },
-                    );
-                }
+                // Roll back DB in BOTH directions so DB, native window, and frontend always agree.
+                let _ = widget_service::update_widget(
+                    &db,
+                    UpdateWidgetInput {
+                        id: updated.id.clone(),
+                        click_through: Some(prev_ct.unwrap_or(false)),
+                        ..Default::default()
+                    },
+                );
                 notify_widgets_changed(&app);
                 return Err(err);
             }
@@ -351,14 +349,14 @@ pub async fn reset_all_window_modes(app: AppHandle, db: State<'_, Database>) -> 
     Ok(())
 }
 
-#[tauri::command]
-pub async fn disable_all_click_through(app: AppHandle, db: State<'_, Database>) -> AppResult<()> {
+/// Shared backend recovery helper used by the command, emergency shortcut, and system tray.
+pub fn disable_all_click_through_impl(app: &AppHandle, db: &Database) -> AppResult<()> {
     // Preserve intentionally hidden widget/note visibility while restoring interaction everywhere.
     let mut first_err: Option<AppError> = None;
-    for w in widget_service::list_widgets(&db)? {
+    for w in widget_service::list_widgets(db)? {
         if app.get_webview_window(&w.window_label).is_some() {
             if let Err(err) = crate::platform::window_mode::apply_click_through_checked(
-                &app,
+                app,
                 &w.window_label,
                 false,
             ) {
@@ -369,7 +367,7 @@ pub async fn disable_all_click_through(app: AppHandle, db: State<'_, Database>) 
             }
         }
         let _ = widget_service::update_widget(
-            &db,
+            db,
             UpdateWidgetInput {
                 id: w.id,
                 click_through: Some(false),
@@ -388,7 +386,7 @@ pub async fn disable_all_click_through(app: AppHandle, db: State<'_, Database>) 
     for (note_id, label) in eligible_notes {
         if app.get_webview_window(&label).is_some() {
             if let Err(err) =
-                crate::platform::window_mode::apply_click_through_checked(&app, &label, false)
+                crate::platform::window_mode::apply_click_through_checked(app, &label, false)
             {
                 if first_err.is_none() {
                     first_err = Some(err);
@@ -397,7 +395,7 @@ pub async fn disable_all_click_through(app: AppHandle, db: State<'_, Database>) 
             }
         }
         let _ = crate::services::note_service::update_note(
-            &db,
+            db,
             crate::models::note::UpdateNoteInput {
                 id: note_id,
                 click_through: Some(false),
@@ -405,10 +403,15 @@ pub async fn disable_all_click_through(app: AppHandle, db: State<'_, Database>) 
             },
         );
     }
-    notify_widgets_changed(&app);
+    notify_widgets_changed(app);
     let _ = app.emit("dewdrop://notes-changed", ());
     if let Some(err) = first_err {
         return Err(err);
     }
     Ok(())
+}
+
+#[tauri::command]
+pub async fn disable_all_click_through(app: AppHandle, db: State<'_, Database>) -> AppResult<()> {
+    disable_all_click_through_impl(&app, &db)
 }

@@ -11,8 +11,8 @@ use crate::models::preferences::{AppPreferences, GlobalShortcutStatus, UpdatePre
 use crate::services::preferences_service;
 use crate::services::reminder_scheduler::{show_native_notification, ReminderScheduler};
 use crate::{
-    apply_native_backdrop, emit_data_changed, sync_global_shortcut, sync_quick_capture_shortcut,
-    RegisteredShortcuts,
+    apply_native_backdrop, emit_data_changed, sync_click_through_shortcut, sync_global_shortcut,
+    sync_quick_capture_shortcut, RegisteredShortcuts,
 };
 
 #[tauri::command]
@@ -66,6 +66,30 @@ pub fn retry_quick_capture_shortcut(
         .lock()
         .map_err(|_| AppError::Window("Failed to read shortcut status".into()))?;
     Ok(guard.quick_capture_status.clone())
+}
+
+#[tauri::command]
+pub fn get_click_through_shortcut_status(
+    status: State<'_, Mutex<RegisteredShortcuts>>,
+) -> AppResult<GlobalShortcutStatus> {
+    let guard = status
+        .lock()
+        .map_err(|_| AppError::Window("Failed to read shortcut status".into()))?;
+    Ok(guard.click_through_status.clone())
+}
+
+#[tauri::command]
+pub fn retry_click_through_shortcut(
+    app: AppHandle,
+    db: State<'_, Database>,
+    status: State<'_, Mutex<RegisteredShortcuts>>,
+) -> AppResult<GlobalShortcutStatus> {
+    let prefs = preferences_service::get_preferences(&db)?;
+    let _ = sync_click_through_shortcut(&app, &prefs);
+    let guard = status
+        .lock()
+        .map_err(|_| AppError::Window("Failed to read shortcut status".into()))?;
+    Ok(guard.click_through_status.clone())
 }
 
 #[tauri::command]
@@ -130,6 +154,8 @@ pub fn update_preferences(
         input.quick_capture_enabled.is_some() || input.quick_capture_shortcut.is_some();
     let note_shortcut_changed =
         input.new_note_shortcut_enabled.is_some() || input.new_note_shortcut.is_some();
+    let ct_shortcut_changed = input.click_through_recovery_shortcut_enabled.is_some()
+        || input.click_through_recovery_shortcut.is_some();
     let tray_titles_changed = input.show_note_titles_in_tray.is_some();
 
     let updated = preferences_service::update_preferences(&db, input)?;
@@ -190,6 +216,22 @@ pub fn update_preferences(
                 UpdatePreferencesInput {
                     new_note_shortcut_enabled: Some(previous.new_note_shortcut_enabled),
                     new_note_shortcut: Some(previous.new_note_shortcut),
+                    ..Default::default()
+                },
+            );
+            return Err(err);
+        }
+    }
+    if ct_shortcut_changed {
+        if let Err(err) = sync_click_through_shortcut(&app, &updated) {
+            let _ = sync_click_through_shortcut(&app, &previous);
+            let _ = preferences_service::update_preferences(
+                &db,
+                UpdatePreferencesInput {
+                    click_through_recovery_shortcut_enabled: Some(
+                        previous.click_through_recovery_shortcut_enabled,
+                    ),
+                    click_through_recovery_shortcut: Some(previous.click_through_recovery_shortcut),
                     ..Default::default()
                 },
             );
