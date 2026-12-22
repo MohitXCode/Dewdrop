@@ -131,6 +131,7 @@ export function App() {
               | "appearance"
               | "general"
               | "widgets"
+              | "notes"
               | "tasks"
               | "reminders"
               | "focus"

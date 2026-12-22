@@ -1,5 +1,6 @@
 import { useEffect, useState, type KeyboardEvent } from "react";
 import { ArrowLeft, Bell, Check, Download, FileText, RotateCcw, Upload } from "lucide-react";
+import { NotesManagerSection } from "@/features/notes/NotesManagerSection";
 import { TagManager } from "@/features/tags/TagManager";
 import { WidgetManagerSection } from "@/features/widgets/WidgetManagerSection";
 import { BrandMark } from "@/components/ui/BrandMark";
@@ -39,6 +40,7 @@ const SETTINGS_TABS: { id: SettingsSection; label: string }[] = [
   { id: "appearance", label: "Appearance" },
   { id: "general", label: "General" },
   { id: "widgets", label: "Widgets" },
+  { id: "notes", label: "Notes" },
   { id: "tasks", label: "Tasks" },
   { id: "reminders", label: "Reminders" },
   { id: "focus", label: "Focus" },
@@ -1288,6 +1290,7 @@ export function SettingsPanel() {
         )}
 
         {settingsSection === "widgets" && <WidgetManagerSection />}
+        {settingsSection === "notes" && <NotesManagerSection />}
 
         {settingsSection === "about" && (
           <div

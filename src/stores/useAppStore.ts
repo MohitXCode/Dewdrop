@@ -58,6 +58,7 @@ export type SettingsSection =
   | "appearance"
   | "general"
   | "widgets"
+  | "notes"
   | "tasks"
   | "reminders"
   | "focus"
