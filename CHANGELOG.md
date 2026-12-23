@@ -9,6 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- **Performance & Memory Optimizations (`Phase 34B`):** Bounded incremental task-list DOM rendering (`120`-item viewport batches with scroll and accessible **Show more** expansion, cutting 5,000-task WebView2 Private Bytes by `55.9%` and combined 5-widget/1,000-task workload Private Bytes by `34.1%`), destroyed hidden secondary widget WebViews via `hide_or_destroy_widget_window` while keeping `"main"` hidden in tray, added a 48-entry LRU `readabilityCache` in `backgroundAssetCache.ts`, and coalesced/visibility-deferred `dewdrop://data-changed` refreshes in `App.tsx`.
 - **Non-Blocking Native File Dialogs & Data Integrity Verification (`Phase 34A`):** Converted `export_backup_json`, `export_backup_markdown`, `pick_and_preview_backup`, `export_insights_csv`, `export_theme_file`, and `pick_and_preview_theme_file` to `async` Tauri commands using `spawn_blocking` so OS file dialogs never block the IPC/UI thread or hold SQLite locks; added historical `v0.1.0`–`v0.3.0` → `015` schema migration tests, 1,000-task full-feature backup roundtrip/failure-recovery tests, and expanded CI `v0.3.0` NSIS/MSI upgrade assertions.
 
 ### Added
