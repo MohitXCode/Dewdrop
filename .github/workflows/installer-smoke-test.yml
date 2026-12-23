@@ -347,6 +347,13 @@ jobs:
           prefs = json.loads(row[0]) if row else {}
           prefs.update({"theme": "dark", "themePreset": "midnight", "customAccentColor": "#467A6B", "windowWidth": 360, "windowHeight": 500, "globalShortcut": "Ctrl+Alt+D"})
           db.execute("INSERT OR REPLACE INTO preferences (key, value, updated_at) VALUES ('app_preferences', ?, ?)", (json.dumps(prefs), now))
+          if "${{ matrix.from_version }}" == "v0.3.0":
+              db.execute("INSERT INTO subtasks (id, task_id, title, completed, position, created_at, updated_at) VALUES ('sub-1', 't-active', 'Upgrade subtask', 0, 0, ?, ?)", (now, now))
+              db.execute("INSERT INTO tags (id, name, normalized_name, color, created_at, updated_at) VALUES ('tag-1', 'Release', 'release', 'sage', ?, ?)", (now, now))
+              db.execute("INSERT INTO task_tags (task_id, tag_id, created_at) VALUES ('t-active', 'tag-1', ?)", (now,))
+              db.execute("INSERT INTO focus_sessions (id, task_id, task_title_snapshot, session_type, planned_duration_ms, actual_focused_ms, paused_duration_ms, cycle_position, status, started_at, ended_at, last_state_change_at, updated_at) VALUES ('foc-1', 't-active', 'Upgrade survival active', 'focus', 1500000, 1500000, 0, 1, 'completed', ?, ?, ?, ?)", (now - 1500000, now, now, now))
+              db.execute("INSERT INTO time_entries (id, task_id, task_title_snapshot, source, started_at, ended_at, duration_ms, paused_duration_ms, status, last_state_change_at, created_at, updated_at) VALUES ('te-1', 't-active', 'Upgrade survival active', 'stopwatch', ?, ?, 1800000, 0, 'completed', ?, ?, ?)", (now - 1800000, now, now, now, now))
+              db.execute("INSERT INTO task_completion_events (id, task_id, task_title_snapshot, list_id, source, completed_at, created_at) VALUES ('ce-1', 't-done', 'Upgrade survival completed', 'default', 'manual', ?, ?)", (now, now))
           db.commit()
           db.close()
           "@
@@ -379,6 +386,14 @@ jobs:
           prefs = json.loads(db.execute("SELECT value FROM preferences WHERE key='app_preferences'").fetchone()[0])
           assert prefs['theme'] == 'dark' and prefs['themePreset'] == 'midnight' and prefs['customAccentColor'] == '#467A6B', f'Theme prefs lost: {prefs}'
           assert prefs['globalShortcut'] == 'Ctrl+Alt+D', f'Shortcut pref lost: {prefs}'
+          assert db.execute("PRAGMA integrity_check").fetchone()[0] == 'ok', 'SQLite integrity_check failed'
+          assert db.execute("PRAGMA foreign_key_check").fetchall() == [], 'SQLite foreign_key_check failed'
+          if "${{ matrix.from_version }}" == "v0.3.0":
+              assert db.execute("SELECT title FROM subtasks WHERE id='sub-1'").fetchone() == ('Upgrade subtask',), 'v0.3.0 subtask lost'
+              assert db.execute("SELECT COUNT(*) FROM task_tags WHERE task_id='t-active' AND tag_id='tag-1'").fetchone()[0] == 1, 'v0.3.0 tag link lost'
+              assert db.execute("SELECT actual_focused_ms FROM focus_sessions WHERE id='foc-1'").fetchone() == (1500000,), 'v0.3.0 focus session lost'
+              assert db.execute("SELECT duration_ms FROM time_entries WHERE id='te-1'").fetchone() == (1800000,), 'v0.3.0 time entry lost'
+              assert db.execute("SELECT COUNT(*) FROM task_completion_events WHERE id='ce-1'").fetchone()[0] == 1, 'v0.3.0 completion event lost'
           print('NSIS upgrade data verification passed!')
           "@
           if ($LASTEXITCODE -ne 0) { throw "Upgraded DB verification failed" }
@@ -486,6 +501,13 @@ jobs:
           prefs = json.loads(row[0]) if row else {}
           prefs.update({"theme": "dark", "themePreset": "midnight", "customAccentColor": "#467A6B", "windowWidth": 360, "windowHeight": 500, "globalShortcut": "Ctrl+Alt+D"})
           db.execute("INSERT OR REPLACE INTO preferences (key, value, updated_at) VALUES ('app_preferences', ?, ?)", (json.dumps(prefs), now))
+          if "${{ matrix.from_version }}" == "v0.3.0":
+              db.execute("INSERT INTO subtasks (id, task_id, title, completed, position, created_at, updated_at) VALUES ('sub-1', 't-active', 'Upgrade subtask', 0, 0, ?, ?)", (now, now))
+              db.execute("INSERT INTO tags (id, name, normalized_name, color, created_at, updated_at) VALUES ('tag-1', 'Release', 'release', 'sage', ?, ?)", (now, now))
+              db.execute("INSERT INTO task_tags (task_id, tag_id, created_at) VALUES ('t-active', 'tag-1', ?)", (now,))
+              db.execute("INSERT INTO focus_sessions (id, task_id, task_title_snapshot, session_type, planned_duration_ms, actual_focused_ms, paused_duration_ms, cycle_position, status, started_at, ended_at, last_state_change_at, updated_at) VALUES ('foc-1', 't-active', 'Upgrade survival active', 'focus', 1500000, 1500000, 0, 1, 'completed', ?, ?, ?, ?)", (now - 1500000, now, now, now))
+              db.execute("INSERT INTO time_entries (id, task_id, task_title_snapshot, source, started_at, ended_at, duration_ms, paused_duration_ms, status, last_state_change_at, created_at, updated_at) VALUES ('te-1', 't-active', 'Upgrade survival active', 'stopwatch', ?, ?, 1800000, 0, 'completed', ?, ?, ?)", (now - 1800000, now, now, now, now))
+              db.execute("INSERT INTO task_completion_events (id, task_id, task_title_snapshot, list_id, source, completed_at, created_at) VALUES ('ce-1', 't-done', 'Upgrade survival completed', 'default', 'manual', ?, ?)", (now, now))
           db.commit()
           db.close()
           "@
@@ -518,6 +540,14 @@ jobs:
           prefs = json.loads(db.execute("SELECT value FROM preferences WHERE key='app_preferences'").fetchone()[0])
           assert prefs['theme'] == 'dark' and prefs['themePreset'] == 'midnight' and prefs['customAccentColor'] == '#467A6B', f'Theme prefs lost: {prefs}'
           assert prefs['globalShortcut'] == 'Ctrl+Alt+D', f'Shortcut pref lost: {prefs}'
+          assert db.execute("PRAGMA integrity_check").fetchone()[0] == 'ok', 'SQLite integrity_check failed'
+          assert db.execute("PRAGMA foreign_key_check").fetchall() == [], 'SQLite foreign_key_check failed'
+          if "${{ matrix.from_version }}" == "v0.3.0":
+              assert db.execute("SELECT title FROM subtasks WHERE id='sub-1'").fetchone() == ('Upgrade subtask',), 'v0.3.0 subtask lost'
+              assert db.execute("SELECT COUNT(*) FROM task_tags WHERE task_id='t-active' AND tag_id='tag-1'").fetchone()[0] == 1, 'v0.3.0 tag link lost'
+              assert db.execute("SELECT actual_focused_ms FROM focus_sessions WHERE id='foc-1'").fetchone() == (1500000,), 'v0.3.0 focus session lost'
+              assert db.execute("SELECT duration_ms FROM time_entries WHERE id='te-1'").fetchone() == (1800000,), 'v0.3.0 time entry lost'
+              assert db.execute("SELECT COUNT(*) FROM task_completion_events WHERE id='ce-1'").fetchone()[0] == 1, 'v0.3.0 completion event lost'
           print('MSI upgrade data verification passed!')
           "@
           if ($LASTEXITCODE -ne 0) { throw "Upgraded DB verification failed" }
