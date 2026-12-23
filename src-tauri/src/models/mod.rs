@@ -9,6 +9,7 @@ pub mod preferences;
 pub mod subtask;
 pub mod tag;
 pub mod task;
+pub mod theme_library;
 pub mod time_tracking;
 pub mod widget;
 pub mod window_mode;

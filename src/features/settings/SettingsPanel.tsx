@@ -10,6 +10,7 @@ import {
   Upload,
 } from "lucide-react";
 import { BackgroundSettingsSection } from "@/features/appearance/BackgroundSettingsSection";
+import { PersonalizationLibrarySubpage } from "@/features/appearance/PersonalizationLibrarySubpage";
 import { getPresetById } from "@/features/appearance/backgroundPresets";
 import { NotesManagerSection } from "@/features/notes/NotesManagerSection";
 import { TagManager } from "@/features/tags/TagManager";
@@ -168,6 +169,7 @@ export function SettingsPanel() {
   const [isBackgroundSubpage, setIsBackgroundSubpage] = useState(false);
   const [isCapturingQcShortcut, setIsCapturingQcShortcut] = useState(false);
   const [hexDraft, setHexDraft] = useState(preferences.customAccentColor ?? "");
+  const [isLibrarySubpage, setIsLibrarySubpage] = useState(false);
   const [hexError, setHexError] = useState<string | null>(null);
   const [backupPreview, setBackupPreview] = useState<BackupPreview | null>(null);
   const [includeBackupImages, setIncludeBackupImages] = useState(false);
@@ -221,8 +223,28 @@ export function SettingsPanel() {
     void updatePreferences({ customAccentColor: normalized });
   };
 
+  if (settingsSection === "appearance" && isLibrarySubpage) {
+    return (
+      <PersonalizationLibrarySubpage
+        onBack={() => setIsLibrarySubpage(false)}
+        onOpenBackgroundEditor={() => {
+          setIsLibrarySubpage(false);
+          setIsBackgroundSubpage(true);
+        }}
+      />
+    );
+  }
+
   if (settingsSection === "appearance" && isBackgroundSubpage) {
-    return <BackgroundSettingsSection onBack={() => setIsBackgroundSubpage(false)} />;
+    return (
+      <BackgroundSettingsSection
+        onBack={() => setIsBackgroundSubpage(false)}
+        onOpenLibrary={() => {
+          setIsBackgroundSubpage(false);
+          setIsLibrarySubpage(true);
+        }}
+      />
+    );
   }
 
   return (
@@ -358,14 +380,23 @@ export function SettingsPanel() {
                   })()}
                 </span>
               </div>
-              <button
-                type="button"
-                onClick={() => setIsBackgroundSubpage(true)}
-                className="dewdrop-focus inline-flex shrink-0 items-center gap-1 rounded-[var(--radius-sm)] bg-[var(--accent-primary)] px-2.5 py-1 text-[11.5px] font-medium text-[var(--accent-contrast)] hover:opacity-90"
-              >
-                <span>Customize</span>
-                <ChevronRight className="h-3.5 w-3.5" aria-hidden="true" />
-              </button>
+              <div className="flex shrink-0 items-center gap-1.5">
+                <button
+                  type="button"
+                  onClick={() => setIsLibrarySubpage(true)}
+                  className="dewdrop-focus inline-flex shrink-0 items-center gap-1 rounded-[var(--radius-sm)] bg-[var(--surface-hover)] px-2 py-1 text-[11.5px] font-medium text-[var(--text-primary)] hover:opacity-90"
+                >
+                  <span>Library</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setIsBackgroundSubpage(true)}
+                  className="dewdrop-focus inline-flex shrink-0 items-center gap-1 rounded-[var(--radius-sm)] bg-[var(--accent-primary)] px-2.5 py-1 text-[11.5px] font-medium text-[var(--accent-contrast)] hover:opacity-90"
+                >
+                  <span>Customize</span>
+                  <ChevronRight className="h-3.5 w-3.5" aria-hidden="true" />
+                </button>
+              </div>
             </div>
 
             {/* Colors */}

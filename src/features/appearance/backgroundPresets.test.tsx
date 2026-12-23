@@ -15,11 +15,19 @@ import {
   resolveBackgroundSurface,
 } from "@/features/appearance/backgroundPresets";
 import { BackgroundSettingsSection } from "@/features/appearance/BackgroundSettingsSection";
+import { PersonalizationLibrarySubpage } from "@/features/appearance/PersonalizationLibrarySubpage";
+import {
+  clearAppearanceClipboard,
+  copyAppearanceSnapshot,
+  readAppearanceClipboard,
+  subscribeAppearanceClipboard,
+} from "@/features/appearance/appearanceClipboard";
 import {
   createDefaultImageConfig,
   ImageStudioSubpage,
 } from "@/features/appearance/ImageStudioSubpage";
 import { appStore } from "@/stores/useAppStore";
+import { DEFAULT_BACKGROUND_CONFIG } from "@/types/background";
 import { DEFAULT_PREFERENCES } from "@/types/preferences";
 
 describe("Phase 33A curated presets & contrast", () => {
@@ -288,5 +296,89 @@ describe("Phase 33B image backgrounds & readability", () => {
       backgroundSize: "contain",
       backgroundPosition: "25% 75%",
     });
+  });
+});
+
+describe("Phase 33C Personalization Library & Clipboard", () => {
+  it("copies and pastes appearance-only properties without leaking unrelated fields", () => {
+    clearAppearanceClipboard();
+    const extraSnap = {
+      theme: "dark" as const,
+      accentColor: "sage" as const,
+      customAccentHex: "#467A6B",
+      opacity: 0.94,
+      backgroundConfig: CURATED_BACKGROUND_PRESETS[1]?.config ?? DEFAULT_BACKGROUND_CONFIG,
+      tasks: ["secret-task"],
+      windowCoordinates: { x: 100, y: 200 },
+    };
+    copyAppearanceSnapshot(extraSnap);
+    const read = readAppearanceClipboard();
+    expect(read).not.toBeNull();
+    expect(read?.theme).toBe("dark");
+    expect(read?.customAccentHex).toBe("#467A6B");
+    expect("tasks" in (read as unknown as Record<string, unknown>)).toBe(false);
+    expect("windowCoordinates" in (read as unknown as Record<string, unknown>)).toBe(false);
+  });
+
+  it("renders PersonalizationLibrarySubpage tabs, search filtering, and miniature preview cards", () => {
+    render(<PersonalizationLibrarySubpage onBack={vi.fn()} onOpenBackgroundEditor={vi.fn()} />);
+
+    expect(screen.getByRole("tab", { name: "All Themes" })).toBeInTheDocument();
+    expect(screen.getByRole("tab", { name: "Favorites" })).toBeInTheDocument();
+    expect(screen.getByRole("tab", { name: "Recent" })).toBeInTheDocument();
+    expect(screen.getByRole("tab", { name: "Workspaces" })).toBeInTheDocument();
+
+    // Miniature cards show sample task content rather than bare color blocks
+    expect(screen.getAllByText("Morning check-in").length).toBeGreaterThan(0);
+
+    fireEvent.change(screen.getByLabelText("Search themes"), {
+      target: { value: "Midnight Sky" },
+    });
+    expect(screen.getByText("Midnight Sky")).toBeInTheDocument();
+    expect(screen.queryByText("Warm Sand")).not.toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole("tab", { name: "Favorites" }));
+    expect(screen.getByText(/No favorite themes yet/i)).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole("tab", { name: "Recent" }));
+    expect(screen.getByText(/No recent appearances recorded yet/i)).toBeInTheDocument();
+  });
+
+  it("synchronizes appearance clipboard across windows and rejects invalid clipboard payloads", () => {
+    clearAppearanceClipboard();
+    const cb = vi.fn();
+    const unsub = subscribeAppearanceClipboard(cb);
+
+    copyAppearanceSnapshot({
+      theme: "light",
+      accentColor: "sage",
+      customAccentHex: null,
+      opacity: 0.92,
+      backgroundConfig: CURATED_BACKGROUND_PRESETS[0]?.config ?? DEFAULT_BACKGROUND_CONFIG,
+    });
+
+    // Simulate Widget B writing a newer appearance directly to shared localStorage
+    window.localStorage.setItem(
+      "dewdrop.appearance.clipboard.v1",
+      JSON.stringify({
+        theme: "dark",
+        accentColor: "sky",
+        customAccentHex: "#3B66B0",
+        opacity: 0.88,
+        backgroundConfig: CURATED_BACKGROUND_PRESETS[2]?.config ?? DEFAULT_BACKGROUND_CONFIG,
+      }),
+    );
+    window.dispatchEvent(new StorageEvent("storage", { key: "dewdrop.appearance.clipboard.v1" }));
+    expect(cb).toHaveBeenCalledWith(true);
+
+    const synced = readAppearanceClipboard();
+    expect(synced?.theme).toBe("dark");
+    expect(synced?.accentColor).toBe("sky");
+    expect(synced?.customAccentHex).toBe("#3B66B0");
+
+    // Invalid clipboard payload is rejected safely
+    window.localStorage.setItem("dewdrop.appearance.clipboard.v1", JSON.stringify({ opacity: 5 }));
+    expect(readAppearanceClipboard()?.theme).toBe("dark");
+    unsub();
   });
 });

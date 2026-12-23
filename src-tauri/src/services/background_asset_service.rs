@@ -682,38 +682,79 @@ pub fn get_background_asset_data_url(db: &Database, bg_dir: &Path, id: &str) -> 
     Ok(encode_data_url(&asset.mime_type, &bytes))
 }
 
+fn count_bg_ref(
+    counts: &mut HashMap<String, usize>,
+    bg: &crate::models::background::BackgroundConfig,
+) {
+    if bg.mode == BackgroundMode::Image {
+        if let Some(id) = &bg.image_asset_id {
+            if !id.trim().is_empty() {
+                *counts.entry(id.clone()).or_insert(0) += 1;
+            }
+        }
+    }
+}
+
 pub fn collect_asset_reference_counts(conn: &Connection) -> AppResult<HashMap<String, usize>> {
     let mut counts: HashMap<String, usize> = HashMap::new();
     let prefs = crate::services::preferences_service::get_preferences_conn(conn)?;
     if let Some(bg) = prefs.background_config {
-        if bg.mode == BackgroundMode::Image {
-            if let Some(id) = bg.image_asset_id {
-                *counts.entry(id).or_insert(0) += 1;
+        count_bg_ref(&mut counts, &bg);
+    }
+
+    for table in [
+        "desktop_widgets",
+        "sticky_notes",
+        "appearance_presets",
+        "favorite_appearances",
+        "recent_appearances",
+    ] {
+        let sql = format!(
+            "SELECT background_config_json FROM {table} WHERE background_config_json IS NOT NULL"
+        );
+        let mut stmt = conn.prepare(&sql)?;
+        let rows = stmt.query_map([], |row| row.get::<_, Option<String>>(0))?;
+        for row in rows {
+            if let Some(bg) = parse_background_config_opt(row?) {
+                count_bg_ref(&mut counts, &bg);
             }
         }
     }
 
-    let mut w_stmt = conn.prepare("SELECT background_config_json FROM desktop_widgets WHERE background_config_json IS NOT NULL")?;
-    let w_rows = w_stmt.query_map([], |row| row.get::<_, Option<String>>(0))?;
-    for row in w_rows {
-        if let Some(bg) = parse_background_config_opt(row?) {
-            if bg.mode == BackgroundMode::Image {
-                if let Some(id) = bg.image_asset_id {
-                    *counts.entry(id).or_insert(0) += 1;
+    let mut ws_stmt = conn.prepare(
+        "SELECT global_snapshot_json, widget_snapshots_json, note_snapshots_json FROM workspace_themes",
+    )?;
+    let ws_rows = ws_stmt.query_map([], |row| {
+        Ok((
+            row.get::<_, String>(0)?,
+            row.get::<_, String>(1)?,
+            row.get::<_, String>(2)?,
+        ))
+    })?;
+    for row in ws_rows {
+        let (global_raw, widgets_raw, notes_raw) = row?;
+        if let Ok(global) =
+            serde_json::from_str::<crate::models::theme_library::AppearanceSnapshot>(&global_raw)
+        {
+            count_bg_ref(&mut counts, &global.background_config);
+        }
+        if let Ok(widgets) = serde_json::from_str::<
+            Vec<crate::models::theme_library::WorkspaceWidgetSnapshot>,
+        >(&widgets_raw)
+        {
+            for w in widgets {
+                if let Some(ref bg) = w.background_config {
+                    count_bg_ref(&mut counts, bg);
                 }
             }
         }
-    }
-
-    let mut n_stmt = conn.prepare(
-        "SELECT background_config_json FROM sticky_notes WHERE background_config_json IS NOT NULL",
-    )?;
-    let n_rows = n_stmt.query_map([], |row| row.get::<_, Option<String>>(0))?;
-    for row in n_rows {
-        if let Some(bg) = parse_background_config_opt(row?) {
-            if bg.mode == BackgroundMode::Image {
-                if let Some(id) = bg.image_asset_id {
-                    *counts.entry(id).or_insert(0) += 1;
+        if let Ok(notes) = serde_json::from_str::<
+            Vec<crate::models::theme_library::WorkspaceNoteSnapshot>,
+        >(&notes_raw)
+        {
+            for n in notes {
+                if let Some(ref bg) = n.background_config {
+                    count_bg_ref(&mut counts, bg);
                 }
             }
         }
