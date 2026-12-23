@@ -118,8 +118,10 @@ export function TitleBar() {
   const hideWindow = useAppStore((state) => state.hideWindow);
   const startWindowDrag = useAppStore((state) => state.startWindowDrag);
 
-  const [isDropdownOpen, setIsDropdownOpen] = useState(false);
-  const [isMoreOpen, setIsMoreOpen] = useState(false);
+  const [openMenu, setOpenMenu] = useState<"list" | "more" | "windowMode" | null>(null);
+  const isDropdownOpen = openMenu === "list";
+  const isMoreOpen = openMenu === "more";
+  const isWindowModeOpen = openMenu === "windowMode";
   const [editingListId, setEditingListId] = useState<string | null>(null);
   const [draftTitle, setDraftTitle] = useState(activeListName);
   const [newListName, setNewListName] = useState("");
@@ -133,19 +135,33 @@ export function TitleBar() {
       return;
     }
     const handlePointerDown = (event: globalThis.MouseEvent) => {
-      if (dropdownRef.current && !dropdownRef.current.contains(event.target as Node)) {
-        setIsDropdownOpen(false);
+      if (
+        isDropdownOpen &&
+        dropdownRef.current &&
+        !dropdownRef.current.contains(event.target as Node)
+      ) {
+        setOpenMenu(null);
         setConfirmDeleteId(null);
       }
-      if (moreRef.current && !moreRef.current.contains(event.target as Node)) {
-        setIsMoreOpen(false);
+      if (isMoreOpen && moreRef.current && !moreRef.current.contains(event.target as Node)) {
+        setOpenMenu(null);
       }
     };
     const handleEscape = (event: globalThis.KeyboardEvent) => {
       if (event.key === "Escape") {
-        setIsDropdownOpen(false);
-        setIsMoreOpen(false);
+        const wasDropdown = isDropdownOpen;
+        const wasMore = isMoreOpen;
+        setOpenMenu(null);
         setConfirmDeleteId(null);
+        if (wasDropdown) {
+          dropdownRef.current
+            ?.querySelector<HTMLButtonElement>('button[aria-label="Switch task list"]')
+            ?.focus();
+        } else if (wasMore) {
+          moreRef.current
+            ?.querySelector<HTMLButtonElement>('button[aria-label="More actions"]')
+            ?.focus();
+        }
       }
     };
     document.addEventListener("mousedown", handlePointerDown);
@@ -198,7 +214,7 @@ export function TitleBar() {
     const created = await createList(newListName);
     if (created) {
       setNewListName("");
-      setIsDropdownOpen(false);
+      setOpenMenu(null);
     }
   };
 
@@ -253,7 +269,7 @@ export function TitleBar() {
               aria-expanded={isDropdownOpen}
               aria-haspopup="menu"
               onClick={() => {
-                setIsDropdownOpen((prev) => !prev);
+                setOpenMenu((prev) => (prev === "list" ? null : "list"));
                 setConfirmDeleteId(null);
               }}
               className="dewdrop-focus inline-flex h-5 w-5 shrink-0 items-center justify-center rounded-[var(--radius-sm)] text-[var(--text-muted)] transition-colors duration-[var(--motion-hover)] hover:bg-[var(--surface-hover)] hover:text-[var(--text-primary)]"
@@ -292,7 +308,7 @@ export function TitleBar() {
                     role="menuitem"
                     onClick={() => {
                       selectSmartView(view.id);
-                      setIsDropdownOpen(false);
+                      setOpenMenu(null);
                     }}
                     className={`dewdrop-focus flex w-full items-center gap-2 rounded-[var(--radius-sm)] px-2 py-1 text-left text-xs transition-colors ${
                       isSelected ? "bg-white/15 font-medium" : "hover:bg-white/8"
@@ -347,7 +363,7 @@ export function TitleBar() {
                       role="menuitem"
                       onClick={() => {
                         void selectList(list.id);
-                        setIsDropdownOpen(false);
+                        setOpenMenu(null);
                       }}
                       className="flex min-w-0 flex-1 items-center gap-2 text-left"
                     >
@@ -429,56 +445,60 @@ export function TitleBar() {
         )}
       </div>
 
-      <div className="relative flex shrink-0 items-center gap-0.5" ref={moreRef}>
-        <IconButton
-          label="More actions"
-          active={isMoreOpen}
-          aria-expanded={isMoreOpen}
-          aria-haspopup="menu"
-          onClick={() => setIsMoreOpen((prev) => !prev)}
-        >
-          <MoreVertical className="h-3.5 w-3.5" aria-hidden="true" />
-        </IconButton>
-
-        {isMoreOpen && (
-          <div
-            role="menu"
-            aria-label="More actions"
-            className="dewdrop-panel-enter absolute top-8 right-12 z-30 w-44 rounded-[var(--radius-md)] border border-[var(--border-subtle)] bg-[var(--surface-toast)] p-1 text-[var(--text-toast)] shadow-xl backdrop-blur-md"
+      <div className="relative flex shrink-0 items-center gap-0.5">
+        <div className="relative" ref={moreRef}>
+          <IconButton
+            label="More actions"
+            active={isMoreOpen}
+            aria-expanded={isMoreOpen}
+            aria-haspopup="menu"
+            onClick={() => setOpenMenu((prev) => (prev === "more" ? null : "more"))}
           >
-            <button
-              type="button"
-              role="menuitem"
-              onClick={() => {
-                setIsMoreOpen(false);
-                const state = appStore.getState();
-                if (state.isFocusOpen) state.closeFocus();
-                else state.openFocus();
-              }}
-              className="dewdrop-focus flex w-full items-center gap-2 rounded-[var(--radius-sm)] px-2 py-1.5 text-left text-xs hover:bg-white/10"
+            <MoreVertical className="h-3.5 w-3.5" aria-hidden="true" />
+          </IconButton>
+
+          {isMoreOpen && (
+            <div
+              role="menu"
+              aria-label="More actions"
+              className="dewdrop-panel-enter absolute top-8 right-0 z-30 w-44 rounded-[var(--radius-md)] border border-[var(--border-subtle)] bg-[var(--surface-toast)] p-1 text-[var(--text-toast)] shadow-xl backdrop-blur-md"
             >
-              <Timer className="h-3.5 w-3.5 shrink-0 opacity-80" aria-hidden="true" />
-              <span>Focus Mode</span>
-            </button>
-            <button
-              type="button"
-              role="menuitem"
-              onClick={() => {
-                setIsMoreOpen(false);
-                if (isTauriRuntime()) {
-                  void invoke("open_insights_window");
-                }
-              }}
-              className="dewdrop-focus flex w-full items-center gap-2 rounded-[var(--radius-sm)] px-2 py-1.5 text-left text-xs hover:bg-white/10"
-            >
-              <BarChart3 className="h-3.5 w-3.5 shrink-0 opacity-80" aria-hidden="true" />
-              <span>Productivity Insights</span>
-            </button>
-          </div>
-        )}
+              <button
+                type="button"
+                role="menuitem"
+                onClick={() => {
+                  setOpenMenu(null);
+                  const state = appStore.getState();
+                  if (state.isFocusOpen) state.closeFocus();
+                  else state.openFocus();
+                }}
+                className="dewdrop-focus flex w-full items-center gap-2 rounded-[var(--radius-sm)] px-2 py-1.5 text-left text-xs hover:bg-white/10"
+              >
+                <Timer className="h-3.5 w-3.5 shrink-0 opacity-80" aria-hidden="true" />
+                <span>Focus Mode</span>
+              </button>
+              <button
+                type="button"
+                role="menuitem"
+                onClick={() => {
+                  setOpenMenu(null);
+                  if (isTauriRuntime()) {
+                    void invoke("open_insights_window");
+                  }
+                }}
+                className="dewdrop-focus flex w-full items-center gap-2 rounded-[var(--radius-sm)] px-2 py-1.5 text-left text-xs hover:bg-white/10"
+              >
+                <BarChart3 className="h-3.5 w-3.5 shrink-0 opacity-80" aria-hidden="true" />
+                <span>Productivity Insights</span>
+              </button>
+            </div>
+          )}
+        </div>
 
         <WindowModeMenu
           mode={windowMode}
+          open={isWindowModeOpen}
+          onOpenChange={(next) => setOpenMenu(next ? "windowMode" : null)}
           onChange={(m) => void setWindowMode(m)}
           clickThrough={activeClickThrough}
           onToggleClickThrough={(enabled) => void setClickThrough(enabled)}
@@ -492,7 +512,10 @@ export function TitleBar() {
           label="Settings"
           active={isSettingsOpen}
           aria-expanded={isSettingsOpen}
-          onClick={toggleSettings}
+          onClick={() => {
+            setOpenMenu(null);
+            toggleSettings();
+          }}
         >
           <Settings className="h-3.5 w-3.5" aria-hidden="true" />
         </IconButton>

@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { Check, Layers2, MonitorDown, MousePointerClick, Pin } from "lucide-react";
 import { IconButton } from "@/components/ui/IconButton";
 import type { WindowMode } from "@/types/widget";
@@ -46,6 +46,8 @@ interface WindowModeMenuProps {
   recoveryShortcutLabel?: string | null;
   disabledClickThroughReason?: string | null;
   buttonClassName?: string;
+  open?: boolean;
+  onOpenChange?: (open: boolean) => void;
 }
 
 export function WindowModeMenu({
@@ -56,8 +58,21 @@ export function WindowModeMenu({
   recoveryShortcutLabel = null,
   disabledClickThroughReason = null,
   buttonClassName = "h-6 w-6",
+  open: controlledOpen,
+  onOpenChange,
 }: WindowModeMenuProps) {
-  const [open, setOpen] = useState(false);
+  const [uncontrolledOpen, setUncontrolledOpen] = useState(false);
+  const open = controlledOpen ?? uncontrolledOpen;
+  const setOpen = useCallback(
+    (next: boolean | ((prev: boolean) => boolean)) => {
+      const resolved = typeof next === "function" ? next(open) : next;
+      if (controlledOpen === undefined) {
+        setUncontrolledOpen(resolved);
+      }
+      onOpenChange?.(resolved);
+    },
+    [controlledOpen, onOpenChange, open],
+  );
   const [confirming, setConfirming] = useState(false);
   const containerRef = useRef<HTMLDivElement>(null);
   const menuRef = useRef<HTMLDivElement>(null);
@@ -114,7 +129,7 @@ export function WindowModeMenu({
       document.removeEventListener("mousedown", handleMouseDown);
       document.removeEventListener("keydown", handleKeyDown);
     };
-  }, [open, confirming, mode]);
+  }, [open, confirming, mode, setOpen]);
 
   const currentLabel = MODE_OPTIONS.find((o) => o.value === mode)?.label ?? "Normal";
 
