@@ -451,7 +451,7 @@ export default function StickyNoteApp() {
             }}
             onBlur={() => void flushSave()}
             maxLength={120}
-            className="min-w-0 flex-1 bg-transparent text-[13px] font-semibold outline-none placeholder:opacity-50"
+            className="dewdrop-focus min-w-0 flex-1 rounded bg-transparent px-1 text-[13px] font-semibold placeholder:opacity-50"
           />
           <WindowModeMenu
             mode={note.windowMode ?? (note.alwaysOnTop ? "always_on_top" : "normal")}
@@ -910,7 +910,7 @@ export default function StickyNoteApp() {
                   </span>
                 )}
                 <div
-                  className="relative min-w-0 flex-1"
+                  className="relative min-w-0 flex-1 rounded focus-within:ring-1 focus-within:ring-[var(--accent-primary)]"
                   style={{ opacity: block.checked ? 0.6 : 1 }}
                 >
                   {/* Read-only mixed-span rich text layer kept in identical metrics beneath transparent textarea */}
@@ -1029,7 +1029,7 @@ export default function StickyNoteApp() {
               aria-label="Task title"
               value={convertText}
               onChange={(e) => setConvertText(e.target.value)}
-              className="w-full rounded border bg-transparent px-2 py-1 text-xs outline-none"
+              className="dewdrop-focus w-full rounded border bg-transparent px-2 py-1 text-xs"
               style={{ borderColor: palette.border }}
             />
             <div className="flex items-center gap-1.5">

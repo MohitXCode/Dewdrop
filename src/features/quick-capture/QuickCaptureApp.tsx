@@ -498,7 +498,7 @@ export function QuickCaptureApp() {
             placeholder="Add a task… (e.g. Review PR tomorrow at 5pm #work)"
             aria-label="Task title"
             autoComplete="off"
-            className="min-w-0 flex-1 bg-transparent py-1 text-[17.5px] font-medium text-[var(--text-primary)] outline-none placeholder:font-normal placeholder:text-[var(--text-muted)]"
+            className="dewdrop-focus min-w-0 flex-1 rounded bg-transparent py-1 text-[17.5px] font-medium text-[var(--text-primary)] placeholder:font-normal placeholder:text-[var(--text-muted)]"
           />
           {hasRestoredDraft && text.trim().length > 0 && (
             <button
