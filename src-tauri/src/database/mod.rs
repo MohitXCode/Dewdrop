@@ -534,7 +534,9 @@ mod tests {
         {
             let conn = fresh.lock().expect("lock");
             let name: String = conn
-                .query_row("SELECT name FROM lists WHERE id = 'default'", [], |r| r.get(0))
+                .query_row("SELECT name FROM lists WHERE id = 'default'", [], |r| {
+                    r.get(0)
+                })
                 .expect("default list");
             assert_eq!(name, "Inbox");
         }
@@ -556,10 +558,14 @@ mod tests {
         Database::apply_migrations(&mut conn, MIGRATIONS).expect("idempotent 016");
 
         let default_name: String = conn
-            .query_row("SELECT name FROM lists WHERE id = 'default'", [], |r| r.get(0))
+            .query_row("SELECT name FROM lists WHERE id = 'default'", [], |r| {
+                r.get(0)
+            })
             .unwrap();
         let user_today_name: String = conn
-            .query_row("SELECT name FROM lists WHERE id = 'user-today'", [], |r| r.get(0))
+            .query_row("SELECT name FROM lists WHERE id = 'user-today'", [], |r| {
+                r.get(0)
+            })
             .unwrap();
         assert_eq!(default_name, "Inbox");
         assert_eq!(user_today_name, "Today");
@@ -574,7 +580,9 @@ mod tests {
         .unwrap();
         Database::apply_migrations(&mut coll, MIGRATIONS).expect("apply 016 with collision");
         let coll_default_name: String = coll
-            .query_row("SELECT name FROM lists WHERE id = 'default'", [], |r| r.get(0))
+            .query_row("SELECT name FROM lists WHERE id = 'default'", [], |r| {
+                r.get(0)
+            })
             .unwrap();
         assert_eq!(coll_default_name, "Today");
 
@@ -582,11 +590,16 @@ mod tests {
         let mut custom = Connection::open_in_memory().expect("mem");
         Database::apply_migrations(&mut custom, &MIGRATIONS[..15]).expect("apply 001..015");
         custom
-            .execute("UPDATE lists SET name = 'My Tasks' WHERE id = 'default'", [])
+            .execute(
+                "UPDATE lists SET name = 'My Tasks' WHERE id = 'default'",
+                [],
+            )
             .unwrap();
         Database::apply_migrations(&mut custom, MIGRATIONS).expect("apply 016 with custom");
         let custom_name: String = custom
-            .query_row("SELECT name FROM lists WHERE id = 'default'", [], |r| r.get(0))
+            .query_row("SELECT name FROM lists WHERE id = 'default'", [], |r| {
+                r.get(0)
+            })
             .unwrap();
         assert_eq!(custom_name, "My Tasks");
     }
