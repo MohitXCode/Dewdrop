@@ -67,6 +67,14 @@ pub struct BackupPayload {
     pub sticky_notes: Option<Vec<StickyNote>>,
     #[serde(default)]
     pub task_attachments: Option<Vec<TaskAttachment>>,
+    #[serde(default)]
+    pub appearance_presets: Vec<crate::models::theme_library::AppearancePreset>,
+    #[serde(default)]
+    pub favorite_appearances: Vec<crate::models::theme_library::FavoriteAppearance>,
+    #[serde(default)]
+    pub recent_appearances: Vec<crate::models::theme_library::RecentAppearance>,
+    #[serde(default)]
+    pub workspace_themes: Vec<crate::models::theme_library::WorkspaceTheme>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub background_assets: Option<Vec<BackupBackgroundAsset>>,
     pub preferences: Option<AppPreferences>,
@@ -123,6 +131,10 @@ pub fn build_backup_payload(db: &Database, app_version: &str) -> AppResult<Backu
         desktop_widgets,
         sticky_notes,
         task_attachments,
+        appearance_presets,
+        favorite_appearances,
+        recent_appearances,
+        workspace_themes,
     ) = {
         let conn = db.lock()?;
         (
@@ -132,6 +144,10 @@ pub fn build_backup_payload(db: &Database, app_version: &str) -> AppResult<Backu
             widget_service::list_widgets_conn(&conn)?,
             note_service::list_all_notes_conn(&conn)?,
             attachment_service::list_all_attachments_conn(&conn)?,
+            crate::services::theme_library_service::list_presets_conn(&conn)?,
+            crate::services::theme_library_service::list_favorites_conn(&conn)?,
+            crate::services::theme_library_service::list_recents_conn(&conn)?,
+            crate::services::theme_library_service::list_workspaces_conn(&conn)?,
         )
     };
     Ok(BackupPayload {
@@ -149,6 +165,10 @@ pub fn build_backup_payload(db: &Database, app_version: &str) -> AppResult<Backu
         desktop_widgets,
         sticky_notes: Some(sticky_notes),
         task_attachments: Some(task_attachments),
+        appearance_presets,
+        favorite_appearances,
+        recent_appearances,
+        workspace_themes,
         background_assets: None,
         preferences: Some(preferences),
     })
@@ -592,6 +612,48 @@ pub fn import_backup_from_str_with_assets(
                 }
             }
         }
+        for p in &mut payload.appearance_presets {
+            if let Some(ref id) = p.background_config.image_asset_id {
+                if let Some(mapped) = asset_id_remap.get(id) {
+                    p.background_config.image_asset_id = Some(mapped.clone());
+                }
+            }
+        }
+        for f in &mut payload.favorite_appearances {
+            if let Some(ref id) = f.background_config.image_asset_id {
+                if let Some(mapped) = asset_id_remap.get(id) {
+                    f.background_config.image_asset_id = Some(mapped.clone());
+                }
+            }
+        }
+        for r in &mut payload.recent_appearances {
+            if let Some(ref id) = r.background_config.image_asset_id {
+                if let Some(mapped) = asset_id_remap.get(id) {
+                    r.background_config.image_asset_id = Some(mapped.clone());
+                }
+            }
+        }
+        for ws in &mut payload.workspace_themes {
+            if let Some(ref id) = ws.global_snapshot.background_config.image_asset_id {
+                if let Some(mapped) = asset_id_remap.get(id) {
+                    ws.global_snapshot.background_config.image_asset_id = Some(mapped.clone());
+                }
+            }
+            for w in &mut ws.widget_snapshots {
+                if let Some(ref id) = w.appearance.background_config.image_asset_id {
+                    if let Some(mapped) = asset_id_remap.get(id) {
+                        w.appearance.background_config.image_asset_id = Some(mapped.clone());
+                    }
+                }
+            }
+            for n in &mut ws.note_snapshots {
+                if let Some(ref id) = n.appearance.background_config.image_asset_id {
+                    if let Some(mapped) = asset_id_remap.get(id) {
+                        n.appearance.background_config.image_asset_id = Some(mapped.clone());
+                    }
+                }
+            }
+        }
     }
 
     let recovery_backup_path = if mode == ImportMode::Replace {
@@ -1027,6 +1089,63 @@ pub fn import_backup_from_str_with_assets(
                 }
             }
 
+            let accent_str = |a: &crate::models::preferences::AccentColor| match a {
+                crate::models::preferences::AccentColor::Sage => "sage",
+                crate::models::preferences::AccentColor::Sky => "sky",
+                crate::models::preferences::AccentColor::Sand => "sand",
+                crate::models::preferences::AccentColor::Slate => "slate",
+            };
+            let theme_str = |t: &crate::models::preferences::ThemeMode| match t {
+                crate::models::preferences::ThemeMode::Light => "light",
+                crate::models::preferences::ThemeMode::Dark => "dark",
+                crate::models::preferences::ThemeMode::System => "system",
+            };
+
+            tx.execute("DELETE FROM appearance_presets", [])?;
+            for p in &payload.appearance_presets {
+                let bg_json = serde_json::to_string(&p.background_config)?;
+                tx.execute(
+                    "INSERT INTO appearance_presets (id, name, description, author, source, theme, accent_color, custom_accent_hex, opacity, background_config_json, is_favorite, created_at, updated_at)
+                     VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13)",
+                    params![p.id, p.name, p.description, p.author, p.source, theme_str(&p.theme), accent_str(&p.accent_color), p.custom_accent_hex, p.opacity, bg_json, i64::from(p.is_favorite), p.created_at, p.updated_at],
+                )?;
+            }
+
+            tx.execute("DELETE FROM favorite_appearances", [])?;
+            for f in &payload.favorite_appearances {
+                let bg_json = serde_json::to_string(&f.background_config)?;
+                tx.execute(
+                    "INSERT OR IGNORE INTO favorite_appearances (id, label, fingerprint, preset_id, theme, accent_color, custom_accent_hex, opacity, background_config_json, created_at)
+                     VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10)",
+                    params![f.id, f.label, f.fingerprint, f.preset_id, theme_str(&f.theme), accent_str(&f.accent_color), f.custom_accent_hex, f.opacity, bg_json, f.created_at],
+                )?;
+            }
+
+            tx.execute("DELETE FROM recent_appearances", [])?;
+            for r in &payload.recent_appearances {
+                let bg_json = serde_json::to_string(&r.background_config)?;
+                tx.execute(
+                    "INSERT OR IGNORE INTO recent_appearances (id, label, fingerprint, theme, accent_color, custom_accent_hex, opacity, background_config_json, applied_at)
+                     VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9)",
+                    params![r.id, r.label, r.fingerprint, theme_str(&r.theme), accent_str(&r.accent_color), r.custom_accent_hex, r.opacity, bg_json, r.applied_at],
+                )?;
+            }
+
+            tx.execute("DELETE FROM workspace_themes WHERE is_starter = 0", [])?;
+            for ws in &payload.workspace_themes {
+                if ws.is_starter {
+                    continue;
+                }
+                let g_json = serde_json::to_string(&ws.global_snapshot)?;
+                let w_json = serde_json::to_string(&ws.widget_snapshots)?;
+                let n_json = serde_json::to_string(&ws.note_snapshots)?;
+                tx.execute(
+                    "INSERT OR REPLACE INTO workspace_themes (id, name, description, is_starter, global_snapshot_json, widget_snapshots_json, note_snapshots_json, created_at, updated_at)
+                     VALUES (?1, ?2, ?3, 0, ?4, ?5, ?6, ?7, ?8)",
+                    params![ws.id, ws.name, ws.description, g_json, w_json, n_json, ws.created_at, ws.updated_at],
+                )?;
+            }
+
             (payload.lists.len(), payload.tasks.len())
         }
         ImportMode::Merge => {
@@ -1309,6 +1428,47 @@ pub fn import_backup_from_str_with_assets(
                         n.updated_at,
                         bg_json
                     ],
+                )?;
+            }
+
+            let accent_str = |a: &crate::models::preferences::AccentColor| match a {
+                crate::models::preferences::AccentColor::Sage => "sage",
+                crate::models::preferences::AccentColor::Sky => "sky",
+                crate::models::preferences::AccentColor::Sand => "sand",
+                crate::models::preferences::AccentColor::Slate => "slate",
+            };
+            let theme_str = |t: &crate::models::preferences::ThemeMode| match t {
+                crate::models::preferences::ThemeMode::Light => "light",
+                crate::models::preferences::ThemeMode::Dark => "dark",
+                crate::models::preferences::ThemeMode::System => "system",
+            };
+            for p in &payload.appearance_presets {
+                let bg_json = serde_json::to_string(&p.background_config)?;
+                tx.execute(
+                    "INSERT OR IGNORE INTO appearance_presets (id, name, description, author, source, theme, accent_color, custom_accent_hex, opacity, background_config_json, is_favorite, created_at, updated_at)
+                     VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13)",
+                    params![p.id, p.name, p.description, p.author, p.source, theme_str(&p.theme), accent_str(&p.accent_color), p.custom_accent_hex, p.opacity, bg_json, i64::from(p.is_favorite), p.created_at, p.updated_at],
+                )?;
+            }
+            for f in &payload.favorite_appearances {
+                let bg_json = serde_json::to_string(&f.background_config)?;
+                tx.execute(
+                    "INSERT OR IGNORE INTO favorite_appearances (id, label, fingerprint, preset_id, theme, accent_color, custom_accent_hex, opacity, background_config_json, created_at)
+                     VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10)",
+                    params![f.id, f.label, f.fingerprint, f.preset_id, theme_str(&f.theme), accent_str(&f.accent_color), f.custom_accent_hex, f.opacity, bg_json, f.created_at],
+                )?;
+            }
+            for ws in &payload.workspace_themes {
+                if ws.is_starter {
+                    continue;
+                }
+                let g_json = serde_json::to_string(&ws.global_snapshot)?;
+                let w_json = serde_json::to_string(&ws.widget_snapshots)?;
+                let n_json = serde_json::to_string(&ws.note_snapshots)?;
+                tx.execute(
+                    "INSERT OR IGNORE INTO workspace_themes (id, name, description, is_starter, global_snapshot_json, widget_snapshots_json, note_snapshots_json, created_at, updated_at)
+                     VALUES (?1, ?2, ?3, 0, ?4, ?5, ?6, ?7, ?8)",
+                    params![ws.id, ws.name, ws.description, g_json, w_json, n_json, ws.created_at, ws.updated_at],
                 )?;
             }
 

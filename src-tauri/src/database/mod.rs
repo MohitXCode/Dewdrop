@@ -82,6 +82,11 @@ const MIGRATIONS: &[Migration] = &[
         name: "014_widget_backgrounds",
         sql: include_str!("../../migrations/014_widget_backgrounds.sql"),
     },
+    Migration {
+        version: 15,
+        name: "015_personalization_library",
+        sql: include_str!("../../migrations/015_personalization_library.sql"),
+    },
 ];
 
 pub struct Database {

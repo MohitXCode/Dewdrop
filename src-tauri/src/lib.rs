@@ -2804,6 +2804,7 @@ pub fn run() {
                     }
                 }
                 let _ = services::widget_service::ensure_default_widget(&db_state);
+                let _ = services::theme_library_service::ensure_starter_workspace_themes(&db_state);
                 app.manage(services::background_asset_service::BackgroundDraftRegistry::new());
                 if let Ok(bg_dir) = commands::backgrounds::backgrounds_dir(app.handle()) {
                     services::background_asset_service::cleanup_stale_staging_files(&bg_dir);
@@ -2884,6 +2885,28 @@ pub fn run() {
             commands::backgrounds::list_managed_background_assets,
             commands::backgrounds::delete_background_asset,
             commands::backgrounds::cleanup_unused_background_assets,
+            commands::theme_library::get_personalization_library_state,
+            commands::theme_library::save_appearance_preset,
+            commands::theme_library::update_appearance_preset,
+            commands::theme_library::duplicate_appearance_preset,
+            commands::theme_library::delete_appearance_preset,
+            commands::theme_library::toggle_favorite_appearance_preset,
+            commands::theme_library::add_favorite_appearance,
+            commands::theme_library::remove_favorite_appearance,
+            commands::theme_library::record_recent_appearance,
+            commands::theme_library::remove_recent_appearance,
+            commands::theme_library::clear_recent_appearances,
+            commands::theme_library::promote_recent_to_preset,
+            commands::theme_library::apply_appearance_to_targets,
+            commands::theme_library::save_workspace_theme,
+            commands::theme_library::rename_workspace_theme,
+            commands::theme_library::duplicate_workspace_theme,
+            commands::theme_library::delete_workspace_theme,
+            commands::theme_library::apply_workspace_theme,
+            commands::theme_library::restore_workspace_snapshot,
+            commands::theme_library::export_theme_file,
+            commands::theme_library::pick_and_preview_theme_file,
+            commands::theme_library::import_theme_file,
             commands::widgets::delete_widget,
             commands::widgets::show_widget,
             commands::widgets::hide_widget,
