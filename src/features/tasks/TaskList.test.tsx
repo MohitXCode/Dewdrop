@@ -1,4 +1,4 @@
-import { render, screen } from "@testing-library/react";
+import { fireEvent, render, screen } from "@testing-library/react";
 import { beforeEach, describe, expect, it } from "vitest";
 import { TaskList } from "@/features/tasks/TaskList";
 import { appStore } from "@/stores/useAppStore";
@@ -268,5 +268,35 @@ describe("TaskList", () => {
     rerender(<TaskList />);
     expect(screen.getByText("Buy milk")).toBeInTheDocument();
     expect(screen.queryByText("Ship feature")).not.toBeInTheDocument();
+  });
+
+  it("bounds initial DOM rendering to 120 tasks for large lists and expands via Show more", () => {
+    const manyTasks = Array.from({ length: 250 }, (_, i) => ({
+      id: `bulk-${i}`,
+      listId: "default",
+      title: `Bulk task ${i}`,
+      completed: false,
+      priority: "none" as const,
+      dueDate: null,
+      reminderAt: null,
+      reminderFiredAt: null,
+      recurrenceRule: null,
+      recurrenceSeriesId: null,
+      position: i,
+      createdAt: i + 1,
+      updatedAt: i + 1,
+    }));
+    appStore.setState({ tasks: manyTasks });
+
+    render(<TaskList />);
+    expect(screen.getByText("Bulk task 0")).toBeInTheDocument();
+    expect(screen.getByText("Bulk task 119")).toBeInTheDocument();
+    expect(screen.queryByText("Bulk task 120")).not.toBeInTheDocument();
+
+    const showMore = screen.getByRole("button", { name: "Show more (130 remaining)" });
+    fireEvent.click(showMore);
+    expect(screen.getByText("Bulk task 120")).toBeInTheDocument();
+    expect(screen.getByText("Bulk task 239")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Show more (10 remaining)" })).toBeInTheDocument();
   });
 });
