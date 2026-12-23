@@ -10,7 +10,11 @@ use crate::services::backup_service::{self, BackupPreview, ImportMode, ImportSum
 use crate::services::reminder_scheduler::ReminderScheduler;
 
 #[tauri::command]
-pub fn export_backup_json(app: AppHandle, db: State<'_, Database>) -> AppResult<Option<String>> {
+pub fn export_backup_json(
+    app: AppHandle,
+    db: State<'_, Database>,
+    include_background_images: Option<bool>,
+) -> AppResult<Option<String>> {
     let path = app
         .dialog()
         .file()
@@ -24,7 +28,13 @@ pub fn export_backup_json(app: AppHandle, db: State<'_, Database>) -> AppResult<
     let resolved = file_path
         .into_path()
         .map_err(|err| AppError::Io(std::io::Error::other(err.to_string())))?;
-    let json = backup_service::export_json(&db, &app.package_info().version.to_string())?;
+    let bg_dir = crate::commands::backgrounds::backgrounds_dir(&app)?;
+    let json = backup_service::export_json_with_options(
+        &db,
+        Some(&bg_dir),
+        &app.package_info().version.to_string(),
+        include_background_images.unwrap_or(false),
+    )?;
     crate::commands::insights::write_file_atomically(&resolved, |writer| {
         use std::io::Write;
         writer.write_all(json.as_bytes())?;
@@ -88,8 +98,10 @@ pub fn import_backup_file(
         .app_data_dir()
         .map_err(|err| AppError::Io(std::io::Error::other(err.to_string())))?
         .join("backups");
-    let summary = backup_service::import_backup_from_str_with_options(
+    let bg_dir = crate::commands::backgrounds::backgrounds_dir(&app)?;
+    let summary = backup_service::import_backup_from_str_with_assets(
         &db,
+        Some(&bg_dir),
         &raw,
         mode,
         Some(&recovery_dir),
@@ -100,5 +112,6 @@ pub fn import_backup_file(
     crate::rebuild_tray_widgets_menu(&app);
     emit_data_changed(&app, "backup");
     let _ = app.emit("dewdrop://widgets-changed", ());
+    let _ = app.emit("dewdrop://background-assets-changed", ());
     Ok(summary)
 }

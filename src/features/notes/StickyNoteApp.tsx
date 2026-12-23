@@ -22,7 +22,9 @@ import {
 } from "lucide-react";
 import { BackgroundLayer } from "@/components/layout/BackgroundLayer";
 import { WindowModeMenu } from "@/components/layout/WindowModeMenu";
+import { seedBackgroundAssetCache } from "@/features/appearance/backgroundAssetCache";
 import { CURATED_BACKGROUND_PRESETS } from "@/features/appearance/backgroundPresets";
+import type { ImportBackgroundImageResult } from "@/types/background";
 import {
   createNoteAutosaveController,
   type AutosaveController,
@@ -70,11 +72,16 @@ export default function StickyNoteApp() {
   const [saveState, setSaveState] = useState<"saved" | "saving" | "dirty" | "error">("saved");
   const [saveError, setSaveError] = useState<string | null>(null);
   const [showColors, setShowColors] = useState(false);
-  const [noteBgTab, setNoteBgTab] = useState<"presets" | "solid" | "gradient" | "glass">("presets");
+  const [noteBgTab, setNoteBgTab] = useState<"presets" | "solid" | "gradient" | "glass" | "image">(
+    "presets",
+  );
   const [noteSolidHex, setNoteSolidHex] = useState("#FBF7F0");
   const [noteGradStart, setNoteGradStart] = useState("#F2F7F5");
   const [noteGradEnd, setNoteGradEnd] = useState("#DCEAE4");
   const [noteGlassOpacity, setNoteGlassOpacity] = useState(0.84);
+  const [noteMissingAssetId, setNoteMissingAssetId] = useState<string | null>(null);
+  const [noteImageBusy, setNoteImageBusy] = useState(false);
+  const [noteImageError, setNoteImageError] = useState<string | null>(null);
   const [showMore, setShowMore] = useState(false);
   const [lists, setLists] = useState<TaskListModel[]>([]);
   const [convertText, setConvertText] = useState<string | null>(null);
@@ -347,11 +354,64 @@ export default function StickyNoteApp() {
         : "text-[13px] leading-relaxed";
 
   const hasCustomBg = Boolean(note.backgroundConfig && note.backgroundConfig.mode !== "default");
+  const noteMissingAsset = Boolean(
+    note.backgroundConfig?.mode === "image" &&
+    note.backgroundConfig.imageAssetId &&
+    noteMissingAssetId === note.backgroundConfig.imageAssetId,
+  );
+
+  const handleChooseNoteImage = async () => {
+    if (!isTauriRuntime() || noteImageBusy) return;
+    setNoteImageBusy(true);
+    setNoteImageError(null);
+    try {
+      const result = await invoke<ImportBackgroundImageResult | null>(
+        "pick_and_import_background_image",
+      );
+      if (!result) return;
+      seedBackgroundAssetCache(result.asset.id, result.dataUrl);
+      setNoteMissingAssetId(null);
+      try {
+        await updateMeta({
+          backgroundConfig: {
+            version: 1,
+            mode: "image",
+            imageAssetId: result.asset.id,
+            imageFit: "cover",
+            imagePosX: 50,
+            imagePosY: 50,
+            imageZoom: 1,
+            imageBlurPx: 0,
+            imageBrightness: 1,
+            imageContrast: 1,
+            imageSaturation: 1,
+            imageTint: null,
+            imageTintOpacity: 0,
+            autoReadability: true,
+            opacity: 1,
+            readabilityOverlay: 0.25,
+          },
+        });
+        await invoke("commit_window_background_draft", {
+          committedAssetId: result.asset.id,
+        }).catch(() => {});
+        setShowColors(false);
+      } catch (saveErr) {
+        await invoke("set_window_background_draft_assets", { assetIds: [] }).catch(() => {});
+        throw saveErr;
+      }
+    } catch (err) {
+      setNoteImageError(err instanceof Error ? err.message : String(err));
+    } finally {
+      setNoteImageBusy(false);
+    }
+  };
 
   return (
     <BackgroundLayer
       config={note.backgroundConfig ?? null}
       themeMode={note.themeOverride ?? "system"}
+      onMissingAsset={(id) => setNoteMissingAssetId(id)}
       className="h-full w-full rounded-[var(--radius-lg)] border shadow-lg"
       style={{
         borderColor: hasCustomBg ? "var(--border-subtle)" : palette.border,
@@ -503,7 +563,7 @@ export default function StickyNoteApp() {
                 className="flex gap-1 border-t pt-1.5 text-[10px]"
                 style={{ borderColor: palette.border }}
               >
-                {(["presets", "solid", "gradient", "glass"] as const).map((tab) => (
+                {(["presets", "solid", "gradient", "glass", "image"] as const).map((tab) => (
                   <button
                     key={tab}
                     type="button"
@@ -668,6 +728,43 @@ export default function StickyNoteApp() {
                   </button>
                 </div>
               )}
+
+              {noteBgTab === "image" && (
+                <div className="space-y-1.5">
+                  <div className="flex items-center gap-1.5">
+                    <button
+                      type="button"
+                      disabled={noteImageBusy || !isTauriRuntime()}
+                      onClick={() => void handleChooseNoteImage()}
+                      className="flex-1 rounded px-2 py-1 text-[10.5px] font-medium text-white disabled:opacity-50"
+                      style={{ backgroundColor: palette.accent }}
+                    >
+                      {noteImageBusy
+                        ? "Importing..."
+                        : note.backgroundConfig?.mode === "image"
+                          ? "Replace Image"
+                          : "Choose Image"}
+                    </button>
+                    {note.backgroundConfig?.mode === "image" && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setNoteMissingAssetId(null);
+                          void updateMeta({ backgroundConfig: null });
+                          setShowColors(false);
+                        }}
+                        className="rounded border px-2 py-1 text-[10.5px]"
+                        style={{ borderColor: palette.border }}
+                      >
+                        Reset
+                      </button>
+                    )}
+                  </div>
+                  {noteImageError && (
+                    <p className="text-[10px] text-[var(--status-danger)]">{noteImageError}</p>
+                  )}
+                </div>
+              )}
             </div>
           )}
 
@@ -737,6 +834,41 @@ export default function StickyNoteApp() {
             </div>
           )}
         </header>
+
+        {noteMissingAsset && (
+          <div
+            role="status"
+            className="flex items-center justify-between gap-2 border-b px-3 py-1.5 text-[11px]"
+            style={{
+              backgroundColor: "var(--surface-elevated)",
+              borderColor: "var(--border-subtle)",
+              color: "var(--text-primary)",
+            }}
+          >
+            <span className="truncate">Background image missing.</span>
+            <div className="flex shrink-0 items-center gap-1.5">
+              <button
+                type="button"
+                onClick={() => void handleChooseNoteImage()}
+                className="rounded px-2 py-0.5 text-[10.5px] font-medium text-white"
+                style={{ backgroundColor: palette.accent }}
+              >
+                Choose
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setNoteMissingAssetId(null);
+                  void updateMeta({ backgroundConfig: null });
+                }}
+                className="rounded border px-2 py-0.5 text-[10.5px]"
+                style={{ borderColor: "var(--border-subtle)" }}
+              >
+                Reset
+              </button>
+            </div>
+          </div>
+        )}
 
         <div className={`dewdrop-scroll flex-1 space-y-1 overflow-y-auto px-3 py-2.5 ${fontClass}`}>
           {doc.blocks.map((block, idx) => {

@@ -40,7 +40,7 @@ Dewdrop's visual identity is built for calm, distraction-free utility on a deskt
 
 Dewdrop provides eight curated theme presets (`dewdrop`, `midnight`, `lavender`, `ocean`, `forest`, `rose`, `sand`, `graphite`) supporting Light, Dark, and System modes, plus a custom `#RRGGBB` accent color picker (`deriveCustomAccentTokens`) that clamps extreme luminance and derives accessible `--accent-contrast` foregrounds.
 
-In addition, **Custom Widget Backgrounds** (`docs/custom-backgrounds.md`) adds 12 curated background themes (`Morning Dew` through `Cloud Glass`) plus Solid, 2/3-stop Linear/Radial Gradient, and Glass surfaces rendered via `BackgroundLayer` with separated background, readability overlay, and foreground layers so text and icons remain crisp.
+In addition, **Custom Widget Backgrounds** (`docs/custom-backgrounds.md`) adds 12 curated background themes (`Morning Dew` through `Cloud Glass`) plus Solid, 2/3-stop Linear/Radial Gradient, Glass, and **Image Studio** (local PNG/JPG/JPEG/WebP with drag-to-reposition, zoom, adjustments, tint, and Auto Readability) surfaces rendered via `BackgroundLayer` with separated background, readability overlay, and foreground layers so text and icons remain crisp.
 
 ### Background Materials, Radii, Typography & Density
 

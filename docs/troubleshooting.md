@@ -32,3 +32,8 @@ Click-through Mode is enabled on that widget or Sticky Note, so mouse clicks pas
 ### Frosted-glass blur does not render on older systems
 
 CSS `backdrop-filter` translucency depends on OS compositor and WebView2 support. Dewdrop falls back gracefully to a solid or semi-transparent slate surface using `--dewdrop-opacity`.
+
+### Background image fails to import or shows "missing"
+
+- **Unsupported or oversized image:** Dewdrop accepts local **PNG, JPG, JPEG, and WebP** files up to `15 MB` and `12,000 px` per edge (`128 MB` decoded). Verify the file is a valid image and not corrupted or password-protected.
+- **Missing managed image:** If a managed file under `backgrounds/` was deleted externally or omitted from a backup export, Dewdrop falls back cleanly to the Default background and lets you **Choose / Replace** or **Reset** the background.

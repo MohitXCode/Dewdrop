@@ -81,7 +81,7 @@ export interface DewdropAdapter {
   hideQuickCapture(restoreFocus?: boolean): Promise<void>;
   setQuickCaptureHeight(height: number): Promise<void>;
   startWindowDrag(): Promise<void>;
-  exportBackupJson(): Promise<string | null>;
+  exportBackupJson(includeBackgroundImages?: boolean): Promise<string | null>;
   exportBackupMarkdown(): Promise<string | null>;
   pickAndPreviewBackup(): Promise<BackupPreview | null>;
   importBackupFile(
@@ -1001,7 +1001,8 @@ const tauriAdapter: DewdropAdapter = {
     await invoke("set_quick_capture_height", { height });
   },
   startWindowDrag: () => getCurrentWindow().startDragging(),
-  exportBackupJson: () => invoke<string | null>("export_backup_json"),
+  exportBackupJson: (includeBackgroundImages = false) =>
+    invoke<string | null>("export_backup_json", { includeBackgroundImages }),
   exportBackupMarkdown: () => invoke<string | null>("export_backup_markdown"),
   pickAndPreviewBackup: () => invoke<BackupPreview | null>("pick_and_preview_backup"),
   importBackupFile: (filePath, mode, activateReminders = false) =>

@@ -19,10 +19,25 @@ use crate::models::task::{Task, TaskPriority};
 use crate::models::time_tracking::TimeEntry;
 use crate::models::widget::DesktopWidget;
 use crate::services::{
-    attachment_service, focus_service, insights_service, list_service, note_service,
-    preferences_service, subtask_service, tag_service, task_service, time_tracking_service,
-    widget_service,
+    attachment_service, background_asset_service, focus_service, insights_service, list_service,
+    note_service, preferences_service, subtask_service, tag_service, task_service,
+    time_tracking_service, widget_service,
 };
+
+pub const MAX_BACKUP_IMAGE_PAYLOAD_BYTES: usize = 48 * 1024 * 1024;
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct BackupBackgroundAsset {
+    pub id: String,
+    pub sha256: String,
+    pub mime_type: String,
+    pub width: u32,
+    pub height: u32,
+    pub byte_size: u64,
+    pub created_at: i64,
+    pub data_base64: String,
+}
 
 pub const BACKUP_SCHEMA_VERSION: u32 = 1;
 
@@ -52,6 +67,8 @@ pub struct BackupPayload {
     pub sticky_notes: Option<Vec<StickyNote>>,
     #[serde(default)]
     pub task_attachments: Option<Vec<TaskAttachment>>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub background_assets: Option<Vec<BackupBackgroundAsset>>,
     pub preferences: Option<AppPreferences>,
 }
 
@@ -65,6 +82,7 @@ pub struct BackupPreview {
     pub task_count: usize,
     pub reminder_count: usize,
     pub has_preferences: bool,
+    pub background_image_count: usize,
 }
 
 #[derive(Debug, Clone, Copy, Deserialize, PartialEq, Eq)]
@@ -131,12 +149,82 @@ pub fn build_backup_payload(db: &Database, app_version: &str) -> AppResult<Backu
         desktop_widgets,
         sticky_notes: Some(sticky_notes),
         task_attachments: Some(task_attachments),
+        background_assets: None,
         preferences: Some(preferences),
     })
 }
 
 pub fn export_json(db: &Database, app_version: &str) -> AppResult<String> {
-    let payload = build_backup_payload(db, app_version)?;
+    export_json_with_options(db, None, app_version, false)
+}
+
+pub fn export_json_with_options(
+    db: &Database,
+    bg_dir: Option<&Path>,
+    app_version: &str,
+    include_background_images: bool,
+) -> AppResult<String> {
+    let mut payload = build_backup_payload(db, app_version)?;
+    if include_background_images {
+        if let Some(dir) = bg_dir {
+            let mut needed_ids = HashSet::new();
+            if let Some(ref prefs) = payload.preferences {
+                if let Some(ref bg) = prefs.background_config {
+                    if let Some(ref id) = bg.image_asset_id {
+                        needed_ids.insert(id.clone());
+                    }
+                }
+            }
+            for w in &payload.desktop_widgets {
+                if let Some(ref bg) = w.background_config {
+                    if let Some(ref id) = bg.image_asset_id {
+                        needed_ids.insert(id.clone());
+                    }
+                }
+            }
+            if let Some(ref notes) = payload.sticky_notes {
+                for n in notes {
+                    if let Some(ref bg) = n.background_config {
+                        if let Some(ref id) = bg.image_asset_id {
+                            needed_ids.insert(id.clone());
+                        }
+                    }
+                }
+            }
+
+            let mut assets_out = Vec::new();
+            let mut total_bytes = 0usize;
+            for id in needed_ids {
+                if let Some(meta) = background_asset_service::get_background_asset(db, &id)? {
+                    let path =
+                        background_asset_service::asset_file_path(dir, &meta.id, &meta.mime_type)?;
+                    if path.is_file() {
+                        let bytes = std::fs::read(&path)?;
+                        total_bytes = total_bytes.saturating_add(bytes.len());
+                        if total_bytes > MAX_BACKUP_IMAGE_PAYLOAD_BYTES {
+                            return Err(AppError::Validation(
+                                "Portable background image payload exceeds 48 MB export limit."
+                                    .into(),
+                            ));
+                        }
+                        use base64::Engine;
+                        let data_base64 = base64::engine::general_purpose::STANDARD.encode(&bytes);
+                        assets_out.push(BackupBackgroundAsset {
+                            id: meta.id,
+                            sha256: meta.sha256,
+                            mime_type: meta.mime_type,
+                            width: meta.width,
+                            height: meta.height,
+                            byte_size: meta.byte_size,
+                            created_at: meta.created_at,
+                            data_base64,
+                        });
+                    }
+                }
+            }
+            payload.background_assets = Some(assets_out);
+        }
+    }
     Ok(serde_json::to_string_pretty(&payload)?)
 }
 
@@ -376,6 +464,10 @@ pub fn preview_backup_file(path: &Path) -> AppResult<BackupPreview> {
         task_count: payload.tasks.len(),
         reminder_count,
         has_preferences: payload.preferences.is_some(),
+        background_image_count: payload
+            .background_assets
+            .as_ref()
+            .map_or(0, |items| items.len()),
     })
 }
 
@@ -390,6 +482,7 @@ pub fn import_backup_from_str(
     import_backup_from_str_with_options(db, raw, mode, recovery_dir, app_version, false)
 }
 
+#[cfg(test)]
 pub fn import_backup_from_str_with_options(
     db: &Database,
     raw: &str,
@@ -398,8 +491,108 @@ pub fn import_backup_from_str_with_options(
     app_version: &str,
     activate_reminders: bool,
 ) -> AppResult<ImportSummary> {
-    let payload = parse_and_validate_backup(raw)?;
+    import_backup_from_str_with_assets(
+        db,
+        None,
+        raw,
+        mode,
+        recovery_dir,
+        app_version,
+        activate_reminders,
+    )
+}
+
+pub fn import_backup_from_str_with_assets(
+    db: &Database,
+    bg_dir: Option<&Path>,
+    raw: &str,
+    mode: ImportMode,
+    recovery_dir: Option<&Path>,
+    app_version: &str,
+    activate_reminders: bool,
+) -> AppResult<ImportSummary> {
+    let mut payload = parse_and_validate_backup(raw)?;
     let now = now_unix_millis()?;
+
+    // Validate and stage/store portable background assets before mutating database tables.
+    let mut asset_id_remap: std::collections::HashMap<String, String> =
+        std::collections::HashMap::new();
+    if let Some(ref assets) = payload.background_assets {
+        use base64::Engine;
+        use sha2::{Digest, Sha256};
+        let mut total_bytes = 0usize;
+        let mut decoded_assets = Vec::with_capacity(assets.len());
+        for a in assets {
+            let valid_id = background_asset_service::validate_asset_id(&a.id)?;
+            let _ = background_asset_service::extension_for_mime(&a.mime_type)?;
+            let bytes = base64::engine::general_purpose::STANDARD
+                .decode(&a.data_base64)
+                .map_err(|err| {
+                    AppError::Validation(format!("Invalid base64 image in backup: {err}"))
+                })?;
+            if bytes.len() as u64 > background_asset_service::MAX_INPUT_IMAGE_BYTES {
+                return Err(AppError::Validation(
+                    "Backup background image exceeds 15 MB limit.".into(),
+                ));
+            }
+            total_bytes = total_bytes.saturating_add(bytes.len());
+            if total_bytes > MAX_BACKUP_IMAGE_PAYLOAD_BYTES {
+                return Err(AppError::Validation(
+                    "Backup background images exceed 48 MB total limit.".into(),
+                ));
+            }
+            let mut hasher = Sha256::new();
+            hasher.update(&bytes);
+            let actual_sha = format!("{:x}", hasher.finalize());
+            if actual_sha != a.sha256 {
+                return Err(AppError::Validation(format!(
+                    "Backup background image '{}' failed SHA-256 integrity verification.",
+                    valid_id
+                )));
+            }
+            let normalized = background_asset_service::validate_and_normalize_image_bytes(&bytes)?;
+            decoded_assets.push((valid_id, normalized));
+        }
+
+        if let Some(dir) = bg_dir {
+            for (orig_id, norm) in decoded_assets {
+                let stored = background_asset_service::store_normalized_image(db, dir, norm)?;
+                asset_id_remap.insert(orig_id, stored.asset.id);
+            }
+        }
+    }
+
+    if !asset_id_remap.is_empty() {
+        if let Some(ref mut prefs) = payload.preferences {
+            if let Some(ref mut bg) = prefs.background_config {
+                if let Some(ref id) = bg.image_asset_id {
+                    if let Some(mapped) = asset_id_remap.get(id) {
+                        bg.image_asset_id = Some(mapped.clone());
+                    }
+                }
+            }
+        }
+        for w in &mut payload.desktop_widgets {
+            if let Some(ref mut bg) = w.background_config {
+                if let Some(ref id) = bg.image_asset_id {
+                    if let Some(mapped) = asset_id_remap.get(id) {
+                        bg.image_asset_id = Some(mapped.clone());
+                    }
+                }
+            }
+        }
+        if let Some(ref mut notes) = payload.sticky_notes {
+            for n in notes {
+                if let Some(ref mut bg) = n.background_config {
+                    if let Some(ref id) = bg.image_asset_id {
+                        if let Some(mapped) = asset_id_remap.get(id) {
+                            bg.image_asset_id = Some(mapped.clone());
+                        }
+                    }
+                }
+            }
+        }
+    }
 
     let recovery_backup_path = if mode == ImportMode::Replace {
         if let Some(dir) = recovery_dir {
@@ -1944,6 +2137,7 @@ mod tests {
             glass_blur_px: None,
             opacity: 0.94,
             readability_overlay: 0.0,
+            ..Default::default()
         };
         let w = widget_service::create_widget(
             &db,
@@ -1988,5 +2182,140 @@ mod tests {
         }
         let fallback_w = widget_service::get_widget(&db2, &w.id).unwrap().unwrap();
         assert!(fallback_w.background_config.is_none());
+    }
+
+    #[test]
+    fn portable_image_backup_roundtrip_replace_merge_and_integrity() {
+        use crate::services::background_asset_service::{
+            list_managed_background_assets, store_normalized_image,
+            validate_and_normalize_image_bytes,
+        };
+        use image::{ImageBuffer, Rgb};
+        use std::io::Cursor;
+
+        let mut img = ImageBuffer::<Rgb<u8>, Vec<u8>>::new(32, 32);
+        for (_, _, p) in img.enumerate_pixels_mut() {
+            *p = Rgb([90, 140, 110]);
+        }
+        let mut buf = Cursor::new(Vec::new());
+        img.write_to(&mut buf, image::ImageFormat::Png).unwrap();
+        let png_bytes = buf.into_inner();
+
+        struct TestTempDir(std::path::PathBuf);
+        impl TestTempDir {
+            fn new() -> Self {
+                let p = std::env::temp_dir()
+                    .join(format!("dewdrop-backup-test-{}", uuid::Uuid::new_v4()));
+                std::fs::create_dir_all(&p).unwrap();
+                Self(p)
+            }
+            fn path(&self) -> &std::path::Path {
+                &self.0
+            }
+        }
+        impl Drop for TestTempDir {
+            fn drop(&mut self) {
+                let _ = std::fs::remove_dir_all(&self.0);
+            }
+        }
+
+        let db1 = Database::open_in_memory().unwrap();
+        let dir1 = TestTempDir::new();
+        let norm = validate_and_normalize_image_bytes(&png_bytes).unwrap();
+        let imported = store_normalized_image(&db1, dir1.path(), norm).unwrap();
+
+        let img_bg = crate::models::background::BackgroundConfig {
+            mode: crate::models::background::BackgroundMode::Image,
+            image_asset_id: Some(imported.asset.id.clone()),
+            ..Default::default()
+        };
+        let w = widget_service::create_widget(
+            &db1,
+            crate::models::widget::CreateWidgetInput {
+                name: "Photo Widget".into(),
+                background_config: Some(img_bg.clone()),
+                ..Default::default()
+            },
+        )
+        .unwrap();
+
+        // Export with background images included
+        let json_with_images =
+            export_json_with_options(&db1, Some(dir1.path()), "0.4.0", true).unwrap();
+
+        // Replace import restores asset file & widget config
+        let db2 = Database::open_in_memory().unwrap();
+        let dir2 = TestTempDir::new();
+        import_backup_from_str_with_assets(
+            &db2,
+            Some(dir2.path()),
+            &json_with_images,
+            ImportMode::Replace,
+            None,
+            "0.4.0",
+            false,
+        )
+        .unwrap();
+        let assets2 = list_managed_background_assets(&db2, dir2.path()).unwrap();
+        assert_eq!(assets2.len(), 1);
+        assert!(assets2[0].exists_on_disk);
+        let rw = widget_service::get_widget(&db2, &w.id).unwrap().unwrap();
+        let rw_bg = rw.background_config.unwrap();
+        assert_eq!(rw_bg.mode, crate::models::background::BackgroundMode::Image);
+        assert_eq!(
+            rw_bg.image_asset_id.as_deref(),
+            Some(assets2[0].id.as_str())
+        );
+
+        // Merge import deduplicates identical SHA-256 asset without duplicating files
+        import_backup_from_str_with_assets(
+            &db2,
+            Some(dir2.path()),
+            &json_with_images,
+            ImportMode::Merge,
+            None,
+            "0.4.0",
+            false,
+        )
+        .unwrap();
+        let assets_after_merge = list_managed_background_assets(&db2, dir2.path()).unwrap();
+        assert_eq!(assets_after_merge.len(), 1);
+
+        // Export without images -> restores metadata without crashing (missing-asset fallback on UI)
+        let json_without_images =
+            export_json_with_options(&db1, Some(dir1.path()), "0.4.0", false).unwrap();
+        let db3 = Database::open_in_memory().unwrap();
+        let dir3 = TestTempDir::new();
+        import_backup_from_str_with_assets(
+            &db3,
+            Some(dir3.path()),
+            &json_without_images,
+            ImportMode::Replace,
+            None,
+            "0.4.0",
+            false,
+        )
+        .unwrap();
+        assert!(list_managed_background_assets(&db3, dir3.path())
+            .unwrap()
+            .is_empty());
+
+        // Corrupted SHA-256 in backup asset is rejected cleanly
+        let tampered = json_with_images.replace(
+            &imported.asset.sha256,
+            "0000000000000000000000000000000000000000000000000000000000000000",
+        );
+        let db4 = Database::open_in_memory().unwrap();
+        let dir4 = TestTempDir::new();
+        let tampered_res = import_backup_from_str_with_assets(
+            &db4,
+            Some(dir4.path()),
+            &tampered,
+            ImportMode::Replace,
+            None,
+            "0.4.0",
+            false,
+        );
+        assert!(tampered_res.is_err());
     }
 }
