@@ -41,14 +41,45 @@ pub async fn create_widget(
     Ok(widget)
 }
 
-fn hide_or_destroy_widget_window(app: &AppHandle, window_label: &str) {
+#[tauri::command]
+pub fn set_widget_dirty_state(
+    window: tauri::WebviewWindow,
+    dirty_registry: State<'_, crate::WidgetDirtyRegistry>,
+    dirty: bool,
+) {
+    dirty_registry.set_dirty(window.label(), dirty);
+}
+
+pub fn hide_or_destroy_widget_window(app: &AppHandle, window_label: &str) {
+    let lifecycle_state = app.try_state::<crate::WidgetLifecycleLock>();
+    let _lifecycle_guard = lifecycle_state.as_ref().and_then(|l| l.guard.lock().ok());
     if let Some(window) = app.get_webview_window(window_label) {
-        if window_label == "main" {
+        let is_dirty = app
+            .try_state::<crate::WidgetDirtyRegistry>()
+            .map(|r| r.is_dirty(window_label))
+            .unwrap_or(false);
+        if window_label == "main" || is_dirty {
             let _ = window.hide();
         } else {
             let _ = window.destroy();
         }
     }
+}
+
+pub fn hide_all_widgets_shared(app: &AppHandle, db: &Database) -> AppResult<()> {
+    for w in widget_service::list_widgets(db)? {
+        widget_service::update_widget(
+            db,
+            UpdateWidgetInput {
+                id: w.id,
+                visible: Some(false),
+                ..Default::default()
+            },
+        )?;
+        hide_or_destroy_widget_window(app, &w.window_label);
+    }
+    notify_widgets_changed(app);
+    Ok(())
 }
 
 #[tauri::command]
@@ -201,19 +232,7 @@ pub async fn show_all_widgets(app: AppHandle, db: State<'_, Database>) -> AppRes
 
 #[tauri::command]
 pub async fn hide_all_widgets(app: AppHandle, db: State<'_, Database>) -> AppResult<()> {
-    for w in widget_service::list_widgets(&db)? {
-        let _ = widget_service::update_widget(
-            &db,
-            UpdateWidgetInput {
-                id: w.id,
-                visible: Some(false),
-                ..Default::default()
-            },
-        );
-        hide_or_destroy_widget_window(&app, &w.window_label);
-    }
-    notify_widgets_changed(&app);
-    Ok(())
+    hide_all_widgets_shared(&app, &db)
 }
 
 #[tauri::command]

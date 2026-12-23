@@ -1,5 +1,6 @@
 import {
   memo,
+  useEffect,
   useState,
   type DragEvent,
   type FormEvent,
@@ -83,6 +84,20 @@ export const TaskItem = memo(function TaskItem({
   const trackedMs = useAppStore((s) => s.taskTimeTotals[task.id]?.totalMs ?? 0);
   const showTrackedTime = useAppStore((s) => s.preferences.showTrackedTimeOnTasks);
   const attachmentCount = useAppStore((s) => s.attachmentCounts[task.id] ?? 0);
+
+  useEffect(() => {
+    appStore.getState().setDirtySource(`task-edit-${task.id}`, isEditing);
+    return () => {
+      appStore.getState().setDirtySource(`task-edit-${task.id}`, false);
+    };
+  }, [task.id, isEditing]);
+
+  useEffect(() => {
+    appStore.getState().setDirtySource(`subtask-draft-${task.id}`, isAddingSubtask);
+    return () => {
+      appStore.getState().setDirtySource(`subtask-draft-${task.id}`, false);
+    };
+  }, [task.id, isAddingSubtask]);
 
   const startEditing = () => {
     setDraftTitle(task.title);
