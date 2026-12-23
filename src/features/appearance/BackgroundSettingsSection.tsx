@@ -4,15 +4,24 @@ import {
   ArrowLeft,
   ArrowLeftRight,
   Check,
+  ClipboardCopy,
+  ClipboardPaste,
   Image as ImageIcon,
+  Library,
   RotateCcw,
   Sparkles,
+  Star,
 } from "lucide-react";
 import { BackgroundLayer } from "@/components/layout/BackgroundLayer";
+import {
+  copyAppearanceSnapshot,
+  readAppearanceClipboard,
+} from "@/features/appearance/appearanceClipboard";
 import {
   createDefaultImageConfig,
   ImageStudioSubpage,
 } from "@/features/appearance/ImageStudioSubpage";
+import type { FavoriteAppearance, PersonalizationLibraryState } from "@/types/themeLibrary";
 import {
   CURATED_BACKGROUND_PRESETS,
   CURATED_SOLID_SWATCHES,
@@ -46,9 +55,13 @@ function cloneConfig(cfg: BackgroundConfig | null | undefined): BackgroundConfig
 
 interface BackgroundSettingsSectionProps {
   onBack?: () => void;
+  onOpenLibrary?: () => void;
 }
 
-export function BackgroundSettingsSection({ onBack }: BackgroundSettingsSectionProps) {
+export function BackgroundSettingsSection({
+  onBack,
+  onOpenLibrary,
+}: BackgroundSettingsSectionProps) {
   const preferences = useAppStore((state) => state.preferences);
   const globalPreferences = useAppStore((state) => state.globalPreferences);
   const activeWidget = useAppStore((state) => state.activeWidget);
@@ -85,6 +98,17 @@ export function BackgroundSettingsSection({ onBack }: BackgroundSettingsSectionP
   const [confirmApplyAll, setConfirmApplyAll] = useState(false);
   const [showImageStudio, setShowImageStudio] = useState(false);
   const [saving, setSaving] = useState(false);
+  const [favorites, setFavorites] = useState<FavoriteAppearance[]>([]);
+  const [clipboardAvailable, setClipboardAvailable] = useState(() =>
+    Boolean(readAppearanceClipboard()),
+  );
+
+  useEffect(() => {
+    if (!isTauriRuntime()) return;
+    void invoke<PersonalizationLibraryState>("get_personalization_library_state")
+      .then((s) => setFavorites(s.favorites))
+      .catch(() => {});
+  }, []);
 
   const baselineComparable =
     scope === "widget" && !activeWidget?.backgroundConfig
@@ -220,6 +244,18 @@ export function BackgroundSettingsSection({ onBack }: BackgroundSettingsSectionP
             await invoke("commit_window_background_draft", {
               committedAssetId: payload?.imageAssetId ?? null,
             }).catch(() => {});
+            if (payload) {
+              await invoke("record_recent_appearance", {
+                label: getPresetById(payload.presetId)?.label ?? `Custom ${payload.mode}`,
+                snapshot: {
+                  theme: preferences.theme,
+                  accentColor: preferences.accentColor,
+                  customAccentHex: preferences.customAccentColor ?? null,
+                  opacity: preferences.opacity,
+                  backgroundConfig: payload,
+                },
+              }).catch(() => {});
+            }
           }
         }
       } else {
@@ -233,6 +269,18 @@ export function BackgroundSettingsSection({ onBack }: BackgroundSettingsSectionP
           await invoke("commit_window_background_draft", {
             committedAssetId: payload?.imageAssetId ?? null,
           }).catch(() => {});
+          if (payload) {
+            await invoke("record_recent_appearance", {
+              label: getPresetById(payload.presetId)?.label ?? `Global ${payload.mode}`,
+              snapshot: {
+                theme: preferences.theme,
+                accentColor: preferences.accentColor,
+                customAccentHex: preferences.customAccentColor ?? null,
+                opacity: preferences.opacity,
+                backgroundConfig: payload,
+              },
+            }).catch(() => {});
+          }
         }
       }
     } finally {
@@ -378,6 +426,51 @@ export function BackgroundSettingsSection({ onBack }: BackgroundSettingsSectionP
                 ? activePreset.label
                 : `Preview · ${draft.mode}`}
           </span>
+          <div className="flex shrink-0 items-center gap-1">
+            <button
+              type="button"
+              aria-label="Copy background appearance"
+              title="Copy appearance"
+              onClick={() => {
+                copyAppearanceSnapshot({
+                  theme: preferences.theme,
+                  accentColor: preferences.accentColor,
+                  customAccentHex: preferences.customAccentColor ?? null,
+                  opacity: preferences.opacity,
+                  backgroundConfig: previewConfig,
+                });
+                setClipboardAvailable(true);
+              }}
+              className="dewdrop-focus rounded bg-[var(--surface-elevated)] p-1 text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
+            >
+              <ClipboardCopy className="h-3 w-3" />
+            </button>
+            <button
+              type="button"
+              disabled={!clipboardAvailable}
+              aria-label="Paste background appearance"
+              title="Paste appearance"
+              onClick={() => {
+                const clip = readAppearanceClipboard();
+                if (clip) updateDraft(() => clip.backgroundConfig);
+              }}
+              className="dewdrop-focus rounded bg-[var(--surface-elevated)] p-1 text-[var(--text-secondary)] hover:text-[var(--text-primary)] disabled:opacity-40"
+            >
+              <ClipboardPaste className="h-3 w-3" />
+            </button>
+            {onOpenLibrary && (
+              <button
+                type="button"
+                aria-label="Open Personalization Library"
+                title="Open Personalization Library"
+                onClick={onOpenLibrary}
+                className="dewdrop-focus inline-flex items-center gap-1 rounded bg-[var(--surface-elevated)] px-1.5 py-0.5 text-[10px] font-medium text-[var(--text-primary)]"
+              >
+                <Library className="h-3 w-3" />
+                <span>Library</span>
+              </button>
+            )}
+          </div>
           <span className="shrink-0 text-[10px] text-[var(--text-muted)]">
             {Math.round(previewConfig.opacity * 100)}%
           </span>
@@ -395,6 +488,26 @@ export function BackgroundSettingsSection({ onBack }: BackgroundSettingsSectionP
           </div>
         </div>
       </BackgroundLayer>
+
+      {/* Quick-Access Favorites Swatch Bar (Concept 3) */}
+      {favorites.length > 0 && (
+        <div
+          className="flex items-center gap-1.5 overflow-x-auto pb-0.5"
+          aria-label="Favorite backgrounds"
+        >
+          <Star className="h-3 w-3 shrink-0 fill-amber-400 text-amber-400" />
+          {favorites.slice(0, 8).map((fav) => (
+            <button
+              key={fav.id}
+              type="button"
+              onClick={() => updateDraft(() => fav.backgroundConfig)}
+              className="dewdrop-focus shrink-0 rounded-full border border-[var(--border-subtle)] bg-[var(--surface-elevated)] px-2 py-0.5 text-[10px] font-medium text-[var(--text-primary)] hover:border-[var(--accent-primary)]"
+            >
+              {fav.label}
+            </button>
+          ))}
+        </div>
+      )}
 
       {/* Curated 12 Presets (Concept A Swatches + Named Thumbnails) */}
       <div className="space-y-1.5">
