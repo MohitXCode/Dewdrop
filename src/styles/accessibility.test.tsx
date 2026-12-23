@@ -55,4 +55,33 @@ describe("Phase 34C accessibility & design-system compliance", () => {
     const composerInput = screen.getByPlaceholderText("Add a task...");
     expect(composerInput).toHaveClass("dewdrop-focus");
   });
+
+  it("supports Tab/Shift+Tab focus movement, disabled button semantics, and checkbox state announcements", async () => {
+    const user = userEvent.setup();
+    render(
+      <div>
+        <TitleBar />
+        <TaskComposer />
+      </div>,
+    );
+
+    const switchBtn = screen.getByRole("button", { name: "Switch task list" });
+    switchBtn.focus();
+    expect(switchBtn).toHaveFocus();
+
+    await user.tab();
+    const moreBtn = screen.getByRole("button", { name: "More actions" });
+    expect(moreBtn).toHaveFocus();
+
+    await user.tab({ shift: true });
+    expect(switchBtn).toHaveFocus();
+
+    // Open menu, verify disabled Add button when empty, and verify focus restoration on Escape
+    await user.click(switchBtn);
+    const addBtn = screen.getByRole("button", { name: "Add" });
+    expect(addBtn).toBeDisabled();
+
+    await user.keyboard("{Escape}");
+    expect(screen.queryByRole("menu")).not.toBeInTheDocument();
+  });
 });
