@@ -461,6 +461,42 @@ const base = import.meta.env.BASE_URL.replace(/\/?$/, "/");
   .demo-widget[data-widget-theme="sand"] { --dw-accent: #8c6b3f; --dw-bg: #fcf9f3; }
   .demo-widget[data-widget-theme="graphite"] { --dw-accent: #4c525c; --dw-bg: #f7f7f8; }
 
+  :global(:root[data-theme="dark"]) .demo-widget {
+    --dw-bg: #1c2321;
+    --dw-surface: #252e2b;
+    --dw-text: #f4f7f6;
+    --dw-muted: #a4b5ae;
+    --dw-border: rgba(246, 249, 248, 0.12);
+    --dw-accent: #86bca9;
+  }
+
+  :global(:root[data-theme="dark"]) .demo-widget[data-widget-theme="midnight"] { --dw-accent: #7aa5eb; --dw-bg: #182030; }
+  :global(:root[data-theme="dark"]) .demo-widget[data-widget-theme="lavender"] { --dw-accent: #bca2e8; --dw-bg: #221c30; }
+  :global(:root[data-theme="dark"]) .demo-widget[data-widget-theme="ocean"] { --dw-accent: #6ec4d9; --dw-bg: #142229; }
+  :global(:root[data-theme="dark"]) .demo-widget[data-widget-theme="forest"] { --dw-accent: #82c499; --dw-bg: #16221a; }
+  :global(:root[data-theme="dark"]) .demo-widget[data-widget-theme="rose"] { --dw-accent: #e394aa; --dw-bg: #26191e; }
+  :global(:root[data-theme="dark"]) .demo-widget[data-widget-theme="sand"] { --dw-accent: #d9b582; --dw-bg: #241f18; }
+  :global(:root[data-theme="dark"]) .demo-widget[data-widget-theme="graphite"] { --dw-accent: #b2b8c2; --dw-bg: #1f2124; }
+
+  :global(:root[data-theme="dark"]) .dw-mode-tab.is-active {
+    background: #141a18;
+    color: #f4f7f6;
+  }
+
+  :global(:root[data-theme="dark"]) .dw-add-btn {
+    color: #13221d;
+  }
+
+  :global(:root[data-theme="dark"]) .dw-list :global(.dw-item-tag) {
+    background: rgba(134, 188, 169, 0.16);
+    color: #b8d8cc;
+  }
+
+  :global(:root[data-theme="dark"]) .dw-list :global(.dw-mini-btn) {
+    background: #181f1d;
+    color: #c1ccc8;
+  }
+
   .dw-mode-tabs {
     display: flex;
     gap: 6px;

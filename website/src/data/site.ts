@@ -17,7 +17,7 @@ export const SITE = {
   securityUrl: "https://github.com/MohitXCode/Dewdrop/blob/main/SECURITY.md",
   licenseUrl: "https://github.com/MohitXCode/Dewdrop/blob/main/LICENSE",
   docsUrl: "https://github.com/MohitXCode/Dewdrop/tree/main/docs",
-  privacyDocUrl: "https://github.com/MohitXCode/Dewdrop/blob/main/docs/privacy.md",
+  privacyDocUrl: "https://github.com/MohitXCode/Dewdrop/blob/main/PRIVACY.md",
   releaseDownloadUrl:
     "https://github.com/MohitXCode/Dewdrop/releases/download/v0.3.0/Dewdrop_0.3.0_x64-setup.exe",
   releaseExeUrl:

@@ -64,6 +64,25 @@ const base = import.meta.env.BASE_URL.replace(/\/?$/, "/");
       </div>
 
       <div class="desktop-scene" id="hero-desktop-scene">
+        <svg class="scene-wallpaper" viewBox="0 0 1200 620" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
+          <defs>
+            <radialGradient id="dew-orb" cx="78%" cy="22%" r="48%">
+              <stop offset="0%" stop-color="var(--scene-glow, rgba(118, 163, 150, 0.4))" />
+              <stop offset="100%" stop-color="transparent" />
+            </radialGradient>
+            <linearGradient id="ridge-1" x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0%" stop-color="var(--scene-ridge-1, rgba(70, 122, 107, 0.16))" />
+              <stop offset="100%" stop-color="var(--scene-ridge-1, rgba(70, 122, 107, 0.04))" />
+            </linearGradient>
+            <linearGradient id="ridge-2" x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0%" stop-color="var(--scene-ridge-2, rgba(41, 71, 63, 0.14))" />
+              <stop offset="100%" stop-color="var(--scene-ridge-2, rgba(41, 71, 63, 0.03))" />
+            </linearGradient>
+          </defs>
+          <rect width="1200" height="620" fill="url(#dew-orb)" />
+          <path d="M0 390 Q240 290 520 355 T1200 315 L1200 620 L0 620 Z" fill="url(#ridge-1)" />
+          <path d="M0 470 Q340 370 680 440 T1200 400 L1200 620 L0 620 Z" fill="url(#ridge-2)" />
+        </svg>
         <!-- Floating Task Widget -->
         <div class="scene-window scene-tasks">
           <div class="win-bar">
@@ -300,27 +319,50 @@ const base = import.meta.env.BASE_URL.replace(/\/?$/, "/");
   }
 
   .desktop-scene {
+    position: relative;
+    overflow: hidden;
     --scene-accent: #467a6b;
+    --scene-glow: rgba(118, 163, 150, 0.38);
+    --scene-ridge-1: rgba(70, 122, 107, 0.15);
+    --scene-ridge-2: rgba(41, 71, 63, 0.12);
     --win-bg: rgba(255, 255, 255, 0.94);
     --win-border: rgba(23, 27, 26, 0.11);
     --win-text: #171b1a;
     --win-muted: #5a6762;
     --win-soft: #f1f5f3;
     background: linear-gradient(135deg, #ddece6 0%, #eff5f2 50%, #d4e6df 100%);
-    padding: 32px;
+    padding: 36px 32px;
     display: grid;
     grid-template-columns: 1fr 1.15fr;
-    gap: 22px;
+    gap: 24px;
     align-items: start;
     transition: background 240ms ease;
   }
 
+  .scene-wallpaper {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    pointer-events: none;
+    z-index: 0;
+  }
+
+  .scene-window,
+  .scene-side {
+    position: relative;
+    z-index: 1;
+  }
+
   .workspace-stage[data-env-mode="dark"] .desktop-scene {
-    --win-bg: rgba(26, 33, 31, 0.94);
-    --win-border: rgba(246, 249, 248, 0.12);
+    --scene-glow: rgba(122, 165, 235, 0.25);
+    --scene-ridge-1: rgba(255, 255, 255, 0.06);
+    --scene-ridge-2: rgba(0, 0, 0, 0.22);
+    --win-bg: rgba(24, 31, 29, 0.92);
+    --win-border: rgba(246, 249, 248, 0.14);
     --win-text: #f3f7f5;
-    --win-muted: #9aa9a3;
-    --win-soft: rgba(255, 255, 255, 0.06);
+    --win-muted: #a4b5ae;
+    --win-soft: rgba(255, 255, 255, 0.07);
   }
 
   .scene-window {
