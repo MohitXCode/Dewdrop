@@ -9,7 +9,7 @@ Dewdrop stores the following information locally in a SQLite database (`dewdrop.
 - Task titles, completion state, display order, priorities, due dates, reminder timestamps, recurrence rules, subtasks, tags, reference-only task attachments (URLs, local file/folder paths, display labels), focus/time history, desktop widgets, sticky notes (including formatted JSON content, appearance, archived/soft-deleted state), managed local background images (normalized WebP/PNG copies stored under `backgrounds/` with EXIF/GPS metadata stripped), and creation/update timestamps.
 - Application preferences, including theme selection, background opacity, always-on-top setting, reminder preferences, note defaults, opt-in shortcuts, and window position and dimensions.
 - **Sticky notes in the system tray:** By default, private note titles and content are never shown in system tray menus (`Show note titles in tray menu` is disabled by default).
-- **Backup confidentiality:** Exported JSON backups are unencrypted plaintext files and may contain private tasks and sticky notes.
+- **Backup & theme confidentiality:** Exported JSON backups are unencrypted plaintext files and may contain private tasks and sticky notes. Exported `.dewtheme` theme files contain only appearance tokens and optional embedded background images using anonymous IDs (`asset-1`), never tasks, notes, or local filesystem paths.
 
 When running the web-only development preview outside the desktop shell, data is stored in your browser's `localStorage` under `dewdrop.preview.*` keys.
 

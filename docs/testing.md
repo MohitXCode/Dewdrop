@@ -24,6 +24,9 @@ pnpm test:rust
 
 # Run full verification suite (format, lint, typecheck, JS tests, Rust tests)
 pnpm check
+
+# Run website Astro typecheck, production build, and Playwright + Axe suite
+pnpm --dir website build && pnpm --dir website test:e2e
 ```
 
 ## Writing Guidelines
