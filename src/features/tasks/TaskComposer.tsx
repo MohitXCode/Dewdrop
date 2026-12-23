@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState, type FormEvent, type KeyboardEvent } from "react";
 import { Bell, Calendar, Hash, Plus, Repeat, X } from "lucide-react";
 import { TagAutocomplete, type AutocompleteOption } from "@/features/tags/TagAutocomplete";
-import { useAppStore } from "@/stores/useAppStore";
+import { appStore, useAppStore } from "@/stores/useAppStore";
 import {
   formatDueDateLabel,
   formatRecurrenceLabel,
@@ -28,6 +28,14 @@ export function TaskComposer() {
   const smartHashtagsEnabled = useAppStore((state) => state.preferences.smartHashtagsEnabled);
   const defaultReminderTime = useAppStore((state) => state.preferences.defaultReminderTime);
   const activeSmartView = useAppStore((state) => state.activeSmartView);
+
+  useEffect(() => {
+    const hasDraft = title.trim().length > 0;
+    appStore.getState().setDirtySource("composer", hasDraft);
+    return () => {
+      appStore.getState().setDirtySource("composer", false);
+    };
+  }, [title]);
 
   useEffect(() => {
     const handleGlobalKeyDown = (event: globalThis.KeyboardEvent) => {

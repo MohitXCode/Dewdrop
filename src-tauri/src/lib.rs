@@ -2085,22 +2085,8 @@ fn setup_tray(app: &AppHandle) -> tauri::Result<()> {
             }
             TRAY_MENU_WIDGETS_HIDE_ALL => {
                 let db = app.state::<Database>();
-                if let Ok(widgets) = services::widget_service::list_widgets(&db) {
-                    for w in widgets {
-                        let _ = services::widget_service::update_widget(
-                            &db,
-                            models::widget::UpdateWidgetInput {
-                                id: w.id,
-                                visible: Some(false),
-                                ..Default::default()
-                            },
-                        );
-                        if let Some(win) = app.get_webview_window(&w.window_label) {
-                            let _ = win.hide();
-                        }
-                    }
-                    rebuild_tray_widgets_menu(app);
-                    let _ = app.emit("dewdrop://widgets-changed", ());
+                if let Err(err) = commands::widgets::hide_all_widgets_shared(app, &db) {
+                    let _ = app.emit("dewdrop://click-through-recovery-error", err.to_string());
                 }
             }
             TRAY_MENU_WIDGETS_RESET_MODES => {
@@ -2461,10 +2447,41 @@ pub fn open_note_window(app: &AppHandle, note: &models::note::StickyNote) -> App
     Ok(())
 }
 
+#[derive(Default)]
+pub struct WidgetDirtyRegistry {
+    dirty_labels: Mutex<std::collections::HashSet<String>>,
+}
+
+impl WidgetDirtyRegistry {
+    pub fn set_dirty(&self, label: &str, dirty: bool) {
+        if let Ok(mut guard) = self.dirty_labels.lock() {
+            if dirty {
+                guard.insert(label.to_string());
+            } else {
+                guard.remove(label);
+            }
+        }
+    }
+
+    pub fn is_dirty(&self, label: &str) -> bool {
+        self.dirty_labels
+            .lock()
+            .map(|guard| guard.contains(label))
+            .unwrap_or(true)
+    }
+}
+
+#[derive(Default)]
+pub struct WidgetLifecycleLock {
+    pub guard: Mutex<()>,
+}
+
 pub fn open_widget_window(
     app: &AppHandle,
     widget: &models::widget::DesktopWidget,
 ) -> AppResult<()> {
+    let lifecycle_state = app.try_state::<WidgetLifecycleLock>();
+    let _lifecycle_guard = lifecycle_state.as_ref().and_then(|l| l.guard.lock().ok());
     if let Some(existing) = app.get_webview_window(&widget.window_label) {
         let _ = existing.show();
         let _ = existing.unminimize();
@@ -2657,6 +2674,11 @@ fn handle_window_event(window: &tauri::Window, event: &WindowEvent) {
                 let logical_h = physical_to_logical(size.height, scale, MIN_WINDOW_HEIGHT);
                 debouncer.record_widget_resize(window.app_handle(), &label, logical_w, logical_h);
             }
+            WindowEvent::Destroyed => {
+                if let Some(reg) = window.try_state::<WidgetDirtyRegistry>() {
+                    reg.set_dirty(&label, false);
+                }
+            }
             _ => {}
         }
         return;
@@ -2747,6 +2769,8 @@ pub fn run() {
 
             app.manage(Arc::new(WindowBoundsDebouncer::new()));
             app.manage(NoteFlushCoordinator::new());
+            app.manage(WidgetDirtyRegistry::default());
+            app.manage(WidgetLifecycleLock::default());
             app.manage(PreviousForegroundWindow::default());
             app.manage(Mutex::new(RegisteredShortcuts::default()));
 
@@ -2910,6 +2934,7 @@ pub fn run() {
             commands::widgets::delete_widget,
             commands::widgets::show_widget,
             commands::widgets::hide_widget,
+            commands::widgets::set_widget_dirty_state,
             commands::widgets::show_all_widgets,
             commands::widgets::bring_widget_to_front,
             commands::widgets::reset_all_window_modes,

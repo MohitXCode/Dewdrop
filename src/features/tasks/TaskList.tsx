@@ -8,6 +8,8 @@ import type { Tag } from "@/types/tag";
 import type { Task } from "@/types/task";
 import { parseHashtags } from "@/utils/hashtagParse";
 
+const INITIAL_VISIBLE_TASKS = 120;
+
 const EMPTY_SUBTASKS: Subtask[] = [];
 const EMPTY_TAGS: Tag[] = [];
 import { formatLocalIsoDate } from "@/utils/dates";
@@ -101,6 +103,13 @@ export function TaskList() {
   const lastDeletedTask = useAppStore((state) => state.lastDeletedTask);
   const lastDeletedSubtask = useAppStore((state) => state.lastDeletedSubtask);
   const clearError = useAppStore((state) => state.clearError);
+  const currentViewKey = `${selectedListId}|${activeSmartView ?? ""}|${isSearchOpen ? 1 : 0}|${searchQuery}|${searchFilter}`;
+  const [renderState, setRenderState] = useState<{ viewKey: string; limit: number }>({
+    viewKey: currentViewKey,
+    limit: INITIAL_VISIBLE_TASKS,
+  });
+  const renderLimit =
+    renderState.viewKey === currentViewKey ? renderState.limit : INITIAL_VISIBLE_TASKS;
   const reorderTaskIds = useAppStore((state) => state.reorderTaskIds);
   const clearCompleted = useAppStore((state) => state.clearCompleted);
   const undoDelete = useAppStore((state) => state.undoDelete);
@@ -319,10 +328,27 @@ export function TaskList() {
   }
 
   const animateEntries = visibleTasks.length <= 60;
+  const renderedTasks =
+    visibleTasks.length > renderLimit ? visibleTasks.slice(0, renderLimit) : visibleTasks;
+
+  const expandRenderLimit = () => {
+    setRenderState({
+      viewKey: currentViewKey,
+      limit: Math.min(visibleTasks.length, renderLimit + INITIAL_VISIBLE_TASKS),
+    });
+  };
+
+  const handleScroll = (e: React.UIEvent<HTMLDivElement>) => {
+    if (renderLimit >= visibleTasks.length) return;
+    const el = e.currentTarget;
+    if (el.scrollHeight - el.scrollTop - el.clientHeight < 240) {
+      expandRenderLimit();
+    }
+  };
 
   return (
     <div className="relative flex min-h-0 flex-1 flex-col">
-      <div className="dewdrop-scroll flex-1 overflow-y-auto px-4 pb-3">
+      <div className="dewdrop-scroll flex-1 overflow-y-auto px-4 pb-3" onScroll={handleScroll}>
         {error && (
           <div
             role="alert"
@@ -355,29 +381,42 @@ export function TaskList() {
             </div>
           </div>
         ) : (
-          <ul aria-label="Task list" className="flex flex-col gap-[var(--task-gap)]">
-            {visibleTasks.map((task) => (
-              <TaskItem
-                key={task.id}
-                task={task}
-                subtasks={subtasksByTask.get(task.id) ?? EMPTY_SUBTASKS}
-                taskTags={tagsByTask.get(task.id) ?? EMPTY_TAGS}
-                showTags={showTagsOnTasks}
-                isExpanded={expandedSet.has(task.id)}
-                showSubtaskProgress={showSubtaskProgress}
-                isAddingSubtask={addingSubtaskForTaskId === task.id}
-                searchQuery={isSearchOpen ? searchQuery : ""}
-                hasMatchingSubtask={subtaskMatchTaskIds.has(task.id)}
-                animateEntry={animateEntries}
-                isDragging={draggingId === task.id}
-                isDropTarget={dropTargetId === task.id}
-                onDragStartTask={handleDragStart}
-                onDragOverTask={handleDragOver}
-                onDropTask={handleDrop}
-                onDragEndTask={handleDragEnd}
-              />
-            ))}
-          </ul>
+          <>
+            <ul aria-label="Task list" className="flex flex-col gap-[var(--task-gap)]">
+              {renderedTasks.map((task) => (
+                <TaskItem
+                  key={task.id}
+                  task={task}
+                  subtasks={subtasksByTask.get(task.id) ?? EMPTY_SUBTASKS}
+                  taskTags={tagsByTask.get(task.id) ?? EMPTY_TAGS}
+                  showTags={showTagsOnTasks}
+                  isExpanded={expandedSet.has(task.id)}
+                  showSubtaskProgress={showSubtaskProgress}
+                  isAddingSubtask={addingSubtaskForTaskId === task.id}
+                  searchQuery={isSearchOpen ? searchQuery : ""}
+                  hasMatchingSubtask={subtaskMatchTaskIds.has(task.id)}
+                  animateEntry={animateEntries}
+                  isDragging={draggingId === task.id}
+                  isDropTarget={dropTargetId === task.id}
+                  onDragStartTask={handleDragStart}
+                  onDragOverTask={handleDragOver}
+                  onDropTask={handleDrop}
+                  onDragEndTask={handleDragEnd}
+                />
+              ))}
+            </ul>
+            {renderedTasks.length < visibleTasks.length && (
+              <div className="mt-2 flex justify-center">
+                <button
+                  type="button"
+                  onClick={expandRenderLimit}
+                  className="dewdrop-focus rounded-[var(--radius-sm)] px-3 py-1 text-[11.5px] font-medium text-[var(--text-muted)] transition-colors hover:bg-[var(--surface-hover)] hover:text-[var(--text-primary)]"
+                >
+                  Show more ({visibleTasks.length - renderedTasks.length} remaining)
+                </button>
+              </div>
+            )}
+          </>
         )}
       </div>
 

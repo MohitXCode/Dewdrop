@@ -49,7 +49,7 @@ pub fn delete_task(
 ) -> AppResult<()> {
     task_service::delete_task(&db, &id)?;
     scheduler.notify();
-    emit_data_changed(&app, "tasks+tags");
+    emit_data_changed(&app, "tasks+tags+subtasks+attachments+time");
     Ok(())
 }
 

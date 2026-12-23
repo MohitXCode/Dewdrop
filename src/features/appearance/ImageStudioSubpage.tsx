@@ -24,6 +24,7 @@ import {
 } from "@/features/appearance/backgroundAssetCache";
 import { resolveTheme } from "@/utils/theme";
 import { isTauriRuntime } from "@/services/dewdropService";
+import { appStore } from "@/stores/useAppStore";
 import type {
   BackgroundConfig,
   ImageFitMode,
@@ -193,6 +194,7 @@ export function ImageStudioSubpage({
   const handleChooseImage = async () => {
     if (!isTauriRuntime()) return;
     setImporting(true);
+    appStore.getState().setDirtySource("image-studio-dialog", true);
     setImportError(null);
     try {
       const result = await invoke<ImportBackgroundImageResult | null>(
@@ -220,6 +222,7 @@ export function ImageStudioSubpage({
       setImportError(err instanceof Error ? err.message : String(err));
     } finally {
       setImporting(false);
+      appStore.getState().setDirtySource("image-studio-dialog", false);
     }
   };
 

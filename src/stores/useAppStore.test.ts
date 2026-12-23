@@ -525,4 +525,83 @@ describe("useAppStore", () => {
     expect(store.getState().shortcutStatus?.registered).toBe(true);
     expect(store.getState().shortcutStatus?.error).toBeNull();
   });
+
+  it("scopes external refresh queries so lists events skip unrelated tasks/subtasks/time reloads", async () => {
+    const adapter = createMemoryAdapter();
+    let tasksCalls = 0;
+    let subtasksCalls = 0;
+    let totalsCalls = 0;
+    let listsCalls = 0;
+
+    const origListTasks = adapter.listTasks;
+    const origListSubtasks = adapter.listSubtasks;
+    const origListTotals = adapter.listTaskTimeTotals;
+    const origListLists = adapter.listLists;
+
+    adapter.listTasks = async () => {
+      tasksCalls++;
+      return origListTasks();
+    };
+    adapter.listSubtasks = async () => {
+      subtasksCalls++;
+      return origListSubtasks();
+    };
+    adapter.listTaskTimeTotals = async () => {
+      totalsCalls++;
+      return origListTotals();
+    };
+    adapter.listLists = async () => {
+      listsCalls++;
+      return origListLists();
+    };
+
+    const store = createAppStore(adapter);
+    await store.getState().initialize();
+    tasksCalls = 0;
+    subtasksCalls = 0;
+    totalsCalls = 0;
+    listsCalls = 0;
+
+    await store.getState().refreshFromExternalEvent("lists");
+    expect(listsCalls).toBe(1);
+    expect(tasksCalls).toBe(0);
+    expect(subtasksCalls).toBe(0);
+    expect(totalsCalls).toBe(0);
+
+    // Exact token check: "subtasks" must NOT match "tasks"
+    await store.getState().refreshFromExternalEvent("subtasks");
+    expect(subtasksCalls).toBe(1);
+    expect(tasksCalls).toBe(0);
+    expect(totalsCalls).toBe(0);
+    expect(listsCalls).toBe(1);
+
+    await store.getState().refreshFromExternalEvent("tasks");
+    expect(tasksCalls).toBe(1);
+    expect(subtasksCalls).toBe(2);
+    expect(totalsCalls).toBe(1);
+    expect(listsCalls).toBe(1);
+
+    await store.getState().refreshFromExternalEvent("tasks+lists+time");
+    expect(tasksCalls).toBe(2);
+    expect(subtasksCalls).toBe(3);
+    expect(totalsCalls).toBe(2);
+    expect(listsCalls).toBe(2);
+  });
+
+  it("tracks dirty editor sources with reference counting before allowing widget destruction", () => {
+    const store = createAppStore(createMemoryAdapter());
+    const getSources = () =>
+      (store.getState() as unknown as { dirtySources?: Record<string, boolean> }).dirtySources ??
+      {};
+
+    store.getState().setDirtySource("composer", true);
+    store.getState().setDirtySource("background-draft", true);
+    expect(Object.keys(getSources())).toEqual(["composer", "background-draft"]);
+
+    store.getState().setDirtySource("composer", false);
+    expect(Object.keys(getSources())).toEqual(["background-draft"]);
+
+    store.getState().setDirtySource("background-draft", false);
+    expect(Object.keys(getSources())).toEqual([]);
+  });
 });

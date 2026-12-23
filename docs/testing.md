@@ -31,3 +31,4 @@ pnpm check
 - **Rust tests** should use `Database::open_in_memory()` so tests run deterministically in milliseconds without touching the user's filesystem.
 - **Frontend tests** should query elements by accessible roles, labels, and visible text rather than internal CSS classes or component internals.
 - Keep new tests focused on behavior and edge cases (empty inputs, invalid payloads, boundary clamping).
+- See [docs/qa/v0.4.0-performance-report.md](qa/v0.4.0-performance-report.md) for the Phase 34B isolated QA benchmark methodology, SQLite `EXPLAIN QUERY PLAN` results, and 15-minute idle stability measurements.

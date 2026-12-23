@@ -221,6 +221,7 @@ export interface AppState {
   ) => Promise<string | null>;
   clearError: () => void;
   setDraftBackgroundPreview: (config: BackgroundConfig | null) => void;
+  setDirtySource: (key: string, active: boolean) => void;
   setActiveWidgetBackground: (config: BackgroundConfig | null) => Promise<boolean>;
   applyBackgroundToAllWidgets: (config: BackgroundConfig | null) => Promise<boolean>;
 }
@@ -1059,6 +1060,23 @@ export function createAppStore(adapter: DewdropAdapter = getDewdropAdapter()) {
 
     setDraftBackgroundPreview(config) {
       set({ draftBackgroundPreview: config });
+      get().setDirtySource("background-draft", config !== null);
+    },
+
+    setDirtySource(key, active) {
+      const prevMap =
+        (get() as unknown as { dirtySources?: Record<string, boolean> }).dirtySources ?? {};
+      const wasDirty = Object.keys(prevMap).length > 0;
+      const hasKey = Boolean(prevMap[key]);
+      if (hasKey === active) return;
+      const nextMap = active
+        ? { ...prevMap, [key]: true }
+        : Object.fromEntries(Object.entries(prevMap).filter(([k]) => k !== key));
+      const isDirty = Object.keys(nextMap).length > 0;
+      set({ dirtySources: nextMap } as Partial<AppState>);
+      if (wasDirty !== isDirty && isTauriRuntime()) {
+        void invoke("set_widget_dirty_state", { dirty: isDirty }).catch(() => {});
+      }
     },
 
     async setActiveWidgetBackground(config) {
@@ -1191,19 +1209,22 @@ export function createAppStore(adapter: DewdropAdapter = getDewdropAdapter()) {
 
     async refreshFromExternalEvent(scope: string) {
       try {
-        const needTasks = scope.includes("tasks") || scope.includes("backup");
-        const needSubtasks =
-          scope.includes("tasks") || scope.includes("subtasks") || scope.includes("backup");
-        const needLists = scope.includes("lists") || scope.includes("backup");
-        const needTags = scope.includes("tags") || scope.includes("backup");
-        const needTotals =
-          scope.includes("tasks") ||
-          scope.includes("time") ||
-          scope.includes("focus") ||
-          scope.includes("backup");
-        const needAttachments =
-          scope.includes("attachments") || scope.includes("tasks") || scope.includes("backup");
-        const needPrefs = scope.includes("preferences") || scope.includes("backup");
+        const tokens = new Set(
+          scope
+            .split(/[+,\s]+/)
+            .map((t) => t.trim())
+            .filter(Boolean),
+        );
+        const hasTasks = tokens.has("tasks");
+        const hasSubtasks = tokens.has("subtasks");
+        const hasBackup = tokens.has("backup");
+        const needTasks = hasTasks || hasBackup;
+        const needSubtasks = hasTasks || hasSubtasks || hasBackup;
+        const needLists = tokens.has("lists") || hasBackup;
+        const needTags = tokens.has("tags") || hasBackup;
+        const needTotals = hasTasks || tokens.has("time") || tokens.has("focus") || hasBackup;
+        const needAttachments = tokens.has("attachments") || hasTasks || hasBackup;
+        const needPrefs = tokens.has("preferences") || hasBackup;
 
         const myRev = {
           tasks: needTasks ? ++refreshRev.tasks : 0,

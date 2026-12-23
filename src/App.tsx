@@ -118,9 +118,44 @@ export function App() {
         }
       }),
     );
+    const pendingScopes = new Set<string>();
+    let coalesceTimer: number | null = null;
+    let maxWaitTimer: number | null = null;
+    const flushExternalScopes = () => {
+      if (coalesceTimer !== null) {
+        window.clearTimeout(coalesceTimer);
+        coalesceTimer = null;
+      }
+      if (maxWaitTimer !== null) {
+        window.clearTimeout(maxWaitTimer);
+        maxWaitTimer = null;
+      }
+      if (cancelled || pendingScopes.size === 0 || document.hidden) return;
+      const mergedScope = Array.from(pendingScopes).join("+");
+      pendingScopes.clear();
+      void appStore.getState().refreshFromExternalEvent(mergedScope);
+    };
+    const handleVisibilityChange = () => {
+      if (!document.hidden) {
+        flushExternalScopes();
+      }
+    };
+    document.addEventListener("visibilitychange", handleVisibilityChange);
+
     track(
       listen<{ scope: string }>("dewdrop://data-changed", (event) => {
-        if (!cancelled) void appStore.getState().refreshFromExternalEvent(event.payload.scope);
+        if (cancelled) return;
+        for (const part of event.payload.scope.split(/[+,\s]+/)) {
+          if (part) pendingScopes.add(part);
+        }
+        if (document.hidden) return;
+        if (coalesceTimer !== null) {
+          window.clearTimeout(coalesceTimer);
+        }
+        coalesceTimer = window.setTimeout(flushExternalScopes, 50);
+        if (maxWaitTimer === null) {
+          maxWaitTimer = window.setTimeout(flushExternalScopes, 150);
+        }
       }),
     );
     track(
@@ -177,6 +212,13 @@ export function App() {
     );
     return () => {
       cancelled = true;
+      if (coalesceTimer !== null) {
+        window.clearTimeout(coalesceTimer);
+      }
+      if (maxWaitTimer !== null) {
+        window.clearTimeout(maxWaitTimer);
+      }
+      document.removeEventListener("visibilitychange", handleVisibilityChange);
       for (const unlisten of unlisteners) {
         unlisten();
       }

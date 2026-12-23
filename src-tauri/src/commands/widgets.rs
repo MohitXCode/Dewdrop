@@ -42,6 +42,47 @@ pub async fn create_widget(
 }
 
 #[tauri::command]
+pub fn set_widget_dirty_state(
+    window: tauri::WebviewWindow,
+    dirty_registry: State<'_, crate::WidgetDirtyRegistry>,
+    dirty: bool,
+) {
+    dirty_registry.set_dirty(window.label(), dirty);
+}
+
+pub fn hide_or_destroy_widget_window(app: &AppHandle, window_label: &str) {
+    let lifecycle_state = app.try_state::<crate::WidgetLifecycleLock>();
+    let _lifecycle_guard = lifecycle_state.as_ref().and_then(|l| l.guard.lock().ok());
+    if let Some(window) = app.get_webview_window(window_label) {
+        let is_dirty = app
+            .try_state::<crate::WidgetDirtyRegistry>()
+            .map(|r| r.is_dirty(window_label))
+            .unwrap_or(false);
+        if window_label == "main" || is_dirty {
+            let _ = window.hide();
+        } else {
+            let _ = window.destroy();
+        }
+    }
+}
+
+pub fn hide_all_widgets_shared(app: &AppHandle, db: &Database) -> AppResult<()> {
+    for w in widget_service::list_widgets(db)? {
+        widget_service::update_widget(
+            db,
+            UpdateWidgetInput {
+                id: w.id,
+                visible: Some(false),
+                ..Default::default()
+            },
+        )?;
+        hide_or_destroy_widget_window(app, &w.window_label);
+    }
+    notify_widgets_changed(app);
+    Ok(())
+}
+
+#[tauri::command]
 pub async fn update_widget(
     app: AppHandle,
     db: State<'_, Database>,
@@ -56,7 +97,7 @@ pub async fn update_widget(
         if updated.visible {
             let _ = window.show();
         } else {
-            let _ = window.hide();
+            hide_or_destroy_widget_window(&app, &updated.window_label);
         }
         if prev_mode != Some(updated.window_mode) {
             if let Err(err) = crate::platform::window_mode::apply_window_mode_checked(
@@ -167,9 +208,7 @@ pub async fn hide_widget(
             ..Default::default()
         },
     )?;
-    if let Some(window) = app.get_webview_window(&updated.window_label) {
-        let _ = window.hide();
-    }
+    hide_or_destroy_widget_window(&app, &updated.window_label);
     notify_widgets_changed(&app);
     Ok(updated)
 }
@@ -193,21 +232,7 @@ pub async fn show_all_widgets(app: AppHandle, db: State<'_, Database>) -> AppRes
 
 #[tauri::command]
 pub async fn hide_all_widgets(app: AppHandle, db: State<'_, Database>) -> AppResult<()> {
-    for w in widget_service::list_widgets(&db)? {
-        let _ = widget_service::update_widget(
-            &db,
-            UpdateWidgetInput {
-                id: w.id,
-                visible: Some(false),
-                ..Default::default()
-            },
-        );
-        if let Some(window) = app.get_webview_window(&w.window_label) {
-            let _ = window.hide();
-        }
-    }
-    notify_widgets_changed(&app);
-    Ok(())
+    hide_all_widgets_shared(&app, &db)
 }
 
 #[tauri::command]

@@ -2,8 +2,22 @@ import { invoke } from "@tauri-apps/api/core";
 import { isTauriRuntime } from "@/services/dewdropService";
 
 const MAX_DATA_URL_CACHE_ENTRIES = 12;
+const MAX_READABILITY_CACHE_ENTRIES = 48;
 const dataUrlCache = new Map<string, string>();
 const inFlightLoads = new Map<string, Promise<string | null>>();
+const readabilityCache = new Map<string, ImageReadabilityAnalysis>();
+
+function setBoundedReadabilityCache(key: string, analysis: ImageReadabilityAnalysis): void {
+  if (readabilityCache.has(key)) {
+    readabilityCache.delete(key);
+  }
+  readabilityCache.set(key, analysis);
+  while (readabilityCache.size > MAX_READABILITY_CACHE_ENTRIES) {
+    const oldestKey = readabilityCache.keys().next().value;
+    if (oldestKey === undefined) break;
+    readabilityCache.delete(oldestKey);
+  }
+}
 
 function setBoundedCache(assetId: string, dataUrl: string): void {
   if (dataUrlCache.has(assetId)) {
@@ -274,6 +288,33 @@ export async function analyzeImageReadability(
   if (typeof document === "undefined") {
     return evaluateLuminanceSamples([], options.currentOverlay ?? 0.35, evalOpts);
   }
+  const aspectBucket = Math.round(
+    Math.max(0.4, Math.min(2.5, options.aspectRatio ?? 320 / 420)) * 20,
+  );
+  const cacheKey = [
+    dataUrl.length,
+    dataUrl.slice(0, 64),
+    dataUrl.slice(-32),
+    options.fit ?? "cover",
+    aspectBucket,
+    options.posX ?? 50,
+    options.posY ?? 50,
+    options.zoom ?? 1,
+    options.brightness ?? 1,
+    options.contrast ?? 1,
+    options.saturation ?? 1,
+    options.opacity ?? 1,
+    options.tintHex ?? "",
+    options.tintOpacity ?? 0,
+    options.blurPx ?? 0,
+    options.baseSurfaceHex ?? "#F8FAF9",
+    options.currentOverlay ?? 0.35,
+  ].join("|");
+  const cachedReadability = readabilityCache.get(cacheKey);
+  if (cachedReadability) {
+    setBoundedReadabilityCache(cacheKey, cachedReadability);
+    return cachedReadability;
+  }
   return new Promise((resolve) => {
     const img = new Image();
     img.onload = () => {
@@ -345,7 +386,9 @@ export async function analyzeImageReadability(
           }
           samples.push(rgbToRelativeLuminance(r, g, b));
         }
-        resolve(evaluateLuminanceSamples(samples, options.currentOverlay ?? 0.35, evalOpts));
+        const result = evaluateLuminanceSamples(samples, options.currentOverlay ?? 0.35, evalOpts);
+        setBoundedReadabilityCache(cacheKey, result);
+        resolve(result);
       } catch {
         resolve(evaluateLuminanceSamples([], options.currentOverlay ?? 0.35, evalOpts));
       }
