@@ -20,28 +20,7 @@ const PRIORITIES: { value: TaskPriority; label: string }[] = [
   { value: "high", label: "High" },
 ];
 
-export function resolveDestinationListId(
-  lists: TaskListModel[],
-  prefs: Pick<
-    AppPreferences,
-    | "quickCaptureDefaultListId"
-    | "quickCaptureRememberLastList"
-    | "quickCaptureLastListId"
-    | "selectedListId"
-  >,
-): string {
-  const candidates = [
-    prefs.quickCaptureRememberLastList ? prefs.quickCaptureLastListId : null,
-    prefs.quickCaptureDefaultListId,
-    prefs.selectedListId,
-  ];
-  for (const id of candidates) {
-    if (id && lists.some((l) => l.id === id)) {
-      return id;
-    }
-  }
-  return lists[0]?.id ?? "default";
-}
+import { resolveDestinationListId } from "./quickCaptureUtils";
 
 export function QuickCaptureApp() {
   const adapter = useMemo(() => getDewdropAdapter(), []);
@@ -519,7 +498,7 @@ export function QuickCaptureApp() {
             placeholder="Add a task… (e.g. Review PR tomorrow at 5pm #work)"
             aria-label="Task title"
             autoComplete="off"
-            className="min-w-0 flex-1 bg-transparent py-1 text-[17.5px] font-medium text-[var(--text-primary)] outline-none placeholder:font-normal placeholder:text-[var(--text-muted)]"
+            className="dewdrop-focus min-w-0 flex-1 rounded bg-transparent py-1 text-[17.5px] font-medium text-[var(--text-primary)] placeholder:font-normal placeholder:text-[var(--text-muted)]"
           />
           {hasRestoredDraft && text.trim().length > 0 && (
             <button

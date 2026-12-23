@@ -489,7 +489,7 @@ export function TaskAttachmentsPanel() {
                             setEditingId(null);
                           }
                         }}
-                        className="w-full rounded-[var(--radius-sm)] border border-[var(--accent-primary)] bg-[var(--surface-row)] px-1.5 py-0.5 text-[11.5px] text-[var(--text-primary)] outline-none"
+                        className="dewdrop-focus w-full rounded-[var(--radius-sm)] border border-[var(--accent-primary)] bg-[var(--surface-row)] px-1.5 py-0.5 text-[11.5px] text-[var(--text-primary)]"
                       />
                     </form>
                   ) : (

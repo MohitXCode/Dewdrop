@@ -12,6 +12,7 @@ import {
   RotateCcw,
   Trash2,
 } from "lucide-react";
+import { createDefaultImageConfig } from "@/features/appearance/backgroundPresets";
 import { BackgroundLayer } from "@/components/layout/BackgroundLayer";
 import {
   analyzeImageReadability,
@@ -47,27 +48,6 @@ function formatBytes(bytes: number): string {
   if (bytes < 1024) return `${bytes} B`;
   if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
   return `${(bytes / (1024 * 1024)).toFixed(2)} MB`;
-}
-
-export function createDefaultImageConfig(assetId: string): BackgroundConfig {
-  return {
-    version: 1,
-    mode: "image",
-    imageAssetId: assetId,
-    imageFit: "cover",
-    imagePosX: 50,
-    imagePosY: 50,
-    imageZoom: 1,
-    imageBlurPx: 0,
-    imageBrightness: 1,
-    imageContrast: 1,
-    imageSaturation: 1,
-    imageTint: null,
-    imageTintOpacity: 0,
-    autoReadability: true,
-    opacity: 1,
-    readabilityOverlay: 0.25,
-  };
 }
 
 interface ImageStudioSubpageProps {

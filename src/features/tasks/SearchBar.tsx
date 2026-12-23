@@ -82,7 +82,7 @@ export function SearchBar() {
           value={searchQuery}
           onChange={(event) => setSearchQuery(event.target.value)}
           placeholder="Search tasks or #tags..."
-          className="w-full min-w-0 bg-transparent text-[12.5px] text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:outline-none"
+          className="dewdrop-focus w-full min-w-0 rounded bg-transparent text-[12.5px] text-[var(--text-primary)] placeholder:text-[var(--text-muted)]"
         />
         <button
           type="button"

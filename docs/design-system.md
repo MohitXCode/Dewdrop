@@ -64,4 +64,4 @@ In addition, **Custom Widget Backgrounds** (`docs/custom-backgrounds.md`) adds 1
 
 - **Timing tokens:** `--motion-hover: 120ms`, `--motion-standard: 180ms`, `--motion-panel: 220ms`, `--motion-ease: cubic-bezier(0.22, 1, 0.36, 1)`.
 - **Animations:** CSS-only transitions for checkbox completion, row insertion (`dewdrop-task-in`), panel switches (`dewdrop-panel-in`), theme updates, and drag targets—no continuous background loops.
-- **Accessibility media queries:** `@media (prefers-reduced-motion: reduce)` sets all motion durations to `0ms` and disables enter animations; `@media (prefers-contrast: more)` raises border opacity for high-contrast themes.
+- **Accessibility media queries:** `@media (prefers-reduced-motion: reduce)` clamps all animation and transition durations; `@media (prefers-contrast: more)` raises border opacity; `@media (forced-colors: active)` maps surfaces, text, borders, disabled states, and focus rings to Windows system colors (`Canvas`, `CanvasText`, `ButtonText`, `GrayText`, `Highlight`, `HighlightText`) while suppressing custom image/gradient layers. See [docs/accessibility.md](accessibility.md).

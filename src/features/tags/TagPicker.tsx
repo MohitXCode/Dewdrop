@@ -61,7 +61,7 @@ export function TagPicker({ taskId }: TagPickerProps) {
             void handleCreate();
           }
         }}
-        className="w-full rounded bg-white/10 px-2 py-1 text-[11px] placeholder:opacity-60 focus:outline-none focus:ring-1 focus:ring-[var(--accent-primary)]"
+        className="dewdrop-focus w-full rounded border border-[var(--border-subtle)] bg-[var(--surface-row)] px-2 py-1 text-[11px] text-[var(--text-primary)] placeholder:text-[var(--text-muted)]"
       />
       <div className="max-h-36 space-y-0.5 overflow-y-auto">
         {filtered.map((tag) => {

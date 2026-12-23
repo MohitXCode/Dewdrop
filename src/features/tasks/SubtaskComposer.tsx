@@ -53,7 +53,7 @@ export function SubtaskComposer({ taskId, autoFocus = false, onCancel }: Subtask
         placeholder="Add subtask..."
         aria-label="Add subtask"
         maxLength={280}
-        className="w-full min-w-0 bg-transparent text-[12px] leading-[1.4] text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:outline-none"
+        className="dewdrop-focus w-full min-w-0 rounded bg-transparent text-[12px] leading-[1.4] text-[var(--text-primary)] placeholder:text-[var(--text-muted)]"
       />
     </form>
   );

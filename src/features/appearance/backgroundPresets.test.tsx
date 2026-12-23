@@ -22,10 +22,8 @@ import {
   readAppearanceClipboard,
   subscribeAppearanceClipboard,
 } from "@/features/appearance/appearanceClipboard";
-import {
-  createDefaultImageConfig,
-  ImageStudioSubpage,
-} from "@/features/appearance/ImageStudioSubpage";
+import { createDefaultImageConfig } from "@/features/appearance/backgroundPresets";
+import { ImageStudioSubpage } from "@/features/appearance/ImageStudioSubpage";
 import { appStore } from "@/stores/useAppStore";
 import { DEFAULT_BACKGROUND_CONFIG } from "@/types/background";
 import { DEFAULT_PREFERENCES } from "@/types/preferences";
