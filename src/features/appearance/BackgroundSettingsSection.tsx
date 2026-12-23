@@ -18,10 +18,8 @@ import {
   readAppearanceClipboard,
   subscribeAppearanceClipboard,
 } from "@/features/appearance/appearanceClipboard";
-import {
-  createDefaultImageConfig,
-  ImageStudioSubpage,
-} from "@/features/appearance/ImageStudioSubpage";
+import { createDefaultImageConfig } from "@/features/appearance/backgroundPresets";
+import { ImageStudioSubpage } from "@/features/appearance/ImageStudioSubpage";
 import type { FavoriteAppearance, PersonalizationLibraryState } from "@/types/themeLibrary";
 import {
   CURATED_BACKGROUND_PRESETS,

@@ -1,7 +1,8 @@
 import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { QuickCaptureApp, resolveDestinationListId } from "./QuickCaptureApp";
+import { QuickCaptureApp } from "./QuickCaptureApp";
+import { resolveDestinationListId } from "./quickCaptureUtils";
 import type { DewdropAdapter } from "@/services/dewdropService";
 import { DEFAULT_PREFERENCES } from "@/types/preferences";
 import type { TaskListModel } from "@/types/list";

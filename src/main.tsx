@@ -1,5 +1,6 @@
-import { StrictMode, Suspense, lazy } from "react";
+import { StrictMode, Suspense } from "react";
 import { createRoot } from "react-dom/client";
+import { App, InsightsApp, QuickCaptureApp, StickyNoteApp } from "@/appRoutes";
 import "@/styles/global.css";
 
 const isQuickCapture = window.location.search.includes("view=quick-capture");
@@ -9,12 +10,6 @@ if (isQuickCapture || isNote) {
   document.documentElement.style.overflow = "hidden";
   document.body.style.overflow = "hidden";
 }
-const App = lazy(() => import("@/App"));
-const QuickCaptureApp = lazy(() => import("@/features/quick-capture/QuickCaptureApp"));
-// eslint-disable-next-line react-refresh/only-export-components -- entry point lazy route
-const InsightsApp = lazy(() => import("@/features/insights/InsightsApp"));
-// eslint-disable-next-line react-refresh/only-export-components -- entry point lazy route
-const StickyNoteApp = lazy(() => import("@/features/notes/StickyNoteApp"));
 
 const rootElement = document.getElementById("root");
 

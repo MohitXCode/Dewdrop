@@ -469,3 +469,24 @@ export function resolveBackgroundSurface(
     cssVars,
   };
 }
+
+export function createDefaultImageConfig(assetId: string): BackgroundConfig {
+  return {
+    version: 1,
+    mode: "image",
+    imageAssetId: assetId,
+    imageFit: "cover",
+    imagePosX: 50,
+    imagePosY: 50,
+    imageZoom: 1,
+    imageBlurPx: 0,
+    imageBrightness: 1,
+    imageContrast: 1,
+    imageSaturation: 1,
+    imageTint: null,
+    imageTintOpacity: 0,
+    autoReadability: true,
+    opacity: 1,
+    readabilityOverlay: 0.25,
+  };
+}

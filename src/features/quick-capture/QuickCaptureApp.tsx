@@ -20,28 +20,7 @@ const PRIORITIES: { value: TaskPriority; label: string }[] = [
   { value: "high", label: "High" },
 ];
 
-export function resolveDestinationListId(
-  lists: TaskListModel[],
-  prefs: Pick<
-    AppPreferences,
-    | "quickCaptureDefaultListId"
-    | "quickCaptureRememberLastList"
-    | "quickCaptureLastListId"
-    | "selectedListId"
-  >,
-): string {
-  const candidates = [
-    prefs.quickCaptureRememberLastList ? prefs.quickCaptureLastListId : null,
-    prefs.quickCaptureDefaultListId,
-    prefs.selectedListId,
-  ];
-  for (const id of candidates) {
-    if (id && lists.some((l) => l.id === id)) {
-      return id;
-    }
-  }
-  return lists[0]?.id ?? "default";
-}
+import { resolveDestinationListId } from "./quickCaptureUtils";
 
 export function QuickCaptureApp() {
   const adapter = useMemo(() => getDewdropAdapter(), []);
