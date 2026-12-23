@@ -173,6 +173,53 @@ describe("sticky note document and color helpers", () => {
 
     const emptyLegacy = JSON.stringify({ type: "doc", content: [] });
     expect(parseNoteDocumentWithRecovery(emptyLegacy, "").status).toBe("recovered_legacy");
+
+    const withBlockquoteAndCode = JSON.stringify({
+      type: "doc",
+      content: [
+        { type: "paragraph", content: [{ type: "text", text: "First" }] },
+        {
+          type: "blockquote",
+          content: [{ type: "paragraph", content: [{ type: "text", text: "Second" }] }],
+        },
+        {
+          type: "codeBlock",
+          content: [{ type: "text", text: "const x = 1;\nconst y = 2;" }],
+        },
+      ],
+    });
+    const bqCodeRes = parseNoteDocumentWithRecovery(
+      withBlockquoteAndCode,
+      "First\nSecond\nconst x = 1;\nconst y = 2;",
+    );
+    expect(bqCodeRes.status).toBe("recovered_legacy");
+    expect(bqCodeRes.doc.blocks.map((b) => b.spans[0]?.text)).toEqual([
+      "First",
+      "Second",
+      "const x = 1;",
+      "const y = 2;",
+    ]);
+
+    const mixedUnsupported = JSON.stringify({
+      type: "doc",
+      content: [
+        { type: "paragraph", content: [{ type: "text", text: "First" }] },
+        { type: "table", content: [{ type: "tableRow", content: [] }] },
+      ],
+    });
+    const mixedWithFallback = parseNoteDocumentWithRecovery(mixedUnsupported, "First\nSecond");
+    expect(mixedWithFallback.status).toBe("recovered_text");
+    expect(mixedWithFallback.doc.blocks.map((b) => b.spans[0]?.text)).toEqual(["First", "Second"]);
+
+    const mixedWithoutFallback = parseNoteDocumentWithRecovery(mixedUnsupported, "");
+    expect(mixedWithoutFallback.status).toBe("invalid");
+    expect(mixedWithoutFallback.reason).toBe("malformed_document");
+
+    const unknownOnly = JSON.stringify({
+      type: "doc",
+      content: [{ type: "customWidget", attrs: { id: "x" } }],
+    });
+    expect(parseNoteDocumentWithRecovery(unknownOnly, "").status).toBe("invalid");
   });
 
   it("recovers from plain text when JSON is corrupted and flags unrecoverable JSON", () => {

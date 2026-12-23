@@ -397,7 +397,8 @@ function extractLegacySpans(nodes: LegacyDocNode[] | undefined): NoteSpan[] {
   if (!Array.isArray(nodes) || nodes.length === 0) return [{ text: "" }];
   const spans: NoteSpan[] = [];
   for (const n of nodes) {
-    if (n && typeof n.text === "string") {
+    if (!n || typeof n !== "object") continue;
+    if (typeof n.text === "string") {
       const marks = Array.isArray(n.marks) ? n.marks.map((m) => m.type) : [];
       spans.push({
         text: n.text,
@@ -406,16 +407,22 @@ function extractLegacySpans(nodes: LegacyDocNode[] | undefined): NoteSpan[] {
         underline: marks.includes("underline") || undefined,
         strike: marks.includes("strike") || undefined,
       });
-    } else if (n && Array.isArray(n.content)) {
+    } else if (n.type === "hardBreak") {
+      spans.push({ text: "\n" });
+    } else if (Array.isArray(n.content)) {
       spans.push(...extractLegacySpans(n.content));
     }
   }
   return spans.length > 0 ? spans : [{ text: "" }];
 }
 
-function recoverLegacyProseMirrorDoc(parsed: LegacyDocNode): NoteDocument | null {
+function recoverLegacyProseMirrorDoc(
+  parsed: LegacyDocNode,
+): { doc: NoteDocument; complete: boolean } | null {
   if (parsed.type !== "doc" || !Array.isArray(parsed.content)) return null;
   const blocks: NoteBlock[] = [];
+  let complete = true;
+
   const pushBlock = (type: NoteBlock["type"], spans: NoteSpan[], checked?: boolean) => {
     blocks.push({
       id: `b-${blocks.length + 1}`,
@@ -424,28 +431,63 @@ function recoverLegacyProseMirrorDoc(parsed: LegacyDocNode): NoteDocument | null
       spans,
     });
   };
-  for (const node of parsed.content) {
-    if (!node || typeof node !== "object") continue;
-    if (node.type === "paragraph" || node.type === "heading") {
-      pushBlock("paragraph", extractLegacySpans(node.content));
-    } else if (node.type === "bulletList" && Array.isArray(node.content)) {
-      for (const li of node.content) {
-        pushBlock("bullet", extractLegacySpans(li?.content));
+
+  const visitNodes = (nodes: LegacyDocNode[]) => {
+    for (const node of nodes) {
+      if (!node || typeof node !== "object") {
+        complete = false;
+        continue;
       }
-    } else if (node.type === "orderedList" && Array.isArray(node.content)) {
-      for (const li of node.content) {
-        pushBlock("numbered", extractLegacySpans(li?.content));
-      }
-    } else if (
-      (node.type === "taskList" || node.type === "checkList") &&
-      Array.isArray(node.content)
-    ) {
-      for (const li of node.content) {
-        pushBlock("checklist", extractLegacySpans(li?.content), Boolean(li?.attrs?.checked));
+      if (node.type === "paragraph" || node.type === "heading") {
+        pushBlock("paragraph", extractLegacySpans(node.content));
+      } else if (node.type === "blockquote" && Array.isArray(node.content)) {
+        if (node.content.length === 0) {
+          pushBlock("paragraph", [{ text: "" }]);
+        } else {
+          visitNodes(node.content);
+        }
+      } else if (node.type === "codeBlock") {
+        const spans = extractLegacySpans(node.content);
+        const rawText = spans.map((s) => s.text).join("");
+        const lines = rawText.split("\n");
+        for (const line of lines) {
+          pushBlock("paragraph", [{ text: line }]);
+        }
+      } else if (node.type === "bulletList" && Array.isArray(node.content)) {
+        for (const li of node.content) {
+          if (!li || typeof li !== "object") {
+            complete = false;
+            continue;
+          }
+          pushBlock("bullet", extractLegacySpans(li.content));
+        }
+      } else if (node.type === "orderedList" && Array.isArray(node.content)) {
+        for (const li of node.content) {
+          if (!li || typeof li !== "object") {
+            complete = false;
+            continue;
+          }
+          pushBlock("numbered", extractLegacySpans(li.content));
+        }
+      } else if (
+        (node.type === "taskList" || node.type === "checkList") &&
+        Array.isArray(node.content)
+      ) {
+        for (const li of node.content) {
+          if (!li || typeof li !== "object") {
+            complete = false;
+            continue;
+          }
+          pushBlock("checklist", extractLegacySpans(li.content), Boolean(li.attrs?.checked));
+        }
+      } else {
+        complete = false;
       }
     }
-  }
-  return blocks.length > 0 ? { version: 1, blocks } : null;
+  };
+
+  visitNodes(parsed.content);
+  return blocks.length > 0 ? { doc: { version: 1, blocks }, complete } : null;
 }
 
 export function parseNoteDocumentWithRecovery(
@@ -490,8 +532,8 @@ export function parseNoteDocumentWithRecovery(
             return { doc: createEmptyNoteDocument(), status: "recovered_legacy" };
           }
           const legacy = recoverLegacyProseMirrorDoc(legacyNode);
-          if (legacy) {
-            return { doc: legacy, status: "recovered_legacy" };
+          if (legacy && legacy.complete) {
+            return { doc: legacy.doc, status: "recovered_legacy" };
           }
         }
       }
