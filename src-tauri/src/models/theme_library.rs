@@ -72,7 +72,14 @@ pub struct RecentAppearance {
 pub struct WorkspaceWidgetSnapshot {
     pub widget_id: String,
     pub widget_name: String,
-    pub appearance: AppearanceSnapshot,
+    #[serde(default)]
+    pub theme_override: Option<ThemeMode>,
+    #[serde(default)]
+    pub accent_override: Option<AccentColor>,
+    #[serde(default)]
+    pub opacity_override: Option<f64>,
+    #[serde(default)]
+    pub background_config: Option<BackgroundConfig>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
@@ -80,7 +87,11 @@ pub struct WorkspaceWidgetSnapshot {
 pub struct WorkspaceNoteSnapshot {
     pub note_id: String,
     pub note_title: String,
-    pub appearance: AppearanceSnapshot,
+    #[serde(default)]
+    pub theme_override: Option<ThemeMode>,
+    pub opacity: f64,
+    #[serde(default)]
+    pub background_config: Option<BackgroundConfig>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]

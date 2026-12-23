@@ -4,7 +4,7 @@ Dewdrop lets you reuse and share appearances across widgets, Sticky Notes, and d
 
 ## Copy & Paste Appearance
 
-Use **Copy** and **Paste** in **Settings → Appearance → Library** or **Settings → Appearance → Background** to transfer appearance settings between widgets using Dewdrop's internal application clipboard.
+Use **Copy** and **Paste** in **Settings → Appearance → Library** or **Settings → Appearance → Background** to transfer appearance settings across widgets in real time via Dewdrop's synchronized internal clipboard.
 
 - **Transferred:** `theme`, `accentColor`, `customAccentHex`, `opacity`, and `backgroundConfig` (including managed image references and adjustments).
 - **Never Transferred:** Tasks, Sticky Note content, window coordinates, Desktop Mode, Click-through state, reminders, shortcuts, or personal identifiers.

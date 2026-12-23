@@ -799,28 +799,20 @@ pub fn capture_current_workspace_snapshot_conn(
         let bg_raw: Option<String> = row.get(5)?;
         let bg = bg_raw
             .as_deref()
-            .and_then(|s| serde_json::from_str::<BackgroundConfig>(s).ok())
-            .unwrap_or_else(|| global_snapshot.background_config.clone());
+            .and_then(|s| serde_json::from_str::<BackgroundConfig>(s).ok());
         Ok(WorkspaceWidgetSnapshot {
             widget_id: row.get(0)?,
             widget_name: row.get(1)?,
-            appearance: AppearanceSnapshot {
-                theme: row
-                    .get::<_, Option<String>>(2)?
-                    .as_deref()
-                    .map(str_to_theme)
-                    .unwrap_or(global_snapshot.theme),
-                accent_color: row
-                    .get::<_, Option<String>>(3)?
-                    .as_deref()
-                    .map(str_to_accent)
-                    .unwrap_or(global_snapshot.accent_color),
-                custom_accent_hex: global_snapshot.custom_accent_hex.clone(),
-                opacity: row
-                    .get::<_, Option<f64>>(4)?
-                    .unwrap_or(global_snapshot.opacity),
-                background_config: bg,
-            },
+            theme_override: row
+                .get::<_, Option<String>>(2)?
+                .as_deref()
+                .map(str_to_theme),
+            accent_override: row
+                .get::<_, Option<String>>(3)?
+                .as_deref()
+                .map(str_to_accent),
+            opacity_override: row.get(4)?,
+            background_config: bg,
         })
     })?;
     let mut widget_snapshots = Vec::new();
@@ -836,24 +828,18 @@ pub fn capture_current_workspace_snapshot_conn(
         let bg_raw: Option<String> = row.get(4)?;
         let bg = bg_raw
             .as_deref()
-            .and_then(|s| serde_json::from_str::<BackgroundConfig>(s).ok())
-            .unwrap_or_default();
+            .and_then(|s| serde_json::from_str::<BackgroundConfig>(s).ok());
         Ok(WorkspaceNoteSnapshot {
             note_id: row.get(0)?,
             note_title: row
                 .get::<_, Option<String>>(1)?
                 .unwrap_or_else(|| "Untitled note".into()),
-            appearance: AppearanceSnapshot {
-                theme: row
-                    .get::<_, Option<String>>(2)?
-                    .as_deref()
-                    .map(str_to_theme)
-                    .unwrap_or(ThemeMode::System),
-                accent_color: global_snapshot.accent_color,
-                custom_accent_hex: None,
-                opacity: row.get::<_, f64>(3)?,
-                background_config: bg,
-            },
+            theme_override: row
+                .get::<_, Option<String>>(2)?
+                .as_deref()
+                .map(str_to_theme),
+            opacity: row.get::<_, f64>(3)?,
+            background_config: bg,
         })
     })?;
     let mut note_snapshots = Vec::new();
@@ -969,6 +955,7 @@ pub fn apply_workspace_snapshot_conn(
     tx: &Connection,
     snap: &WorkspaceSnapshotPayload,
     now: i64,
+    clear_unmatched: bool,
 ) -> AppResult<(usize, usize)> {
     let mut prefs = crate::services::preferences_service::get_preferences_conn(tx)?;
     prefs.theme = snap.global_snapshot.theme;
@@ -978,9 +965,9 @@ pub fn apply_workspace_snapshot_conn(
     prefs.background_config = Some(snap.global_snapshot.background_config.clone());
     crate::services::preferences_service::write_preferences_conn(tx, prefs, now)?;
 
-    let mut w_map: HashMap<&str, &AppearanceSnapshot> = HashMap::new();
+    let mut w_map: HashMap<&str, &WorkspaceWidgetSnapshot> = HashMap::new();
     for w in &snap.widget_snapshots {
-        w_map.insert(w.widget_id.as_str(), &w.appearance);
+        w_map.insert(w.widget_id.as_str(), w);
     }
 
     let mut w_stmt = tx.prepare("SELECT id FROM desktop_widgets")?;
@@ -991,47 +978,52 @@ pub fn apply_workspace_snapshot_conn(
 
     let mut affected_widgets = 0usize;
     for wid in widget_ids {
-        if let Some(app) = w_map.get(wid.as_str()) {
-            let bg = serde_json::to_string(&app.background_config)?;
+        if let Some(w_snap) = w_map.get(wid.as_str()) {
+            let theme_opt = w_snap.theme_override.as_ref().map(theme_to_str);
+            let accent_opt = w_snap.accent_override.as_ref().map(accent_to_str);
+            let bg_opt = w_snap
+                .background_config
+                .as_ref()
+                .map(serde_json::to_string)
+                .transpose()?;
             tx.execute(
                 "UPDATE desktop_widgets
                  SET theme_override = ?1, accent_override = ?2, opacity_override = ?3, background_config_json = ?4, updated_at = ?5
                  WHERE id = ?6",
                 params![
-                    theme_to_str(&app.theme),
-                    accent_to_str(&app.accent_color),
-                    app.opacity,
-                    bg,
+                    theme_opt,
+                    accent_opt,
+                    w_snap.opacity_override,
+                    bg_opt,
                     now,
                     wid,
                 ],
             )?;
-        } else {
-            // Starter or newly created widgets inherit global snapshot cleanly without touching bounds/mode/visibility
+            affected_widgets += 1;
+        } else if clear_unmatched {
             tx.execute(
                 "UPDATE desktop_widgets
                  SET theme_override = NULL, accent_override = NULL, opacity_override = NULL, background_config_json = NULL, updated_at = ?1
                  WHERE id = ?2",
                 params![now, wid],
             )?;
+            affected_widgets += 1;
         }
-        affected_widgets += 1;
     }
 
     let mut affected_notes = 0usize;
     for n in &snap.note_snapshots {
-        let bg = serde_json::to_string(&n.appearance.background_config)?;
+        let theme_opt = n.theme_override.as_ref().map(theme_to_str);
+        let bg_opt = n
+            .background_config
+            .as_ref()
+            .map(serde_json::to_string)
+            .transpose()?;
         let changed = tx.execute(
             "UPDATE sticky_notes
              SET theme_override = ?1, opacity = ?2, background_config_json = ?3, updated_at = ?4
              WHERE id = ?5 AND deleted_at IS NULL",
-            params![
-                theme_to_str(&n.appearance.theme),
-                n.appearance.opacity,
-                bg,
-                now,
-                n.note_id,
-            ],
+            params![theme_opt, n.opacity, bg_opt, now, n.note_id],
         )?;
         affected_notes += changed;
     }
@@ -1053,7 +1045,8 @@ pub fn apply_workspace_theme(db: &Database, id: &str) -> AppResult<WorkspaceAppl
         note_snapshots: ws.note_snapshots.clone(),
     };
     let tx = conn.transaction()?;
-    let (affected_widgets, affected_notes) = apply_workspace_snapshot_conn(&tx, &payload, now)?;
+    let (affected_widgets, affected_notes) =
+        apply_workspace_snapshot_conn(&tx, &payload, now, ws.is_starter)?;
     tx.commit()?;
 
     Ok(WorkspaceApplyResult {
@@ -1071,7 +1064,7 @@ pub fn restore_workspace_snapshot(
     let mut conn = db.lock()?;
     let now = now_unix_millis()?;
     let tx = conn.transaction()?;
-    let counts = apply_workspace_snapshot_conn(&tx, snapshot, now)?;
+    let counts = apply_workspace_snapshot_conn(&tx, snapshot, now, false)?;
     tx.commit()?;
     Ok(counts)
 }
@@ -1088,23 +1081,25 @@ pub fn export_preset_to_dewtheme_str(
         .ok_or_else(|| AppError::NotFound(format!("Theme preset '{preset_id}' not found.")))?;
 
     let mut embedded_assets = Vec::new();
-    if preset.background_config.mode == BackgroundMode::Image {
-        if let (Some(dir), Some(asset_id)) =
-            (bg_dir, preset.background_config.image_asset_id.as_deref())
-        {
+    let mut exported_bg = preset.background_config;
+    if exported_bg.mode == BackgroundMode::Image {
+        if let (Some(dir), Some(asset_id)) = (bg_dir, exported_bg.image_asset_id.clone()) {
             let row: Option<(String, String, u32, u32, i64)> = conn
                 .query_row(
                     "SELECT sha256, mime_type, width, height, byte_size FROM background_assets WHERE id = ?1",
-                    [asset_id],
+                    [&asset_id],
                     |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?, r.get(4)?)),
                 )
                 .optional()?;
             if let Some((sha256, mime_type, width, height, byte_size)) = row {
-                let path = asset_file_path(dir, asset_id, &mime_type)?;
+                let path = asset_file_path(dir, &asset_id, &mime_type)?;
                 if path.is_file() {
                     let bytes = fs::read(path)?;
+                    // Replace internal DB asset UUID with an anonymous portable reference ID
+                    let portable_id = "asset-1".to_string();
+                    exported_bg.image_asset_id = Some(portable_id.clone());
                     embedded_assets.push(DewthemeEmbeddedAsset {
-                        id: asset_id.to_string(),
+                        id: portable_id,
                         sha256,
                         mime_type,
                         width,
@@ -1127,7 +1122,7 @@ pub fn export_preset_to_dewtheme_str(
         accent_color: preset.accent_color,
         custom_accent_hex: preset.custom_accent_hex,
         opacity: preset.opacity,
-        background_config: preset.background_config,
+        background_config: exported_bg,
         embedded_assets,
     };
     Ok(serde_json::to_string_pretty(&file)?)
@@ -1568,5 +1563,88 @@ mod tests {
             crate::models::window_mode::WindowMode::Desktop
         );
         delete_workspace_theme(&db, &saved_ws.id).unwrap();
+    }
+
+    #[test]
+    fn workspace_restore_preserves_inheritance_unmatched_widgets_and_skips_deleted() {
+        let db = Database::open_in_memory().unwrap();
+        ensure_starter_workspace_themes(&db).unwrap();
+
+        // Inheriting widget (all overrides None) + custom widget (explicit background override)
+        let inheriting = widget_service::create_widget(
+            &db,
+            CreateWidgetInput {
+                name: "Inheriting".into(),
+                ..Default::default()
+            },
+        )
+        .unwrap();
+        let custom_bg = BackgroundConfig {
+            mode: BackgroundMode::Solid,
+            solid_color: Some("#223344".into()),
+            ..Default::default()
+        };
+        let custom = widget_service::create_widget(
+            &db,
+            CreateWidgetInput {
+                name: "Custom".into(),
+                background_config: Some(custom_bg.clone()),
+                ..Default::default()
+            },
+        )
+        .unwrap();
+
+        let saved_user_ws = save_workspace_theme(&db, "User Space", None).unwrap();
+
+        // Apply starter workspace -> clears overrides on existing widgets
+        let applied_starter = apply_workspace_theme(&db, "starter-midnight-focus").unwrap();
+
+        // Create a brand new widget AFTER applying starter workspace
+        let newly_created_bg = BackgroundConfig {
+            mode: BackgroundMode::Solid,
+            solid_color: Some("#445566".into()),
+            ..Default::default()
+        };
+        let newly_created = widget_service::create_widget(
+            &db,
+            CreateWidgetInput {
+                name: "NewWidget".into(),
+                background_config: Some(newly_created_bg.clone()),
+                ..Default::default()
+            },
+        )
+        .unwrap();
+
+        // Restore Previous -> inheriting stays inheriting (None!), custom restores custom_bg,
+        // and newly_created (unmatched) retains its own custom background!
+        restore_workspace_snapshot(&db, &applied_starter.previous_snapshot).unwrap();
+
+        let inh_after = widget_service::get_widget(&db, &inheriting.id)
+            .unwrap()
+            .unwrap();
+        assert!(inh_after.theme_override.is_none());
+        assert!(inh_after.accent_override.is_none());
+        assert!(inh_after.opacity_override.is_none());
+        assert!(inh_after.background_config.is_none());
+
+        let cust_after = widget_service::get_widget(&db, &custom.id)
+            .unwrap()
+            .unwrap();
+        assert_eq!(cust_after.background_config, Some(custom_bg));
+
+        let new_after = widget_service::get_widget(&db, &newly_created.id)
+            .unwrap()
+            .unwrap();
+        assert_eq!(new_after.background_config, Some(newly_created_bg.clone()));
+
+        // Delete inheriting widget, then apply saved user workspace -> deleted widget skipped safely,
+        // newly_created still preserved!
+        widget_service::delete_widget(&db, &inheriting.id).unwrap();
+        let applied_user = apply_workspace_theme(&db, &saved_user_ws.id).unwrap();
+        assert_eq!(applied_user.affected_widgets, 1);
+        let new_after_user = widget_service::get_widget(&db, &newly_created.id)
+            .unwrap()
+            .unwrap();
+        assert_eq!(new_after_user.background_config, Some(newly_created_bg));
     }
 }

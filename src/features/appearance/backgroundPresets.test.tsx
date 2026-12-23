@@ -20,6 +20,7 @@ import {
   clearAppearanceClipboard,
   copyAppearanceSnapshot,
   readAppearanceClipboard,
+  subscribeAppearanceClipboard,
 } from "@/features/appearance/appearanceClipboard";
 import {
   createDefaultImageConfig,
@@ -341,5 +342,43 @@ describe("Phase 33C Personalization Library & Clipboard", () => {
 
     fireEvent.click(screen.getByRole("tab", { name: "Recent" }));
     expect(screen.getByText(/No recent appearances recorded yet/i)).toBeInTheDocument();
+  });
+
+  it("synchronizes appearance clipboard across windows and rejects invalid clipboard payloads", () => {
+    clearAppearanceClipboard();
+    const cb = vi.fn();
+    const unsub = subscribeAppearanceClipboard(cb);
+
+    copyAppearanceSnapshot({
+      theme: "light",
+      accentColor: "sage",
+      customAccentHex: null,
+      opacity: 0.92,
+      backgroundConfig: CURATED_BACKGROUND_PRESETS[0]?.config ?? DEFAULT_BACKGROUND_CONFIG,
+    });
+
+    // Simulate Widget B writing a newer appearance directly to shared localStorage
+    window.localStorage.setItem(
+      "dewdrop.appearance.clipboard.v1",
+      JSON.stringify({
+        theme: "dark",
+        accentColor: "sky",
+        customAccentHex: "#3B66B0",
+        opacity: 0.88,
+        backgroundConfig: CURATED_BACKGROUND_PRESETS[2]?.config ?? DEFAULT_BACKGROUND_CONFIG,
+      }),
+    );
+    window.dispatchEvent(new StorageEvent("storage", { key: "dewdrop.appearance.clipboard.v1" }));
+    expect(cb).toHaveBeenCalledWith(true);
+
+    const synced = readAppearanceClipboard();
+    expect(synced?.theme).toBe("dark");
+    expect(synced?.accentColor).toBe("sky");
+    expect(synced?.customAccentHex).toBe("#3B66B0");
+
+    // Invalid clipboard payload is rejected safely
+    window.localStorage.setItem("dewdrop.appearance.clipboard.v1", JSON.stringify({ opacity: 5 }));
+    expect(readAppearanceClipboard()?.theme).toBe("dark");
+    unsub();
   });
 });

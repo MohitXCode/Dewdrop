@@ -743,7 +743,9 @@ pub fn collect_asset_reference_counts(conn: &Connection) -> AppResult<HashMap<St
         >(&widgets_raw)
         {
             for w in widgets {
-                count_bg_ref(&mut counts, &w.appearance.background_config);
+                if let Some(ref bg) = w.background_config {
+                    count_bg_ref(&mut counts, bg);
+                }
             }
         }
         if let Ok(notes) = serde_json::from_str::<
@@ -751,7 +753,9 @@ pub fn collect_asset_reference_counts(conn: &Connection) -> AppResult<HashMap<St
         >(&notes_raw)
         {
             for n in notes {
-                count_bg_ref(&mut counts, &n.appearance.background_config);
+                if let Some(ref bg) = n.background_config {
+                    count_bg_ref(&mut counts, bg);
+                }
             }
         }
     }

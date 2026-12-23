@@ -640,16 +640,20 @@ pub fn import_backup_from_str_with_assets(
                 }
             }
             for w in &mut ws.widget_snapshots {
-                if let Some(ref id) = w.appearance.background_config.image_asset_id {
-                    if let Some(mapped) = asset_id_remap.get(id) {
-                        w.appearance.background_config.image_asset_id = Some(mapped.clone());
+                if let Some(ref mut bg) = w.background_config {
+                    if let Some(ref id) = bg.image_asset_id {
+                        if let Some(mapped) = asset_id_remap.get(id) {
+                            bg.image_asset_id = Some(mapped.clone());
+                        }
                     }
                 }
             }
             for n in &mut ws.note_snapshots {
-                if let Some(ref id) = n.appearance.background_config.image_asset_id {
-                    if let Some(mapped) = asset_id_remap.get(id) {
-                        n.appearance.background_config.image_asset_id = Some(mapped.clone());
+                if let Some(ref mut bg) = n.background_config {
+                    if let Some(ref id) = bg.image_asset_id {
+                        if let Some(mapped) = asset_id_remap.get(id) {
+                            bg.image_asset_id = Some(mapped.clone());
+                        }
                     }
                 }
             }

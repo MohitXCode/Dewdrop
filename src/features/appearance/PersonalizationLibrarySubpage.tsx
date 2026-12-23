@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
 import {
@@ -12,6 +12,7 @@ import {
   FolderOpen,
   History,
   Layers,
+  MoreVertical,
   Pencil,
   Plus,
   RotateCcw,
@@ -26,6 +27,7 @@ import { CURATED_BACKGROUND_PRESETS } from "@/features/appearance/backgroundPres
 import {
   copyAppearanceSnapshot,
   readAppearanceClipboard,
+  subscribeAppearanceClipboard,
 } from "@/features/appearance/appearanceClipboard";
 import { isTauriRuntime } from "@/services/dewdropService";
 import { useAppStore } from "@/stores/useAppStore";
@@ -195,7 +197,11 @@ export function PersonalizationLibrarySubpage({
   const [wsSaveName, setWsSaveName] = useState("");
   const [showWsSave, setShowWsSave] = useState(false);
   const [wsPreviewId, setWsPreviewId] = useState<string | null>(null);
+  const [confirmApplyStarterId, setConfirmApplyStarterId] = useState<string | null>(null);
   const [previousWorkspaceSnap, setPreviousWorkspaceSnap] = useState<unknown | null>(null);
+  const [openMenuId, setOpenMenuId] = useState<string | null>(null);
+  const [visiblePresetLimit, setVisiblePresetLimit] = useState(24);
+  const menuTriggerRefs = useRef<Record<string, HTMLButtonElement | null>>({});
   const [clipboardAvailable, setClipboardAvailable] = useState(() =>
     Boolean(readAppearanceClipboard()),
   );
@@ -236,7 +242,8 @@ export function PersonalizationLibrarySubpage({
   }, []);
 
   useEffect(() => {
-    if (!isTauriRuntime()) return;
+    const unsubClip = subscribeAppearanceClipboard(setClipboardAvailable);
+    if (!isTauriRuntime()) return unsubClip;
     let cancelled = false;
     void Promise.all([
       invoke<PersonalizationLibraryState>("get_personalization_library_state"),
@@ -257,6 +264,7 @@ export function PersonalizationLibrarySubpage({
     });
     return () => {
       cancelled = true;
+      unsubClip();
       unlisten?.();
       setDraftBackgroundPreview(null);
     };
@@ -733,13 +741,14 @@ export function PersonalizationLibrarySubpage({
                 <div className="text-[10.5px] font-semibold tracking-wide text-[var(--text-muted)] uppercase">
                   Saved Themes ({filteredPresets.length})
                 </div>
-                {filteredPresets.map((p) => {
+                {filteredPresets.slice(0, visiblePresetLimit).map((p) => {
                   const isApplied =
                     activeWidget?.backgroundConfig?.mode === p.backgroundConfig.mode &&
                     JSON.stringify(activeWidget?.backgroundConfig) ===
                       JSON.stringify(p.backgroundConfig);
+                  const menuOpen = openMenuId === p.id;
                   return (
-                    <div key={p.id} className="space-y-1">
+                    <div key={p.id} className="relative space-y-1">
                       <MiniatureThemeCard
                         name={p.name}
                         subtitle={p.description || `${p.theme} · ${p.backgroundConfig.mode}`}
@@ -768,70 +777,150 @@ export function PersonalizationLibrarySubpage({
                           )
                         }
                         actions={
-                          <div className="flex items-center gap-0.5">
-                            <button
-                              type="button"
-                              aria-label={`Apply targets for ${p.name}`}
-                              title="Apply to selected widgets / global / notes"
-                              onClick={() =>
-                                setApplyTargetPreset(applyTargetPreset?.id === p.id ? null : p)
-                              }
-                              className="rounded p-1 text-[var(--text-muted)] hover:text-[var(--text-primary)]"
-                            >
-                              <Layers className="h-3 w-3" />
-                            </button>
-                            <button
-                              type="button"
-                              aria-label={`Rename ${p.name}`}
-                              onClick={() => {
-                                setRenamingId(p.id);
-                                setRenameValue(p.name);
-                              }}
-                              className="rounded p-1 text-[var(--text-muted)] hover:text-[var(--text-primary)]"
-                            >
-                              <Pencil className="h-3 w-3" />
-                            </button>
-                            <button
-                              type="button"
-                              aria-label={`Duplicate ${p.name}`}
-                              onClick={() => {
-                                if (!isTauriRuntime()) return;
-                                void invoke("duplicate_appearance_preset", { id: p.id }).then(() =>
-                                  loadLibrary(),
-                                );
-                              }}
-                              className="rounded p-1 text-[var(--text-muted)] hover:text-[var(--text-primary)]"
-                            >
-                              <Copy className="h-3 w-3" />
-                            </button>
-                            <button
-                              type="button"
-                              aria-label={`Export ${p.name}`}
-                              onClick={() => void handleExportPreset(p)}
-                              className="rounded p-1 text-[var(--text-muted)] hover:text-[var(--text-primary)]"
-                            >
-                              <Download className="h-3 w-3" />
-                            </button>
-                            <button
-                              type="button"
-                              aria-label={`Update ${p.name} with current`}
-                              title="Update with current appearance"
-                              onClick={() => setConfirmUpdateId(p.id)}
-                              className="rounded p-1 text-[var(--text-muted)] hover:text-[var(--accent-primary)]"
-                            >
-                              <Sparkles className="h-3 w-3" />
-                            </button>
-                            <button
-                              type="button"
-                              aria-label={`Delete ${p.name}`}
-                              onClick={() => setConfirmDeleteId(p.id)}
-                              className="rounded p-1 text-[var(--text-muted)] hover:text-[var(--danger-text)]"
-                            >
-                              <Trash2 className="h-3 w-3" />
-                            </button>
-                          </div>
+                          <button
+                            ref={(el) => {
+                              menuTriggerRefs.current[p.id] = el;
+                            }}
+                            type="button"
+                            aria-label={`More actions for ${p.name}`}
+                            aria-haspopup="menu"
+                            aria-expanded={menuOpen}
+                            onClick={() => setOpenMenuId(menuOpen ? null : p.id)}
+                            className="dewdrop-focus rounded p-1 text-[var(--text-muted)] hover:bg-[var(--surface-hover)] hover:text-[var(--text-primary)]"
+                          >
+                            <MoreVertical className="h-3.5 w-3.5" />
+                          </button>
                         }
                       />
+
+                      {menuOpen && (
+                        <div
+                          role="menu"
+                          aria-label={`Actions for ${p.name}`}
+                          onKeyDown={(e) => {
+                            if (e.key === "Escape") {
+                              e.stopPropagation();
+                              setOpenMenuId(null);
+                              menuTriggerRefs.current[p.id]?.focus();
+                              return;
+                            }
+                            if (e.key === "ArrowDown" || e.key === "ArrowUp") {
+                              e.preventDefault();
+                              const items = Array.from(
+                                e.currentTarget.querySelectorAll<HTMLButtonElement>(
+                                  '[role="menuitem"]',
+                                ),
+                              );
+                              const idx = items.indexOf(
+                                document.activeElement as HTMLButtonElement,
+                              );
+                              const next =
+                                e.key === "ArrowDown"
+                                  ? (idx + 1) % items.length
+                                  : (idx - 1 + items.length) % items.length;
+                              items[next]?.focus();
+                            }
+                          }}
+                          className="absolute right-2 z-20 w-48 space-y-0.5 rounded-[var(--radius-md)] border border-[var(--border-subtle)] bg-[var(--surface-elevated)] p-1 text-[11px] shadow-lg"
+                        >
+                          <button
+                            type="button"
+                            role="menuitem"
+                            onClick={() => {
+                              setOpenMenuId(null);
+                              setRenamingId(p.id);
+                              setRenameValue(p.name);
+                            }}
+                            className="dewdrop-focus flex w-full items-center gap-2 rounded px-2 py-1 text-left text-[var(--text-primary)] hover:bg-[var(--surface-hover)]"
+                          >
+                            <Pencil className="h-3 w-3" />
+                            <span>Rename</span>
+                          </button>
+                          <button
+                            type="button"
+                            role="menuitem"
+                            onClick={() => {
+                              setOpenMenuId(null);
+                              setConfirmUpdateId(p.id);
+                            }}
+                            className="dewdrop-focus flex w-full items-center gap-2 rounded px-2 py-1 text-left text-[var(--text-primary)] hover:bg-[var(--surface-hover)]"
+                          >
+                            <Sparkles className="h-3 w-3" />
+                            <span>Update from current</span>
+                          </button>
+                          <button
+                            type="button"
+                            role="menuitem"
+                            onClick={() => {
+                              setOpenMenuId(null);
+                              if (!isTauriRuntime()) return;
+                              void invoke("duplicate_appearance_preset", { id: p.id }).then(() =>
+                                loadLibrary(),
+                              );
+                            }}
+                            className="dewdrop-focus flex w-full items-center gap-2 rounded px-2 py-1 text-left text-[var(--text-primary)] hover:bg-[var(--surface-hover)]"
+                          >
+                            <Copy className="h-3 w-3" />
+                            <span>Duplicate</span>
+                          </button>
+                          <button
+                            type="button"
+                            role="menuitem"
+                            onClick={() => {
+                              setOpenMenuId(null);
+                              copyAppearanceSnapshot({
+                                theme: p.theme,
+                                accentColor: p.accentColor,
+                                customAccentHex: p.customAccentHex ?? null,
+                                opacity: p.opacity,
+                                backgroundConfig: p.backgroundConfig,
+                              });
+                              setClipboardAvailable(true);
+                              setStatusMsg(`Copied "${p.name}" appearance.`);
+                            }}
+                            className="dewdrop-focus flex w-full items-center gap-2 rounded px-2 py-1 text-left text-[var(--text-primary)] hover:bg-[var(--surface-hover)]"
+                          >
+                            <ClipboardCopy className="h-3 w-3" />
+                            <span>Copy appearance</span>
+                          </button>
+                          <button
+                            type="button"
+                            role="menuitem"
+                            onClick={() => {
+                              setOpenMenuId(null);
+                              setApplyTargetPreset(applyTargetPreset?.id === p.id ? null : p);
+                            }}
+                            className="dewdrop-focus flex w-full items-center gap-2 rounded px-2 py-1 text-left text-[var(--text-primary)] hover:bg-[var(--surface-hover)]"
+                          >
+                            <Layers className="h-3 w-3" />
+                            <span>Apply to selected…</span>
+                          </button>
+                          <button
+                            type="button"
+                            role="menuitem"
+                            onClick={() => {
+                              setOpenMenuId(null);
+                              void handleExportPreset(p);
+                            }}
+                            className="dewdrop-focus flex w-full items-center gap-2 rounded px-2 py-1 text-left text-[var(--text-primary)] hover:bg-[var(--surface-hover)]"
+                          >
+                            <Download className="h-3 w-3" />
+                            <span>Export .dewtheme</span>
+                          </button>
+                          <button
+                            type="button"
+                            role="menuitem"
+                            onClick={() => {
+                              setOpenMenuId(null);
+                              setConfirmDeleteId(p.id);
+                            }}
+                            className="dewdrop-focus flex w-full items-center gap-2 rounded px-2 py-1 text-left text-[var(--danger-text)] hover:bg-[var(--danger-soft)]"
+                          >
+                            <Trash2 className="h-3 w-3" />
+                            <span>Delete</span>
+                          </button>
+                        </div>
+                      )}
 
                       {renamingId === p.id && (
                         <div className="flex items-center gap-1 rounded bg-[var(--surface-elevated)] p-1.5">
@@ -999,6 +1088,15 @@ export function PersonalizationLibrarySubpage({
                     </div>
                   );
                 })}
+                {filteredPresets.length > visiblePresetLimit && (
+                  <button
+                    type="button"
+                    onClick={() => setVisiblePresetLimit((n) => n + 24)}
+                    className="dewdrop-focus w-full rounded-[var(--radius-sm)] border border-[var(--border-subtle)] bg-[var(--surface-elevated)] py-1.5 text-[11px] font-medium text-[var(--text-primary)] hover:bg-[var(--surface-hover)]"
+                  >
+                    Show more ({filteredPresets.length - visiblePresetLimit} remaining)
+                  </button>
+                )}
               </div>
             )}
 
@@ -1250,6 +1348,10 @@ export function PersonalizationLibrarySubpage({
                   accentHex={ws.globalSnapshot.customAccentHex}
                   onPreview={() => setWsPreviewId(wsPreviewId === ws.id ? null : ws.id)}
                   onApply={() => {
+                    if (ws.isStarter) {
+                      setConfirmApplyStarterId(ws.id);
+                      return;
+                    }
                     if (!isTauriRuntime()) return;
                     void invoke<{ previousSnapshot: unknown }>("apply_workspace_theme", {
                       id: ws.id,
@@ -1292,6 +1394,39 @@ export function PersonalizationLibrarySubpage({
                     ) : undefined
                   }
                 />
+                {confirmApplyStarterId === ws.id && (
+                  <div className="flex items-center justify-between gap-2 rounded bg-[var(--surface-elevated)] px-2.5 py-1.5 text-[10.5px]">
+                    <span>
+                      Apply "{ws.name}" across all {widgets.length} widget(s)?
+                    </span>
+                    <div className="flex gap-1.5">
+                      <button
+                        type="button"
+                        onClick={() => setConfirmApplyStarterId(null)}
+                        className="rounded px-1.5 py-0.5 text-[var(--text-muted)]"
+                      >
+                        Cancel
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setConfirmApplyStarterId(null);
+                          if (!isTauriRuntime()) return;
+                          void invoke<{ previousSnapshot: unknown }>("apply_workspace_theme", {
+                            id: ws.id,
+                          }).then((res) => {
+                            setPreviousWorkspaceSnap(res.previousSnapshot);
+                            void refreshWidgets();
+                            setStatusMsg(`Applied workspace "${ws.name}".`);
+                          });
+                        }}
+                        className="rounded bg-[var(--accent-primary)] px-2 py-0.5 text-[var(--accent-contrast)]"
+                      >
+                        Apply to All
+                      </button>
+                    </div>
+                  </div>
+                )}
                 {wsPreviewId === ws.id && (
                   <div className="rounded bg-[var(--surface-elevated)] px-2.5 py-1.5 text-[10.5px] text-[var(--text-secondary)]">
                     Affects {widgets.length} widget(s)

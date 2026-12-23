@@ -53,13 +53,18 @@ export interface RecentAppearance {
 export interface WorkspaceWidgetSnapshot {
   widgetId: string;
   widgetName: string;
-  appearance: AppearanceSnapshot;
+  themeOverride?: ThemeMode | null;
+  accentOverride?: AccentColor | null;
+  opacityOverride?: number | null;
+  backgroundConfig?: BackgroundConfig | null;
 }
 
 export interface WorkspaceNoteSnapshot {
   noteId: string;
   noteTitle: string;
-  appearance: AppearanceSnapshot;
+  themeOverride?: ThemeMode | null;
+  opacity: number;
+  backgroundConfig?: BackgroundConfig | null;
 }
 
 export interface WorkspaceTheme {

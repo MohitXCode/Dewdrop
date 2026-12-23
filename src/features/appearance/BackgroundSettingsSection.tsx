@@ -16,6 +16,7 @@ import { BackgroundLayer } from "@/components/layout/BackgroundLayer";
 import {
   copyAppearanceSnapshot,
   readAppearanceClipboard,
+  subscribeAppearanceClipboard,
 } from "@/features/appearance/appearanceClipboard";
 import {
   createDefaultImageConfig,
@@ -104,10 +105,12 @@ export function BackgroundSettingsSection({
   );
 
   useEffect(() => {
-    if (!isTauriRuntime()) return;
+    const unsub = subscribeAppearanceClipboard(setClipboardAvailable);
+    if (!isTauriRuntime()) return unsub;
     void invoke<PersonalizationLibraryState>("get_personalization_library_state")
       .then((s) => setFavorites(s.favorites))
       .catch(() => {});
+    return unsub;
   }, []);
 
   const baselineComparable =
