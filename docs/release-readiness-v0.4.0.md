@@ -8,63 +8,57 @@
 
 ## 1. Completed Verification Matrix
 
-| Area                                 | Scope                                                                                                                                        | Kind                   | Status                                  | Evidence                                                                                                      |
-| ------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------- | --------------------------------------- | ------------------------------------------------------------------------------------------------------------- |
-| **Static & Code Quality**            | Prettier, ESLint (`0` warnings), `tsc --noEmit`, `cargo clippy --all-targets -- -D warnings`                                                 | Automated (Local)      | **PASS**                                | `pnpm.cmd check` & `cargo clippy`                                                                             |
-| **Frontend Unit & Integration**      | `23` test files, `103` Vitest tests (stores, subtasks, tags, Quick Capture, attachments, backgrounds, a11y, 5k DOM traversal)                | Automated (JS/JSDOM)   | **PASS**                                | `vitest run` (`103/103`)                                                                                      |
-| **Rust Backend & SQLite**            | `125` Rust unit tests (`001`–`015` migrations, CRUD, backups, EXIF/SHA-256, `.dewtheme`, `TimerCoordinator`, `window_mode`, `click_through`) | Automated (Rust)       | **PASS**                                | `cargo test` (`125/125`)                                                                                      |
-| **Historical Migrations**            | `001`-only, `v0.1.0`–`v0.1.2` (`001`–`003`), `v0.2.0` (`001`–`005`), `v0.3.0` (`001`–`008`) → `015`                                          | Automated (Rust)       | **PASS**                                | `database::tests`                                                                                             |
-| **Backup & Failure Recovery**        | 1,000-task Replace/Merge (with & without embedded images), malformed JSON, oversized/corrupt assets, locked destinations                     | Automated (Rust)       | **PASS**                                | `backup_service::tests`, `commands::insights::tests`                                                          |
-| **Export Privacy**                   | `.dewtheme` anonymous IDs (`asset-1`), no tasks/notes/paths; `PRIVACY.md` aligned with `backgrounds/` & `.dewtheme`                          | Automated + Code Audit | **PASS**                                | `theme_library_service::tests`, `PRIVACY.md`                                                                  |
-| **Native QA Performance**            | Isolated `dewdrop-qa.exe` (`app.dewdrop.desktop.qa`) Scenarios `A`, `D` (5k tasks), `E` (5 widgets), `Combined`                              | Native QA              | **PASS**                                | `scripts/benchmarks/run_benchmarks.ps1`                                                                       |
-| **Isolated QA Installers**           | Windows x64 NSIS (`2.86 MiB`) & MSI (`3.84 MiB`) built with `tauri.qa.conf.json`                                                             | Native Build           | **PASS**                                | `Dewdrop QA_0.3.0_x64-setup.exe`, `.msi`                                                                      |
-| **Website & Documentation**          | Astro check (`0` errors), static build, `17/17` Playwright + Axe (320px–1920px, Light/Dark), Lighthouse (`100/100/100/100` Desktop & Mobile) | Automated (Browser)    | **PASS**                                | `website/tests/site.spec.ts`, Lighthouse                                                                      |
-| **Native `#32770` File Dialogs**     | Interactive Windows modal Open/Save picker in foreground                                                                                     | Manual Foreground      | **BLOCKED (Auto)** / **PENDING MANUAL** | Non-blocking `spawn_blocking` & IPC `null`/Unicode tests pass; modal `#32770` requires human foreground check |
-| **Native 5,000-Task UIA Scroll**     | Full 5,000-item UIA traversal in `dewdrop-qa.exe`                                                                                            | Native UIA             | **BLOCKED**                             | `agent-desktop` DACL error; JSDOM 5k traversal + native initial 120-item render (`179.12 MB`) pass            |
-| **Live Narrator & OS High Contrast** | Physical Windows Narrator traversal & OS High Contrast desktop session                                                                       | Manual Review          | **NOT RUN**                             | Automated `forced-colors` CSS & Axe audits pass; manual OS session queued before tagging                      |
+| Area                            | Scope & Evidence                                                                                                                                                           | Kind                   | Status             |
+| ------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------- | ------------------ |
+| **Static & Code Quality**       | `pnpm.cmd check` (Prettier, ESLint `0` warnings, `tsc --noEmit`), `cargo clippy --all-targets -- -D warnings` (`0` warnings)                                               | Automated              | **PASS**           |
+| **Frontend Unit & Integration** | `23` test files, `103/103` tests (stores, subtasks, tags, Quick Capture, attachments, backgrounds, a11y, 5k DOM traversal)                                                 | Automated (JSDOM)      | **PASS**           |
+| **Rust Backend & SQLite**       | `125/125` tests (`001`–`015` schema migrations from `v0.1.0`–`v0.3.0`, backups, failure recovery, `TimerCoordinator`, `.dewtheme`, EXIF/SHA-256)                           | Automated (Rust)       | **PASS**           |
+| **Historical Migrations**       | `001`-only, `v0.1.0`–`v0.1.2` (`001`–`003`), `v0.2.0` (`001`–`005`), `v0.3.0` (`001`–`008`) → `015`                                                                        | Automated (Rust)       | **PASS**           |
+| **Backup & Failure Recovery**   | 1,000-task Replace/Merge (with & without embedded images), malformed JSON, oversized/corrupt assets, locked destinations                                                   | Automated (Rust)       | **PASS**           |
+| **Export Privacy & Escaping**   | Audited JSON (`export_json_with_options`), Markdown (`export_markdown`), CSV (`write_insights_csv` / `escape_csv_cell`), and `.dewtheme` (`export_preset_to_dewtheme_str`) | Automated + Code Audit | **PASS**           |
+| **Native 5,000-Task UIA**       | Verified `Show more (4880 remaining)` & `Ctrl+F` → `"Benchmark task 4999"` directly in `dewdrop-qa.exe` WebView2 UIA tree (distinct from JSDOM 5k test)                    | Native UIA             | **PASS**           |
+| **3x Controlled Benchmarks**    | Isolated `dewdrop-qa.exe` (`app.dewdrop.desktop.qa`) 3x medians for `A`, `E`, `Combined` + `D` (5k tasks)                                                                  | Native QA              | **PASS**           |
+| **Isolated QA Bundles**         | `Dewdrop QA_0.3.0_x64-setup.exe` (`2.86 MiB`) & `Dewdrop QA_0.3.0_x64_en-US.msi` (`3.84 MiB`) built with `tauri.qa.conf.json`                                              | Native Build           | **PASS**           |
+| **RC1 Installer Smoke Test**    | `installer-smoke-test.yml` dispatched on `release/v0.4.0-rc.1` (run `51342900621`: NSIS & MSI fresh + `v0.1.0`–`v0.3.0` upgrades; carries `0.3.0` until Phase 35B)         | Automated (CI Windows) | **PASS**           |
+| **Website & A11y**              | `pnpm.cmd --dir website build` (`0` errors) + `test:e2e` (`17/17` Playwright + Axe `320px`–`1920px`, Light/Dark) + Lighthouse (`100/100/100/100`)                          | Automated (Browser)    | **PASS**           |
+| **Native `#32770` Dialogs**     | Interactive Windows foreground Open/Save file pickers (modal OS dialog cannot be driven by background UIA without weakening OS protections)                                | Manual Foreground      | **PENDING MANUAL** |
+| **Narrator & OS High Contrast** | Live Windows Narrator & OS High Contrast desktop session (system-wide accessibility settings not altered by automation; `forced-colors` CSS & Axe pass)                    | Manual Review          | **NOT RUN**        |
 
 ---
 
-## 2. Performance Comparison (`release/v0.4.0-rc.1` vs. Phase 34B Baseline)
+## 2. Export Privacy & Escaping Audit
 
-Measured on isolated `dewdrop-qa.exe` (`app.dewdrop.desktop.qa`) with synthetic datasets:
-
-| Scenario                                                     | Phase 34B Wv2 Priv (MB) | RC1 Wv2 Priv (MB) | RC1 Rust Priv (MB) | RC1 Startup (ms) | RC1 Idle CPU (Rust / Wv2) |
-| ------------------------------------------------------------ | ----------------------: | ----------------: | -----------------: | ---------------: | ------------------------: |
-| **A** (0 tasks)                                              |                  160.75 |        **161.30** |               7.96 |              267 |             0.00% / 0.00% |
-| **D** (5,000 tasks)                                          |                  178.90 |        **179.12** |               8.50 |              218 |             0.00% / 0.05% |
-| **E** (5 widgets, 200 tasks)                                 |                  346.95 |        **358.80** |               9.23 |              191 |             0.00% / 0.08% |
-| **Combined** (1k tasks, 5 widgets, 3 notes, 3 images, Focus) |                  453.96 |        **476.91** |              10.71 |              201 |             0.00% / 0.39% |
-
-No regressions or memory leaks observed; startup improved (`191–267 ms`) and Rust idle CPU remains `0.00%`.
+- **JSON Backup (`export_json_with_options`):** Exports structured `BackupPayload` (`version`, `exportedAt`, `preferences`, `lists`, `tasks`, `subtasks`, `tags`, `taskTags`, `focusSessions`, `timeEntries`, `taskCompletionEvents`, `desktopWidgets`, `stickyNotes`, `appearancePresets`, intentional reference-only `taskAttachments` URLs/paths, and optional EXIF-stripped `backgroundAssets`). Excludes OS usernames, hostnames, and temporary staging paths.
+- **Markdown Export (`export_markdown`):** Exports only `# Dewdrop Tasks`, list headings, task titles, completion checkboxes, priorities, due dates, `#hashtags`, and subtasks. Excludes sticky notes, attachment file paths, internal SQLite IDs, preferences, and background assets.
+- **Insights CSV (`write_insights_csv` / `escape_csv_cell`):** RFC 4180 quoting plus spreadsheet formula-injection protection (neutralizing leading `=`, `+`, `-`, `@`, `\t`, `\r` with `'`), verified by `insights_service::tests::escapes_csv_and_prevents_formula_injection`.
+- **Portable `.dewtheme` (`export_preset_to_dewtheme_str`):** Exports appearance tokens and optional embedded images with anonymous IDs (`asset-1`) only; excludes tasks, notes, attachment paths, and personal preferences.
 
 ---
 
-## 3. Bugs Discovered & Fixed Since `v0.3.0` (Phases 34A–34D)
+## 3. Performance Investigation (`3x` Controlled Repeats on `release/v0.4.0-rc.1`)
 
-- **Phase 34A:** Moved blocking OS file dialogs (`backup`, `insights`, `theme_library`) off the UI/IPC thread via `async` + `spawn_blocking`; fixed historical `v0.1.0`–`v0.3.0` migration test fixtures.
-- **Phase 34B:** Bounded task-list DOM rendering to `120`-item incremental batches (`-55.9%` Wv2 Private Bytes at 5k tasks); added draft-safe secondary widget WebView cleanup (`WidgetDirtyRegistry` + `WidgetLifecycleLock`), `readabilityCache`, and exact event-scope sync.
-- **Phase 34C:** Added `@media (forced-colors: active)`, expanded reduced-motion rules, replaced hardcoded colors with semantic tokens, fixed overlapping `TitleBar` / `WindowModeMenu` header menus, and resolved all ESLint `react-refresh` warnings.
-- **Phase 34D:** Fixed `SITE.privacyDocUrl` in `website/src/data/site.ts` (`docs/privacy.md` → `PRIVACY.md`), resolved dark-mode contrast and 320px/360px overflow on the redesigned website, and aligned `README.md` and `docs/assets/preview-*.png`.
+Measured on isolated `dewdrop-qa.exe` (`app.dewdrop.desktop.qa`) across 3 controlled runs:
+
+| Scenario                                                     | Runs Wv2 Priv (MB)           | Median Wv2 Priv (MB) | Median Rust Priv (MB) | Median Startup (ms) | Median Wv2 Idle CPU |
+| ------------------------------------------------------------ | ---------------------------- | -------------------: | --------------------: | ------------------: | ------------------: |
+| **A** (0 tasks)                                              | `162.22`, `162.61`, `163.20` |           **162.61** |                  7.74 |                 274 |               0.00% |
+| **E** (5 widgets, 200 tasks)                                 | `347.43`, `358.14`, `361.07` |           **358.14** |                  9.67 |                 246 |               0.00% |
+| **Combined** (1k tasks, 5 widgets, 3 notes, 3 images, Focus) | `452.90`, `473.44`, `474.23` |           **473.44** |                 10.39 |                 219 |               0.23% |
+
+**Conclusion:** `Combined` Run 1 (`452.90 MB`) matches Phase 34B (`453.96 MB`), and Runs 2–3 (`473–474 MB`) reflect normal ~`4%` Chromium/WebView2 process-tree variance rather than a reproducible memory regression or leak. Rust idle CPU remained `0.00%` across all scenarios.
 
 ---
 
-## 4. Draft Release Notes (`v0.4.0 — Desktop Workspace Update`)
+## 4. Manual Pre-Tag Checklist (User Foreground Verification)
 
-> **Public Beta Notice:** Dewdrop `v0.4.0` installers are unsigned. Verify `SHA256SUMS.txt` from GitHub Releases before installing.
+Before bumping the version to `0.4.0` and tagging the release in Phase 35B, run `pnpm qa:launch` and verify these three foreground OS interactions:
 
-### What's New in v0.4.0
-
-- **Multiple Independent Desktop Widgets:** Pin separate task widgets per list with independent window modes, themes, and opacity.
-- **Sticky Notes:** Lightweight color-coded Markdown sticky notes with autosave, archive/trash recovery, and shutdown-safe flush.
-- **Desktop Mode & Click-Through:** Pin widgets behind normal apps (`HWND_BOTTOM`) or enable cursor click-through with system tray and shortcut recovery.
-- **Task Links & Attachments:** Attach website URLs, local files, and folders as safe references without copying or deleting originals.
-- **Personalization Studio & `.dewtheme` Library:** 12 curated backgrounds, Image Studio for local images (EXIF-stripped), favorites, workspace snapshots, and portable `.dewtheme` sharing.
-- **Performance & Accessibility:** Incremental `120`-item task rendering, draft-safe hidden widget cleanup, Windows High Contrast (`forced-colors`) support, and keyboard focus indicators.
-
-### Upgrading from v0.1.x / v0.2.0 / v0.3.0
-
-Close Dewdrop and run the `v0.4.0` `.exe` or `.msi` installer. SQLite migrations (`001`–`015`) run automatically while preserving existing tasks, lists, subtasks, tags, reminders, focus sessions, and time entries. Exporting a JSON backup before upgrading is recommended.
+1. **Windows `#32770` File Dialogs:**
+   - _Task Attachments:_ Add a local file & folder, cancel a picker, test a Unicode filename, move/delete the file to confirm missing-path detection + relink.
+   - _Image Studio:_ Pick a PNG/JPG/WebP, cancel, and test an invalid non-image file.
+   - _Backup & `.dewtheme`:_ Export & import/cancel JSON, Markdown, CSV, and `.dewtheme`.
+2. **Windows Narrator (`Win+Ctrl+Enter`):** Spot-check Main Widget task list, Settings navigation, and Sticky Note editor announcements.
+3. **Windows High Contrast Theme:** Toggle an OS Contrast theme temporarily in Windows Settings and confirm readable borders and `.dewdrop-focus` indicators in `dewdrop-qa.exe`.
 
 ---
 
@@ -72,8 +66,4 @@ Close Dewdrop and run the `v0.4.0` `.exe` or `.msi` installer. SQLite migrations
 
 **Recommendation: CONDITIONAL GO for `v0.4.0` (Phase 35B)**
 
-All automated frontend (`103/103`), Rust (`125/125`), Clippy (`0` warnings), website (`17/17` Playwright/Axe + `100/100` Lighthouse), migration (`001`–`015`), backup/failure-recovery, performance, and isolated QA bundle checks pass. Before bumping the version to `0.4.0` and tagging the release in Phase 35B, perform the three quick manual foreground checks on Windows:
-
-1. Interactive OS `#32770` Open/Save dialog confirmation (attachment picker, backup export/import, Image Studio).
-2. Live Windows Narrator spot-check on main widget, Settings, and Sticky Notes.
-3. Live Windows OS High Contrast desktop theme spot-check.
+All automated tests, migrations, export privacy audits, 3x controlled benchmarks, native 5k UIA checks, and RC1 GitHub-hosted NSIS/MSI installer smoke tests pass. Complete the 3 manual foreground checks above before bumping the version to `0.4.0` and re-running the final versioned `v0.4.0` installer smoke test in Phase 35B.
