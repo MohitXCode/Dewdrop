@@ -221,7 +221,7 @@ export function TaskComposer() {
           onBlur={() => setAcQuery(null)}
           maxLength={280}
           placeholder="Add a task..."
-          className="w-full bg-transparent text-[length:var(--font-size-task)] text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:outline-none"
+          className="dewdrop-focus w-full rounded bg-transparent text-[length:var(--font-size-task)] text-[var(--text-primary)] placeholder:text-[var(--text-muted)]"
         />
       </div>
 

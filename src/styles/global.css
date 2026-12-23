@@ -112,9 +112,78 @@ body,
   outline-offset: 2px;
 }
 
+@media (forced-colors: active) {
+  .dewdrop-shell,
+  [data-bg-mode] {
+    background: Canvas !important;
+    background-image: none !important;
+    color: CanvasText !important;
+    border-color: ButtonText !important;
+    box-shadow: none !important;
+  }
+
+  .dewdrop-shell [aria-hidden="true"][style*="background"] {
+    display: none !important;
+  }
+
+  button,
+  [role="button"],
+  [role="menuitem"],
+  [role="menuitemradio"],
+  [role="option"],
+  [role="tab"],
+  [role="switch"],
+  [role="checkbox"],
+  [role="radio"],
+  input,
+  select,
+  textarea {
+    forced-color-adjust: auto;
+    border-color: ButtonText;
+  }
+
+  button:disabled,
+  input:disabled,
+  [aria-disabled="true"] {
+    color: GrayText !important;
+    border-color: GrayText !important;
+  }
+
+  .dewdrop-focus:focus-visible,
+  button:focus-visible,
+  input:focus-visible,
+  select:focus-visible,
+  textarea:focus-visible,
+  [role="switch"]:focus-visible,
+  [role="checkbox"]:focus-visible,
+  [role="menuitem"]:focus-visible,
+  [role="tab"]:focus-visible {
+    outline: 2px solid Highlight !important;
+    outline-offset: 2px;
+  }
+
+  [aria-selected="true"],
+  [aria-checked="true"],
+  [aria-pressed="true"] {
+    outline: 1px solid Highlight;
+  }
+
+  [role="dialog"],
+  [role="menu"],
+  [role="alertdialog"] {
+    background: Canvas !important;
+    color: CanvasText !important;
+    border: 1px solid ButtonText !important;
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
-  .dewdrop-task-enter,
-  .dewdrop-panel-enter {
-    animation: none;
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
   }
 }

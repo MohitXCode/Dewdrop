@@ -329,7 +329,7 @@ export function TitleBar() {
                         onChange={(event) => setDraftTitle(event.target.value)}
                         onBlur={() => void commitTitle()}
                         onKeyDown={handleTitleKeyDown}
-                        className="w-full rounded bg-white/15 px-2 py-1 text-xs text-white outline-none ring-1 ring-[var(--accent-primary)]"
+                        className="dewdrop-focus w-full rounded bg-[var(--surface-elevated)] px-2 py-1 text-xs text-[var(--text-primary)] ring-1 ring-[var(--accent-primary)]"
                       />
                     </form>
                   );
@@ -405,7 +405,7 @@ export function TitleBar() {
 
             <form
               onSubmit={(event) => void handleCreateList(event)}
-              className="mt-1.5 flex items-center gap-1 border-t border-white/10 pt-1.5"
+              className="mt-1.5 flex items-center gap-1 border-t border-[var(--border-subtle)] pt-1.5"
             >
               <Plus className="ml-1 h-3.5 w-3.5 shrink-0 opacity-65" aria-hidden="true" />
               <input
@@ -415,12 +415,12 @@ export function TitleBar() {
                 value={newListName}
                 onChange={(event) => setNewListName(event.target.value)}
                 placeholder="New list..."
-                className="min-w-0 flex-1 bg-transparent px-1 py-1 text-xs text-white placeholder:text-white/50 focus:outline-none"
+                className="dewdrop-focus min-w-0 flex-1 rounded bg-transparent px-1 py-1 text-xs text-[var(--text-toast)] placeholder:text-[var(--text-muted)]"
               />
               <button
                 type="submit"
                 disabled={!newListName.trim()}
-                className="rounded bg-white/15 px-2 py-0.5 text-[11px] font-medium hover:bg-white/25 disabled:opacity-35"
+                className="dewdrop-focus rounded bg-[var(--accent-primary)] px-2 py-0.5 text-[11px] font-medium text-[var(--accent-contrast)] hover:opacity-90 disabled:opacity-35"
               >
                 Add
               </button>

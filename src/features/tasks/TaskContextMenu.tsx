@@ -158,7 +158,7 @@ export function TaskContextMenu({ task, anchorX, anchorY, onEdit, onClose }: Tas
     >
       {section === "reminder" && (
         <div className="space-y-1.5">
-          <div className="flex items-center justify-between border-b border-white/10 pb-1.5">
+          <div className="flex items-center justify-between border-b border-[var(--border-subtle)] pb-1.5">
             <button
               type="button"
               autoFocus
@@ -237,7 +237,7 @@ export function TaskContextMenu({ task, anchorX, anchorY, onEdit, onClose }: Tas
                   onClose();
                 }
               }}
-              className="dewdrop-focus w-full rounded bg-white/10 px-2 py-1 text-[11px] text-white outline-none"
+              className="dewdrop-focus w-full rounded border border-[var(--border-subtle)] bg-[var(--surface-row)] px-2 py-1 text-[11px] text-[var(--text-primary)]"
             />
           </div>
         </div>
@@ -245,7 +245,7 @@ export function TaskContextMenu({ task, anchorX, anchorY, onEdit, onClose }: Tas
 
       {section === "recurrence" && (
         <div className="space-y-1.5">
-          <div className="flex items-center justify-between border-b border-white/10 pb-1.5">
+          <div className="flex items-center justify-between border-b border-[var(--border-subtle)] pb-1.5">
             <button
               type="button"
               autoFocus
@@ -303,7 +303,7 @@ export function TaskContextMenu({ task, anchorX, anchorY, onEdit, onClose }: Tas
                 onChange={(event) =>
                   setRecInterval(Math.max(1, Math.min(365, Number(event.target.value) || 1)))
                 }
-                className="dewdrop-focus w-14 rounded bg-white/10 px-1.5 py-0.5 text-center text-[11px] text-white outline-none"
+                className="dewdrop-focus w-14 rounded border border-[var(--border-subtle)] bg-[var(--surface-row)] px-1.5 py-0.5 text-center text-[11px] text-[var(--text-primary)]"
               />
               <span className="text-[11px] opacity-80">
                 {recKind === "weekly"
@@ -334,8 +334,8 @@ export function TaskContextMenu({ task, anchorX, anchorY, onEdit, onClose }: Tas
                       onClick={() => toggleWeekday(day.iso)}
                       className={`dewdrop-focus rounded py-1 text-[10px] font-medium ${
                         selected
-                          ? "bg-white/25 text-white"
-                          : "bg-white/5 opacity-75 hover:bg-white/12"
+                          ? "bg-[var(--accent-primary)] text-[var(--accent-contrast)]"
+                          : "bg-[var(--surface-row)] text-[var(--text-secondary)] hover:bg-[var(--surface-hover)]"
                       }`}
                     >
                       {day.short}
@@ -354,7 +354,7 @@ export function TaskContextMenu({ task, anchorX, anchorY, onEdit, onClose }: Tas
                 type="date"
                 value={recEndDate}
                 onChange={(event) => setRecEndDate(event.target.value)}
-                className="dewdrop-focus w-full rounded bg-white/10 px-1 py-0.5 text-[10.5px] text-white outline-none"
+                className="dewdrop-focus w-full rounded border border-[var(--border-subtle)] bg-[var(--surface-row)] px-1 py-0.5 text-[10.5px] text-[var(--text-primary)]"
               />
             </div>
             <div>
@@ -366,7 +366,7 @@ export function TaskContextMenu({ task, anchorX, anchorY, onEdit, onClose }: Tas
                 placeholder="∞"
                 value={recMaxOccurrences}
                 onChange={(event) => setRecMaxOccurrences(event.target.value)}
-                className="dewdrop-focus w-full rounded bg-white/10 px-1.5 py-0.5 text-[10.5px] text-white outline-none"
+                className="dewdrop-focus w-full rounded border border-[var(--border-subtle)] bg-[var(--surface-row)] px-1.5 py-0.5 text-[10.5px] text-[var(--text-primary)]"
               />
             </div>
           </div>
