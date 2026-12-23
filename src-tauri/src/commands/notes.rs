@@ -116,11 +116,12 @@ pub async fn update_note(
                 return Err(err);
             }
         }
-        let title = if updated.title.is_empty() {
-            "Dewdrop Note".to_string()
+        let subject = if updated.title.trim().is_empty() {
+            "Dewdrop Note"
         } else {
-            updated.title.clone()
+            updated.title.trim()
         };
+        let title = crate::platform::window_title::format_window_title(&app, Some(subject));
         let _ = window.set_title(&title);
         if updated.visible && updated.deleted_at.is_none() && !updated.archived {
             let _ = window.show();

@@ -42,6 +42,18 @@ pub async fn create_widget(
 }
 
 #[tauri::command]
+pub fn sync_window_title(
+    app: AppHandle,
+    window: tauri::WebviewWindow,
+    subject: String,
+) -> AppResult<()> {
+    let title = crate::platform::window_title::format_window_title(&app, Some(&subject));
+    window
+        .set_title(&title)
+        .map_err(|err| AppError::Window(format!("Failed to set window title: {err}")))
+}
+
+#[tauri::command]
 pub fn set_widget_dirty_state(
     window: tauri::WebviewWindow,
     dirty_registry: State<'_, crate::WidgetDirtyRegistry>,
@@ -150,7 +162,8 @@ pub async fn update_widget(
     let prev_ct = previous.as_ref().map(|p| p.click_through);
     let updated = widget_service::update_widget(&db, input)?;
     if let Some(window) = app.get_webview_window(&updated.window_label) {
-        let _ = window.set_title(&updated.name);
+        let title = crate::platform::window_title::resolve_widget_title(&app, Some(&db), &updated);
+        let _ = window.set_title(&title);
         if updated.visible {
             let _ = window.show();
         } else {

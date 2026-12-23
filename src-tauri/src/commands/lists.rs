@@ -1,4 +1,4 @@
-use tauri::{AppHandle, State};
+use tauri::{AppHandle, Manager, State};
 
 use crate::database::Database;
 use crate::emit_data_changed;
@@ -29,6 +29,16 @@ pub fn rename_list(
     input: RenameListInput,
 ) -> AppResult<TaskList> {
     let updated = list_service::rename_list(&db, input)?;
+    if let Ok(widgets) = crate::services::widget_service::list_widgets(&db) {
+        let title = crate::platform::window_title::format_window_title(&app, Some(&updated.name));
+        for w in widgets {
+            if w.list_id.as_deref() == Some(updated.id.as_str()) {
+                if let Some(win) = app.get_webview_window(&w.window_label) {
+                    let _ = win.set_title(&title);
+                }
+            }
+        }
+    }
     emit_data_changed(&app, "lists");
     Ok(updated)
 }
