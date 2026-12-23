@@ -306,4 +306,191 @@ mod tests {
             .expect("check table");
         assert!(!table_exists);
     }
+
+    fn verify_integrity_and_fk(conn: &Connection) {
+        let integrity: String = conn
+            .query_row("PRAGMA integrity_check", [], |r| r.get(0))
+            .expect("integrity_check");
+        assert_eq!(integrity, "ok");
+
+        let mut fk_stmt = conn.prepare("PRAGMA foreign_key_check").expect("fk_check");
+        let fk_rows: Vec<String> = fk_stmt
+            .query_map([], |r| r.get::<_, String>(0))
+            .expect("fk map")
+            .collect::<Result<Vec<_>, _>>()
+            .expect("fk collect");
+        assert!(fk_rows.is_empty(), "foreign key violations: {fk_rows:?}");
+    }
+
+    #[test]
+    fn upgrades_historical_v010_v011_v012_v020_and_v030_schemas_to_015_safely() {
+        // 1. v0.1.0 / v0.1.1 (migration 001 only)
+        {
+            let mut conn = Connection::open_in_memory().unwrap();
+            Database::apply_migrations(&mut conn, &MIGRATIONS[..1]).unwrap();
+            conn.execute(
+                "INSERT INTO tasks (id, title, completed, position, created_at, updated_at)
+                 VALUES ('v010-t1', 'Legacy 任务 💧', 0, 0, 1700000001000, 1700000001000)",
+                [],
+            )
+            .unwrap();
+            conn.execute(
+                "INSERT INTO preferences (key, value, updated_at)
+                 VALUES ('app_preferences', '{\"theme\":\"dark\",\"opacity\":0.88}', 1700000001000)",
+                [],
+            )
+            .unwrap();
+
+            Database::apply_migrations(&mut conn, MIGRATIONS).unwrap();
+            Database::apply_migrations(&mut conn, MIGRATIONS).unwrap(); // idempotent re-init
+            verify_integrity_and_fk(&conn);
+
+            let (title, list_id, priority): (String, String, String) = conn
+                .query_row(
+                    "SELECT title, list_id, priority FROM tasks WHERE id = 'v010-t1'",
+                    [],
+                    |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?)),
+                )
+                .unwrap();
+            assert_eq!(title, "Legacy 任务 💧");
+            assert_eq!(list_id, "default");
+            assert_eq!(priority, "none");
+        }
+
+        // 2. v0.1.2 (migrations 001..003: lists, priorities, due dates, reminders, recurrence)
+        {
+            let mut conn = Connection::open_in_memory().unwrap();
+            Database::apply_migrations(&mut conn, &MIGRATIONS[..3]).unwrap();
+            conn.execute(
+                "INSERT INTO lists (id, name, position, created_at, updated_at)
+                 VALUES ('work', 'Work 💼', 1, 1700000002000, 1700000002000)",
+                [],
+            )
+            .unwrap();
+            conn.execute(
+                "INSERT INTO tasks (id, title, completed, position, list_id, priority, due_date, reminder_at, recurrence_rule, created_at, updated_at)
+                 VALUES ('v012-t1', 'Ship v0.1.2', 0, 0, 'work', 'high', '2026-12-25', 1766656800000, 'daily', 1700000002000, 1700000002000)",
+                [],
+            )
+            .unwrap();
+
+            Database::apply_migrations(&mut conn, MIGRATIONS).unwrap();
+            verify_integrity_and_fk(&conn);
+            let reminder: Option<i64> = conn
+                .query_row(
+                    "SELECT reminder_at FROM tasks WHERE id = 'v012-t1'",
+                    [],
+                    |r| r.get(0),
+                )
+                .unwrap();
+            assert_eq!(reminder, Some(1766656800000));
+        }
+
+        // 3. v0.2.0 (migrations 001..005: subtasks + tags)
+        {
+            let mut conn = Connection::open_in_memory().unwrap();
+            Database::apply_migrations(&mut conn, &MIGRATIONS[..5]).unwrap();
+            conn.execute(
+                "INSERT INTO tasks (id, title, completed, position, list_id, created_at, updated_at)
+                 VALUES ('v020-t1', 'Parent task', 0, 0, 'default', 1700000003000, 1700000003000)",
+                [],
+            )
+            .unwrap();
+            conn.execute(
+                "INSERT INTO subtasks (id, task_id, title, completed, position, created_at, updated_at)
+                 VALUES ('v020-s1', 'v020-t1', 'Subtask α', 1, 0, 1700000003000, 1700000003000)",
+                [],
+            )
+            .unwrap();
+            conn.execute(
+                "INSERT INTO tags (id, name, normalized_name, color, created_at, updated_at)
+                 VALUES ('v020-tag1', 'Design', 'design', 'sage', 1700000003000, 1700000003000)",
+                [],
+            )
+            .unwrap();
+            conn.execute(
+                "INSERT INTO task_tags (task_id, tag_id, created_at) VALUES ('v020-t1', 'v020-tag1', 1700000003000)",
+                [],
+            )
+            .unwrap();
+
+            Database::apply_migrations(&mut conn, MIGRATIONS).unwrap();
+            verify_integrity_and_fk(&conn);
+            let sub_count: i64 = conn
+                .query_row(
+                    "SELECT COUNT(*) FROM subtasks WHERE task_id = 'v020-t1'",
+                    [],
+                    |r| r.get(0),
+                )
+                .unwrap();
+            let tag_count: i64 = conn
+                .query_row(
+                    "SELECT COUNT(*) FROM task_tags WHERE task_id = 'v020-t1'",
+                    [],
+                    |r| r.get(0),
+                )
+                .unwrap();
+            assert_eq!((sub_count, tag_count), (1, 1));
+        }
+
+        // 4. v0.3.0 (migrations 001..008: Focus sessions, time tracking, completion events)
+        {
+            let mut conn = Connection::open_in_memory().unwrap();
+            Database::apply_migrations(&mut conn, &MIGRATIONS[..8]).unwrap();
+            conn.execute(
+                "INSERT INTO tasks (id, title, completed, position, list_id, estimated_duration_ms, created_at, updated_at)
+                 VALUES ('v030-t1', 'Deep Work', 1, 0, 'default', 3600000, 1700000004000, 1700000005000)",
+                [],
+            )
+            .unwrap();
+            conn.execute(
+                "INSERT INTO focus_sessions (id, task_id, task_title_snapshot, session_type, planned_duration_ms, actual_focused_ms, paused_duration_ms, cycle_position, status, started_at, ended_at, last_state_change_at, updated_at)
+                 VALUES ('v030-f1', 'v030-t1', 'Deep Work', 'focus', 1500000, 1500000, 0, 1, 'completed', 1700000004000, 1700150004000, 1700150004000, 1700150004000)",
+                [],
+            )
+            .unwrap();
+            conn.execute(
+                "INSERT INTO time_entries (id, task_id, task_title_snapshot, source, started_at, ended_at, duration_ms, paused_duration_ms, status, last_state_change_at, created_at, updated_at)
+                 VALUES ('v030-te1', 'v030-t1', 'Deep Work', 'stopwatch', 1700000004000, 1700180004000, 1800000, 0, 'completed', 1700180004000, 1700000004000, 1700180004000)",
+                [],
+            )
+            .unwrap();
+            conn.execute(
+                "INSERT INTO task_completion_events (id, task_id, task_title_snapshot, list_id, source, completed_at, created_at)
+                 VALUES ('v030-ce1', 'v030-t1', 'Deep Work', 'default', 'manual', 1700000005000, 1700000005000)",
+                [],
+            )
+            .unwrap();
+
+            Database::apply_migrations(&mut conn, MIGRATIONS).unwrap();
+            Database::apply_migrations(&mut conn, MIGRATIONS).unwrap();
+            verify_integrity_and_fk(&conn);
+
+            let (f_elapsed, te_dur, ce_count): (i64, i64, i64) = (
+                conn.query_row(
+                    "SELECT actual_focused_ms FROM focus_sessions WHERE id = 'v030-f1'",
+                    [],
+                    |r| r.get(0),
+                )
+                .unwrap(),
+                conn.query_row(
+                    "SELECT duration_ms FROM time_entries WHERE id = 'v030-te1'",
+                    [],
+                    |r| r.get(0),
+                )
+                .unwrap(),
+                conn.query_row(
+                    "SELECT COUNT(*) FROM task_completion_events WHERE task_id = 'v030-t1'",
+                    [],
+                    |r| r.get(0),
+                )
+                .unwrap(),
+            );
+            assert_eq!((f_elapsed, te_dur, ce_count), (1500000, 1800000, 1));
+            let mig_count: i64 = conn
+                .query_row("SELECT COUNT(*) FROM schema_migrations", [], |r| r.get(0))
+                .unwrap();
+            assert_eq!(mig_count, 15);
+        }
+    }
 }

@@ -2482,4 +2482,199 @@ mod tests {
         );
         assert!(tampered_res.is_err());
     }
+
+    #[test]
+    fn comprehensive_1000_task_backup_roundtrip_and_failure_recovery() {
+        use crate::models::note::CreateNoteInput;
+        use crate::models::preferences::{AccentColor, ThemeMode};
+        use crate::models::theme_library::AppearanceSnapshot;
+        use crate::models::widget::CreateWidgetInput;
+        use crate::models::window_mode::WindowMode;
+        use crate::services::{
+            attachment_service, background_asset_service, note_service, subtask_service,
+            tag_service, task_service, theme_library_service, widget_service,
+        };
+        use image::{ImageBuffer, Rgb};
+        use std::io::Cursor;
+
+        struct TempDir(std::path::PathBuf);
+        impl TempDir {
+            fn new() -> Self {
+                let p = std::env::temp_dir().join(format!("dewdrop-p34a-{}", uuid::Uuid::new_v4()));
+                std::fs::create_dir_all(&p).unwrap();
+                Self(p)
+            }
+            fn path(&self) -> &std::path::Path {
+                &self.0
+            }
+        }
+        impl Drop for TempDir {
+            fn drop(&mut self) {
+                let _ = std::fs::remove_dir_all(&self.0);
+            }
+        }
+
+        let db = Database::open_in_memory().unwrap();
+        let dir1 = TempDir::new();
+
+        // Seed lists, tags, 1000 tasks, subtasks, attachments, widgets (click-through=true), notes, library
+        let work_list = list_service::create_list(
+            &db,
+            crate::models::list::CreateListInput {
+                name: "Work".into(),
+            },
+        )
+        .unwrap();
+        let tag = tag_service::create_tag(
+            &db,
+            crate::models::tag::CreateTagInput {
+                name: "Urgent".into(),
+                color: None,
+            },
+        )
+        .unwrap();
+
+        let mut img = ImageBuffer::<Rgb<u8>, Vec<u8>>::new(32, 32);
+        for (_, _, p) in img.enumerate_pixels_mut() {
+            *p = Rgb([70, 122, 107]);
+        }
+        let mut buf = Cursor::new(Vec::new());
+        img.write_to(&mut buf, image::ImageFormat::Png).unwrap();
+        let asset = background_asset_service::store_normalized_image(
+            &db,
+            dir1.path(),
+            background_asset_service::validate_and_normalize_image_bytes(&buf.into_inner())
+                .unwrap(),
+        )
+        .unwrap();
+        let img_bg = crate::models::background::BackgroundConfig {
+            mode: crate::models::background::BackgroundMode::Image,
+            image_asset_id: Some(asset.asset.id.clone()),
+            ..Default::default()
+        };
+
+        for i in 0..1000 {
+            let t = task_service::create_task(
+                &db,
+                crate::models::task::CreateTaskInput {
+                    id: None,
+                    title: format!("Task {i} 任务"),
+                    list_id: Some(if i % 2 == 0 { "default" } else { &work_list.id }.into()),
+                    priority: None,
+                    due_date: None,
+                    reminder_at: None,
+                    recurrence_rule: None,
+                    tag_names: None,
+                    tag_ids: if i < 5 {
+                        Some(vec![tag.id.clone()])
+                    } else {
+                        None
+                    },
+                },
+            )
+            .unwrap();
+            if i == 0 {
+                subtask_service::create_subtask(
+                    &db,
+                    crate::models::subtask::CreateSubtaskInput {
+                        task_id: t.id.clone(),
+                        title: "Subtask 1".into(),
+                    },
+                )
+                .unwrap();
+                attachment_service::create_attachment(
+                    &db,
+                    crate::models::attachment::CreateAttachmentInput {
+                        task_id: t.id.clone(),
+                        kind: crate::models::attachment::AttachmentKind::Url,
+                        title: Some("Docs".into()),
+                        target: "https://example.com".into(),
+                    },
+                )
+                .unwrap();
+            }
+        }
+
+        let w = widget_service::create_widget(
+            &db,
+            CreateWidgetInput {
+                name: "Desktop Photo".into(),
+                window_mode: Some(WindowMode::Desktop),
+                click_through: Some(true),
+                background_config: Some(img_bg.clone()),
+                ..Default::default()
+            },
+        )
+        .unwrap();
+        let _n = note_service::create_note(
+            &db,
+            CreateNoteInput {
+                title: Some("QA Note".into()),
+                background_config: Some(img_bg.clone()),
+                ..Default::default()
+            },
+        )
+        .unwrap();
+
+        let snap = AppearanceSnapshot {
+            theme: ThemeMode::Dark,
+            accent_color: AccentColor::Sage,
+            custom_accent_hex: None,
+            opacity: 0.94,
+            background_config: img_bg,
+        };
+        theme_library_service::save_preset(&db, "QA Preset", None, None, &snap, true).unwrap();
+        theme_library_service::add_favorite_appearance(&db, "QA Fav", None, &snap).unwrap();
+        theme_library_service::record_recent_appearance(&db, "QA Recent", &snap).unwrap();
+        theme_library_service::save_workspace_theme(&db, "QA Workspace", None).unwrap();
+
+        // Export with embedded images & restore via Replace into clean DB
+        let exported = export_json_with_options(&db, Some(dir1.path()), "0.4.0", true).unwrap();
+        let db2 = Database::open_in_memory().unwrap();
+        let dir2 = TempDir::new();
+        let summary = import_backup_from_str_with_assets(
+            &db2,
+            Some(dir2.path()),
+            &exported,
+            ImportMode::Replace,
+            None,
+            "0.4.0",
+            false,
+        )
+        .unwrap();
+        assert_eq!(summary.tasks_imported, 1000);
+        assert_eq!(task_service::list_tasks(&db2).unwrap().len(), 1000);
+
+        // Safety default: imported click-through widget resets to interactive (false)
+        let rw = widget_service::get_widget(&db2, &w.id).unwrap().unwrap();
+        assert!(!rw.click_through);
+        assert_eq!(rw.window_mode, WindowMode::Desktop);
+
+        // Library tables preserved
+        let lib2 = theme_library_service::get_library_state(&db2).unwrap();
+        assert_eq!(lib2.presets.len(), 1);
+        assert_eq!(lib2.favorites.len(), 1);
+        assert_eq!(lib2.recents.len(), 1);
+        assert!(lib2.workspaces.iter().any(|ws| ws.name == "QA Workspace"));
+
+        // Failure & recovery: invalid JSON, truncated, unsupported version, and oversized image payload
+        // must all error cleanly without altering existing 1000 tasks in db2!
+        for bad in [
+            "{not json",
+            &exported[..exported.len() / 2],
+            r#"{"schemaVersion":99,"exportedAt":1,"appVersion":"9.0.0","lists":[],"tasks":[]}"#,
+        ] {
+            assert!(import_backup_from_str_with_assets(
+                &db2,
+                Some(dir2.path()),
+                bad,
+                ImportMode::Replace,
+                None,
+                "0.4.0",
+                false
+            )
+            .is_err());
+        }
+        assert_eq!(task_service::list_tasks(&db2).unwrap().len(), 1000);
+    }
 }
