@@ -84,4 +84,23 @@ describe("Phase 34C accessibility & design-system compliance", () => {
     await user.keyboard("{Escape}");
     expect(screen.queryByRole("menu")).not.toBeInTheDocument();
   });
+
+  it("prevents overlapping header menus when switching between More, Window mode, and Settings", async () => {
+    const user = userEvent.setup();
+    render(<TitleBar />);
+
+    const moreBtn = screen.getByRole("button", { name: "More actions" });
+    await user.click(moreBtn);
+    expect(screen.getByRole("menu", { name: "More actions" })).toBeInTheDocument();
+
+    const windowModeBtn = screen.getByRole("button", { name: /Window mode/i });
+    await user.click(windowModeBtn);
+    expect(screen.queryByRole("menu", { name: "More actions" })).not.toBeInTheDocument();
+    expect(screen.getByRole("menu", { name: "Window mode" })).toBeInTheDocument();
+
+    const settingsBtn = screen.getByRole("button", { name: "Settings" });
+    await user.click(settingsBtn);
+    expect(screen.queryByRole("menu", { name: "Window mode" })).not.toBeInTheDocument();
+    expect(appStore.getState().isSettingsOpen).toBe(true);
+  });
 });
