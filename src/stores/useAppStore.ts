@@ -24,6 +24,7 @@ import {
 import type { Subtask } from "@/types/subtask";
 import type { Tag, TagColor, TaskTagLink } from "@/types/tag";
 import type { RecurrenceRule, Task, TaskPriority, UpdateTaskInput } from "@/types/task";
+import { resolveTaskCreationDefaults } from "@/utils/taskCreation";
 import {
   DEFAULT_STOPWATCH_SNAPSHOT,
   type ActiveStopwatchSnapshot,
@@ -101,6 +102,7 @@ export interface AppState {
   settingsSection: SettingsSection;
   draftBackgroundPreview: BackgroundConfig | null;
   activeSmartView: SmartViewId | null;
+  highlightedTaskId: string | null;
   isSearchOpen: boolean;
   searchQuery: string;
   searchFilter: SearchFilter;
@@ -116,6 +118,9 @@ export interface AppState {
   initialize: () => Promise<void>;
   selectList: (listId: string) => Promise<void>;
   selectSmartView: (view: SmartViewId | null) => void;
+  openListInNewWidget: (listId: string) => Promise<DesktopWidget | null>;
+  navigateToTask: (taskId: string, listId: string) => Promise<boolean>;
+  clearHighlightedTask: () => void;
   openSearch: () => void;
   closeSearch: () => void;
   setSearchQuery: (query: string) => void;
@@ -242,6 +247,7 @@ export function createAppStore(adapter: DewdropAdapter = getDewdropAdapter()) {
     attachments: 0,
     preferences: 0,
   };
+  const openingWidgetListIds = new Set<string>();
   return createStore<AppState>((set, get) => ({
     lists: [],
     tasks: [],
@@ -249,6 +255,7 @@ export function createAppStore(adapter: DewdropAdapter = getDewdropAdapter()) {
     tags: [],
     taskTags: [],
     preferences: { ...DEFAULT_PREFERENCES },
+    highlightedTaskId: null,
     draftBackgroundPreview: null,
     activeWidget: null,
     globalPreferences: { ...DEFAULT_PREFERENCES },
@@ -419,6 +426,69 @@ export function createAppStore(adapter: DewdropAdapter = getDewdropAdapter()) {
       set({ activeSmartView: view, isSettingsOpen: false });
     },
 
+    clearHighlightedTask() {
+      set({ highlightedTaskId: null });
+    },
+
+    async openListInNewWidget(listId: string) {
+      const targetList = get().lists.find((l) => l.id === listId);
+      if (!targetList) return null;
+      if (openingWidgetListIds.has(listId)) return null;
+      openingWidgetListIds.add(listId);
+      try {
+        if (!isTauriRuntime()) {
+          await get().selectList(listId);
+          return null;
+        }
+        const created = await invoke<DesktopWidget>("create_widget", {
+          input: { listId: targetList.id, name: targetList.name },
+        });
+        set({ error: null });
+        return created;
+      } catch (error) {
+        set({ error: getErrorMessage(error) });
+        return null;
+      } finally {
+        openingWidgetListIds.delete(listId);
+      }
+    },
+
+    async navigateToTask(taskId: string, listId: string) {
+      set({
+        activeSmartView: null,
+        isSettingsOpen: false,
+        isFocusOpen: false,
+        isSearchOpen: false,
+        searchQuery: "",
+        searchFilter: "all",
+        searchTagIds: [],
+        searchUntaggedOnly: false,
+        searchHasSubtasksOnly: false,
+      });
+
+      let targetTask = get().tasks.find((t) => t.id === taskId);
+      if (!targetTask) {
+        const refreshed = await adapter.listTasks();
+        set({ tasks: refreshed });
+        targetTask = refreshed.find((t) => t.id === taskId);
+      }
+
+      if (!targetTask) {
+        set({ highlightedTaskId: null, error: "That task was deleted." });
+        return false;
+      }
+
+      const destListId = get().lists.some((l) => l.id === targetTask.listId)
+        ? targetTask.listId
+        : listId;
+      await get().selectList(destListId);
+      if (targetTask.completed && !get().preferences.showCompleted) {
+        await get().updatePreferences({ showCompleted: true });
+      }
+      set({ highlightedTaskId: targetTask.id, error: null });
+      return true;
+    },
+
     openSearch() {
       set({ isSearchOpen: true, isSettingsOpen: false });
     },
@@ -497,13 +567,20 @@ export function createAppStore(adapter: DewdropAdapter = getDewdropAdapter()) {
     async addTask(title: string, options?: AddTaskOptions) {
       const trimmed = title.trim();
       if (!trimmed) return false;
-      const listId = options?.listId ?? get().preferences.selectedListId;
+      const defaults = resolveTaskCreationDefaults({
+        lists: get().lists,
+        selectedListId: get().preferences.selectedListId,
+        activeSmartView: get().activeSmartView,
+        explicitListId: options?.listId ?? null,
+        explicitDueDate: options?.dueDate,
+      });
+      const listId = defaults.listId;
       try {
         const created = await adapter.createTask({
           listId,
           title: trimmed,
           priority: options?.priority,
-          dueDate: options?.dueDate,
+          dueDate: defaults.dueDate,
           reminderAt: options?.reminderAt,
           recurrenceRule: options?.recurrenceRule,
           tagNames: options?.tagNames,

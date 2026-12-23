@@ -2,12 +2,8 @@ import { useEffect, useMemo, useRef, useState, type FormEvent, type KeyboardEven
 import { Bell, Calendar, Hash, Plus, Repeat, X } from "lucide-react";
 import { TagAutocomplete, type AutocompleteOption } from "@/features/tags/TagAutocomplete";
 import { appStore, useAppStore } from "@/stores/useAppStore";
-import {
-  formatDueDateLabel,
-  formatRecurrenceLabel,
-  formatReminderLabel,
-  getQuickDueDate,
-} from "@/utils/dates";
+import { formatDueDateLabel, formatRecurrenceLabel, formatReminderLabel } from "@/utils/dates";
+import { resolveTaskCreationDefaults } from "@/utils/taskCreation";
 import { getActiveHashtagQuery, parseHashtags } from "@/utils/hashtagParse";
 import { parseSmartTaskInput } from "@/utils/smartParse";
 
@@ -86,14 +82,15 @@ export function TaskComposer() {
     return matches;
   }, [smartHashtagsEnabled, acQuery, tags]);
 
+  const lists = useAppStore((state) => state.lists);
   const effectiveDueDate =
     !keepOriginal && !dismissedDue && parsed?.dueDate
       ? parsed.dueDate
-      : activeSmartView === "smart:today"
-        ? getQuickDueDate("today")
-        : activeSmartView === "smart:upcoming"
-          ? getQuickDueDate("tomorrow")
-          : null;
+      : resolveTaskCreationDefaults({
+          lists,
+          selectedListId: null,
+          activeSmartView,
+        }).dueDate;
 
   const effectiveReminderAt =
     !keepOriginal && !dismissedReminder ? (parsed?.reminderAt ?? null) : null;

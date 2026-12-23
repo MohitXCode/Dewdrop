@@ -53,6 +53,7 @@ interface TaskItemProps {
   animateEntry: boolean;
   isDragging: boolean;
   isDropTarget: boolean;
+  isHighlighted?: boolean;
   onDragStartTask: (id: string, event: DragEvent<HTMLLIElement>) => void;
   onDragOverTask: (id: string, event: DragEvent<HTMLLIElement>) => void;
   onDropTask: (id: string, event: DragEvent<HTMLLIElement>) => void;
@@ -72,6 +73,7 @@ export const TaskItem = memo(function TaskItem({
   animateEntry,
   isDragging,
   isDropTarget,
+  isHighlighted = false,
   onDragStartTask,
   onDragOverTask,
   onDropTask,
@@ -163,6 +165,7 @@ export const TaskItem = memo(function TaskItem({
   return (
     <>
       <li
+        data-task-id={task.id}
         draggable={!isEditing}
         onDragStart={(event) => onDragStartTask(task.id, event)}
         onDragOver={(event) => onDragOverTask(task.id, event)}
@@ -176,7 +179,9 @@ export const TaskItem = memo(function TaskItem({
         className={`dewdrop-row dewdrop-focus group relative flex items-start gap-2.5 pr-2 pl-3 ${
           animateEntry ? "dewdrop-task-enter" : ""
         } ${isDragging ? "opacity-45" : "opacity-100"} ${
-          isDropTarget ? "ring-1 ring-[var(--accent-primary)] bg-[var(--accent-soft)]" : ""
+          isDropTarget || isHighlighted
+            ? "ring-2 ring-[var(--accent-primary)] bg-[var(--accent-soft)]"
+            : ""
         }`}
       >
         <span

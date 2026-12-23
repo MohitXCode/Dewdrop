@@ -29,7 +29,7 @@ describe("TaskList", () => {
 
   it("renders calm empty state when there are no tasks", () => {
     render(<TaskList />);
-    expect(screen.getByText("All clear.")).toBeInTheDocument();
+    expect(screen.getByText("Your inbox is clear.")).toBeInTheDocument();
     expect(screen.getByText("Enjoy a little breathing room.")).toBeInTheDocument();
   });
 

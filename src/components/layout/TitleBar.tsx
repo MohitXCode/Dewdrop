@@ -10,11 +10,14 @@ import {
   AlertCircle,
   BarChart3,
   Calendar,
-  CalendarClock,
+  CalendarDays,
   Check,
   CheckCircle2,
   ChevronDown,
+  ExternalLink,
+  Inbox,
   Layers,
+  List,
   MoreVertical,
   Pencil,
   Plus,
@@ -31,12 +34,28 @@ import { isTauriRuntime } from "@/services/dewdropService";
 import { appStore, useAppStore, type SmartViewId } from "@/stores/useAppStore";
 import { formatLocalIsoDate } from "@/utils/dates";
 
-const SMART_VIEW_META: { id: SmartViewId; label: string }[] = [
-  { id: "smart:all", label: "All Tasks" },
-  { id: "smart:today", label: "Today" },
-  { id: "smart:upcoming", label: "Upcoming" },
-  { id: "smart:overdue", label: "Overdue" },
-  { id: "smart:completed", label: "Completed" },
+const SMART_VIEW_META: { id: SmartViewId; label: string; description: string }[] = [
+  { id: "smart:today", label: "Today", description: "Today — Tasks due today" },
+  {
+    id: "smart:upcoming",
+    label: "Upcoming",
+    description: "Upcoming — Tasks scheduled for future dates",
+  },
+  {
+    id: "smart:overdue",
+    label: "Overdue",
+    description: "Overdue — Incomplete tasks past their due date",
+  },
+  {
+    id: "smart:completed",
+    label: "Completed",
+    description: "Completed — Finished tasks across lists",
+  },
+  {
+    id: "smart:all",
+    label: "All Tasks",
+    description: "All Tasks — Incomplete tasks across all lists",
+  },
 ];
 
 function getSmartViewCount(
@@ -65,7 +84,7 @@ function renderSmartViewIcon(view: SmartViewId) {
     case "smart:today":
       return <Calendar className="h-3 w-3 shrink-0 opacity-75" aria-hidden="true" />;
     case "smart:upcoming":
-      return <CalendarClock className="h-3 w-3 shrink-0 opacity-75" aria-hidden="true" />;
+      return <CalendarDays className="h-3 w-3 shrink-0 opacity-75" aria-hidden="true" />;
     case "smart:overdue":
       return (
         <AlertCircle className="h-3 w-3 shrink-0 text-[var(--priority-high)]" aria-hidden="true" />
@@ -93,7 +112,7 @@ export function TitleBar() {
   const isSettingsOpen = useAppStore((state) => state.isSettingsOpen);
 
   const activeList = lists.find((l) => l.id === selectedListId) ?? lists[0];
-  const activeListName = activeList?.name ?? "Today";
+  const activeListName = activeList?.name ?? "Inbox";
   const activeListId = activeList?.id ?? "default";
   const activeSmartMeta = SMART_VIEW_META.find((v) => v.id === activeSmartView) ?? null;
   const headerTitle = activeSmartMeta ? activeSmartMeta.label : activeListName;
@@ -109,6 +128,7 @@ export function TitleBar() {
 
   const selectList = useAppStore((state) => state.selectList);
   const selectSmartView = useAppStore((state) => state.selectSmartView);
+  const openListInNewWidget = useAppStore((state) => state.openListInNewWidget);
   const createList = useAppStore((state) => state.createList);
   const renameList = useAppStore((state) => state.renameList);
   const deleteList = useAppStore((state) => state.deleteList);
@@ -248,6 +268,11 @@ export function TitleBar() {
           </form>
         ) : (
           <div className="flex min-w-0 items-center gap-1">
+            {activeSmartMeta && (
+              <span className="inline-flex shrink-0 items-center text-[var(--accent-primary)]">
+                {renderSmartViewIcon(activeSmartMeta.id)}
+              </span>
+            )}
             <h1
               onDoubleClick={() => {
                 if (!activeSmartMeta) {
@@ -256,8 +281,10 @@ export function TitleBar() {
               }}
               title={
                 activeSmartMeta
-                  ? `Smart view: ${activeSmartMeta.label}`
-                  : "Double-click to rename list"
+                  ? activeSmartMeta.description
+                  : activeListId === "default"
+                    ? "Inbox — Your default task list (double-click to rename)"
+                    : "Double-click to rename list"
               }
               className="truncate text-[14px] font-semibold tracking-tight text-[var(--text-primary)]"
             >
@@ -306,6 +333,7 @@ export function TitleBar() {
                     key={view.id}
                     type="button"
                     role="menuitem"
+                    title={view.description}
                     onClick={() => {
                       selectSmartView(view.id);
                       setOpenMenu(null);
@@ -361,19 +389,39 @@ export function TitleBar() {
                     <button
                       type="button"
                       role="menuitem"
+                      title={
+                        list.id === "default"
+                          ? "Inbox — Your default task list"
+                          : `Switch to ${list.name}`
+                      }
                       onClick={() => {
                         void selectList(list.id);
                         setOpenMenu(null);
                       }}
                       className="flex min-w-0 flex-1 items-center gap-2 text-left"
                     >
-                      <Check
-                        className={`h-3 w-3 shrink-0 text-[var(--accent-primary)] ${
-                          isSelected ? "opacity-100" : "opacity-0"
-                        }`}
-                        aria-hidden="true"
-                      />
+                      {list.id === "default" ? (
+                        <Inbox
+                          className={`h-3 w-3 shrink-0 ${
+                            isSelected ? "text-[var(--accent-primary)]" : "opacity-70"
+                          }`}
+                          aria-hidden="true"
+                        />
+                      ) : (
+                        <List
+                          className={`h-3 w-3 shrink-0 ${
+                            isSelected ? "text-[var(--accent-primary)]" : "opacity-70"
+                          }`}
+                          aria-hidden="true"
+                        />
+                      )}
                       <span className="truncate">{list.name}</span>
+                      {isSelected && (
+                        <Check
+                          className="h-3 w-3 shrink-0 text-[var(--accent-primary)]"
+                          aria-hidden="true"
+                        />
+                      )}
                       <span className="ml-auto tabular-nums text-[11px] opacity-65">
                         {listOpenCount}
                       </span>
@@ -395,9 +443,21 @@ export function TitleBar() {
                         <>
                           <button
                             type="button"
+                            title="Open in new widget"
+                            aria-label={`Open "${list.name}" in new widget`}
+                            onClick={() => {
+                              void openListInNewWidget(list.id);
+                              setOpenMenu(null);
+                            }}
+                            className="dewdrop-focus rounded p-1 opacity-60 hover:bg-white/10 hover:opacity-100"
+                          >
+                            <ExternalLink className="h-3 w-3" aria-hidden="true" />
+                          </button>
+                          <button
+                            type="button"
                             aria-label={`Rename list "${list.name}"`}
                             onClick={() => beginEditTitle(list.id, list.name)}
-                            className="rounded p-1 opacity-60 hover:bg-white/10 hover:opacity-100"
+                            className="dewdrop-focus rounded p-1 opacity-60 hover:bg-white/10 hover:opacity-100"
                           >
                             <Pencil className="h-3 w-3" aria-hidden="true" />
                           </button>
@@ -406,7 +466,7 @@ export function TitleBar() {
                               type="button"
                               aria-label={`Delete list "${list.name}"`}
                               onClick={() => setConfirmDeleteId(list.id)}
-                              className="rounded p-1 opacity-60 hover:bg-red-500/25 hover:text-red-200 hover:opacity-100"
+                              className="dewdrop-focus rounded p-1 opacity-60 hover:bg-red-500/25 hover:text-red-200 hover:opacity-100"
                             >
                               <Trash2 className="h-3 w-3" aria-hidden="true" />
                             </button>

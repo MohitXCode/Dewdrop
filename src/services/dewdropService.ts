@@ -134,7 +134,7 @@ function createLocalPreviewAdapter(): DewdropAdapter {
     }
     const now = Date.now();
     const initial: TaskListModel[] = [
-      { id: "default", name: "Today", position: 0, createdAt: now, updatedAt: now },
+      { id: "default", name: "Inbox", position: 0, createdAt: now, updatedAt: now },
     ];
     window.localStorage.setItem(STORAGE_LISTS_KEY, JSON.stringify(initial));
     return initial;

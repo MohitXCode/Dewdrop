@@ -26,7 +26,7 @@ const sampleTags: Tag[] = [
 ];
 
 describe("resolveDestinationListId", () => {
-  it("falls back safely when saved or default list was deleted", () => {
+  it("falls back safely to Inbox when saved or default list was deleted", () => {
     expect(
       resolveDestinationListId(sampleLists, {
         quickCaptureDefaultListId: "deleted-default",
@@ -34,7 +34,7 @@ describe("resolveDestinationListId", () => {
         quickCaptureLastListId: "deleted-last",
         selectedListId: "work",
       }),
-    ).toBe("work");
+    ).toBe("default");
 
     expect(
       resolveDestinationListId(sampleLists, {
