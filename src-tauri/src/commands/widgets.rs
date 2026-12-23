@@ -41,6 +41,16 @@ pub async fn create_widget(
     Ok(widget)
 }
 
+fn hide_or_destroy_widget_window(app: &AppHandle, window_label: &str) {
+    if let Some(window) = app.get_webview_window(window_label) {
+        if window_label == "main" {
+            let _ = window.hide();
+        } else {
+            let _ = window.destroy();
+        }
+    }
+}
+
 #[tauri::command]
 pub async fn update_widget(
     app: AppHandle,
@@ -56,7 +66,7 @@ pub async fn update_widget(
         if updated.visible {
             let _ = window.show();
         } else {
-            let _ = window.hide();
+            hide_or_destroy_widget_window(&app, &updated.window_label);
         }
         if prev_mode != Some(updated.window_mode) {
             if let Err(err) = crate::platform::window_mode::apply_window_mode_checked(
@@ -167,9 +177,7 @@ pub async fn hide_widget(
             ..Default::default()
         },
     )?;
-    if let Some(window) = app.get_webview_window(&updated.window_label) {
-        let _ = window.hide();
-    }
+    hide_or_destroy_widget_window(&app, &updated.window_label);
     notify_widgets_changed(&app);
     Ok(updated)
 }
@@ -202,9 +210,7 @@ pub async fn hide_all_widgets(app: AppHandle, db: State<'_, Database>) -> AppRes
                 ..Default::default()
             },
         );
-        if let Some(window) = app.get_webview_window(&w.window_label) {
-            let _ = window.hide();
-        }
+        hide_or_destroy_widget_window(&app, &w.window_label);
     }
     notify_widgets_changed(&app);
     Ok(())
