@@ -18,7 +18,7 @@ const base = import.meta.env.BASE_URL.replace(/\/?$/, "/");
       <p class="lead">
         Dewdrop is local-first and offline-first by architecture. There are no
         user accounts, no analytics, no telemetry, and no background network
-        sync.
+        sync. (This static website is hosted separately on GitHub Pages.)
       </p>
 
       <div class="doc-blocks">
@@ -62,7 +62,7 @@ const base = import.meta.env.BASE_URL.replace(/\/?$/, "/");
       </div>
 
       <p class="doc-foot">
-        For full details, see <a href={`${SITE.repoUrl}/blob/main/PRIVACY.md`} target="_blank" rel="noopener noreferrer">PRIVACY.md</a> on GitHub.
+        For full details, see <a href={SITE.privacyDocUrl} target="_blank" rel="noopener noreferrer">PRIVACY.md</a> on GitHub.
       </p>
     </div>
   </section>

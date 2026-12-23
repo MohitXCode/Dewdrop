@@ -2,8 +2,7 @@
 import { SITE } from "../data/site";
 
 const base = import.meta.env.BASE_URL.replace(/\/?$/, "/");
-const primaryHref = SITE.releaseDownloadUrl ?? SITE.repoUrl;
-const primaryLabel = SITE.releaseDownloadUrl ? "Download" : "View on GitHub";
+const primaryHref = `${base}#download`;
 ---
 
 <header class="site-header" id="site-header">
@@ -15,9 +14,9 @@ const primaryLabel = SITE.releaseDownloadUrl ? "Download" : "View on GitHub";
 
     <nav class="desktop-nav" aria-label="Primary navigation">
       <a href={`${base}#features`}>Features</a>
-      <a href={`${base}#themes`}>Themes</a>
+      <a href={`${base}#themes`}>Personalization</a>
+      <a href={`${base}#download`}>Download</a>
       <a href={`${base}#faq`}>FAQ</a>
-      <a href={`${base}installation/`}>Install</a>
       <a href={SITE.repoUrl} target="_blank" rel="noopener noreferrer">GitHub</a>
     </nav>
 
@@ -38,13 +37,8 @@ const primaryLabel = SITE.releaseDownloadUrl ? "Download" : "View on GitHub";
         </svg>
       </button>
 
-      <a
-        class="btn btn-primary nav-cta"
-        href={primaryHref}
-        target={SITE.releaseDownloadUrl ? undefined : "_blank"}
-        rel={SITE.releaseDownloadUrl ? undefined : "noopener noreferrer"}
-      >
-        {primaryLabel}
+      <a class="btn btn-primary nav-cta" href={primaryHref}>
+        Download {SITE.version}
       </a>
 
       <button
@@ -67,10 +61,11 @@ const primaryLabel = SITE.releaseDownloadUrl ? "Download" : "View on GitHub";
   <div class="mobile-nav" id="mobile-nav" hidden>
     <nav class="container mobile-nav-inner" aria-label="Mobile navigation">
       <a href={`${base}#features`}>Features</a>
-      <a href={`${base}#demo`}>Demo</a>
-      <a href={`${base}#themes`}>Themes</a>
+      <a href={`${base}#demo`}>Interactive Demo</a>
+      <a href={`${base}#themes`}>Personalization</a>
+      <a href={`${base}#download`}>Download</a>
       <a href={`${base}#faq`}>FAQ</a>
-      <a href={`${base}installation/`}>Install</a>
+      <a href={`${base}installation/`}>Installation Guide</a>
       <a href={`${base}privacy/`}>Privacy</a>
       <a href={SITE.repoUrl} target="_blank" rel="noopener noreferrer">GitHub</a>
     </nav>
@@ -81,7 +76,6 @@ const primaryLabel = SITE.releaseDownloadUrl ? "Download" : "View on GitHub";
   const toggleBtn = document.getElementById("site-theme-toggle");
   const menuBtn = document.getElementById("mobile-menu-toggle");
   const mobileNav = document.getElementById("mobile-nav");
-  const header = document.getElementById("site-header");
 
   const updateThemeButton = (theme: string) => {
     if (!toggleBtn) return;
@@ -99,55 +93,42 @@ const primaryLabel = SITE.releaseDownloadUrl ? "Download" : "View on GitHub";
     document.documentElement.dataset.theme = next;
     try {
       localStorage.setItem("dewdrop-site-theme", next);
-    } catch {
-      // Ignore storage errors in restricted contexts.
-    }
+    } catch {}
     updateThemeButton(next);
-    window.dispatchEvent(new CustomEvent("dewdrop-site-theme-change", { detail: { theme: next } }));
   });
 
-  const closeMenu = () => {
-    if (!mobileNav || !menuBtn) return;
-    mobileNav.hidden = true;
-    menuBtn.setAttribute("aria-expanded", "false");
+  const setMenuOpen = (open: boolean) => {
+    if (!menuBtn || !mobileNav) return;
+    mobileNav.hidden = !open;
+    menuBtn.setAttribute("aria-expanded", open ? "true" : "false");
+    menuBtn.setAttribute("aria-label", open ? "Close navigation menu" : "Open navigation menu");
   };
 
   menuBtn?.addEventListener("click", () => {
-    if (!mobileNav || !menuBtn) return;
-    const isOpen = !mobileNav.hidden;
-    mobileNav.hidden = isOpen;
-    menuBtn.setAttribute("aria-expanded", isOpen ? "false" : "true");
+    setMenuOpen(Boolean(mobileNav?.hidden));
   });
 
   mobileNav?.querySelectorAll("a").forEach((link) => {
-    link.addEventListener("click", closeMenu);
+    link.addEventListener("click", () => setMenuOpen(false));
   });
 
-  document.addEventListener("keydown", (event) => {
-    if (event.key === "Escape") closeMenu();
+  document.addEventListener("keydown", (e) => {
+    if (e.key === "Escape" && mobileNav && !mobileNav.hidden) {
+      setMenuOpen(false);
+      menuBtn?.focus();
+    }
   });
-
-  const onScroll = () => {
-    header?.classList.toggle("is-scrolled", window.scrollY > 12);
-  };
-  onScroll();
-  window.addEventListener("scroll", onScroll, { passive: true });
 </script>
 
 <style>
   .site-header {
     position: sticky;
     top: 0;
-    z-index: 100;
+    z-index: 40;
     background: var(--bg-glass);
-    backdrop-filter: blur(16px);
-    -webkit-backdrop-filter: blur(16px);
-    border-bottom: 1px solid transparent;
-    transition: border-color 180ms ease;
-  }
-
-  .site-header.is-scrolled {
-    border-bottom-color: var(--border);
+    backdrop-filter: blur(14px);
+    -webkit-backdrop-filter: blur(14px);
+    border-bottom: 1px solid var(--border);
   }
 
   .nav-inner {
@@ -163,13 +144,9 @@ const primaryLabel = SITE.releaseDownloadUrl ? "Download" : "View on GitHub";
     align-items: center;
     gap: 10px;
     text-decoration: none;
-    font-weight: 650;
-    font-size: 16px;
-    letter-spacing: -0.015em;
-  }
-
-  .brand-icon {
-    display: block;
+    font-weight: 700;
+    font-size: 18px;
+    letter-spacing: -0.02em;
     flex-shrink: 0;
   }
 
@@ -184,6 +161,7 @@ const primaryLabel = SITE.releaseDownloadUrl ? "Download" : "View on GitHub";
 
   .desktop-nav a {
     text-decoration: none;
+    padding: 6px 2px;
     transition: color 140ms ease;
   }
 
@@ -200,28 +178,35 @@ const primaryLabel = SITE.releaseDownloadUrl ? "Download" : "View on GitHub";
   .icon-btn {
     width: 38px;
     height: 38px;
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
     border-radius: 10px;
     border: 1px solid var(--border);
     background: var(--bg-elevated);
     color: var(--text);
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
     cursor: pointer;
-    transition: background-color 140ms ease, border-color 140ms ease;
+    transition: border-color 140ms ease, background-color 140ms ease;
   }
 
   .icon-btn:hover {
-    background: var(--bg-muted);
     border-color: var(--border-strong);
+    background: var(--bg-muted);
   }
 
+  :global(:root[data-theme="light"]) .icon-moon,
+  :global(:root:not([data-theme="dark"])) .icon-moon {
+    display: block;
+  }
+  :global(:root[data-theme="light"]) .icon-sun,
   :global(:root:not([data-theme="dark"])) .icon-sun {
     display: none;
   }
-
   :global(:root[data-theme="dark"]) .icon-moon {
     display: none;
+  }
+  :global(:root[data-theme="dark"]) .icon-sun {
+    display: block;
   }
 
   .nav-cta {
@@ -241,17 +226,16 @@ const primaryLabel = SITE.releaseDownloadUrl ? "Download" : "View on GitHub";
   .mobile-nav-inner {
     display: flex;
     flex-direction: column;
-    padding-block: 14px;
+    padding-block: 12px 18px;
     gap: 4px;
   }
 
   .mobile-nav-inner a {
-    padding: 10px 8px;
     text-decoration: none;
-    font-size: 15px;
+    padding: 10px 12px;
+    border-radius: 10px;
     font-weight: 500;
     color: var(--text-secondary);
-    border-radius: 8px;
   }
 
   .mobile-nav-inner a:hover {
@@ -259,15 +243,14 @@ const primaryLabel = SITE.releaseDownloadUrl ? "Download" : "View on GitHub";
     color: var(--text);
   }
 
-  @media (max-width: 820px) {
-    .desktop-nav {
-      display: none;
-    }
-    .mobile-menu-btn {
-      display: inline-flex;
-    }
+  @media (max-width: 860px) {
+    .desktop-nav,
     .nav-cta {
       display: none;
+    }
+
+    .mobile-menu-btn {
+      display: inline-flex;
     }
   }
 </style>

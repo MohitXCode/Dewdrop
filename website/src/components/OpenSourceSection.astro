@@ -1,44 +1,47 @@
 ---
 import { SITE } from "../data/site";
+
+const base = import.meta.env.BASE_URL.replace(/\/?$/, "/");
 ---
 
-<section class="section oss-section">
+<section class="section oss-section" id="privacy">
   <div class="container">
     <div class="oss-card card reveal">
       <div class="oss-copy">
-        <span class="eyebrow">Free &amp; Open Source</span>
-        <h2>Built in the open.</h2>
+        <span class="eyebrow">Privacy &amp; Open Source</span>
+        <h2>Local-first by architecture.</h2>
         <p>
-          Dewdrop is licensed under the MIT License and developed transparently
-          on GitHub. Inspect the Rust backend, review the SQLite migrations,
-          report an issue, or contribute improvements.
+          Dewdrop stores your tasks, notes, local image assets, and portable
+          <code>.dewtheme</code> presets on your Windows device in SQLite—with no
+          mandatory account, no ads, and no application telemetry. (GitHub Pages
+          hosts this static website separately from the desktop app.)
         </p>
       </div>
 
       <div class="oss-links">
         <a class="oss-link" href={SITE.repoUrl} target="_blank" rel="noopener noreferrer">
           <strong>GitHub Repository</strong>
-          <span>Browse source code and commits</span>
+          <span>Inspect source code and releases</span>
         </a>
-        <a class="oss-link" href={SITE.issuesUrl} target="_blank" rel="noopener noreferrer">
-          <strong>Issue Tracker</strong>
-          <span>Report bugs or request features</span>
-        </a>
-        <a class="oss-link" href={SITE.contributingUrl} target="_blank" rel="noopener noreferrer">
-          <strong>Contributing Guide</strong>
-          <span>Setup, coding standards, and PR workflow</span>
-        </a>
-        <a class="oss-link" href={SITE.docsUrl} target="_blank" rel="noopener noreferrer">
-          <strong>Documentation</strong>
-          <span>Architecture, data storage, and design tokens</span>
-        </a>
-        <a class="oss-link" href={SITE.licenseUrl} target="_blank" rel="noopener noreferrer">
-          <strong>MIT License</strong>
-          <span>Permissive open-source licensing</span>
+        <a class="oss-link" href={`${base}privacy/`}>
+          <strong>Privacy Summary</strong>
+          <span>Local SQLite, backups, and image storage</span>
         </a>
         <a class="oss-link" href={SITE.securityUrl} target="_blank" rel="noopener noreferrer">
           <strong>Security Policy</strong>
-          <span>Responsible disclosure guidelines</span>
+          <span>Vulnerability reporting guidelines</span>
+        </a>
+        <a class="oss-link" href={SITE.licenseUrl} target="_blank" rel="noopener noreferrer">
+          <strong>MIT License</strong>
+          <span>Free and permissive open-source license</span>
+        </a>
+        <a class="oss-link" href={SITE.contributingUrl} target="_blank" rel="noopener noreferrer">
+          <strong>Contributing Guide</strong>
+          <span>Setup, checks, and PR workflow</span>
+        </a>
+        <a class="oss-link" href={SITE.discussionsUrl} target="_blank" rel="noopener noreferrer">
+          <strong>GitHub Discussions</strong>
+          <span>Questions, ideas, and community feedback</span>
         </a>
       </div>
     </div>
@@ -104,14 +107,14 @@ import { SITE } from "../data/site";
     color: var(--text-muted);
   }
 
-  @media (max-width: 860px) {
+  @media (max-width: 900px) {
     .oss-card {
       grid-template-columns: 1fr;
-      padding: 28px 22px;
+      padding: 24px;
     }
   }
 
-  @media (max-width: 540px) {
+  @media (max-width: 560px) {
     .oss-links {
       grid-template-columns: 1fr;
     }

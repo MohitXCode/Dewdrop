@@ -1,0 +1,148 @@
+---
+import { SITE } from "../data/site";
+
+const base = import.meta.env.BASE_URL.replace(/\/?$/, "/");
+---
+
+<section class="section download-section" id="download">
+  <div class="container">
+    <div class="download-card card reveal">
+      <div class="dl-copy">
+        <span class="eyebrow">Current Public Release · {SITE.versionLabel}</span>
+        <h2>Download Dewdrop for Windows.</h2>
+        <p>
+          Install the verified {SITE.version} public beta on 64-bit Windows 10 or
+          Windows 11. Your tasks, focus history, and settings stay locally on
+          your machine in SQLite.
+        </p>
+
+        <div class="dl-actions">
+          <a class="btn btn-primary" href={SITE.releaseExeUrl}>
+            Download Windows Installer (.exe · {SITE.releaseExeSize})
+          </a>
+          <a class="btn btn-secondary" href={SITE.releaseMsiUrl}>
+            MSI Installer (.msi · {SITE.releaseMsiSize})
+          </a>
+        </div>
+
+        <p class="dl-links">
+          <a href={SITE.releaseNotesUrl} target="_blank" rel="noopener noreferrer">
+            Release notes (v{SITE.version})
+          </a>
+          <span>·</span>
+          <a href={SITE.releaseChecksumsUrl} target="_blank" rel="noopener noreferrer">
+            SHA-256 checksums
+          </a>
+          <span>·</span>
+          <a href={`${base}installation/`}>Full installation guide</a>
+        </p>
+      </div>
+
+      <aside class="dl-trust" aria-label="Installer details and SmartScreen guidance">
+        <h3>Release &amp; Signing Status</h3>
+        <ul class="dl-meta-list">
+          <li><strong>Version:</strong> {SITE.versionLabel} (v{SITE.upcomingVersion} is unreleased)</li>
+          <li><strong>Platform:</strong> Windows 10 / 11 (x64 · WebView2)</li>
+          <li><strong>Code signing:</strong> Unsigned public beta</li>
+          <li><strong>License:</strong> {SITE.license} Open Source</li>
+        </ul>
+        <p class="dl-note">
+          Because this beta installer is currently unsigned, Windows SmartScreen
+          may display an unknown-publisher prompt. Verify the SHA-256 checksum
+          from GitHub Releases before installing.
+        </p>
+      </aside>
+    </div>
+  </div>
+</section>
+
+<style>
+  .download-card {
+    padding: 40px;
+    display: grid;
+    grid-template-columns: 1.2fr 0.8fr;
+    gap: 36px;
+    align-items: center;
+  }
+
+  .dl-copy,
+  .dl-trust {
+    min-width: 0;
+  }
+
+  .dl-copy h2 {
+    margin: 14px 0 12px;
+    font-size: clamp(1.85rem, 3.2vw, 2.4rem);
+    letter-spacing: -0.025em;
+    line-height: 1.14;
+  }
+
+  .dl-copy p {
+    margin: 0 0 22px;
+    color: var(--text-secondary);
+  }
+
+  .dl-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 12px;
+    margin-bottom: 16px;
+  }
+
+  .dl-links {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px;
+    font-size: 13.5px;
+    color: var(--text-muted);
+    margin: 0 !important;
+  }
+
+  .dl-links a {
+    color: var(--accent-ink);
+    font-weight: 600;
+    text-decoration: none;
+  }
+
+  .dl-links a:hover {
+    text-decoration: underline;
+  }
+
+  .dl-trust {
+    background: var(--bg);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-md);
+    padding: 20px;
+  }
+
+  .dl-trust h3 {
+    margin: 0 0 12px;
+    font-size: 15px;
+  }
+
+  .dl-meta-list {
+    list-style: none;
+    margin: 0 0 14px;
+    padding: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 7px;
+    font-size: 13.5px;
+    color: var(--text-secondary);
+  }
+
+  .dl-note {
+    margin: 0;
+    font-size: 12.5px;
+    color: var(--text-muted);
+    border-top: 1px solid var(--border);
+    padding-top: 12px;
+  }
+
+  @media (max-width: 900px) {
+    .download-card {
+      grid-template-columns: 1fr;
+      padding: 24px;
+    }
+  }
+</style>

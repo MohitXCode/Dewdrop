@@ -1,152 +1,238 @@
 ---
-import { SITE } from "../data/site";
+import { HERO_ENVIRONMENTS, SITE } from "../data/site";
 
 const base = import.meta.env.BASE_URL.replace(/\/?$/, "/");
-const primaryHref = SITE.releaseDownloadUrl ?? SITE.repoUrl;
-const primaryLabel = SITE.releaseDownloadUrl ? "Download for Windows" : "View on GitHub";
 ---
 
 <section class="hero section">
-  <div class="container hero-grid">
-    <div class="hero-copy">
-      <span class="eyebrow">Free and open source for Windows</span>
+  <div class="container">
+    <div class="hero-header">
+      <span class="eyebrow">Free &amp; Open Source for Windows 10 &amp; 11 · Local SQLite</span>
       <h1 class="hero-title">
-        Your tasks, focus, and progress.<br />Together on your desktop.
+        Your desktop.<br />Your little space for focus.
       </h1>
       <p class="hero-desc">
-        A little clarity for your day. Dewdrop brings calm task management, Pomodoro focus sessions,
-        time tracking, and local productivity insights into one lightweight Windows widget.
+        Dewdrop keeps tasks, Pomodoro focus sessions, and time tracking quietly on your Windows desktop—without cloud accounts, browser tabs, or telemetry.
       </p>
 
       <div class="hero-actions">
-        <a
-          class="btn btn-primary"
-          href={primaryHref}
-          target={SITE.releaseDownloadUrl ? undefined : "_blank"}
-          rel={SITE.releaseDownloadUrl ? undefined : "noopener noreferrer"}
-        >
-          {primaryLabel}
+        <a class="btn btn-primary" href={SITE.releaseDownloadUrl}>
+          Download for Windows
         </a>
-        <a class="btn btn-secondary" href="#demo">Try the demo</a>
-        {
-          SITE.releaseDownloadUrl && (
-            <a
-              class="btn btn-secondary"
-              href={SITE.repoUrl}
-              target="_blank"
-              rel="noopener noreferrer"
-            >
-              View on GitHub
-            </a>
-          )
-        }
+        <a class="btn btn-secondary" href="#demo">
+          Try the interactive demo
+        </a>
+        <a
+          class="btn btn-ghost"
+          href={SITE.repoUrl}
+          target="_blank"
+          rel="noopener noreferrer"
+        >
+          <svg width="17" height="17" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+            <path d="M12 2C6.477 2 2 6.484 2 12.017c0 4.425 2.865 8.18 6.839 9.504.5.092.682-.217.682-.483 0-.237-.008-.868-.013-1.703-2.782.605-3.369-1.343-3.369-1.343-.454-1.158-1.11-1.466-1.11-1.466-.908-.62.069-.608.069-.608 1.003.07 1.53 1.032 1.53 1.032.892 1.53 2.341 1.088 2.91.832.092-.647.35-1.088.636-1.338-2.22-.253-4.555-1.113-4.555-4.951 0-1.093.39-1.988 1.029-2.688-.103-.253-.446-1.272.098-2.65 0 0 .84-.27 2.75 1.026A9.564 9.564 0 0 1 12 6.844a9.59 9.59 0 0 1 2.504.337c1.909-1.296 2.747-1.027 2.747-1.027.546 1.379.202 2.398.1 2.651.64.7 1.028 1.595 1.028 2.688 0 3.848-2.339 4.695-4.566 4.943.359.309.678.92.678 1.855 0 1.338-.012 2.419-.012 2.747 0 .268.18.58.688.482A10.019 10.019 0 0 0 22 12.017C22 6.484 17.522 2 12 2Z" />
+          </svg>
+          <span>GitHub</span>
+        </a>
       </div>
 
       <p class="hero-meta">
-        {
-          SITE.releaseDownloadUrl
-            ? `v${SITE.version} Beta · Windows 10/11 · x64 · ${SITE.releaseExeSize}`
-            : "Windows 10 & 11 · Local SQLite storage · MIT License"
-        }
+        {SITE.versionLabel} · Windows 10/11 (x64) · {SITE.releaseExeSize} · {SITE.license} License
       </p>
     </div>
 
-    <div class="hero-visual">
-      <div class="wallpaper-frame" aria-label="Dewdrop desktop widget preview on a calm desktop backdrop">
-        <svg class="wallpaper-svg" viewBox="0 0 640 520" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
+    <div class="workspace-stage" id="hero-workspace" data-env="morning-dew" data-env-mode="light">
+      <div class="env-toolbar">
+        <div class="env-pills" role="group" aria-label="Desktop workspace environment">
+          {
+            HERO_ENVIRONMENTS.map((env, idx) => (
+              <button
+                type="button"
+                class:list={["env-pill", idx === 0 && "is-active"]}
+                data-hero-env={env.id}
+                data-hero-mode={env.mode}
+                data-hero-accent={env.accent}
+                data-hero-backdrop={env.backdrop}
+                aria-pressed={idx === 0 ? "true" : "false"}
+              >
+                <span class="env-dot" style={`background:${env.accent}`} aria-hidden="true" />
+                <span>{env.name}</span>
+              </button>
+            ))
+          }
+        </div>
+        <span class="stage-badge">Desktop Scene · Includes v0.4.0 Workspace Preview</span>
+      </div>
+
+      <div class="desktop-scene" id="hero-desktop-scene">
+        <svg class="scene-wallpaper" viewBox="0 0 1200 620" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
           <defs>
-            <linearGradient id="sky-grad" x1="0" y1="0" x2="1" y2="1">
-              <stop offset="0%" stop-color="var(--hero-sky-1)" />
-              <stop offset="55%" stop-color="var(--hero-sky-2)" />
-              <stop offset="100%" stop-color="var(--hero-sky-3)" />
+            <radialGradient id="dew-orb" cx="78%" cy="22%" r="48%">
+              <stop offset="0%" stop-color="var(--scene-glow, rgba(118, 163, 150, 0.4))" />
+              <stop offset="100%" stop-color="transparent" />
+            </radialGradient>
+            <linearGradient id="ridge-1" x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0%" stop-color="var(--scene-ridge-1, rgba(70, 122, 107, 0.16))" />
+              <stop offset="100%" stop-color="var(--scene-ridge-1, rgba(70, 122, 107, 0.04))" />
             </linearGradient>
-            <linearGradient id="ridge-back" x1="0" y1="0" x2="0" y2="1">
-              <stop offset="0%" stop-color="var(--hero-ridge-1)" stop-opacity="0.72" />
-              <stop offset="100%" stop-color="var(--hero-ridge-1)" stop-opacity="0.18" />
-            </linearGradient>
-            <linearGradient id="ridge-front" x1="0" y1="0" x2="0" y2="1">
-              <stop offset="0%" stop-color="var(--hero-ridge-2)" stop-opacity="0.88" />
-              <stop offset="100%" stop-color="var(--hero-ridge-2)" stop-opacity="0.32" />
+            <linearGradient id="ridge-2" x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0%" stop-color="var(--scene-ridge-2, rgba(41, 71, 63, 0.14))" />
+              <stop offset="100%" stop-color="var(--scene-ridge-2, rgba(41, 71, 63, 0.03))" />
             </linearGradient>
           </defs>
-          <rect width="640" height="520" fill="url(#sky-grad)" />
-          <circle cx="490" cy="110" r="64" fill="var(--hero-glow)" opacity="0.55" />
-          <path d="M0 330 Q160 250 320 305 T640 275 L640 520 L0 520 Z" fill="url(#ridge-back)" />
-          <path d="M0 395 Q210 320 410 380 T640 350 L640 520 L0 520 Z" fill="url(#ridge-front)" />
+          <rect width="1200" height="620" fill="url(#dew-orb)" />
+          <path d="M0 390 Q240 290 520 355 T1200 315 L1200 620 L0 620 Z" fill="url(#ridge-1)" />
+          <path d="M0 470 Q340 370 680 440 T1200 400 L1200 620 L0 620 Z" fill="url(#ridge-2)" />
         </svg>
+        <!-- Floating Task Widget -->
+        <div class="scene-window scene-tasks">
+          <div class="win-bar">
+            <div class="win-title">
+              <img src={`${base}brand/logo-flat.svg`} alt="" width="16" height="16" />
+              <span>Today</span>
+              <span class="win-pill">4</span>
+            </div>
+            <span class="win-tag">v0.3.0 Live</span>
+          </div>
+          <div class="win-composer">+ Add a task...</div>
+          <ul class="win-task-list">
+            <li class="win-task">
+              <span class="chk" aria-hidden="true"></span>
+              <div class="wt-body">
+                <strong>Finish portfolio redesign</strong>
+                <div class="wt-meta">
+                  <span class="prio high">High</span>
+                  <span>Today</span>
+                  <span class="tag-chip">#design</span>
+                </div>
+                <div class="wt-progress"><span style="width:66%"></span></div>
+              </div>
+            </li>
+            <li class="win-task">
+              <span class="chk" aria-hidden="true"></span>
+              <div class="wt-body">
+                <strong>Review project proposal</strong>
+                <div class="wt-meta">
+                  <span class="prio med">Med</span>
+                  <span>2 links</span>
+                  <span class="tag-chip">#writing</span>
+                </div>
+              </div>
+            </li>
+            <li class="win-task">
+              <span class="chk" aria-hidden="true"></span>
+              <div class="wt-body">
+                <strong>Plan weekend getaway</strong>
+                <div class="wt-meta">
+                  <span class="prio low">Low</span>
+                  <span class="tag-chip">#home</span>
+                </div>
+              </div>
+            </li>
+            <li class="win-task is-done">
+              <span class="chk checked" aria-hidden="true">✓</span>
+              <div class="wt-body">
+                <span>Water the plants</span>
+              </div>
+            </li>
+          </ul>
+        </div>
 
-        <div class="widget-stage">
-          <img
-            src={`${base}brand/preview-light.png`}
-            alt="Dewdrop desktop widget in light theme showing Today tasks"
-            class="widget-shot widget-shot-light"
-            width="322"
-            height="422"
-            loading="eager"
-            fetchpriority="high"
-          />
-          <img
-            src={`${base}brand/preview-dark.png`}
-            alt="Dewdrop desktop widget in dark theme showing Today tasks"
-            class="widget-shot widget-shot-dark"
-            width="322"
-            height="422"
-            loading="eager"
-            fetchpriority="high"
-          />
+        <!-- Right column: Quick Capture + Sticky Note + Focus Timer -->
+        <div class="scene-side">
+          <!-- Quick Capture -->
+          <div class="scene-window scene-capture">
+            <div class="qc-row">
+              <img src={`${base}brand/logo-flat.svg`} alt="" width="16" height="16" />
+              <span class="qc-text">Read for 20 minutes <strong>#evening</strong></span>
+              <kbd class="qc-kbd">Ctrl+Shift+A</kbd>
+            </div>
+          </div>
+
+          <div class="scene-pair">
+            <!-- Personalized Sticky Note (v0.4.0) -->
+            <div class="scene-window scene-note">
+              <div class="win-bar">
+                <span class="win-title">Morning Notes</span>
+                <span class="win-tag preview">v0.4.0 Preview</span>
+              </div>
+              <ul class="note-lines">
+                <li>Keep the desk clear</li>
+                <li>Refine hero typography</li>
+                <li>Pick up coffee beans at 5pm</li>
+              </ul>
+              <div class="note-foot">Saved locally</div>
+            </div>
+
+            <!-- Compact Active Focus Timer -->
+            <div class="scene-window scene-focus">
+              <div class="win-bar">
+                <span class="win-title">Focus Mode</span>
+                <span class="win-tag">v0.3.0 Live</span>
+              </div>
+              <div class="focus-ring">
+                <span class="focus-time">24:18</span>
+                <span class="focus-sub">Focus · 2/4</span>
+              </div>
+              <div class="focus-task">Finish portfolio redesign</div>
+            </div>
+          </div>
         </div>
       </div>
     </div>
   </div>
 </section>
 
+<script>
+  const stage = document.getElementById("hero-workspace");
+  const scene = document.getElementById("hero-desktop-scene");
+  const envBtns = document.querySelectorAll<HTMLButtonElement>("[data-hero-env]");
+
+  envBtns.forEach((btn) => {
+    btn.addEventListener("click", () => {
+      const envId = btn.dataset.heroEnv ?? "morning-dew";
+      const mode = btn.dataset.heroMode ?? "light";
+      const accent = btn.dataset.heroAccent ?? "#467A6B";
+      const backdrop = btn.dataset.heroBackdrop ?? "";
+
+      if (stage && scene) {
+        stage.dataset.env = envId;
+        stage.dataset.envMode = mode;
+        scene.style.setProperty("--scene-accent", accent);
+        scene.style.background = backdrop;
+      }
+
+      envBtns.forEach((b) => {
+        const active = b === btn;
+        b.classList.toggle("is-active", active);
+        b.setAttribute("aria-pressed", active ? "true" : "false");
+      });
+    });
+  });
+</script>
+
 <style>
-  :global(:root) {
-    --hero-sky-1: #dbeae4;
-    --hero-sky-2: #c5ddd4;
-    --hero-sky-3: #e7f0ec;
-    --hero-glow: #f8fbf9;
-    --hero-ridge-1: #84ab9e;
-    --hero-ridge-2: #467a6b;
-  }
-
-  :global(:root[data-theme="dark"]) {
-    --hero-sky-1: #162420;
-    --hero-sky-2: #1c2e28;
-    --hero-sky-3: #121b18;
-    --hero-glow: #638b80;
-    --hero-ridge-1: #29473f;
-    --hero-ridge-2: #172a25;
-  }
-
   .hero {
-    padding-top: 56px;
-    padding-bottom: 72px;
+    padding-top: 48px;
+    padding-bottom: 56px;
   }
 
-  .hero-grid {
-    display: grid;
-    grid-template-columns: 1.05fr 0.95fr;
-    align-items: center;
-    gap: 48px;
-  }
-
-  .hero-copy,
-  .hero-visual {
-    min-width: 0;
+  .hero-header {
+    max-width: 740px;
+    margin: 0 auto 38px;
+    text-align: center;
   }
 
   .hero-title {
-    margin: 18px 0 18px;
-    font-size: clamp(2.4rem, 4.6vw, 3.6rem);
-    line-height: 1.08;
-    letter-spacing: -0.03em;
-    font-weight: 700;
+    margin: 16px 0 16px;
+    font-size: clamp(2.3rem, 4.8vw, 3.6rem);
+    line-height: 1.07;
+    letter-spacing: -0.035em;
+    font-weight: 750;
   }
 
   .hero-desc {
-    margin: 0 0 28px;
-    max-width: 490px;
+    margin: 0 auto 26px;
+    max-width: 58ch;
     font-size: 17.5px;
     color: var(--text-secondary);
   }
@@ -154,71 +240,405 @@ const primaryLabel = SITE.releaseDownloadUrl ? "Download for Windows" : "View on
   .hero-actions {
     display: flex;
     flex-wrap: wrap;
+    justify-content: center;
     gap: 12px;
   }
 
+  .btn-ghost {
+    background: transparent;
+    border: 1px solid var(--border);
+    color: var(--text);
+  }
+
+  .btn-ghost:hover {
+    background: var(--bg-muted);
+    border-color: var(--border-strong);
+  }
+
   .hero-meta {
-    margin: 18px 0 0;
+    margin: 16px 0 0;
     font-size: 13px;
     color: var(--text-muted);
   }
 
-  .wallpaper-frame {
-    position: relative;
-    border-radius: 26px;
-    overflow: hidden;
+  .workspace-stage {
     border: 1px solid var(--border);
+    border-radius: 24px;
+    background: var(--bg-elevated);
     box-shadow: var(--shadow-lg);
-    padding: 28px 24px;
-    display: flex;
-    justify-content: center;
-    align-items: center;
-    min-height: 460px;
+    overflow: hidden;
   }
 
-  .wallpaper-svg {
+  .env-toolbar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 12px;
+    padding: 14px 20px;
+    border-bottom: 1px solid var(--border);
+    background: var(--bg-elevated);
+  }
+
+  .env-pills {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+
+  .env-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+    padding: 6px 12px;
+    border-radius: 999px;
+    border: 1px solid var(--border);
+    background: var(--bg);
+    color: var(--text);
+    font-size: 12.5px;
+    font-weight: 600;
+    cursor: pointer;
+    transition: border-color 140ms ease, background-color 140ms ease;
+  }
+
+  .env-pill.is-active {
+    border-color: var(--accent);
+    background: var(--accent-soft);
+  }
+
+  .env-dot {
+    width: 10px;
+    height: 10px;
+    border-radius: 50%;
+  }
+
+  .stage-badge {
+    font-size: 12px;
+    color: var(--text-muted);
+    font-weight: 500;
+  }
+
+  .desktop-scene {
+    position: relative;
+    overflow: hidden;
+    --scene-accent: #467a6b;
+    --scene-glow: rgba(118, 163, 150, 0.38);
+    --scene-ridge-1: rgba(70, 122, 107, 0.15);
+    --scene-ridge-2: rgba(41, 71, 63, 0.12);
+    --win-bg: rgba(255, 255, 255, 0.94);
+    --win-border: rgba(23, 27, 26, 0.11);
+    --win-text: #171b1a;
+    --win-muted: #5a6762;
+    --win-soft: #f1f5f3;
+    background: linear-gradient(135deg, #ddece6 0%, #eff5f2 50%, #d4e6df 100%);
+    padding: 36px 32px;
+    display: grid;
+    grid-template-columns: 1fr 1.15fr;
+    gap: 24px;
+    align-items: start;
+    transition: background 240ms ease;
+  }
+
+  .scene-wallpaper {
     position: absolute;
     inset: 0;
     width: 100%;
     height: 100%;
     pointer-events: none;
+    z-index: 0;
   }
 
-  .widget-stage {
+  .scene-window,
+  .scene-side {
     position: relative;
     z-index: 1;
-    width: min(100%, 322px);
+  }
+
+  .workspace-stage[data-env-mode="dark"] .desktop-scene {
+    --scene-glow: rgba(122, 165, 235, 0.25);
+    --scene-ridge-1: rgba(255, 255, 255, 0.06);
+    --scene-ridge-2: rgba(0, 0, 0, 0.22);
+    --win-bg: rgba(24, 31, 29, 0.92);
+    --win-border: rgba(246, 249, 248, 0.14);
+    --win-text: #f3f7f5;
+    --win-muted: #a4b5ae;
+    --win-soft: rgba(255, 255, 255, 0.07);
+  }
+
+  .scene-window {
+    background: var(--win-bg);
+    color: var(--win-text);
+    border: 1px solid var(--win-border);
+    border-radius: 16px;
+    box-shadow: 0 18px 40px -12px rgba(0, 0, 0, 0.18);
+    padding: 14px 16px;
+    backdrop-filter: blur(10px);
+  }
+
+  .win-bar {
     display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    margin-bottom: 12px;
+  }
+
+  .win-title {
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+    font-weight: 700;
+    font-size: 13.5px;
+  }
+
+  .win-pill {
+    font-size: 11px;
+    padding: 1px 7px;
+    border-radius: 999px;
+    background: var(--win-soft);
+    color: var(--win-muted);
+  }
+
+  .win-tag {
+    font-size: 10.5px;
+    font-weight: 700;
+    padding: 2px 7px;
+    border-radius: 6px;
+    background: var(--win-soft);
+    color: var(--win-muted);
+  }
+
+  .win-tag.preview {
+    background: rgba(70, 122, 107, 0.16);
+    color: #29473f;
+  }
+
+  .workspace-stage[data-env-mode="dark"] .win-tag.preview {
+    color: #b8d8cc;
+  }
+
+  .win-composer {
+    padding: 9px 12px;
+    border-radius: 10px;
+    background: var(--win-soft);
+    color: var(--win-muted);
+    font-size: 13px;
+    margin-bottom: 12px;
+  }
+
+  .win-task-list {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+  }
+
+  .win-task {
+    display: flex;
+    align-items: flex-start;
+    gap: 10px;
+    font-size: 13.5px;
+  }
+
+  .win-task.is-done {
+    color: var(--win-muted);
+    text-decoration: line-through;
+  }
+
+  .chk {
+    width: 17px;
+    height: 17px;
+    border-radius: 50%;
+    border: 1.5px solid var(--win-muted);
+    flex-shrink: 0;
+    margin-top: 2px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 10px;
+  }
+
+  .chk.checked {
+    background: var(--scene-accent);
+    border-color: var(--scene-accent);
+    color: #fff;
+  }
+
+  .wt-body {
+    flex: 1;
+    min-width: 0;
+  }
+
+  .wt-body strong {
+    display: block;
+    font-weight: 600;
+    font-size: 13.5px;
+  }
+
+  .wt-meta {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    margin-top: 4px;
+    font-size: 11.5px;
+    color: var(--win-muted);
+    align-items: center;
+  }
+
+  .prio {
+    font-weight: 600;
+    padding: 1px 6px;
+    border-radius: 6px;
+    background: var(--win-soft);
+  }
+
+  .prio.high { color: #b02a2a; }
+  .prio.med { color: #85530c; }
+  .prio.low { color: #2b508f; }
+
+  .workspace-stage[data-env-mode="dark"] .prio.high { color: #f29b9b; }
+  .workspace-stage[data-env-mode="dark"] .prio.med { color: #ebc078; }
+  .workspace-stage[data-env-mode="dark"] .prio.low { color: #9bc0f7; }
+
+  .tag-chip {
+    padding: 1px 7px;
+    border-radius: 999px;
+    background: rgba(70, 122, 107, 0.14);
+    color: #29473f;
+    font-weight: 600;
+  }
+
+  .workspace-stage[data-env-mode="dark"] .tag-chip {
+    color: #b8d8cc;
+  }
+
+  .wt-progress {
+    height: 4px;
+    border-radius: 99px;
+    background: var(--win-soft);
+    margin-top: 7px;
+    overflow: hidden;
+  }
+
+  .wt-progress span {
+    display: block;
+    height: 100%;
+    background: var(--scene-accent);
+    border-radius: 99px;
+  }
+
+  .scene-side {
+    display: flex;
+    flex-direction: column;
+    gap: 18px;
+  }
+
+  .qc-row {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    font-size: 13px;
+  }
+
+  .qc-text {
+    flex: 1;
+    min-width: 0;
+  }
+
+  .qc-kbd {
+    font-family: ui-monospace, Consolas, monospace;
+    font-size: 11px;
+    padding: 3px 7px;
+    border-radius: 6px;
+    background: var(--win-soft);
+    color: var(--win-muted);
+    border: 1px solid var(--win-border);
+    white-space: nowrap;
+  }
+
+  .scene-pair {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 18px;
+  }
+
+  .scene-note {
+    background: #edf5f1;
+    color: #171b1a;
+  }
+
+  .workspace-stage[data-env-mode="dark"] .scene-note {
+    background: #1f2d28;
+    color: #f2f6f4;
+  }
+
+  .note-lines {
+    margin: 0 0 14px;
+    padding-left: 18px;
+    font-size: 13px;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+  }
+
+  .note-foot {
+    font-size: 11px;
+    color: var(--win-muted);
+    border-top: 1px solid var(--win-border);
+    padding-top: 8px;
+  }
+
+  .scene-focus {
+    text-align: center;
+  }
+
+  .focus-ring {
+    width: 110px;
+    height: 110px;
+    margin: 6px auto 10px;
+    border-radius: 50%;
+    border: 4px solid var(--scene-accent);
+    display: flex;
+    flex-direction: column;
+    align-items: center;
     justify-content: center;
   }
 
-  .widget-shot {
-    width: 100%;
-    height: auto;
-    border-radius: 18px;
-    box-shadow: 0 22px 48px -12px rgba(15, 23, 20, 0.35);
-    display: block;
+  .focus-time {
+    font-size: 22px;
+    font-weight: 750;
+    font-variant-numeric: tabular-nums;
   }
 
-  :global(:root:not([data-theme="dark"])) .widget-shot-dark {
-    display: none;
+  .focus-sub {
+    font-size: 11px;
+    color: var(--win-muted);
   }
 
-  :global(:root[data-theme="dark"]) .widget-shot-light {
-    display: none;
+  .focus-task {
+    font-size: 12px;
+    color: var(--win-muted);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
   }
 
-  @media (max-width: 920px) {
-    .hero {
-      padding-top: 36px;
-    }
-    .hero-grid {
+  @media (max-width: 960px) {
+    .desktop-scene {
       grid-template-columns: 1fr;
-      gap: 36px;
+      padding: 18px;
     }
-    .wallpaper-frame {
-      min-height: 380px;
-      padding: 22px 16px;
+  }
+
+  @media (max-width: 600px) {
+    .scene-pair {
+      grid-template-columns: 1fr;
+    }
+
+    .qc-kbd {
+      display: none;
     }
   }
 </style>
