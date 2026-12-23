@@ -149,6 +149,16 @@ export function TitleBar() {
 
   const dropdownRef = useRef<HTMLDivElement>(null);
   const moreRef = useRef<HTMLDivElement>(null);
+  const lastSyncedTitleRef = useRef<string | null>(null);
+
+  useEffect(() => {
+    if (lastSyncedTitleRef.current === headerTitle) return;
+    lastSyncedTitleRef.current = headerTitle;
+    document.title = `${headerTitle} — Dewdrop`;
+    if (isTauriRuntime()) {
+      void invoke("sync_window_title", { subject: headerTitle }).catch(() => {});
+    }
+  }, [headerTitle]);
 
   useEffect(() => {
     if (!isDropdownOpen && !isMoreOpen) {

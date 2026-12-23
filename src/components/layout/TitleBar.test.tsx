@@ -1,4 +1,4 @@
-import { fireEvent, render, screen } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { beforeEach, describe, expect, it } from "vitest";
 import { TitleBar } from "@/components/layout/TitleBar";
 import { TaskList } from "@/features/tasks/TaskList";
@@ -26,13 +26,23 @@ describe("TitleBar list selector & empty states", () => {
     });
   });
 
-  it("separates Smart views and Lists and exposes Open in new widget", () => {
+  it("separates Smart views and Lists and exposes Open in new widget", async () => {
     render(<TitleBar />);
     fireEvent.click(screen.getByRole("button", { name: "Switch task list" }));
 
     expect(screen.getByText("Smart views")).toBeInTheDocument();
     expect(screen.getByText("Lists")).toBeInTheDocument();
     expect(screen.getByRole("button", { name: 'Open "Work" in new widget' })).toBeInTheDocument();
+    expect(document.title).toBe("Inbox — Dewdrop");
+
+    fireEvent.click(screen.getByRole("menuitem", { name: /Today/ }));
+    expect(document.title).toBe("Today — Dewdrop");
+
+    fireEvent.click(screen.getByRole("button", { name: "Switch task list" }));
+    fireEvent.click(screen.getByRole("menuitem", { name: /Work/ }));
+    await waitFor(() => {
+      expect(document.title).toBe("Work — Dewdrop");
+    });
   });
 
   it("shows Inbox and Today Smart View contextual empty states", () => {
