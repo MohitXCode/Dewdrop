@@ -72,6 +72,7 @@ export default function StickyNoteApp() {
   const [title, setTitle] = useState("");
   const [doc, setDoc] = useState<NoteDocument>(createEmptyNoteDocument);
   const [loadError, setLoadError] = useState<string | null>(null);
+  const [recoveryNotice, setRecoveryNotice] = useState<string | null>(null);
   const [saveState, setSaveState] = useState<"saved" | "saving" | "dirty" | "error">("saved");
   const [saveError, setSaveError] = useState<string | null>(null);
   const [showColors, setShowColors] = useState(false);
@@ -181,11 +182,19 @@ export default function StickyNoteApp() {
       setTitle(loaded.title);
       const parsed = parseNoteDocumentWithRecovery(loaded.contentJson, loaded.contentText);
       if (parsed.status === "invalid") {
+        setRecoveryNotice(null);
         setLoadError(
-          "This note's saved document format is unsupported or corrupted. Editing is paused to protect the original data.",
+          parsed.reason === "unsupported_version"
+            ? "This note uses an unsupported newer document format. Editing is paused to protect the original data."
+            : "This note's saved document format is corrupted. Editing is paused to protect the original data.",
         );
         return;
       }
+      setRecoveryNotice(
+        parsed.status === "recovered_text"
+          ? "Recovered plain text from a malformed note. Original data is preserved until you edit."
+          : null,
+      );
       setDoc(parsed.doc);
       revRef.current = loaded.revision;
       setLists(taskLists);
@@ -919,6 +928,30 @@ export default function StickyNoteApp() {
             </div>
           )}
         </header>
+
+        {recoveryNotice && (
+          <div
+            role="status"
+            className="flex items-center justify-between gap-2 border-b px-3 py-1.5 text-[11px]"
+            style={{
+              backgroundColor: "var(--surface-elevated)",
+              borderColor: "var(--border-subtle)",
+              color: "var(--text-primary)",
+            }}
+          >
+            <span className="truncate" title={recoveryNotice}>
+              {recoveryNotice}
+            </span>
+            <button
+              type="button"
+              aria-label="Dismiss recovery notice"
+              onClick={() => setRecoveryNotice(null)}
+              className="dewdrop-focus shrink-0 rounded p-0.5 opacity-70 hover:opacity-100"
+            >
+              <X className="h-3 w-3" />
+            </button>
+          </div>
+        )}
 
         {noteMissingAsset && (
           <div
