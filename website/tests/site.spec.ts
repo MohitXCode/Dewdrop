@@ -223,7 +223,7 @@ test.describe("Interactive demo", () => {
 
     // Reset demo
     await page.locator("#demo-reset-btn").click();
-    await expect(page.locator("#demo-list-select")).toHaveValue("today");
+    await expect(page.locator("#demo-list-select")).toHaveValue("inbox");
     await expect(list.locator("li")).toHaveCount(5);
     await expect(count).toHaveText("4 left");
 
