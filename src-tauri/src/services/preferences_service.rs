@@ -594,7 +594,7 @@ mod tests {
         let loaded = get_preferences(&db).expect("load legacy prefs");
         assert_eq!(loaded.theme, ThemeMode::Dark);
         assert_eq!(loaded.accent_color, AccentColor::Sage);
-        assert_eq!(loaded.list_title, "Today");
+        assert_eq!(loaded.list_title, "Inbox");
         assert!(!loaded.launch_at_startup);
         assert!(loaded.remember_position);
         assert!(loaded.remember_size);

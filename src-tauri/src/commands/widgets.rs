@@ -50,6 +50,63 @@ pub fn set_widget_dirty_state(
     dirty_registry.set_dirty(window.label(), dirty);
 }
 
+#[derive(serde::Serialize, Clone)]
+#[serde(rename_all = "camelCase")]
+struct NavigateToTaskPayload {
+    task_id: String,
+    list_id: String,
+    widget_id: String,
+}
+
+#[tauri::command]
+pub async fn focus_task_in_widget(
+    app: AppHandle,
+    db: State<'_, Database>,
+    task_id: String,
+    list_id: String,
+) -> AppResult<DesktopWidget> {
+    let widgets = widget_service::list_widgets(&db)?;
+    let target = widgets
+        .iter()
+        .find(|w| w.visible && w.list_id.as_deref() == Some(list_id.as_str()))
+        .or_else(|| {
+            widgets
+                .iter()
+                .find(|w| w.list_id.as_deref() == Some(list_id.as_str()))
+        })
+        .or_else(|| widgets.iter().find(|w| w.id == "main"))
+        .or_else(|| widgets.first())
+        .cloned()
+        .ok_or_else(|| AppError::NotFound("No desktop widget available".into()))?;
+
+    let target = if !target.visible {
+        let updated = widget_service::update_widget(
+            &db,
+            UpdateWidgetInput {
+                id: target.id,
+                visible: Some(true),
+                ..Default::default()
+            },
+        )?;
+        notify_widgets_changed(&app);
+        updated
+    } else {
+        target
+    };
+
+    crate::open_widget_window(&app, &target)?;
+    let _ = app.emit_to(
+        target.window_label.as_str(),
+        "dewdrop://navigate-to-task",
+        NavigateToTaskPayload {
+            task_id,
+            list_id,
+            widget_id: target.id.clone(),
+        },
+    );
+    Ok(target)
+}
+
 pub fn hide_or_destroy_widget_window(app: &AppHandle, window_label: &str) {
     let lifecycle_state = app.try_state::<crate::WidgetLifecycleLock>();
     let _lifecycle_guard = lifecycle_state.as_ref().and_then(|l| l.guard.lock().ok());

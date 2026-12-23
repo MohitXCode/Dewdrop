@@ -2934,6 +2934,7 @@ pub fn run() {
             commands::widgets::delete_widget,
             commands::widgets::show_widget,
             commands::widgets::hide_widget,
+            commands::widgets::focus_task_in_widget,
             commands::widgets::set_widget_dirty_state,
             commands::widgets::show_all_widgets,
             commands::widgets::bring_widget_to_front,
