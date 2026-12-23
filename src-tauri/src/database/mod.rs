@@ -323,41 +323,41 @@ mod tests {
     }
 
     #[test]
+    fn upgrades_early_schema_001_only_safely() {
+        let mut conn = Connection::open_in_memory().unwrap();
+        Database::apply_migrations(&mut conn, &MIGRATIONS[..1]).unwrap();
+        conn.execute(
+            "INSERT INTO tasks (id, title, completed, position, created_at, updated_at)
+             VALUES ('early-t1', 'Early 任务 💧', 0, 0, 1700000001000, 1700000001000)",
+            [],
+        )
+        .unwrap();
+        conn.execute(
+            "INSERT INTO preferences (key, value, updated_at)
+             VALUES ('app_preferences', '{\"theme\":\"dark\",\"opacity\":0.88}', 1700000001000)",
+            [],
+        )
+        .unwrap();
+
+        Database::apply_migrations(&mut conn, MIGRATIONS).unwrap();
+        Database::apply_migrations(&mut conn, MIGRATIONS).unwrap(); // idempotent re-init
+        verify_integrity_and_fk(&conn);
+
+        let (title, list_id, priority): (String, String, String) = conn
+            .query_row(
+                "SELECT title, list_id, priority FROM tasks WHERE id = 'early-t1'",
+                [],
+                |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?)),
+            )
+            .unwrap();
+        assert_eq!(title, "Early 任务 💧");
+        assert_eq!(list_id, "default");
+        assert_eq!(priority, "none");
+    }
+
+    #[test]
     fn upgrades_historical_v010_v011_v012_v020_and_v030_schemas_to_015_safely() {
-        // 1. v0.1.0 / v0.1.1 (migration 001 only)
-        {
-            let mut conn = Connection::open_in_memory().unwrap();
-            Database::apply_migrations(&mut conn, &MIGRATIONS[..1]).unwrap();
-            conn.execute(
-                "INSERT INTO tasks (id, title, completed, position, created_at, updated_at)
-                 VALUES ('v010-t1', 'Legacy 任务 💧', 0, 0, 1700000001000, 1700000001000)",
-                [],
-            )
-            .unwrap();
-            conn.execute(
-                "INSERT INTO preferences (key, value, updated_at)
-                 VALUES ('app_preferences', '{\"theme\":\"dark\",\"opacity\":0.88}', 1700000001000)",
-                [],
-            )
-            .unwrap();
-
-            Database::apply_migrations(&mut conn, MIGRATIONS).unwrap();
-            Database::apply_migrations(&mut conn, MIGRATIONS).unwrap(); // idempotent re-init
-            verify_integrity_and_fk(&conn);
-
-            let (title, list_id, priority): (String, String, String) = conn
-                .query_row(
-                    "SELECT title, list_id, priority FROM tasks WHERE id = 'v010-t1'",
-                    [],
-                    |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?)),
-                )
-                .unwrap();
-            assert_eq!(title, "Legacy 任务 💧");
-            assert_eq!(list_id, "default");
-            assert_eq!(priority, "none");
-        }
-
-        // 2. v0.1.2 (migrations 001..003: lists, priorities, due dates, reminders, recurrence)
+        // 1. v0.1.0, v0.1.1, and v0.1.2 all shipped with migrations 001..003
         {
             let mut conn = Connection::open_in_memory().unwrap();
             Database::apply_migrations(&mut conn, &MIGRATIONS[..3]).unwrap();
@@ -369,21 +369,49 @@ mod tests {
             .unwrap();
             conn.execute(
                 "INSERT INTO tasks (id, title, completed, position, list_id, priority, due_date, reminder_at, recurrence_rule, created_at, updated_at)
-                 VALUES ('v012-t1', 'Ship v0.1.2', 0, 0, 'work', 'high', '2026-12-25', 1766656800000, 'daily', 1700000002000, 1700000002000)",
+                 VALUES ('v010-t1', 'Legacy 任务 💧', 0, 0, 'work', 'high', '2026-12-25', 1766656800000, '{\"kind\":\"daily\",\"interval\":1}', 1700000002000, 1700000002000)",
+                [],
+            )
+            .unwrap();
+            conn.execute(
+                "INSERT INTO preferences (key, value, updated_at)
+                 VALUES ('app_preferences', '{\"theme\":\"dark\",\"opacity\":0.88}', 1700000002000)",
                 [],
             )
             .unwrap();
 
             Database::apply_migrations(&mut conn, MIGRATIONS).unwrap();
+            Database::apply_migrations(&mut conn, MIGRATIONS).unwrap(); // idempotent re-init
             verify_integrity_and_fk(&conn);
-            let reminder: Option<i64> = conn
+
+            let list_name: String = conn
+                .query_row("SELECT name FROM lists WHERE id = 'work'", [], |r| r.get(0))
+                .unwrap();
+            assert_eq!(list_name, "Work 💼");
+
+            let (title, list_id, priority, due_date, reminder, recurrence): (
+                String,
+                String,
+                String,
+                Option<String>,
+                Option<i64>,
+                Option<String>,
+            ) = conn
                 .query_row(
-                    "SELECT reminder_at FROM tasks WHERE id = 'v012-t1'",
+                    "SELECT title, list_id, priority, due_date, reminder_at, recurrence_rule FROM tasks WHERE id = 'v010-t1'",
                     [],
-                    |r| r.get(0),
+                    |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?, r.get(4)?, r.get(5)?)),
                 )
                 .unwrap();
+            assert_eq!(title, "Legacy 任务 💧");
+            assert_eq!(list_id, "work");
+            assert_eq!(priority, "high");
+            assert_eq!(due_date.as_deref(), Some("2026-12-25"));
             assert_eq!(reminder, Some(1766656800000));
+            assert_eq!(
+                recurrence.as_deref(),
+                Some("{\"kind\":\"daily\",\"interval\":1}")
+            );
         }
 
         // 3. v0.2.0 (migrations 001..005: subtasks + tags)

@@ -2554,16 +2554,36 @@ mod tests {
         };
 
         for i in 0..1000 {
+            let is_t0 = i == 0;
             let t = task_service::create_task(
                 &db,
                 crate::models::task::CreateTaskInput {
                     id: None,
                     title: format!("Task {i} 任务"),
                     list_id: Some(if i % 2 == 0 { "default" } else { &work_list.id }.into()),
-                    priority: None,
-                    due_date: None,
-                    reminder_at: None,
-                    recurrence_rule: None,
+                    priority: if is_t0 {
+                        Some(crate::models::task::TaskPriority::High)
+                    } else {
+                        None
+                    },
+                    due_date: if is_t0 {
+                        Some("2026-12-31".into())
+                    } else {
+                        None
+                    },
+                    reminder_at: if is_t0 { Some(1_893_456_000_000) } else { None },
+                    recurrence_rule: if is_t0 {
+                        Some(crate::models::task::RecurrenceRule {
+                            kind: crate::models::task::RecurrenceKind::Daily,
+                            interval: 1,
+                            weekdays: vec![],
+                            end_date: None,
+                            max_occurrences: None,
+                            completed_count: 0,
+                        })
+                    } else {
+                        None
+                    },
                     tag_names: None,
                     tag_ids: if i < 5 {
                         Some(vec![tag.id.clone()])
@@ -2573,7 +2593,7 @@ mod tests {
                 },
             )
             .unwrap();
-            if i == 0 {
+            if is_t0 {
                 subtask_service::create_subtask(
                     &db,
                     crate::models::subtask::CreateSubtaskInput {
@@ -2592,10 +2612,43 @@ mod tests {
                     },
                 )
                 .unwrap();
+                let focus_engine = crate::services::focus_service::FocusEngine::new();
+                focus_engine
+                    .start_session(
+                        &db,
+                        crate::models::focus::StartFocusInput {
+                            task_id: Some(t.id.clone()),
+                            task_title: Some(t.title.clone()),
+                            session_type: Some(crate::models::focus::FocusSessionType::Focus),
+                        },
+                    )
+                    .unwrap();
+                focus_engine.end_session(&db).unwrap();
+                crate::services::time_tracking_service::add_manual_time_entry(
+                    &db,
+                    crate::models::time_tracking::AddManualTimeInput {
+                        task_id: t.id.clone(),
+                        duration_ms: 1_800_000,
+                        started_at: Some(1_700_000_000_000),
+                        notes: Some("QA time entry".into()),
+                    },
+                )
+                .unwrap();
+            }
+            if i == 1 {
+                task_service::update_task(
+                    &db,
+                    crate::models::task::UpdateTaskInput {
+                        id: t.id.clone(),
+                        completed: Some(true),
+                        ..Default::default()
+                    },
+                )
+                .unwrap();
             }
         }
 
-        let w = widget_service::create_widget(
+        let _w = widget_service::create_widget(
             &db,
             CreateWidgetInput {
                 name: "Desktop Photo".into(),
@@ -2606,10 +2659,15 @@ mod tests {
             },
         )
         .unwrap();
+        let note_doc = r#"{"version":1,"blocks":[{"id":"b1","type":"paragraph","spans":[{"text":"Formatted ","bold":true},{"text":"note","italic":true,"color":"sage"}]}]}"#;
         let _n = note_service::create_note(
             &db,
             CreateNoteInput {
                 title: Some("QA Note".into()),
+                content_json: Some(note_doc.into()),
+                content_text: Some("Formatted note".into()),
+                window_mode: Some(WindowMode::AlwaysOnTop),
+                click_through: Some(true),
                 background_config: Some(img_bg.clone()),
                 ..Default::default()
             },
@@ -2621,60 +2679,494 @@ mod tests {
             accent_color: AccentColor::Sage,
             custom_accent_hex: None,
             opacity: 0.94,
-            background_config: img_bg,
+            background_config: img_bg.clone(),
         };
         theme_library_service::save_preset(&db, "QA Preset", None, None, &snap, true).unwrap();
         theme_library_service::add_favorite_appearance(&db, "QA Fav", None, &snap).unwrap();
         theme_library_service::record_recent_appearance(&db, "QA Recent", &snap).unwrap();
         theme_library_service::save_workspace_theme(&db, "QA Workspace", None).unwrap();
 
-        // Export with embedded images & restore via Replace into clean DB
-        let exported = export_json_with_options(&db, Some(dir1.path()), "0.4.0", true).unwrap();
-        let db2 = Database::open_in_memory().unwrap();
-        let dir2 = TempDir::new();
-        let summary = import_backup_from_str_with_assets(
-            &db2,
-            Some(dir2.path()),
-            &exported,
+        let exported_embedded =
+            export_json_with_options(&db, Some(dir1.path()), "0.4.0", true).unwrap();
+        let exported_no_img =
+            export_json_with_options(&db, Some(dir1.path()), "0.4.0", false).unwrap();
+
+        let check_integrity = |target_db: &Database| {
+            let conn = target_db.lock().unwrap();
+            let integrity: String = conn
+                .query_row("PRAGMA integrity_check", [], |r| r.get(0))
+                .unwrap();
+            assert_eq!(integrity, "ok");
+            let mut fk = conn.prepare("PRAGMA foreign_key_check").unwrap();
+            let violations: Vec<String> = fk
+                .query_map([], |r| r.get::<_, String>(0))
+                .unwrap()
+                .collect::<Result<Vec<_>, _>>()
+                .unwrap();
+            assert!(violations.is_empty(), "FK violations: {violations:?}");
+        };
+
+        let verify_source_payload = |target_db: &Database,
+                                     target_dir: Option<&std::path::Path>,
+                                     expect_images: bool,
+                                     is_replace: bool,
+                                     min_tasks: usize| {
+            check_integrity(target_db);
+            let tasks = task_service::list_tasks(target_db).unwrap();
+            assert!(tasks.len() >= min_tasks);
+            let t0 = tasks
+                .iter()
+                .find(|t| t.title == "Task 0 任务")
+                .expect("Task 0 missing");
+            assert_eq!(t0.priority, crate::models::task::TaskPriority::High);
+            assert_eq!(t0.due_date.as_deref(), Some("2026-12-31"));
+            assert_eq!(t0.reminder_at, Some(1_893_456_000_000));
+            assert_eq!(
+                t0.recurrence_rule.as_ref().map(|r| r.kind),
+                Some(crate::models::task::RecurrenceKind::Daily)
+            );
+
+            let subs = subtask_service::list_subtasks(target_db, Some(&t0.id)).unwrap();
+            assert_eq!(subs.len(), 1);
+            assert_eq!(subs[0].title, "Subtask 1");
+
+            let atts = attachment_service::list_attachments(target_db, &t0.id).unwrap();
+            assert_eq!(atts.len(), 1);
+            assert_eq!(atts[0].target, "https://example.com");
+
+            if is_replace {
+                let history = crate::services::time_tracking_service::get_task_time_history(
+                    target_db, &t0.id,
+                )
+                .unwrap();
+                assert_eq!(history.manual_ms, 1_800_000);
+                assert!(
+                    !crate::services::focus_service::list_focus_sessions(target_db, None)
+                        .unwrap()
+                        .is_empty()
+                );
+            }
+
+            let conn = target_db.lock().unwrap();
+            if is_replace {
+                let ce_count: i64 = conn
+                    .query_row("SELECT COUNT(*) FROM task_completion_events", [], |r| {
+                        r.get(0)
+                    })
+                    .unwrap();
+                assert!(ce_count >= 1);
+            }
+            let asset_count: i64 = conn
+                .query_row("SELECT COUNT(*) FROM background_assets", [], |r| r.get(0))
+                .unwrap();
+            if expect_images {
+                assert!(asset_count >= 1);
+                if let Some(d) = target_dir {
+                    assert!(std::fs::read_dir(d).unwrap().count() >= 1);
+                }
+            }
+            drop(conn);
+
+            if is_replace {
+                let rw = widget_service::list_widgets(target_db)
+                    .unwrap()
+                    .into_iter()
+                    .find(|item| item.name == "Desktop Photo")
+                    .expect("Desktop Photo widget missing");
+                assert!(
+                    !rw.click_through,
+                    "Click-through must reset to interactive on import"
+                );
+                assert_eq!(rw.window_mode, WindowMode::Desktop);
+            } else {
+                // Merge preserves existing target widgets
+                assert!(widget_service::list_widgets(target_db)
+                    .unwrap()
+                    .iter()
+                    .any(|item| item.name == "Existing Widget"));
+            }
+
+            let notes =
+                note_service::list_notes(target_db, crate::models::note::ListNotesQuery::default())
+                    .unwrap();
+            let rn_summary = notes
+                .iter()
+                .find(|n| n.title == "QA Note")
+                .expect("QA Note missing");
+            let rn = note_service::get_note(target_db, &rn_summary.id)
+                .unwrap()
+                .expect("QA Note full record missing");
+            assert!(!rn.click_through);
+            assert_eq!(rn.window_mode, WindowMode::AlwaysOnTop);
+            assert_eq!(rn.content_json, note_doc);
+
+            let lib = theme_library_service::get_library_state(target_db).unwrap();
+            assert!(!lib.presets.is_empty());
+            assert!(!lib.favorites.is_empty());
+            if is_replace {
+                assert!(!lib.recents.is_empty());
+            }
+            assert!(lib.workspaces.iter().any(|ws| ws.name == "QA Workspace"));
+        };
+
+        // 1. Replace with embedded images
+        let db_replace_img = Database::open_in_memory().unwrap();
+        let dir_replace_img = TempDir::new();
+        let s1 = import_backup_from_str_with_assets(
+            &db_replace_img,
+            Some(dir_replace_img.path()),
+            &exported_embedded,
             ImportMode::Replace,
             None,
             "0.4.0",
-            false,
+            true,
         )
         .unwrap();
-        assert_eq!(summary.tasks_imported, 1000);
-        assert_eq!(task_service::list_tasks(&db2).unwrap().len(), 1000);
+        assert_eq!(s1.tasks_imported, 1000);
+        verify_source_payload(
+            &db_replace_img,
+            Some(dir_replace_img.path()),
+            true,
+            true,
+            1000,
+        );
 
-        // Safety default: imported click-through widget resets to interactive (false)
-        let rw = widget_service::get_widget(&db2, &w.id).unwrap().unwrap();
-        assert!(!rw.click_through);
-        assert_eq!(rw.window_mode, WindowMode::Desktop);
+        // 2. Replace without embedded images
+        let db_replace_noimg = Database::open_in_memory().unwrap();
+        let dir_replace_noimg = TempDir::new();
+        let s2 = import_backup_from_str_with_assets(
+            &db_replace_noimg,
+            Some(dir_replace_noimg.path()),
+            &exported_no_img,
+            ImportMode::Replace,
+            None,
+            "0.4.0",
+            true,
+        )
+        .unwrap();
+        assert_eq!(s2.tasks_imported, 1000);
+        verify_source_payload(
+            &db_replace_noimg,
+            Some(dir_replace_noimg.path()),
+            false,
+            true,
+            1000,
+        );
 
-        // Library tables preserved
-        let lib2 = theme_library_service::get_library_state(&db2).unwrap();
-        assert_eq!(lib2.presets.len(), 1);
-        assert_eq!(lib2.favorites.len(), 1);
-        assert_eq!(lib2.recents.len(), 1);
-        assert!(lib2.workspaces.iter().any(|ws| ws.name == "QA Workspace"));
+        // Helper to seed existing unrelated + colliding data for Merge scenarios
+        let seed_merge_target = |target_db: &Database, target_dir: &std::path::Path| {
+            let personal = list_service::create_list(
+                target_db,
+                crate::models::list::CreateListInput {
+                    name: "Personal".into(),
+                },
+            )
+            .unwrap();
+            let _home_tag = tag_service::create_tag(
+                target_db,
+                crate::models::tag::CreateTagInput {
+                    name: "Home".into(),
+                    color: None,
+                },
+            )
+            .unwrap();
+            task_service::create_task(
+                target_db,
+                crate::models::task::CreateTaskInput {
+                    id: Some("existing-unrelated".into()),
+                    title: "Existing Unrelated Task".into(),
+                    list_id: Some(personal.id),
+                    ..Default::default()
+                },
+            )
+            .unwrap();
+            note_service::create_note(
+                target_db,
+                CreateNoteInput {
+                    title: Some("Existing Note".into()),
+                    ..Default::default()
+                },
+            )
+            .unwrap();
+            widget_service::create_widget(
+                target_db,
+                CreateWidgetInput {
+                    name: "Existing Widget".into(),
+                    ..Default::default()
+                },
+            )
+            .unwrap();
+            use base64::Engine;
+            // Seed identical image asset to verify shared deduplication during Merge
+            let _ = background_asset_service::store_normalized_image(
+                target_db,
+                target_dir,
+                background_asset_service::validate_and_normalize_image_bytes(
+                    &base64::engine::general_purpose::STANDARD
+                        .decode(
+                            serde_json::from_str::<BackupPayload>(&exported_embedded)
+                                .unwrap()
+                                .background_assets
+                                .unwrap()[0]
+                                .data_base64
+                                .as_str(),
+                        )
+                        .unwrap(),
+                )
+                .unwrap(),
+            )
+            .unwrap();
+        };
 
-        // Failure & recovery: invalid JSON, truncated, unsupported version, and oversized image payload
-        // must all error cleanly without altering existing 1000 tasks in db2!
+        // 3. Merge with embedded images
+        let db_merge_img = Database::open_in_memory().unwrap();
+        let dir_merge_img = TempDir::new();
+        seed_merge_target(&db_merge_img, dir_merge_img.path());
+        let s3 = import_backup_from_str_with_assets(
+            &db_merge_img,
+            Some(dir_merge_img.path()),
+            &exported_embedded,
+            ImportMode::Merge,
+            None,
+            "0.4.0",
+            true,
+        )
+        .unwrap();
+        assert_eq!(s3.tasks_imported, 1000);
+        verify_source_payload(&db_merge_img, Some(dir_merge_img.path()), true, false, 1001);
+        assert!(task_service::list_tasks(&db_merge_img)
+            .unwrap()
+            .iter()
+            .any(|t| t.id == "existing-unrelated"));
+        assert!(note_service::list_notes(
+            &db_merge_img,
+            crate::models::note::ListNotesQuery::default(),
+        )
+        .unwrap()
+        .iter()
+        .any(|n| n.title == "Existing Note"));
+
+        // 4. Merge without embedded images
+        let db_merge_noimg = Database::open_in_memory().unwrap();
+        let dir_merge_noimg = TempDir::new();
+        seed_merge_target(&db_merge_noimg, dir_merge_noimg.path());
+        let s4 = import_backup_from_str_with_assets(
+            &db_merge_noimg,
+            Some(dir_merge_noimg.path()),
+            &exported_no_img,
+            ImportMode::Merge,
+            None,
+            "0.4.0",
+            true,
+        )
+        .unwrap();
+        assert_eq!(s4.tasks_imported, 1000);
+        verify_source_payload(
+            &db_merge_noimg,
+            Some(dir_merge_noimg.path()),
+            false,
+            false,
+            1001,
+        );
+        assert!(task_service::list_tasks(&db_merge_noimg)
+            .unwrap()
+            .iter()
+            .any(|t| t.id == "existing-unrelated"));
+    }
+
+    #[test]
+    fn failure_recovery_matrix_preserves_db_and_assets_on_all_errors() {
+        use base64::Engine;
+        use sha2::{Digest, Sha256};
+
+        struct TempDir(std::path::PathBuf);
+        impl TempDir {
+            fn new() -> Self {
+                let p =
+                    std::env::temp_dir().join(format!("dewdrop-fail-qa-{}", uuid::Uuid::new_v4()));
+                std::fs::create_dir_all(&p).unwrap();
+                Self(p)
+            }
+            fn path(&self) -> &std::path::Path {
+                &self.0
+            }
+        }
+        impl Drop for TempDir {
+            fn drop(&mut self) {
+                let _ = std::fs::remove_dir_all(&self.0);
+            }
+        }
+
+        let db = Database::open_in_memory().unwrap();
+        let dir = TempDir::new();
+        let baseline_task = task_service::create_task(
+            &db,
+            crate::models::task::CreateTaskInput {
+                title: "Sentinel Task".into(),
+                ..Default::default()
+            },
+        )
+        .unwrap();
+        let valid_template =
+            export_json_with_options(&db, Some(dir.path()), "0.4.0", false).unwrap();
+
+        // 1. Oversized image payload (> 15 MiB decoded)
+        let oversized_bytes = vec![0u8; (15 * 1024 * 1024) + 1];
+        let oversized_b64 = base64::engine::general_purpose::STANDARD.encode(&oversized_bytes);
+        let oversized_json = format!(
+            r#"{{"schemaVersion":2,"exportedAt":1,"appVersion":"0.4.0","lists":[],"tasks":[],"backgroundAssets":[{{"id":"a1","mimeType":"image/png","sha256":"00","width":1,"height":1,"dataBase64":"{oversized_b64}"}}]}}"#
+        );
+
+        // 2. Incorrect image SHA-256 checksum
+        let bad_sha_json = r#"{"schemaVersion":2,"exportedAt":1,"appVersion":"0.4.0","lists":[],"tasks":[],"backgroundAssets":[{"id":"a1","mimeType":"image/png","sha256":"deadbeef","width":1,"height":1,"dataBase64":"iVBORw0KGgo="}]}"#;
+
+        // 3. Invalid image payload (matching SHA-256, non-image bytes)
+        let garbage = b"not a valid png image payload";
+        let mut h = Sha256::new();
+        h.update(garbage);
+        let garbage_sha = format!("{:x}", h.finalize());
+        let garbage_b64 = base64::engine::general_purpose::STANDARD.encode(garbage);
+        let invalid_img_json = format!(
+            r#"{{"schemaVersion":2,"exportedAt":1,"appVersion":"0.4.0","lists":[],"tasks":[],"backgroundAssets":[{{"id":"a1","mimeType":"image/png","sha256":"{garbage_sha}","width":1,"height":1,"dataBase64":"{garbage_b64}"}}]}}"#
+        );
+
+        // 4. Duplicate task IDs, invalid relationship (missing listId), missing required fields
+        let dup_task_json = r#"{"schemaVersion":2,"exportedAt":1,"appVersion":"0.4.0","lists":[{"id":"default","name":"Today","position":0,"createdAt":1,"updatedAt":1}],"tasks":[{"id":"dup-1","listId":"default","title":"A","completed":false,"priority":"none","position":0,"createdAt":1,"updatedAt":1},{"id":"dup-1","listId":"default","title":"B","completed":false,"priority":"none","position":1,"createdAt":1,"updatedAt":1}]}"#;
+        let bad_fk_json = r#"{"schemaVersion":2,"exportedAt":1,"appVersion":"0.4.0","lists":[],"tasks":[{"id":"t1","listId":"missing-list","title":"Orphan","completed":false,"priority":"none","position":0,"createdAt":1,"updatedAt":1}]}"#;
+        let missing_field_json =
+            r#"{"schemaVersion":2,"exportedAt":1,"appVersion":"0.4.0","lists":[]}"#;
+
         for bad in [
             "{not json",
-            &exported[..exported.len() / 2],
+            &valid_template[..valid_template.len() / 2],
             r#"{"schemaVersion":99,"exportedAt":1,"appVersion":"9.0.0","lists":[],"tasks":[]}"#,
+            &oversized_json,
+            bad_sha_json,
+            &invalid_img_json,
+            dup_task_json,
+            bad_fk_json,
+            missing_field_json,
         ] {
-            assert!(import_backup_from_str_with_assets(
-                &db2,
-                Some(dir2.path()),
-                bad,
-                ImportMode::Replace,
-                None,
-                "0.4.0",
-                false
-            )
-            .is_err());
+            assert!(
+                import_backup_from_str_with_assets(
+                    &db,
+                    Some(dir.path()),
+                    bad,
+                    ImportMode::Replace,
+                    None,
+                    "0.4.0",
+                    false
+                )
+                .is_err(),
+                "Expected failure for invalid payload"
+            );
         }
-        assert_eq!(task_service::list_tasks(&db2).unwrap().len(), 1000);
+
+        // 5. Controlled SQLite transaction failure rolls back cleanly
+        {
+            let conn = db.lock().unwrap();
+            conn.execute_batch("CREATE TRIGGER fail_task_insert BEFORE INSERT ON tasks BEGIN SELECT RAISE(ABORT, 'injected tx failure'); END;").unwrap();
+        }
+        let tx_payload = r#"{"schemaVersion":2,"exportedAt":1,"appVersion":"0.4.0","lists":[{"id":"default","name":"Today","position":0,"createdAt":1,"updatedAt":1}],"tasks":[{"id":"new-t","listId":"default","title":"Should Rollback","completed":false,"priority":"none","position":0,"createdAt":1,"updatedAt":1}]}"#;
+        assert!(import_backup_from_str_with_assets(
+            &db,
+            Some(dir.path()),
+            tx_payload,
+            ImportMode::Replace,
+            None,
+            "0.4.0",
+            false
+        )
+        .is_err());
+        {
+            let conn = db.lock().unwrap();
+            conn.execute_batch("DROP TRIGGER fail_task_insert;")
+                .unwrap();
+        }
+
+        // Sentinel data must remain completely intact after all failures
+        let tasks = task_service::list_tasks(&db).unwrap();
+        assert_eq!(tasks.len(), 1);
+        assert_eq!(tasks[0].id, baseline_task.id);
+        assert_eq!(tasks[0].title, "Sentinel Task");
+
+        // 6. Controlled asset write failure (bg_dir is a regular file, not a directory)
+        let bad_bg_dir = dir.path().join("not-a-directory");
+        std::fs::write(&bad_bg_dir, "file-not-dir").unwrap();
+        let mut valid_img = image::ImageBuffer::<image::Rgb<u8>, Vec<u8>>::new(8, 8);
+        for (_, _, p) in valid_img.enumerate_pixels_mut() {
+            *p = image::Rgb([70, 122, 107]);
+        }
+        let mut img_buf = std::io::Cursor::new(Vec::new());
+        valid_img
+            .write_to(&mut img_buf, image::ImageFormat::Png)
+            .unwrap();
+        let img_raw = img_buf.into_inner();
+        let mut img_h = Sha256::new();
+        img_h.update(&img_raw);
+        let img_sha = format!("{:x}", img_h.finalize());
+        let img_b64 = base64::engine::general_purpose::STANDARD.encode(&img_raw);
+        let asset_fail_json = format!(
+            r#"{{"schemaVersion":2,"exportedAt":1,"appVersion":"0.4.0","lists":[{{"id":"default","name":"Today","position":0,"createdAt":1,"updatedAt":1}}],"tasks":[{{"id":"t-asset-fail","listId":"default","title":"Should not commit","completed":false,"priority":"none","position":0,"createdAt":1,"updatedAt":1}}],"backgroundAssets":[{{"id":"a1","mimeType":"image/png","sha256":"{img_sha}","width":8,"height":8,"dataBase64":"{img_b64}"}}]}}"#
+        );
+        assert!(import_backup_from_str_with_assets(
+            &db,
+            Some(&bad_bg_dir),
+            &asset_fail_json,
+            ImportMode::Replace,
+            None,
+            "0.4.0",
+            false
+        )
+        .is_err());
+        let tasks_after_asset_fail = task_service::list_tasks(&db).unwrap();
+        assert_eq!(tasks_after_asset_fail.len(), 1);
+        assert_eq!(tasks_after_asset_fail[0].id, baseline_task.id);
+
+        // 7. Interrupted export and locked destination preserve existing file and clean up temp files
+        let dest = dir.path().join("existing-backup.json");
+        std::fs::write(&dest, "original-backup-contents").unwrap();
+
+        let interrupted_res = crate::commands::insights::write_file_atomically(&dest, |w| {
+            use std::io::Write;
+            w.write_all(b"{\"partial\":")?;
+            Err(AppError::Io(std::io::Error::new(
+                std::io::ErrorKind::Interrupted,
+                "simulated interrupted export",
+            )))
+        });
+        assert!(interrupted_res.is_err());
+        assert_eq!(
+            std::fs::read_to_string(&dest).unwrap(),
+            "original-backup-contents"
+        );
+
+        #[cfg(windows)]
+        {
+            use std::os::windows::fs::OpenOptionsExt;
+            let _locked = std::fs::OpenOptions::new()
+                .read(true)
+                .write(true)
+                .share_mode(0)
+                .open(&dest)
+                .unwrap();
+            let locked_res = crate::commands::insights::write_file_atomically(&dest, |w| {
+                use std::io::Write;
+                w.write_all(valid_template.as_bytes())?;
+                Ok(())
+            });
+            assert!(locked_res.is_err());
+        }
+        assert_eq!(
+            std::fs::read_to_string(&dest).unwrap(),
+            "original-backup-contents"
+        );
+
+        let entries: Vec<_> = std::fs::read_dir(dir.path()).unwrap().collect();
+        assert_eq!(
+            entries.len(),
+            2,
+            "Only existing-backup.json and not-a-directory should remain"
+        );
     }
 }
