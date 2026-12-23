@@ -344,4 +344,44 @@ describe("TaskList", () => {
     rerender(<TaskList />);
     expect(screen.getByText("Scale task 1")).toBeInTheDocument();
   });
+
+  it("completes full 5,000-task traversal to the final item and resets DOM count on list switch", () => {
+    const tasks5k = Array.from({ length: 5000 }, (_, i) => ({
+      id: `trav-${i}`,
+      listId: i < 4999 ? "default" : "work",
+      title: `Traversal task ${i}`,
+      completed: false,
+      priority: "none" as const,
+      dueDate: null,
+      reminderAt: null,
+      reminderFiredAt: null,
+      recurrenceRule: null,
+      recurrenceSeriesId: null,
+      position: i,
+      createdAt: i + 1,
+      updatedAt: i + 1,
+    }));
+    appStore.setState({ tasks: tasks5k });
+
+    const { container, rerender } = render(<TaskList />);
+    expect(container.querySelectorAll("li").length).toBe(120);
+
+    // Expand incrementally until all 4,999 default-list tasks are mounted
+    let btn = screen.queryByRole("button", { name: /^Show more/ });
+    while (btn) {
+      fireEvent.click(btn);
+      btn = screen.queryByRole("button", { name: /^Show more/ });
+    }
+    expect(container.querySelectorAll("li").length).toBe(4999);
+    const tailTask = screen.getByText("Traversal task 4998");
+    expect(tailTask).toBeInTheDocument();
+
+    // Switching list immediately recovers mounted DOM down to 1 item
+    appStore.setState({
+      preferences: { ...DEFAULT_PREFERENCES, selectedListId: "work" },
+    });
+    rerender(<TaskList />);
+    expect(container.querySelectorAll("li").length).toBe(1);
+    expect(screen.getByText("Traversal task 4999")).toBeInTheDocument();
+  }, 30000);
 });
