@@ -2,7 +2,7 @@ use std::fs::{File, OpenOptions};
 use std::io::{BufWriter, Write};
 use std::path::{Path, PathBuf};
 
-use tauri::State;
+use tauri::{Manager, State};
 use tauri_plugin_dialog::DialogExt;
 use uuid::Uuid;
 
@@ -83,9 +83,8 @@ pub fn get_insights_report(
 }
 
 #[tauri::command]
-pub fn export_insights_csv(
+pub async fn export_insights_csv(
     app: tauri::AppHandle,
-    db: State<'_, Database>,
     kind: String,
     query: InsightsQuery,
 ) -> AppResult<Option<String>> {
@@ -95,12 +94,17 @@ pub fn export_insights_csv(
         "focus_sessions" => "dewdrop-focus-sessions.csv",
         _ => "dewdrop-daily-summary.csv",
     };
-    let path = app
-        .dialog()
-        .file()
-        .add_filter("CSV", &["csv"])
-        .set_file_name(default_name)
-        .blocking_save_file();
+    let picker_app = app.clone();
+    let path = tauri::async_runtime::spawn_blocking(move || {
+        picker_app
+            .dialog()
+            .file()
+            .add_filter("CSV", &["csv"])
+            .set_file_name(default_name)
+            .blocking_save_file()
+    })
+    .await
+    .map_err(|err| AppError::Io(std::io::Error::other(err.to_string())))?;
     let Some(file_path) = path else {
         return Ok(None);
     };
@@ -108,10 +112,16 @@ pub fn export_insights_csv(
         .into_path()
         .map_err(|err| AppError::Validation(format!("Invalid export path: {err}")))?;
 
-    write_file_atomically(&target, |writer| {
-        insights_service::write_insights_csv(&db, &kind, query, writer)
-    })?;
-    Ok(Some(target.to_string_lossy().to_string()))
+    let write_app = app.clone();
+    tauri::async_runtime::spawn_blocking(move || {
+        let db = write_app.state::<Database>();
+        write_file_atomically(&target, |writer| {
+            insights_service::write_insights_csv(&db, &kind, query, writer)
+        })?;
+        Ok::<_, AppError>(Some(target.to_string_lossy().to_string()))
+    })
+    .await
+    .map_err(|err| AppError::Io(std::io::Error::other(err.to_string())))?
 }
 
 #[tauri::command]
