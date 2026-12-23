@@ -6,241 +6,194 @@ const base = import.meta.env.BASE_URL.replace(/\/?$/, "/");
   <div class="container">
     <div class="section-header reveal">
       <span class="eyebrow">Thoughtful by Design</span>
-      <h2>Everything you need, nothing in your way.</h2>
+      <h2>Calm software built for real daily work.</h2>
       <p>
-        Built to sit quietly alongside your work without turning your to-do list
-        into another full-screen project manager.
+        Every capability sits quietly behind a minimalist Windows widget—fast to
+        reach when you need it, out of sight when you don't.
       </p>
     </div>
 
     <div class="story-stack">
-      <!-- 1. Always within reach -->
+      <!-- SECTION A: Everything you need, within reach -->
       <article class="story-row reveal">
         <div class="story-copy">
-          <span class="story-num">01 · Global Quick Capture</span>
-          <h3>Capture a thought in seconds from anywhere.</h3>
+          <span class="story-num">01 · Tasks, Lists, Subtasks &amp; Tags · v0.3.0 Live</span>
+          <h3>Everything you need, within reach.</h3>
           <p>
-            Press <kbd>Ctrl</kbd> + <kbd>Shift</kbd> + <kbd>A</kbd> to summon a
-            lightweight floating command bar over any app—no need to open the
-            main widget. Use <kbd>Ctrl</kbd> + <kbd>Shift</kbd> + <kbd>Space</kbd>
-            to toggle the main widget independently.
+            Capture tasks with inline <code>#tags</code>, priorities, due dates,
+            local reminders, and recurring schedules. Expand any task into a
+            one-level subtask checklist with automatic progress tracking.
           </p>
           <ul class="story-points">
-            <li>Auto-focuses input, saves on Enter, keeps open on Shift+Enter</li>
-            <li>Preserves unsaved drafts in memory and restores previous app focus</li>
-            <li>Live sync updates the main widget immediately after saving</li>
+            <li>Multiple lists (Today, Work, Personal) with smart filtering</li>
+            <li>High, Medium, and Low priorities with subtle visual hierarchy</li>
+            <li>One-level subtasks with drag-and-drop and auto-completion</li>
+            <li>Local Windows notifications and daily/weekly/monthly recurrence</li>
           </ul>
         </div>
-        <div class="story-visual card">
-          <div class="shortcut-mockup">
-            <div class="kbd-row" aria-label="Default Quick Capture shortcut Ctrl Shift A">
-              <kbd class="kbd-lg">Ctrl</kbd>
-              <span>+</span>
-              <kbd class="kbd-lg">Shift</kbd>
-              <span>+</span>
-              <kbd class="kbd-lg">A</kbd>
-            </div>
-            <p class="mockup-caption">
-              Finish portfolio tomorrow at 5pm <strong>#work #design</strong> — parsed locally before saving.
-            </p>
-          </div>
+        <div class="story-visual card dual-shot-card">
+          <figure class="shot-figure">
+            <img
+              src={`${base}brand/preview-light.png`}
+              alt="Dewdrop light task widget showing tasks, subtasks, tags, and priorities"
+              width="322"
+              height="422"
+              loading="lazy"
+            />
+            <figcaption>Light Theme</figcaption>
+          </figure>
+          <figure class="shot-figure">
+            <img
+              src={`${base}brand/preview-dark.png`}
+              alt="Dewdrop dark task widget showing tasks, subtasks, tags, and priorities"
+              width="322"
+              height="422"
+              loading="lazy"
+            />
+            <figcaption>Dark Theme</figcaption>
+          </figure>
         </div>
       </article>
 
-      <!-- 2. Subtasks & automatic progress -->
+      <!-- SECTION B: Capture ideas instantly -->
       <article class="story-row story-row-reverse reveal">
         <div class="story-copy">
-          <span class="story-num">02 · Subtasks &amp; progress</span>
-          <h3>Break big tasks into smaller wins.</h3>
+          <span class="story-num">02 · Global Quick Capture · v0.3.0 Live</span>
+          <h3>Capture ideas instantly.</h3>
           <p>
-            Expand any task into a clean one-level checklist with an automatic
-            progress bar. Reorder subtasks by drag-and-drop or keyboard, undo
-            deletions, and optionally auto-complete parents when every step is done.
+            Press <kbd>Ctrl</kbd> + <kbd>Shift</kbd> + <kbd>A</kbd> from any app
+            to summon a lightweight floating command bar. Type a task, parse
+            <code>#tags</code> and due dates locally, and return right back to
+            what you were doing.
           </p>
           <ul class="story-points">
-            <li>Expandable checklists persisted across restarts</li>
-            <li>Subtasks clone cleanly on recurring tasks with reset status</li>
-            <li>Regular tasks without subtasks stay completely uncluttered</li>
+            <li>Auto-focuses input and restores your previous app focus on close</li>
+            <li>Press Enter to save and dismiss, or Shift+Enter for rapid entry</li>
+            <li>Separate <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>Space</kbd> shortcut toggles the main widget</li>
           </ul>
         </div>
-        <div class="story-visual card">
-          <div class="schedule-mockup">
-            <div class="sched-item">
-              <span class="sched-dot high" aria-hidden="true"></span>
-              <div class="sched-text">
-                <strong>Launch portfolio website</strong>
-                <span>2 / 3 completed · Due Tomorrow</span>
-              </div>
-            </div>
-            <div class="sched-note">
-              ✓ Design homepage &nbsp;·&nbsp; ✓ Build frontend &nbsp;·&nbsp; ○ Publish live
-            </div>
+        <div class="story-visual card qc-demo-card">
+          <div class="qc-shortcut-row">
+            <kbd class="kbd-lg">Ctrl</kbd><span>+</span><kbd class="kbd-lg">Shift</kbd><span>+</span><kbd class="kbd-lg">A</kbd>
+          </div>
+          <div class="qc-bar-mock">
+            <img src={`${base}brand/logo-flat.svg`} alt="" width="18" height="18" />
+            <input
+              type="text"
+              id="story-qc-input"
+              value="Review project proposal tomorrow #writing"
+              aria-label="Try Quick Capture syntax preview"
+            />
+          </div>
+          <div class="qc-parsed" id="story-qc-parsed">
+            <span class="parsed-chip">Due: Tomorrow</span>
+            <span class="parsed-chip accent">#writing</span>
           </div>
         </div>
       </article>
 
-      <!-- 3. Tags & advanced filtering -->
+      <!-- SECTION C: Make time for focus -->
       <article class="story-row reveal">
         <div class="story-copy">
-          <span class="story-num">03 · Tags &amp; advanced filtering</span>
-          <h3>Organize your way with color-coded tags.</h3>
+          <span class="story-num">03 · Focus Mode, Time Tracking &amp; Insights · v0.3.0 Live</span>
+          <h3>Make time for focus.</h3>
           <p>
-            Type <code>#work</code>, <code>#design</code>, or <code>#study</code>
-            inline while capturing tasks, pick from eight calm colors, and jump
-            right to matching tasks using <code>Any</code>/<code>All</code>,
-            <code>Untagged</code>, and <code>Has subtasks</code> filters inside{" "}
-            <kbd>Ctrl</kbd> + <kbd>F</kbd>.
-          </p>
-          <ul class="story-points">
-            <li>Unicode-safe hashtag parsing with autocomplete dropdown</li>
-            <li>Click any tag chip to filter immediately</li>
-            <li>Atomic SQLite transactions keep tasks and tags consistent</li>
-          </ul>
-        </div>
-        <div class="story-visual card">
-          <div class="parse-mockup">
-            <div class="parse-input">
-              <span class="parse-plus">+</span>
-              <span>Review portfolio <strong>Friday #work #design</strong></span>
-            </div>
-            <div class="parse-chips">
-              <span class="chip">Due: Fri</span>
-              <span class="chip">#work</span>
-              <span class="chip">#design</span>
-              <span class="chip chip-muted">Match: Any / All</span>
-            </div>
-          </div>
-        </div>
-      </article>
-
-      <!-- 3. Pomodoro Focus Mode -->
-      <article class="story-row reveal">
-        <div class="story-copy">
-          <span class="story-num">03 · Pomodoro Focus Mode</span>
-          <h3>Stay focused without leaving your desktop.</h3>
-          <p>
-            Start a configurable Pomodoro session tied to any task—or run a
-            standalone focus timer. Return to your task list anytime while a
-            compact countdown stays visible, or control Focus directly from the
-            system tray.
-          </p>
-          <ul class="story-points">
-            <li>Completed focus sessions advance progress toward long breaks</li>
-            <li>Optional auto-transitions (disabled by default) and gentle alerts</li>
-            <li>Monotonic Rust timer keeps time accurately across sleep and minimize</li>
-          </ul>
-        </div>
-        <div class="story-visual card">
-          <div class="schedule-mockup">
-            <div class="sched-item">
-              <span class="sched-dot high" aria-hidden="true"></span>
-              <div class="sched-text">
-                <strong>25:00 · Deep Focus</strong>
-                <span>Linked to: Prepare weekly project update</span>
-              </div>
-            </div>
-            <div class="sched-note">
-              ● ● ○ ○ &nbsp;·&nbsp; 5m short break &nbsp;·&nbsp; 15m long break
-            </div>
-          </div>
-        </div>
-      </article>
-
-      <!-- 4. Task Time Tracking & Estimates -->
-      <article class="story-row story-row-reverse reveal">
-        <div class="story-copy">
-          <span class="story-num">04 · Task Time Tracking</span>
-          <h3>Understand where your time actually goes.</h3>
-          <p>
-            Track tasks with a built-in stopwatch, log manual historical entries,
-            and set optional time estimates with visual progress cues. Only one
-            productive timer runs at a time, so Focus and stopwatch totals never
-            double-count.
-          </p>
-          <ul class="story-points">
-            <li>Overlap and future-time checks with undo for deleted entries</li>
-            <li>60-second checkpoints protect confirmed work across crashes</li>
-            <li>Interrupted sessions recover paused without crediting offline gaps</li>
-          </ul>
-        </div>
-        <div class="story-visual card">
-          <div class="parse-mockup">
-            <div class="parse-input">
-              <span class="parse-plus">⏱</span>
-              <span>Finish product documentation — <strong>42m / 1h 00m</strong></span>
-            </div>
-            <div class="parse-chips">
-              <span class="chip">Stopwatch: 27m</span>
-              <span class="chip">Manual: 15m</span>
-              <span class="chip chip-muted">70% of estimate</span>
-            </div>
-          </div>
-        </div>
-      </article>
-
-      <!-- 5. Productivity Insights & Heatmap -->
-      <article class="story-row reveal">
-        <div class="story-copy">
-          <span class="story-num">05 · Productivity Insights</span>
-          <h3>Spot calm patterns without noisy dashboards.</h3>
-          <p>
-            Open the dedicated Insights window to explore Overview, Focus, Time,
-            and Activity tabs. Review DST-aware day/week/month charts, focus-hour
-            distributions, multi-tag breakdowns, estimate accuracy, streaks, and
-            a 12-week to 12-month activity heatmap.
-          </p>
-          <ul class="story-points">
-            <li>Cross-midnight unpaused sessions split accurately across both days</li>
-            <li>Accessible data tables and keyboard navigation on every chart</li>
-            <li>Unlimited streaming CSV exports with formula-injection protection</li>
-          </ul>
-        </div>
-        <div class="story-visual card">
-          <div class="org-mockup">
-            <div class="org-pills">
-              <span class="org-pill is-active">Overview</span>
-              <span class="org-pill">Focus</span>
-              <span class="org-pill">Time</span>
-              <span class="org-pill">Activity</span>
-            </div>
-            <div class="org-search">
-              <span>12d streak · 22h 55m this month</span>
-              <kbd>Export CSV</kbd>
-            </div>
-          </div>
-        </div>
-      </article>
-
-      <!-- 6. Your data belongs to you -->
-      <article class="story-bento card reveal">
-        <div class="bento-head">
-          <span class="story-num">06 · Your data belongs to you</span>
-          <h3>Local-first SQLite storage. Zero accounts, zero telemetry.</h3>
-          <p>
-            Everything you write stays in a local SQLite database on your
-            Windows machine. Export full JSON backups or readable Markdown
+            Launch a 25-minute Pomodoro session or a task stopwatch directly from
+            any task. Review weekly completion trends, focus minutes, and
+            active streaks in local Productivity Insights—and export CSV or JSON
             anytime.
           </p>
+          <ul class="story-points">
+            <li>Atomic timer coordination—one active timer at a time with tray controls</li>
+            <li>Crash-safe recovery if Windows restarts mid-session</li>
+            <li>Local 7-day, 30-day, and 90-day charts with zero cloud tracking</li>
+          </ul>
         </div>
-        <div class="bento-grid">
-          <div class="bento-cell">
-            <h4>Offline by default</h4>
-            <p>Works with zero internet connection. No sign-up, sync server, or ads.</p>
+        <div class="story-visual card insights-card">
+          <div class="insights-head">
+            <div>
+              <strong>Productivity Insights</strong>
+              <span>Last 7 days · Local SQLite</span>
+            </div>
+            <span class="insights-pill">6h 25m focused</span>
           </div>
-          <div class="bento-cell">
-            <h4>JSON backup &amp; restore</h4>
-            <p>Versioned backup files with preview, merge/replace choice, and rollback.</p>
+          <div class="insights-metrics">
+            <div class="im-box"><strong>18</strong><span>Tasks done</span></div>
+            <div class="im-box"><strong>14</strong><span>Focus sessions</span></div>
+            <div class="im-box"><strong>5d</strong><span>Active streak</span></div>
           </div>
-          <div class="bento-cell">
-            <h4>Markdown export</h4>
-            <p>Export any list into clean, portable Markdown for notes or docs.</p>
+          <div class="insights-bars" aria-label="Weekly focus minutes bar chart">
+            <div class="bar-col"><span class="bar" style="height:52%"></span><em>Mon</em></div>
+            <div class="bar-col"><span class="bar" style="height:76%"></span><em>Tue</em></div>
+            <div class="bar-col"><span class="bar" style="height:44%"></span><em>Wed</em></div>
+            <div class="bar-col"><span class="bar" style="height:92%"></span><em>Thu</em></div>
+            <div class="bar-col"><span class="bar" style="height:68%"></span><em>Fri</em></div>
+            <div class="bar-col"><span class="bar" style="height:36%"></span><em>Sat</em></div>
+            <div class="bar-col"><span class="bar" style="height:60%"></span><em>Sun</em></div>
           </div>
-          <div class="bento-cell">
-            <h4>Verified privacy</h4>
-            <p>
-              Read our <a href={`${base}privacy/`}>Privacy summary</a> or inspect
-              the Rust backend source directly on GitHub.
-            </p>
+        </div>
+      </article>
+
+      <!-- SECTION D: Build your own desktop workspace (v0.4.0 Preview) -->
+      <article class="story-row story-row-reverse reveal">
+        <div class="story-copy">
+          <span class="story-num preview-badge">04 · Desktop Workspace · v0.4.0 Preview (Unreleased)</span>
+          <h3>Build your own desktop workspace.</h3>
+          <p>
+            The upcoming v0.4.0 update expands Dewdrop from a single widget into
+            a coordinated Windows desktop workspace—while keeping memory usage
+            and idle CPU minimal.
+          </p>
+          <ul class="story-points">
+            <li><strong>Multiple Independent Widgets:</strong> Pin separate widgets per list</li>
+            <li><strong>Sticky Notes:</strong> Color-coded markdown notes with safe shutdown flush</li>
+            <li><strong>Task Attachments:</strong> Reference local files, folders, and URLs safely</li>
+            <li><strong>Desktop Mode &amp; Click-Through:</strong> Pin behind apps with tray recovery</li>
+          </ul>
+        </div>
+        <div class="story-visual card workspace-mini">
+          <div class="wm-window">
+            <div class="wm-head"><strong>Work Widget</strong><span>Desktop Mode</span></div>
+            <div class="wm-line">○ Prepare release notes</div>
+            <div class="wm-line">○ Attach Proposal_v2.md (2 files)</div>
+          </div>
+          <div class="wm-window wm-note">
+            <div class="wm-head"><strong>Sticky Note</strong><span>Autosaved</span></div>
+            <div class="wm-line">• Keep the desk clear</div>
+            <div class="wm-line">• Review typography</div>
+          </div>
+          <div class="wm-badge-bar">
+            <span>Window Modes: Normal · Always on Top · Desktop Mode · Click-through</span>
+          </div>
+        </div>
+      </article>
+
+      <!-- SECTION E: Make it yours (v0.4.0 Preview) -->
+      <article class="story-row reveal">
+        <div class="story-copy">
+          <span class="story-num preview-badge">05 · Personalization Studio · v0.4.0 Preview (Unreleased)</span>
+          <h3>Make it yours.</h3>
+          <p>
+            Personalize every widget or your entire workspace with 12 curated
+            backgrounds, frosted glass surfaces, custom local images via Image
+            Studio, and portable <code>.dewtheme</code> presets.
+          </p>
+          <ul class="story-points">
+            <li>Curated solid, gradient, and frosted glass presets</li>
+            <li>Image Studio with drag framing, blur/tint, and readability checks</li>
+            <li>Personalization Library with favorites and safe Workspace Restore</li>
+            <li>Export and share <code>.dewtheme</code> files locally—no account needed</li>
+          </ul>
+        </div>
+        <div class="story-visual card studio-mini">
+          <div class="studio-row">
+            <div class="studio-tile grad"><span>Gradient</span></div>
+            <div class="studio-tile glass"><span>Glass</span></div>
+            <div class="studio-tile image"><span>Image Studio</span></div>
+          </div>
+          <div class="studio-file">
+            <code>morning-dew-workspace.dewtheme</code>
+            <span>Portable Preset · Local JSON</span>
           </div>
         </div>
       </article>
@@ -248,41 +201,69 @@ const base = import.meta.env.BASE_URL.replace(/\/?$/, "/");
   </div>
 </section>
 
+<script>
+  const qcInput = document.getElementById("story-qc-input") as HTMLInputElement | null;
+  const qcParsed = document.getElementById("story-qc-parsed");
+
+  qcInput?.addEventListener("input", () => {
+    if (!qcParsed) return;
+    const val = qcInput.value;
+    const tags = [...val.matchAll(/#([a-zA-Z0-9_-]+)/g)].map((m) => m[1]);
+    const hasTomorrow = /\btomorrow\b/i.test(val);
+    const hasToday = /\btoday\b/i.test(val);
+
+    qcParsed.innerHTML = "";
+    if (hasTomorrow || hasToday) {
+      const due = document.createElement("span");
+      due.className = "parsed-chip";
+      due.textContent = hasTomorrow ? "Due: Tomorrow" : "Due: Today";
+      qcParsed.appendChild(due);
+    }
+    tags.slice(0, 3).forEach((tag) => {
+      const chip = document.createElement("span");
+      chip.className = "parsed-chip accent";
+      chip.textContent = `#${tag}`;
+      qcParsed.appendChild(chip);
+    });
+    if (!qcParsed.children.length) {
+      const hint = document.createElement("span");
+      hint.className = "parsed-chip";
+      hint.textContent = "Type #tag or tomorrow to preview local parsing";
+      qcParsed.appendChild(hint);
+    }
+  });
+</script>
+
 <style>
   .section-header {
-    max-width: 620px;
+    max-width: 660px;
     margin-bottom: 52px;
   }
 
   .section-header h2 {
     margin: 14px 0 12px;
-    font-size: clamp(1.85rem, 3.2vw, 2.45rem);
-    line-height: 1.15;
-    letter-spacing: -0.025em;
+    font-size: clamp(1.9rem, 3.4vw, 2.55rem);
+    letter-spacing: -0.03em;
+    line-height: 1.12;
   }
 
   .section-header p {
     margin: 0;
     color: var(--text-secondary);
-    font-size: 16.5px;
+    font-size: 17px;
   }
 
   .story-stack {
     display: flex;
     flex-direction: column;
-    gap: 56px;
+    gap: 64px;
   }
 
   .story-row {
     display: grid;
-    grid-template-columns: 1fr 1fr;
-    align-items: center;
+    grid-template-columns: 1fr 1.05fr;
     gap: 44px;
-  }
-
-  .story-copy,
-  .story-visual {
-    min-width: 0;
+    align-items: center;
   }
 
   .story-row-reverse .story-copy {
@@ -292,18 +273,23 @@ const base = import.meta.env.BASE_URL.replace(/\/?$/, "/");
   .story-num {
     display: inline-block;
     font-size: 12.5px;
-    font-weight: 650;
-    text-transform: uppercase;
-    letter-spacing: 0.04em;
-    color: var(--accent);
+    font-weight: 700;
+    color: var(--accent-ink);
+    letter-spacing: 0.02em;
     margin-bottom: 10px;
+  }
+
+  .preview-badge {
+    padding: 3px 10px;
+    border-radius: 999px;
+    background: var(--accent-soft);
   }
 
   .story-copy h3 {
     margin: 0 0 12px;
-    font-size: clamp(1.35rem, 2.4vw, 1.7rem);
-    line-height: 1.22;
-    letter-spacing: -0.02em;
+    font-size: clamp(1.45rem, 2.5vw, 1.9rem);
+    letter-spacing: -0.025em;
+    line-height: 1.18;
   }
 
   .story-copy p {
@@ -314,261 +300,318 @@ const base = import.meta.env.BASE_URL.replace(/\/?$/, "/");
   .story-points {
     margin: 0;
     padding-left: 18px;
-    color: var(--text-secondary);
-    font-size: 14.5px;
     display: flex;
     flex-direction: column;
-    gap: 6px;
+    gap: 7px;
+    color: var(--text-secondary);
+    font-size: 14.5px;
   }
 
-  kbd {
-    display: inline-block;
-    font-family: inherit;
-    font-size: 12px;
-    font-weight: 600;
-    padding: 2px 7px;
-    border-radius: 6px;
-    background: var(--bg-muted);
-    border: 1px solid var(--border-strong);
-    color: var(--text);
+  .story-copy,
+  .story-visual {
+    min-width: 0;
   }
 
   .story-visual {
-    padding: 28px;
-    background: var(--bg-elevated);
+    padding: 24px;
   }
 
-  .shortcut-mockup {
+  .dual-shot-card {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 16px;
+    background: var(--bg-muted);
+  }
+
+  .shot-figure {
+    margin: 0;
     text-align: center;
-    padding-block: 14px;
   }
 
-  .kbd-row {
-    display: inline-flex;
-    align-items: center;
-    gap: 10px;
-    margin-bottom: 16px;
-  }
-
-  .kbd-lg {
-    font-size: 15px;
-    padding: 8px 14px;
-    border-radius: 10px;
+  .shot-figure img {
+    width: 100%;
+    height: auto;
+    border-radius: 14px;
     box-shadow: var(--shadow-sm);
+    border: 1px solid var(--border);
   }
 
-  .mockup-caption {
-    margin: 0 auto;
-    max-width: 300px;
-    font-size: 13.5px;
+  .shot-figure figcaption {
+    margin-top: 8px;
+    font-size: 12px;
+    font-weight: 600;
     color: var(--text-muted);
   }
 
-  .parse-mockup {
+  .qc-demo-card {
     display: flex;
     flex-direction: column;
-    gap: 12px;
+    gap: 16px;
   }
 
-  .parse-input {
+  .qc-shortcut-row {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+  }
+
+  .kbd-lg {
+    padding: 6px 12px;
+    border-radius: 8px;
+    border: 1px solid var(--border-strong);
+    background: var(--bg);
+    font-family: ui-monospace, Consolas, monospace;
+    font-size: 13px;
+    font-weight: 700;
+    box-shadow: 0 2px 0 var(--border);
+  }
+
+  .qc-bar-mock {
     display: flex;
     align-items: center;
     gap: 10px;
-    padding: 12px 14px;
+    padding: 10px 14px;
     border-radius: 12px;
+    border: 1.5px solid var(--accent);
     background: var(--bg);
-    border: 1px solid var(--border-strong);
+  }
+
+  .qc-bar-mock input {
+    flex: 1;
+    min-width: 0;
+    border: none;
+    background: transparent;
+    color: var(--text);
+    font: inherit;
     font-size: 14px;
+    outline: none;
   }
 
-  .parse-plus {
-    color: var(--accent);
-    font-weight: 700;
-    font-size: 17px;
-  }
-
-  .parse-chips {
+  .qc-parsed {
     display: flex;
     flex-wrap: wrap;
     gap: 8px;
   }
 
-  .chip {
+  .parsed-chip {
     font-size: 12px;
     font-weight: 600;
     padding: 4px 10px;
     border-radius: 999px;
+    background: var(--bg-muted);
+    color: var(--text-secondary);
+  }
+
+  .parsed-chip.accent {
     background: var(--accent-soft);
     color: var(--accent-ink);
   }
 
-  .chip-muted {
-    background: var(--bg-muted);
+  .insights-head {
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-start;
+    gap: 12px;
+    margin-bottom: 16px;
+  }
+
+  .insights-head strong {
+    display: block;
+    font-size: 15px;
+  }
+
+  .insights-head span {
+    font-size: 12px;
     color: var(--text-muted);
   }
 
-  .schedule-mockup {
-    display: flex;
-    flex-direction: column;
-    gap: 10px;
+  .insights-pill {
+    padding: 4px 10px;
+    border-radius: 999px;
+    background: var(--accent-soft);
+    color: var(--accent-ink) !important;
+    font-weight: 700;
   }
 
-  .sched-item {
-    display: flex;
-    align-items: flex-start;
+  .insights-metrics {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
     gap: 10px;
-    padding: 12px;
-    border-radius: 12px;
+    margin-bottom: 18px;
+  }
+
+  .im-box {
+    padding: 10px 12px;
+    border-radius: 10px;
     background: var(--bg);
     border: 1px solid var(--border);
   }
 
-  .sched-dot {
-    width: 10px;
-    height: 10px;
-    border-radius: 999px;
-    margin-top: 6px;
-    flex-shrink: 0;
+  .im-box strong {
+    display: block;
+    font-size: 19px;
   }
 
-  .sched-dot.high {
-    background: #c25b4e;
+  .im-box span {
+    font-size: 11.5px;
+    color: var(--text-muted);
   }
 
-  .sched-dot.med {
-    background: #c78b36;
+  .insights-bars {
+    height: 120px;
+    display: grid;
+    grid-template-columns: repeat(7, 1fr);
+    gap: 10px;
+    align-items: end;
+    padding-top: 8px;
   }
 
-  .sched-text {
+  .bar-col {
+    height: 100%;
     display: flex;
     flex-direction: column;
-    gap: 2px;
-    font-size: 13.5px;
+    justify-content: flex-end;
+    align-items: center;
+    gap: 6px;
   }
 
-  .sched-text span {
-    font-size: 12px;
+  .bar {
+    width: 100%;
+    max-width: 28px;
+    border-radius: 7px 7px 3px 3px;
+    background: var(--accent);
+    opacity: 0.88;
+  }
+
+  .bar-col em {
+    font-style: normal;
+    font-size: 11px;
     color: var(--text-muted);
   }
 
-  .sched-note {
-    font-size: 12px;
-    color: var(--text-muted);
-    padding-top: 4px;
+  .workspace-mini {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 14px;
+    background: var(--bg-muted);
   }
 
-  .org-mockup {
+  .wm-window {
+    background: var(--bg-elevated);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 14px;
+    font-size: 13px;
+  }
+
+  .wm-note {
+    background: var(--accent-soft);
+  }
+
+  .wm-head {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 10px;
+    font-size: 12.5px;
+  }
+
+  .wm-head span {
+    font-size: 11px;
+    color: var(--text-secondary);
+  }
+
+  .wm-line {
+    padding: 4px 0;
+    color: var(--text-secondary);
+  }
+
+  .wm-badge-bar {
+    grid-column: span 2;
+    text-align: center;
+    font-size: 12px;
+    font-weight: 600;
+    color: var(--text-muted);
+    padding: 8px 12px;
+    border-radius: 10px;
+    background: var(--bg-elevated);
+    border: 1px solid var(--border);
+  }
+
+  .studio-mini {
     display: flex;
     flex-direction: column;
     gap: 14px;
   }
 
-  .org-pills {
+  .studio-row {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 12px;
+  }
+
+  .studio-tile {
+    height: 106px;
+    border-radius: 12px;
+    border: 1px solid var(--border);
+    padding: 12px;
     display: flex;
+    align-items: flex-end;
+    font-weight: 700;
+    font-size: 13px;
+  }
+
+  .studio-tile.grad {
+    background: linear-gradient(135deg, #d7ebe4 0%, #f4faf7 100%);
+    color: #1c2b26;
+  }
+
+  .studio-tile.glass {
+    background: linear-gradient(135deg, rgba(118, 163, 150, 0.25), rgba(59, 102, 176, 0.2));
+  }
+
+  .studio-tile.image {
+    background: linear-gradient(135deg, #29473f 0%, #467a6b 100%);
+    color: #ffffff;
+  }
+
+  .studio-file {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
     flex-wrap: wrap;
     gap: 8px;
-  }
-
-  .org-pill {
-    font-size: 13px;
-    font-weight: 500;
-    padding: 6px 12px;
-    border-radius: 999px;
-    background: var(--bg);
-    border: 1px solid var(--border);
-    color: var(--text-secondary);
-  }
-
-  .org-pill.is-active {
-    background: var(--accent);
-    color: var(--accent-contrast);
-    border-color: transparent;
-  }
-
-  .org-pill-smart {
-    border-style: dashed;
-  }
-
-  .org-search {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
     padding: 10px 14px;
-    border-radius: 12px;
+    border-radius: 10px;
     background: var(--bg);
     border: 1px solid var(--border);
-    font-size: 13.5px;
+    font-size: 12.5px;
     color: var(--text-muted);
   }
 
-  .story-bento {
-    padding: 36px;
+  .studio-file code {
+    word-break: break-all;
   }
 
-  .bento-head {
-    max-width: 620px;
-    margin-bottom: 28px;
-  }
-
-  .bento-head h3 {
-    margin: 0 0 10px;
-    font-size: clamp(1.4rem, 2.5vw, 1.8rem);
-    letter-spacing: -0.02em;
-  }
-
-  .bento-head p {
-    margin: 0;
-    color: var(--text-secondary);
-  }
-
-  .bento-grid {
-    display: grid;
-    grid-template-columns: repeat(4, minmax(0, 1fr));
-    gap: 16px;
-  }
-
-  .bento-cell {
-    padding: 18px;
-    border-radius: var(--radius-md);
-    background: var(--bg);
-    border: 1px solid var(--border);
-  }
-
-  .bento-cell h4 {
-    margin: 0 0 6px;
-    font-size: 15px;
-  }
-
-  .bento-cell p {
-    margin: 0;
-    font-size: 13.5px;
-    color: var(--text-secondary);
-  }
-
-  .bento-cell a {
-    color: var(--accent);
-    font-weight: 500;
-  }
-
-  @media (max-width: 880px) {
+  @media (max-width: 900px) {
     .story-row {
       grid-template-columns: 1fr;
       gap: 24px;
     }
+
     .story-row-reverse .story-copy {
       order: 0;
     }
-    .bento-grid {
-      grid-template-columns: repeat(2, minmax(0, 1fr));
-    }
-  }
 
-  @media (max-width: 560px) {
-    .story-bento {
-      padding: 24px 20px;
-    }
-    .bento-grid {
+    .dual-shot-card,
+    .workspace-mini,
+    .studio-row {
       grid-template-columns: 1fr;
+    }
+
+    .wm-badge-bar {
+      grid-column: span 1;
     }
   }
 </style>

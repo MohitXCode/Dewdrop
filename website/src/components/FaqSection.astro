@@ -7,12 +7,21 @@ import { FAQ_ITEMS } from "../data/site";
     <div class="faq-head reveal">
       <span class="eyebrow">Frequently Asked Questions</span>
       <h2>Clear answers, no surprises.</h2>
+      <div class="faq-search-wrap">
+        <label class="sr-only" for="faq-search-input">Search FAQ</label>
+        <input
+          id="faq-search-input"
+          type="search"
+          placeholder="Search questions (e.g. offline, SmartScreen, click-through, backup)..."
+          autocomplete="off"
+        />
+      </div>
     </div>
 
-    <div class="faq-list reveal">
+    <div class="faq-list reveal" id="faq-list">
       {
         FAQ_ITEMS.map((item) => (
-          <details class="faq-item">
+          <details class="faq-item" data-faq-text={`${item.q} ${item.a} ${item.tag}`.toLowerCase()}>
             <summary>
               <span>{item.q}</span>
               <span class="faq-chevron" aria-hidden="true">+</span>
@@ -24,8 +33,27 @@ import { FAQ_ITEMS } from "../data/site";
         ))
       }
     </div>
+    <p class="faq-empty" id="faq-empty" hidden>No matching questions found.</p>
   </div>
 </section>
+
+<script>
+  const searchInput = document.getElementById("faq-search-input") as HTMLInputElement | null;
+  const faqItems = document.querySelectorAll<HTMLDetailsElement>("#faq-list .faq-item");
+  const faqEmpty = document.getElementById("faq-empty");
+
+  searchInput?.addEventListener("input", () => {
+    const query = searchInput.value.trim().toLowerCase();
+    let visible = 0;
+    faqItems.forEach((item) => {
+      const hay = item.dataset.faqText ?? "";
+      const match = !query || hay.includes(query);
+      item.hidden = !match;
+      if (match) visible += 1;
+    });
+    if (faqEmpty) faqEmpty.hidden = visible > 0;
+  });
+</script>
 
 <style>
   .faq-wrap {
@@ -33,13 +61,24 @@ import { FAQ_ITEMS } from "../data/site";
   }
 
   .faq-head {
-    margin-bottom: 32px;
+    margin-bottom: 24px;
   }
 
   .faq-head h2 {
-    margin: 14px 0 0;
+    margin: 14px 0 18px;
     font-size: clamp(1.8rem, 3vw, 2.3rem);
     letter-spacing: -0.025em;
+  }
+
+  .faq-search-wrap input {
+    width: 100%;
+    padding: 12px 16px;
+    border-radius: 12px;
+    border: 1px solid var(--border);
+    background: var(--bg-elevated);
+    color: var(--text);
+    font: inherit;
+    font-size: 14.5px;
   }
 
   .faq-list {
@@ -90,5 +129,11 @@ import { FAQ_ITEMS } from "../data/site";
 
   .faq-answer p {
     margin: 0;
+  }
+
+  .faq-empty {
+    text-align: center;
+    color: var(--text-muted);
+    margin-top: 18px;
   }
 </style>
