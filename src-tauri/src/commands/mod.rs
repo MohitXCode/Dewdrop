@@ -1,4 +1,5 @@
 pub mod attachments;
+pub mod backgrounds;
 pub mod backup;
 pub mod focus;
 pub mod insights;

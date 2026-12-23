@@ -305,8 +305,10 @@ export function resolveRepresentativeHex(
 
 export interface ResolvedBackgroundSurface {
   isCustom: boolean;
+  isImage: boolean;
   tone: "light" | "dark";
   backgroundStyle: Record<string, string | number | undefined>;
+  tintColor: string;
   overlayColor: string;
   cssVars: Record<string, string>;
 }
@@ -314,12 +316,15 @@ export interface ResolvedBackgroundSurface {
 export function resolveBackgroundSurface(
   config: BackgroundConfig | null | undefined,
   resolvedTheme: "light" | "dark",
+  imageToneOverride?: "light" | "dark",
 ): ResolvedBackgroundSurface {
   if (!config || config.mode === "default") {
     return {
       isCustom: false,
+      isImage: false,
       tone: resolvedTheme,
       backgroundStyle: {},
+      tintColor: "transparent",
       overlayColor: "transparent",
       cssVars: {},
     };
@@ -328,13 +333,62 @@ export function resolveBackgroundSurface(
   const preset = getPresetById(config.presetId);
   const repHex = resolveRepresentativeHex(config, resolvedTheme);
   const lum = relativeLuminance(repHex);
-  const tone: "light" | "dark" = preset?.tone ?? (lum < 0.35 ? "dark" : "light");
+  const tone: "light" | "dark" =
+    config.mode === "image"
+      ? (imageToneOverride ?? "dark")
+      : (preset?.tone ?? (lum < 0.35 ? "dark" : "light"));
 
   const opacity = Math.max(0.25, Math.min(1, config.opacity));
-  const overlayAlpha = Math.max(0, Math.min(0.65, config.readabilityOverlay));
+  const overlayAlpha = Math.max(0, Math.min(0.75, config.readabilityOverlay));
 
   let backgroundStyle: Record<string, string | number | undefined> = {};
-  if (config.mode === "solid") {
+  let tintColor = "transparent";
+
+  if (config.mode === "image") {
+    const posX = Math.max(0, Math.min(100, config.imagePosX ?? 50));
+    const posY = Math.max(0, Math.min(100, config.imagePosY ?? 50));
+    const zoom = Math.max(1, Math.min(2.5, config.imageZoom ?? 1));
+    const blur = Math.max(0, Math.min(24, config.imageBlurPx ?? 0));
+    const brightness = Math.max(0.5, Math.min(1.5, config.imageBrightness ?? 1));
+    const contrast = Math.max(0.5, Math.min(1.5, config.imageContrast ?? 1));
+    const saturation = Math.max(0, Math.min(1.5, config.imageSaturation ?? 1));
+    const fit = config.imageFit ?? "cover";
+
+    const filterParts: string[] = [];
+    if (blur > 0) filterParts.push(`blur(${blur}px)`);
+    if (brightness !== 1) filterParts.push(`brightness(${brightness})`);
+    if (contrast !== 1) filterParts.push(`contrast(${contrast})`);
+    if (saturation !== 1) filterParts.push(`saturate(${saturation})`);
+
+    backgroundStyle = {
+      backgroundPosition: `${posX}% ${posY}%`,
+      backgroundRepeat: fit === "tile" ? "repeat" : "no-repeat",
+      backgroundSize:
+        fit === "contain"
+          ? "contain"
+          : fit === "stretch"
+            ? "100% 100%"
+            : fit === "tile"
+              ? `${Math.round(260 / zoom)}px`
+              : "cover",
+      transform:
+        fit === "cover" && zoom > 1
+          ? `scale(${zoom})`
+          : fit === "cover" && blur > 0
+            ? "scale(1.06)"
+            : undefined,
+      transformOrigin: `${posX}% ${posY}%`,
+      filter: filterParts.length > 0 ? filterParts.join(" ") : undefined,
+      opacity,
+    };
+
+    const tintHex = normalizeHexColor(config.imageTint ?? "");
+    const tintAlpha = Math.max(0, Math.min(0.65, config.imageTintOpacity ?? 0));
+    if (tintHex && tintAlpha > 0) {
+      const rgb = hexToRgb(tintHex);
+      tintColor = `rgba(${rgb.r}, ${rgb.g}, ${rgb.b}, ${tintAlpha})`;
+    }
+  } else if (config.mode === "solid") {
     const rgb = hexToRgb(repHex);
     backgroundStyle = {
       backgroundColor: `rgba(${rgb.r}, ${rgb.g}, ${rgb.b}, ${opacity})`,
@@ -407,8 +461,10 @@ export function resolveBackgroundSurface(
 
   return {
     isCustom: true,
+    isImage: config.mode === "image",
     tone,
     backgroundStyle,
+    tintColor,
     overlayColor,
     cssVars,
   };

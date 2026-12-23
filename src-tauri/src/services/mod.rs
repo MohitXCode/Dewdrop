@@ -1,4 +1,5 @@
 pub mod attachment_service;
+pub mod background_asset_service;
 pub mod backup_service;
 pub mod focus_service;
 pub mod insights_service;

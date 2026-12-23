@@ -4,11 +4,11 @@ Dewdrop uses fast, isolated tests at each architectural boundary.
 
 ## Test Layers
 
-| Layer                   | Tooling                               | Location                       | Scope                                                                                                                                                             |
-| ----------------------- | ------------------------------------- | ------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Store & UI unit tests   | Vitest + React Testing Library        | `src/**/*.test.{ts,tsx}`       | Zustand store actions, loading/empty/error states, Task Attachments panel, `WindowModeMenu`, Quick Capture, Notes, Widgets                                        |
-| Frontend workflow tests | Vitest + Testing Library + user-event | `tests/integration/*.test.tsx` | End-to-end UI interactions against the preview adapter                                                                                                            |
-| Rust service & DB tests | `cargo test` + in-memory SQLite       | `src-tauri/src/services/*.rs`  | Schema migrations (`001`–`014`), validation (URL/path/reorder/window mode/click-through/background), CRUD, backups, Focus Mode, time tracking, `TimerCoordinator` |
+| Layer                   | Tooling                               | Location                       | Scope                                                                                                                                                                                           |
+| ----------------------- | ------------------------------------- | ------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Store & UI unit tests   | Vitest + React Testing Library        | `src/**/*.test.{ts,tsx}`       | Zustand store actions, loading/empty/error states, Task Attachments panel, `WindowModeMenu`, Quick Capture, Notes, Widgets                                                                      |
+| Frontend workflow tests | Vitest + Testing Library + user-event | `tests/integration/*.test.tsx` | End-to-end UI interactions against the preview adapter                                                                                                                                          |
+| Rust service & DB tests | `cargo test` + in-memory SQLite       | `src-tauri/src/services/*.rs`  | Schema migrations (`001`–`014`), validation (URL/path/reorder/window mode/click-through/background/image EXIF & SHA-256), CRUD, portable backups, Focus Mode, time tracking, `TimerCoordinator` |
 
 ## Running Tests
 

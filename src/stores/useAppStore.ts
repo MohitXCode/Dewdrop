@@ -211,7 +211,7 @@ export interface AppState {
   resetTimeTrackingPreferences: () => Promise<void>;
   hideWindow: () => Promise<void>;
   startWindowDrag: () => Promise<void>;
-  exportBackupJson: () => Promise<string | null>;
+  exportBackupJson: (includeBackgroundImages?: boolean) => Promise<string | null>;
   exportBackupMarkdown: () => Promise<string | null>;
   pickAndPreviewBackup: () => Promise<BackupPreview | null>;
   importBackup: (
@@ -1864,9 +1864,9 @@ export function createAppStore(adapter: DewdropAdapter = getDewdropAdapter()) {
       }
     },
 
-    async exportBackupJson() {
+    async exportBackupJson(includeBackgroundImages?: boolean) {
       try {
-        return await adapter.exportBackupJson();
+        return await adapter.exportBackupJson(includeBackgroundImages);
       } catch (error) {
         set({ error: getErrorMessage(error) });
         return null;

@@ -1,5 +1,11 @@
-import { fireEvent, render, screen } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
+import { BackgroundLayer } from "@/components/layout/BackgroundLayer";
+import {
+  evaluateLuminanceSamples,
+  evictBackgroundAssetCache,
+  seedBackgroundAssetCache,
+} from "@/features/appearance/backgroundAssetCache";
 import {
   blendHexOver,
   CURATED_BACKGROUND_PRESETS,
@@ -7,6 +13,10 @@ import {
   resolveBackgroundSurface,
 } from "@/features/appearance/backgroundPresets";
 import { BackgroundSettingsSection } from "@/features/appearance/BackgroundSettingsSection";
+import {
+  createDefaultImageConfig,
+  ImageStudioSubpage,
+} from "@/features/appearance/ImageStudioSubpage";
 import { appStore } from "@/stores/useAppStore";
 import { DEFAULT_PREFERENCES } from "@/types/preferences";
 
@@ -147,5 +157,86 @@ describe("BackgroundSettingsSection", () => {
     fireEvent.click(screen.getByRole("button", { name: "Apply" }));
     expect(updatePreferences).toHaveBeenCalledTimes(1);
     expect(setActiveWidgetBackground).not.toHaveBeenCalled();
+  });
+});
+
+describe("Phase 33B image backgrounds & readability", () => {
+  it("evaluateLuminanceSamples selects dark/light tone, recommended overlay, and flags low contrast", () => {
+    const bright = evaluateLuminanceSamples([0.88, 0.92, 0.85, 0.9], 0.25);
+    expect(bright.tone).toBe("light");
+    expect(bright.lowContrastWarning).toBe(false);
+    expect(bright.estimatedMinContrast).toBeGreaterThanOrEqual(4.5);
+
+    const dark = evaluateLuminanceSamples([0.08, 0.12, 0.1, 0.15], 0.25);
+    expect(dark.tone).toBe("dark");
+    expect(dark.lowContrastWarning).toBe(false);
+    expect(dark.estimatedMinContrast).toBeGreaterThanOrEqual(4.5);
+
+    // Mixed bright/dark photo with zero overlay triggers low-contrast warning
+    const mixedZero = evaluateLuminanceSamples([0.05, 0.95, 0.85, 0.1], 0);
+    expect(mixedZero.lowContrastWarning).toBe(true);
+    expect(mixedZero.recommendedOverlay).toBeGreaterThan(0.2);
+  });
+
+  it("BackgroundLayer falls back cleanly and invokes onMissingAsset when an image asset is missing", async () => {
+    const missingId = "missing-asset-test";
+    evictBackgroundAssetCache(missingId);
+    const onMissingAsset = vi.fn();
+    render(
+      <BackgroundLayer
+        config={createDefaultImageConfig(missingId)}
+        themeMode="light"
+        onMissingAsset={onMissingAsset}
+      >
+        <span>Task content</span>
+      </BackgroundLayer>,
+    );
+    expect(screen.getByText("Task content")).toBeInTheDocument();
+    await waitFor(() => {
+      expect(onMissingAsset).toHaveBeenCalledWith(missingId);
+    });
+  });
+
+  it("ImageStudioSubpage supports Framing, Adjustments, Readability tabs and Apply/Cancel/Remove", () => {
+    const assetId = "studio-test-asset";
+    seedBackgroundAssetCache(
+      assetId,
+      "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==",
+    );
+    const onChangeDraft = vi.fn();
+    const onApply = vi.fn();
+    const onCancel = vi.fn();
+    const onRemoveImage = vi.fn();
+
+    render(
+      <ImageStudioSubpage
+        draft={createDefaultImageConfig(assetId)}
+        themeMode="light"
+        saving={false}
+        onChangeDraft={onChangeDraft}
+        onBack={vi.fn()}
+        onCancel={onCancel}
+        onApply={onApply}
+        onRemoveImage={onRemoveImage}
+      />,
+    );
+
+    expect(screen.getByRole("tab", { name: "Framing" })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Contain" }));
+    expect(onChangeDraft).toHaveBeenCalled();
+
+    fireEvent.click(screen.getByRole("tab", { name: "Adjustments" }));
+    expect(screen.getByLabelText("Background blur")).toBeInTheDocument();
+    expect(screen.getByLabelText("Brightness")).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole("tab", { name: "Readability" }));
+    expect(screen.getByLabelText("Image readability overlay")).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole("button", { name: "Apply" }));
+    expect(onApply).toHaveBeenCalledTimes(1);
+    fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
+    expect(onCancel).toHaveBeenCalledTimes(1);
+    fireEvent.click(screen.getByRole("button", { name: "Remove image" }));
+    expect(onRemoveImage).toHaveBeenCalledTimes(1);
   });
 });

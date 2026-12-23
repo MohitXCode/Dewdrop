@@ -170,6 +170,7 @@ export function SettingsPanel() {
   const [hexDraft, setHexDraft] = useState(preferences.customAccentColor ?? "");
   const [hexError, setHexError] = useState<string | null>(null);
   const [backupPreview, setBackupPreview] = useState<BackupPreview | null>(null);
+  const [includeBackupImages, setIncludeBackupImages] = useState(false);
   const [activateImportedReminders, setActivateImportedReminders] = useState(false);
   const [confirmReplace, setConfirmReplace] = useState(false);
   const [backupStatus, setBackupStatus] = useState<string | null>(null);
@@ -1216,12 +1217,24 @@ export function SettingsPanel() {
             aria-label="Data and backup settings"
             className="dewdrop-surface space-y-2 p-3"
           >
+            <label className="flex cursor-pointer items-start gap-2 rounded-[var(--radius-sm)] bg-[var(--surface-row)] p-2 text-[11px]">
+              <input
+                type="checkbox"
+                checked={includeBackupImages}
+                onChange={(e) => setIncludeBackupImages(e.target.checked)}
+                className="mt-0.5 h-3.5 w-3.5 shrink-0 accent-[var(--accent-primary)]"
+              />
+              <span className="leading-snug text-[var(--text-secondary)]">
+                Include background images in JSON backup (increases file size and may include
+                personal photos).
+              </span>
+            </label>
             <div className="grid grid-cols-2 gap-1.5">
               <button
                 type="button"
                 onClick={async () => {
                   setBackupStatus(null);
-                  const savedPath = await exportBackupJson();
+                  const savedPath = await exportBackupJson(includeBackupImages);
                   if (savedPath) setBackupStatus("Saved JSON backup.");
                 }}
                 className="dewdrop-focus inline-flex items-center justify-center gap-1.5 rounded-[var(--radius-sm)] bg-[var(--surface-hover)] px-2 py-1.5 text-[11.5px] font-medium text-[var(--text-primary)] hover:bg-[var(--accent-soft)]"

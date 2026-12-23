@@ -1,6 +1,6 @@
-# Custom Widget Backgrounds (Phase 33A)
+# Custom Widget Backgrounds (Phase 33A & 33B)
 
-Dewdrop supports customizable widget and Sticky Note backgrounds under **Settings → Appearance → Background**, using an adaptive personalization interface with a compact live preview and 12 curated themes.
+Dewdrop supports customizable widget and Sticky Note backgrounds under **Settings → Appearance → Background**, using an adaptive personalization interface with a compact live preview, 12 curated themes, and the dedicated **Image Studio**.
 
 ## Background Types
 
@@ -8,8 +8,17 @@ Dewdrop supports customizable widget and Sticky Note backgrounds under **Setting
 - **Solid:** Custom `#RRGGBB` color picker, validated HEX input, 8 curated swatches, and background-only opacity (`25%–100%`).
 - **Gradient:** Linear (`0°–360°`) or radial gradients with 2 or 3 color stops, stop reversal, and background-only opacity (`25%–100%`).
 - **Glass:** Translucent tinted surface with adjustable surface opacity (`25%–96%`), internal CSS `backdrop-filter` blur (`0–24px`), and a readability overlay (`0%–65%`).
+- **Image:** Local **PNG, JPG, JPEG, or WebP** backgrounds imported through an async native file picker into Dewdrop's managed `backgrounds/` store and edited in the **Image Studio** (`Framing`, `Adjustments`, and `Readability` tabs). Sticky Notes also support choosing, replacing, and resetting image backgrounds from the Note Appearance popover.
 
 > **Note:** Glass mode uses translucent CSS surfaces and internal CSS `backdrop-filter` blur—not undocumented Windows desktop composition hacks.
+
+## Image Studio & Managed Storage (Phase 33B)
+
+- **Validation & Normalization:** Rust validates magic bytes, enforces `15 MB` file / `12,000 px` dimension / `128 MB` decoded-pixel limits, normalizes EXIF orientation (`1–8`), downscales oversized images (`> 1920 px` max edge via Lanczos3), re-encodes clean WebP/PNG copies (stripping EXIF/GPS metadata), and never modifies or deletes original user files.
+- **Deduplication & Storage Manager:** Identical images are deduplicated by SHA-256 hash. **Background Images Storage** displays thumbnails, dimensions, file sizes, active reference counts, **Remove unused** cleanup, and individual deletion (refusing deletion while referenced or in an active draft).
+- **Framing & Adjustments:** Interactive drag-to-reposition preview with keyboard nudge arrows, `Center`, `Reset framing`, `Cover` / `Contain` / `Stretch` / `Tile` fit modes, `Zoom` (`100%–250%`), `Brightness`, `Contrast`, `Saturation`, `Background blur` (`0–24px`), `Image opacity`, and optional color tint.
+- **Auto Readability:** Samples the visible image region locally via a downscaled `<canvas>` (`48×48`) to choose high-contrast light/dark foreground text polarity, recommend a readability scrim (`0%–70%`), and surface a low-contrast warning when needed.
+- **Missing-Asset Recovery:** If a managed image file is missing on disk, Dewdrop falls back to the Default surface cleanly without crashing and offers **Choose / Replace** or **Reset**.
 
 ## 12 Curated Themes
 

@@ -2794,6 +2794,9 @@ pub fn run() {
                     }
                 }
                 let _ = services::widget_service::ensure_default_widget(&db_state);
+                if let Ok(bg_dir) = commands::backgrounds::backgrounds_dir(app.handle()) {
+                    services::background_asset_service::cleanup_stale_staging_files(&bg_dir);
+                }
                 if should_restore_ct {
                     if let Ok(Some(main_w)) = services::widget_service::get_widget(
                         &db_state,
@@ -2863,6 +2866,11 @@ pub fn run() {
             commands::widgets::update_widget,
             commands::widgets::duplicate_widget,
             commands::widgets::apply_background_to_all_widgets,
+            commands::backgrounds::pick_and_import_background_image,
+            commands::backgrounds::get_background_asset_data_url,
+            commands::backgrounds::list_managed_background_assets,
+            commands::backgrounds::delete_background_asset,
+            commands::backgrounds::cleanup_unused_background_assets,
             commands::widgets::delete_widget,
             commands::widgets::show_widget,
             commands::widgets::hide_widget,

@@ -761,6 +761,7 @@ mod tests {
             glass_blur_px: None,
             opacity: 0.96,
             readability_overlay: 0.0,
+            ..Default::default()
         };
         let hidden = create_widget(
             &db,

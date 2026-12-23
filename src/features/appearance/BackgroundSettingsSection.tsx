@@ -1,6 +1,17 @@
 import { useEffect, useState } from "react";
-import { ArrowLeft, ArrowLeftRight, Check, RotateCcw, Sparkles } from "lucide-react";
+import {
+  ArrowLeft,
+  ArrowLeftRight,
+  Check,
+  Image as ImageIcon,
+  RotateCcw,
+  Sparkles,
+} from "lucide-react";
 import { BackgroundLayer } from "@/components/layout/BackgroundLayer";
+import {
+  createDefaultImageConfig,
+  ImageStudioSubpage,
+} from "@/features/appearance/ImageStudioSubpage";
 import {
   CURATED_BACKGROUND_PRESETS,
   CURATED_SOLID_SWATCHES,
@@ -20,6 +31,7 @@ const MODE_OPTIONS: { value: BackgroundMode; label: string }[] = [
   { value: "solid", label: "Solid" },
   { value: "gradient", label: "Gradient" },
   { value: "glass", label: "Glass" },
+  { value: "image", label: "Image" },
 ];
 
 function cloneConfig(cfg: BackgroundConfig | null | undefined): BackgroundConfig {
@@ -69,6 +81,7 @@ export function BackgroundSettingsSection({ onBack }: BackgroundSettingsSectionP
   );
   const [hexError, setHexError] = useState<string | null>(null);
   const [confirmApplyAll, setConfirmApplyAll] = useState(false);
+  const [showImageStudio, setShowImageStudio] = useState(false);
   const [saving, setSaving] = useState(false);
 
   const baselineComparable =
@@ -154,6 +167,16 @@ export function BackgroundSettingsSection({ onBack }: BackgroundSettingsSectionP
                 ],
           opacity: prev.opacity ?? 0.96,
           readabilityOverlay: prev.readabilityOverlay ?? 0,
+        };
+      }
+      if (mode === "image") {
+        setShowImageStudio(true);
+        if (prev.mode === "image" && prev.imageAssetId) {
+          return prev;
+        }
+        return {
+          ...createDefaultImageConfig(prev.imageAssetId ?? ""),
+          imageAssetId: prev.imageAssetId ?? null,
         };
       }
       const glassTint = prev.glassTint ?? "#F4F8F6";
@@ -393,7 +416,7 @@ export function BackgroundSettingsSection({ onBack }: BackgroundSettingsSectionP
       <div
         role="radiogroup"
         aria-label="Background type"
-        className="grid grid-cols-4 gap-1 rounded-[var(--radius-sm)] bg-[var(--surface-hover)] p-0.5"
+        className="grid grid-cols-5 gap-1 rounded-[var(--radius-sm)] bg-[var(--surface-hover)] p-0.5"
       >
         {MODE_OPTIONS.map((opt) => {
           const selected = !resetToInherit && draft.mode === opt.value;
@@ -421,6 +444,22 @@ export function BackgroundSettingsSection({ onBack }: BackgroundSettingsSectionP
         <p className="text-[11px] text-[var(--text-muted)]">
           Uses Dewdrop&apos;s standard Light/Dark theme surface.
         </p>
+      )}
+
+      {draft.mode === "image" && (
+        <div className="flex items-center justify-between gap-2 rounded-[var(--radius-sm)] bg-[var(--surface-row)] p-2 text-[11px]">
+          <span className="truncate text-[var(--text-secondary)]">
+            {draft.imageAssetId ? "Custom image active" : "Select a local image"}
+          </span>
+          <button
+            type="button"
+            onClick={() => setShowImageStudio(true)}
+            className="dewdrop-focus inline-flex shrink-0 items-center gap-1 rounded-[var(--radius-sm)] bg-[var(--accent-primary)] px-2 py-1 text-[11px] font-medium text-[var(--accent-contrast)]"
+          >
+            <ImageIcon className="h-3 w-3" />
+            Open Image Studio
+          </button>
+        </div>
       )}
 
       {draft.mode === "solid" && (
@@ -791,6 +830,29 @@ export function BackgroundSettingsSection({ onBack }: BackgroundSettingsSectionP
       </div>
     </div>
   );
+
+  if (showImageStudio) {
+    return (
+      <ImageStudioSubpage
+        draft={draft}
+        themeMode={preferences.theme}
+        saving={saving}
+        onChangeDraft={updateDraft}
+        onBack={() => setShowImageStudio(false)}
+        onCancel={() => {
+          handleCancel();
+          setShowImageStudio(false);
+        }}
+        onApply={() => {
+          void handleApply().then(() => setShowImageStudio(false));
+        }}
+        onRemoveImage={() => {
+          handleSelectMode("default");
+          setShowImageStudio(false);
+        }}
+      />
+    );
+  }
 
   if (onBack) {
     return (

@@ -18,7 +18,7 @@ SQLite runs with `PRAGMA foreign_keys = ON`, `PRAGMA journal_mode = WAL`, `PRAGM
 
 ### `desktop_widgets.background_config_json`, `sticky_notes.background_config_json`, & `background_assets` (`014_widget_backgrounds.sql`)
 
-Adds nullable `background_config_json TEXT DEFAULT NULL` to `desktop_widgets` and `sticky_notes` (alongside `preferences.background_config`) storing validated version-1 JSON (`Default`, `Solid`, `Gradient`, `Glass`), plus a `background_assets` table prepared for Phase 33B managed local images.
+Adds nullable `background_config_json TEXT DEFAULT NULL` to `desktop_widgets` and `sticky_notes` (alongside `preferences.background_config`) storing validated version-1 JSON (`Default`, `Solid`, `Gradient`, `Glass`, `Image`), plus the `background_assets` table tracking SHA-256 deduplicated, EXIF-stripped local WebP/PNG copies stored under `%APPDATA%\<bundle-id>\backgrounds\` (with opt-in `backgroundAssets` portable backup export/restore).
 
 ### `desktop_widgets.click_through` & `sticky_notes.click_through` (`013_click_through.sql`)
 
