@@ -299,4 +299,49 @@ describe("TaskList", () => {
     expect(screen.getByText("Bulk task 239")).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Show more (10 remaining)" })).toBeInTheDocument();
   });
+
+  it("supports 5,000-task search, filtering, and list switching while keeping tail tasks accessible", () => {
+    const t0 = performance.now();
+    const tasks5k = Array.from({ length: 5000 }, (_, i) => ({
+      id: `k5-${i}`,
+      listId: i % 2 === 0 ? "default" : "work",
+      title: `Scale task ${i}`,
+      completed: i === 4999,
+      priority: (i === 4998 ? "high" : "none") as "high" | "none",
+      dueDate: null,
+      reminderAt: null,
+      reminderFiredAt: null,
+      recurrenceRule: null,
+      recurrenceSeriesId: null,
+      position: i,
+      createdAt: i + 1,
+      updatedAt: i + 1,
+    }));
+    appStore.setState({ tasks: tasks5k });
+
+    const { rerender } = render(<TaskList />);
+    const initialMs = performance.now() - t0;
+    expect(initialMs).toBeLessThan(2000);
+    expect(screen.getByText("Scale task 0")).toBeInTheDocument();
+    expect(screen.queryByText("Scale task 4998")).not.toBeInTheDocument();
+
+    // Search reaches task #4998 beyond the initial 120 slice immediately
+    appStore.setState({ isSearchOpen: true, searchQuery: "4998" });
+    rerender(<TaskList />);
+    expect(screen.getByText("Scale task 4998")).toBeInTheDocument();
+
+    // High-priority filter reaches task #4998
+    appStore.setState({ searchQuery: "", searchFilter: "high" });
+    rerender(<TaskList />);
+    expect(screen.getByText("Scale task 4998")).toBeInTheDocument();
+
+    // Switching list resets bounded slice cleanly
+    appStore.setState({
+      isSearchOpen: false,
+      searchFilter: "all",
+      preferences: { ...DEFAULT_PREFERENCES, selectedListId: "work" },
+    });
+    rerender(<TaskList />);
+    expect(screen.getByText("Scale task 1")).toBeInTheDocument();
+  });
 });

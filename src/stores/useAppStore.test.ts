@@ -568,10 +568,40 @@ describe("useAppStore", () => {
     expect(subtasksCalls).toBe(0);
     expect(totalsCalls).toBe(0);
 
+    // Exact token check: "subtasks" must NOT match "tasks"
+    await store.getState().refreshFromExternalEvent("subtasks");
+    expect(subtasksCalls).toBe(1);
+    expect(tasksCalls).toBe(0);
+    expect(totalsCalls).toBe(0);
+    expect(listsCalls).toBe(1);
+
     await store.getState().refreshFromExternalEvent("tasks");
     expect(tasksCalls).toBe(1);
-    expect(subtasksCalls).toBe(1);
+    expect(subtasksCalls).toBe(2);
     expect(totalsCalls).toBe(1);
     expect(listsCalls).toBe(1);
+
+    await store.getState().refreshFromExternalEvent("tasks+lists+time");
+    expect(tasksCalls).toBe(2);
+    expect(subtasksCalls).toBe(3);
+    expect(totalsCalls).toBe(2);
+    expect(listsCalls).toBe(2);
+  });
+
+  it("tracks dirty editor sources with reference counting before allowing widget destruction", () => {
+    const store = createAppStore(createMemoryAdapter());
+    const getSources = () =>
+      (store.getState() as unknown as { dirtySources?: Record<string, boolean> }).dirtySources ??
+      {};
+
+    store.getState().setDirtySource("composer", true);
+    store.getState().setDirtySource("background-draft", true);
+    expect(Object.keys(getSources())).toEqual(["composer", "background-draft"]);
+
+    store.getState().setDirtySource("composer", false);
+    expect(Object.keys(getSources())).toEqual(["background-draft"]);
+
+    store.getState().setDirtySource("background-draft", false);
+    expect(Object.keys(getSources())).toEqual([]);
   });
 });
