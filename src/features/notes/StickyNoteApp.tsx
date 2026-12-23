@@ -40,7 +40,7 @@ import {
   extractNotePlainText,
   NOTE_COLOR_LIST,
   NOTE_PRESETS,
-  parseNoteDocument,
+  parseNoteDocumentWithRecovery,
   resolveNotePalette,
 } from "@/features/notes/noteColors";
 import { isTauriRuntime } from "@/services/dewdropService";
@@ -179,7 +179,14 @@ export default function StickyNoteApp() {
       setNote(loaded);
       noteRef.current = loaded;
       setTitle(loaded.title);
-      setDoc(parseNoteDocument(loaded.contentJson));
+      const parsed = parseNoteDocumentWithRecovery(loaded.contentJson, loaded.contentText);
+      if (parsed.status === "invalid") {
+        setLoadError(
+          "This note's saved document format is unsupported or corrupted. Editing is paused to protect the original data.",
+        );
+        return;
+      }
+      setDoc(parsed.doc);
       revRef.current = loaded.revision;
       setLists(taskLists);
       setConvertListId(getDefaultInboxListId(taskLists));

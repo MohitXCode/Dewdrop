@@ -1,4 +1,4 @@
-import type { NoteBlock, NoteColorPreset, NoteDocument } from "@/types/note";
+import type { NoteBlock, NoteColorPreset, NoteDocument, NoteSpan } from "@/types/note";
 
 export interface NotePalette {
   id: NoteColorPreset;
@@ -291,9 +291,102 @@ export function createEmptyNoteDocument(): NoteDocument {
   };
 }
 
-export function parseNoteDocument(raw: string): NoteDocument {
+export type NoteParseStatus = "ok" | "recovered_legacy" | "recovered_text" | "invalid";
+
+export interface ParsedNoteDocumentResult {
+  doc: NoteDocument;
+  status: NoteParseStatus;
+}
+
+function recoverFromPlainText(text: string): NoteDocument | null {
+  const trimmed = text.replace(/\r\n/g, "\n");
+  if (!trimmed.trim()) return null;
+  const lines = trimmed.split("\n");
+  const blocks: NoteBlock[] = lines.map((line, i) => {
+    const id = `b-${i + 1}`;
+    if (line.startsWith("[x] ") || line.startsWith("[X] ")) {
+      return { id, type: "checklist", checked: true, spans: [{ text: line.slice(4) }] };
+    }
+    if (line.startsWith("[ ] ")) {
+      return { id, type: "checklist", checked: false, spans: [{ text: line.slice(4) }] };
+    }
+    if (line.startsWith("• ") || line.startsWith("- ")) {
+      return { id, type: "bullet", spans: [{ text: line.slice(2) }] };
+    }
+    return { id, type: "paragraph", spans: [{ text: line }] };
+  });
+  return { version: 1, blocks };
+}
+
+interface LegacyDocNode {
+  type?: unknown;
+  text?: unknown;
+  attrs?: { checked?: unknown };
+  marks?: Array<{ type?: unknown }>;
+  content?: LegacyDocNode[];
+}
+
+function extractLegacySpans(nodes: LegacyDocNode[] | undefined): NoteSpan[] {
+  if (!Array.isArray(nodes) || nodes.length === 0) return [{ text: "" }];
+  const spans: NoteSpan[] = [];
+  for (const n of nodes) {
+    if (n && typeof n.text === "string") {
+      const marks = Array.isArray(n.marks) ? n.marks.map((m) => m.type) : [];
+      spans.push({
+        text: n.text,
+        bold: marks.includes("bold") || undefined,
+        italic: marks.includes("italic") || undefined,
+        underline: marks.includes("underline") || undefined,
+        strike: marks.includes("strike") || undefined,
+      });
+    } else if (n && Array.isArray(n.content)) {
+      spans.push(...extractLegacySpans(n.content));
+    }
+  }
+  return spans.length > 0 ? spans : [{ text: "" }];
+}
+
+function recoverLegacyProseMirrorDoc(parsed: LegacyDocNode): NoteDocument | null {
+  if (parsed.type !== "doc" || !Array.isArray(parsed.content)) return null;
+  const blocks: NoteBlock[] = [];
+  const pushBlock = (type: NoteBlock["type"], spans: NoteSpan[], checked?: boolean) => {
+    blocks.push({
+      id: `b-${blocks.length + 1}`,
+      type,
+      ...(type === "checklist" ? { checked: Boolean(checked) } : {}),
+      spans,
+    });
+  };
+  for (const node of parsed.content) {
+    if (!node || typeof node !== "object") continue;
+    if (node.type === "paragraph" || node.type === "heading") {
+      pushBlock("paragraph", extractLegacySpans(node.content));
+    } else if (node.type === "bulletList" && Array.isArray(node.content)) {
+      for (const li of node.content) {
+        pushBlock("bullet", extractLegacySpans(li?.content));
+      }
+    } else if (node.type === "orderedList" && Array.isArray(node.content)) {
+      for (const li of node.content) {
+        pushBlock("numbered", extractLegacySpans(li?.content));
+      }
+    } else if (
+      (node.type === "taskList" || node.type === "checkList") &&
+      Array.isArray(node.content)
+    ) {
+      for (const li of node.content) {
+        pushBlock("checklist", extractLegacySpans(li?.content), Boolean(li?.attrs?.checked));
+      }
+    }
+  }
+  return blocks.length > 0 ? { version: 1, blocks } : null;
+}
+
+export function parseNoteDocumentWithRecovery(
+  raw: string,
+  fallbackPlainText = "",
+): ParsedNoteDocumentResult {
   try {
-    const parsed = JSON.parse(raw) as Partial<NoteDocument>;
+    const parsed = JSON.parse(raw) as Partial<NoteDocument> & LegacyDocNode;
     if (
       parsed &&
       typeof parsed === "object" &&
@@ -323,13 +416,33 @@ export function parseNoteDocument(raw: string): NoteDocument {
               : [{ text: "" }],
         }));
       if (blocks.length > 0) {
-        return { version: 1, blocks };
+        return { doc: { version: 1, blocks }, status: "ok" };
+      }
+    }
+    if (parsed && typeof parsed === "object") {
+      const legacy = recoverLegacyProseMirrorDoc(parsed);
+      if (legacy) {
+        return { doc: legacy, status: "recovered_legacy" };
       }
     }
   } catch {
-    // Fall back safely to empty document on malformed JSON.
+    // Fall through to plain-text recovery.
   }
-  return createEmptyNoteDocument();
+
+  const textDoc = recoverFromPlainText(fallbackPlainText);
+  if (textDoc) {
+    return { doc: textDoc, status: "recovered_text" };
+  }
+
+  const isEmptyRaw = !raw || raw.trim() === "" || raw.trim() === "{}";
+  return {
+    doc: createEmptyNoteDocument(),
+    status: isEmptyRaw ? "ok" : "invalid",
+  };
+}
+
+export function parseNoteDocument(raw: string, fallbackPlainText = ""): NoteDocument {
+  return parseNoteDocumentWithRecovery(raw, fallbackPlainText).doc;
 }
 
 export function extractNotePlainText(doc: NoteDocument): string {
