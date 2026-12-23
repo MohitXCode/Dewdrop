@@ -20,6 +20,10 @@ SQLite runs with `PRAGMA foreign_keys = ON`, `PRAGMA journal_mode = WAL`, `PRAGM
 
 Adds nullable `background_config_json TEXT DEFAULT NULL` to `desktop_widgets` and `sticky_notes` (alongside `preferences.background_config`) storing validated version-1 JSON (`Default`, `Solid`, `Gradient`, `Glass`, `Image`), plus the `background_assets` table tracking SHA-256 deduplicated, EXIF-stripped local WebP/PNG copies stored under `%APPDATA%\<bundle-id>\backgrounds\` (with opt-in `backgroundAssets` portable backup export/restore).
 
+### `appearance_presets`, `favorite_appearances`, `recent_appearances`, & `workspace_themes` (`015_personalization_library.sql`)
+
+Stores saved/imported custom themes, fingerprint-deduplicated favorites, the latest `12` unique applied appearances, and coordinated workspace appearance snapshots (including 6 starter collections). `collect_asset_reference_counts` inspects all four tables alongside widgets, notes, and preferences so referenced background images are never deleted prematurely.
+
 ### `desktop_widgets.click_through` & `sticky_notes.click_through` (`013_click_through.sql`)
 
 Adds `click_through INTEGER NOT NULL DEFAULT 0 CHECK (click_through IN (0, 1))` to `desktop_widgets` and `sticky_notes`. Independent of `window_mode`, reset to `0` on startup by default so users are never locked out.
