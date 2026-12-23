@@ -4,6 +4,8 @@ import { BackgroundLayer } from "@/components/layout/BackgroundLayer";
 import {
   evaluateLuminanceSamples,
   evictBackgroundAssetCache,
+  getBackgroundAssetCacheSize,
+  getCachedBackgroundAssetDataUrl,
   seedBackgroundAssetCache,
 } from "@/features/appearance/backgroundAssetCache";
 import {
@@ -238,5 +240,53 @@ describe("Phase 33B image backgrounds & readability", () => {
     expect(onCancel).toHaveBeenCalledTimes(1);
     fireEvent.click(screen.getByRole("button", { name: "Remove image" }));
     expect(onRemoveImage).toHaveBeenCalledTimes(1);
+  });
+
+  it("evaluateLuminanceSamples accounts for tint, opacity, contrast, blur, and base surface", () => {
+    // Low-opacity bright image over dark base surface shifts toward dark tone
+    const overDark = evaluateLuminanceSamples([0.9, 0.9, 0.9], 0.25, {
+      opacity: 0.3,
+      baseSurfaceHex: "#181B20",
+    });
+    expect(overDark.tone).toBe("dark");
+
+    // Heavy dark tint over bright image shifts tone to dark
+    const darkTinted = evaluateLuminanceSamples([0.9, 0.9, 0.9], 0.25, {
+      tintHex: "#101418",
+      tintOpacity: 0.6,
+    });
+    expect(darkTinted.tone).toBe("dark");
+
+    // Blur smooths extreme local luminance spikes
+    const sharpMixed = evaluateLuminanceSamples([0.05, 0.95, 0.5, 0.5], 0.25, { blurPx: 0 });
+    const blurredMixed = evaluateLuminanceSamples([0.05, 0.95, 0.5, 0.5], 0.25, { blurPx: 20 });
+    expect(blurredMixed.maxLuminance).toBeLessThan(sharpMixed.maxLuminance);
+  });
+
+  it("bounds image data URL cache via LRU eviction and applies image fit & positioning", () => {
+    for (let i = 0; i < 16; i++) {
+      seedBackgroundAssetCache(`lru-test-${i}`, `data:image/png;base64,test${i}`);
+    }
+    expect(getBackgroundAssetCacheSize()).toBe(12);
+    expect(getCachedBackgroundAssetDataUrl("lru-test-0")).toBeNull();
+    expect(getCachedBackgroundAssetDataUrl("lru-test-15")).toBe("data:image/png;base64,test15");
+
+    const fitCfg = {
+      ...createDefaultImageConfig("lru-test-15"),
+      imageFit: "contain" as const,
+      imagePosX: 25,
+      imagePosY: 75,
+      imageZoom: 1.5,
+    };
+    const { container } = render(
+      <BackgroundLayer config={fitCfg} themeMode="dark">
+        <span>Positioned</span>
+      </BackgroundLayer>,
+    );
+    const layer = container.querySelector('[data-bg-mode="image"] > div');
+    expect(layer).toHaveStyle({
+      backgroundSize: "contain",
+      backgroundPosition: "25% 75%",
+    });
   });
 });

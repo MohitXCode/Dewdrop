@@ -67,28 +67,48 @@ export function BackgroundLayer({
     if (!loadedDataUrl || config?.mode !== "image" || config.autoReadability === false) {
       return;
     }
-    void analyzeImageReadability(loadedDataUrl, {
-      posX: config.imagePosX,
-      posY: config.imagePosY,
-      zoom: config.imageZoom,
-      brightness: config.imageBrightness,
-      currentOverlay: config.readabilityOverlay,
-    }).then((analysis) => {
-      if (!cancelled) {
-        setAutoTone(analysis.tone);
-      }
-    });
+    const timer = window.setTimeout(() => {
+      void analyzeImageReadability(loadedDataUrl, {
+        fit: config.imageFit,
+        aspectRatio: window.innerWidth / Math.max(1, window.innerHeight),
+        posX: config.imagePosX,
+        posY: config.imagePosY,
+        zoom: config.imageZoom,
+        brightness: config.imageBrightness,
+        contrast: config.imageContrast,
+        saturation: config.imageSaturation,
+        opacity: config.opacity,
+        tintHex: config.imageTint,
+        tintOpacity: config.imageTintOpacity,
+        blurPx: config.imageBlurPx,
+        baseSurfaceHex: resolvedTheme === "dark" ? "#181B20" : "#FFFFFF",
+        currentOverlay: config.readabilityOverlay,
+      }).then((analysis) => {
+        if (!cancelled) {
+          setAutoTone(analysis.tone);
+        }
+      });
+    }, 60);
     return () => {
       cancelled = true;
+      window.clearTimeout(timer);
     };
   }, [
     loadedDataUrl,
+    resolvedTheme,
     config?.mode,
     config?.autoReadability,
+    config?.imageFit,
     config?.imagePosX,
     config?.imagePosY,
     config?.imageZoom,
     config?.imageBrightness,
+    config?.imageContrast,
+    config?.imageSaturation,
+    config?.opacity,
+    config?.imageTint,
+    config?.imageTintOpacity,
+    config?.imageBlurPx,
     config?.readabilityOverlay,
   ]);
 

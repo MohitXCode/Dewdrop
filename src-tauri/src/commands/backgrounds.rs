@@ -6,7 +6,7 @@ use tauri_plugin_dialog::DialogExt;
 use crate::database::Database;
 use crate::models::error::{AppError, AppResult};
 use crate::services::background_asset_service::{
-    self, ImportBackgroundImageResult, ManagedBackgroundAssetInfo,
+    self, BackgroundDraftRegistry, ImportBackgroundImageResult, ManagedBackgroundAssetInfo,
 };
 
 pub fn backgrounds_dir(app: &AppHandle) -> AppResult<PathBuf> {
@@ -21,6 +21,7 @@ pub fn backgrounds_dir(app: &AppHandle) -> AppResult<PathBuf> {
 #[tauri::command]
 pub async fn pick_and_import_background_image(
     app: AppHandle,
+    window: tauri::WebviewWindow,
 ) -> AppResult<Option<ImportBackgroundImageResult>> {
     let picker_app = app.clone();
     let picked = tauri::async_runtime::spawn_blocking(move || {
@@ -42,16 +43,79 @@ pub async fn pick_and_import_background_image(
 
     let bg_dir = backgrounds_dir(&app)?;
     let import_app = app.clone();
+    let window_label = window.label().to_string();
     // Run validation, EXIF orientation, downscaling, and re-encoding off the UI thread.
     let result = tauri::async_runtime::spawn_blocking(move || {
         let db = import_app.state::<Database>();
-        background_asset_service::import_background_image_from_path(&db, &bg_dir, &path)
+        let res = background_asset_service::import_background_image_from_path(&db, &bg_dir, &path)?;
+        if let Some(registry) = import_app.try_state::<BackgroundDraftRegistry>() {
+            registry.mark_imported(&window_label, &res.asset.id, res.deduplicated);
+        }
+        Ok::<_, AppError>(res)
     })
     .await
     .map_err(|err| AppError::Io(std::io::Error::other(err.to_string())))??;
 
     let _ = app.emit("dewdrop://background-assets-changed", ());
     Ok(Some(result))
+}
+
+#[tauri::command]
+pub async fn set_window_background_draft_assets(
+    app: AppHandle,
+    window: tauri::WebviewWindow,
+    asset_ids: Vec<String>,
+) -> AppResult<usize> {
+    let bg_dir = backgrounds_dir(&app)?;
+    let app_clone = app.clone();
+    let window_label = window.label().to_string();
+    let removed = tauri::async_runtime::spawn_blocking(move || {
+        let Some(registry) = app_clone.try_state::<BackgroundDraftRegistry>() else {
+            return Ok::<_, AppError>(0);
+        };
+        let abandoned = registry.set_window_drafts(&window_label, &asset_ids);
+        if abandoned.is_empty() {
+            return Ok(0);
+        }
+        let db = app_clone.state::<Database>();
+        registry.cleanup_abandoned_drafts(&db, &bg_dir, &abandoned)
+    })
+    .await
+    .map_err(|err| AppError::Io(std::io::Error::other(err.to_string())))??;
+
+    if removed > 0 {
+        let _ = app.emit("dewdrop://background-assets-changed", ());
+    }
+    Ok(removed)
+}
+
+#[tauri::command]
+pub async fn commit_window_background_draft(
+    app: AppHandle,
+    window: tauri::WebviewWindow,
+    committed_asset_id: Option<String>,
+) -> AppResult<usize> {
+    let bg_dir = backgrounds_dir(&app)?;
+    let app_clone = app.clone();
+    let window_label = window.label().to_string();
+    let removed = tauri::async_runtime::spawn_blocking(move || {
+        let Some(registry) = app_clone.try_state::<BackgroundDraftRegistry>() else {
+            return Ok::<_, AppError>(0);
+        };
+        let abandoned = registry.commit_window_drafts(&window_label, committed_asset_id.as_deref());
+        if abandoned.is_empty() {
+            return Ok(0);
+        }
+        let db = app_clone.state::<Database>();
+        registry.cleanup_abandoned_drafts(&db, &bg_dir, &abandoned)
+    })
+    .await
+    .map_err(|err| AppError::Io(std::io::Error::other(err.to_string())))??;
+
+    if removed > 0 {
+        let _ = app.emit("dewdrop://background-assets-changed", ());
+    }
+    Ok(removed)
 }
 
 #[tauri::command]
@@ -88,8 +152,11 @@ pub async fn delete_background_asset(
 ) -> AppResult<()> {
     let bg_dir = backgrounds_dir(&app)?;
     let app_clone = app.clone();
-    let drafts = active_draft_asset_ids.unwrap_or_default();
+    let mut drafts = active_draft_asset_ids.unwrap_or_default();
     tauri::async_runtime::spawn_blocking(move || {
+        if let Some(registry) = app_clone.try_state::<BackgroundDraftRegistry>() {
+            drafts.extend(registry.all_active_draft_ids());
+        }
         let db = app_clone.state::<Database>();
         background_asset_service::delete_background_asset(&db, &bg_dir, &asset_id, &drafts)
     })
@@ -106,8 +173,11 @@ pub async fn cleanup_unused_background_assets(
 ) -> AppResult<usize> {
     let bg_dir = backgrounds_dir(&app)?;
     let app_clone = app.clone();
-    let drafts = active_draft_asset_ids.unwrap_or_default();
+    let mut drafts = active_draft_asset_ids.unwrap_or_default();
     let removed = tauri::async_runtime::spawn_blocking(move || {
+        if let Some(registry) = app_clone.try_state::<BackgroundDraftRegistry>() {
+            drafts.extend(registry.all_active_draft_ids());
+        }
         let db = app_clone.state::<Database>();
         background_asset_service::cleanup_unused_background_assets(&db, &bg_dir, &drafts)
     })

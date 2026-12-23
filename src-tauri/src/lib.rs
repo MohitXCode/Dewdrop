@@ -2681,6 +2681,16 @@ fn handle_window_event(window: &tauri::Window, event: &WindowEvent) {
         }
         WindowEvent::Destroyed => {
             if let Some(db) = window.app_handle().try_state::<Database>() {
+                if let Some(registry) = window
+                    .app_handle()
+                    .try_state::<services::background_asset_service::BackgroundDraftRegistry>(
+                ) {
+                    let abandoned = registry.clear_window(window.label());
+                    if let Ok(bg_dir) = commands::backgrounds::backgrounds_dir(window.app_handle())
+                    {
+                        let _ = registry.cleanup_abandoned_drafts(&db, &bg_dir, &abandoned);
+                    }
+                }
                 if let Some(sw) = window
                     .app_handle()
                     .try_state::<services::time_tracking_service::TimeTrackingEngine>(
@@ -2794,6 +2804,7 @@ pub fn run() {
                     }
                 }
                 let _ = services::widget_service::ensure_default_widget(&db_state);
+                app.manage(services::background_asset_service::BackgroundDraftRegistry::new());
                 if let Ok(bg_dir) = commands::backgrounds::backgrounds_dir(app.handle()) {
                     services::background_asset_service::cleanup_stale_staging_files(&bg_dir);
                 }
@@ -2867,6 +2878,8 @@ pub fn run() {
             commands::widgets::duplicate_widget,
             commands::widgets::apply_background_to_all_widgets,
             commands::backgrounds::pick_and_import_background_image,
+            commands::backgrounds::set_window_background_draft_assets,
+            commands::backgrounds::commit_window_background_draft,
             commands::backgrounds::get_background_asset_data_url,
             commands::backgrounds::list_managed_background_assets,
             commands::backgrounds::delete_background_asset,

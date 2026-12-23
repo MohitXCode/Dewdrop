@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { invoke } from "@tauri-apps/api/core";
 import {
   ArrowLeft,
   ArrowLeftRight,
@@ -17,6 +18,7 @@ import {
   CURATED_SOLID_SWATCHES,
   getPresetById,
 } from "@/features/appearance/backgroundPresets";
+import { isTauriRuntime } from "@/services/dewdropService";
 import { useAppStore } from "@/stores/useAppStore";
 import {
   DEFAULT_BACKGROUND_CONFIG,
@@ -114,6 +116,20 @@ export function BackgroundSettingsSection({ onBack }: BackgroundSettingsSectionP
     shouldPreviewOnActiveWidget,
   ]);
 
+  useEffect(() => {
+    if (!isTauriRuntime()) return;
+    const ids = draft.mode === "image" && draft.imageAssetId ? [draft.imageAssetId] : [];
+    void invoke("set_window_background_draft_assets", { assetIds: ids }).catch(() => {});
+  }, [draft.mode, draft.imageAssetId]);
+
+  useEffect(() => {
+    return () => {
+      if (isTauriRuntime()) {
+        void invoke("set_window_background_draft_assets", { assetIds: [] }).catch(() => {});
+      }
+    };
+  }, []);
+
   const handleScopeChange = (nextScope: "widget" | "global") => {
     if (nextScope === scope) return;
     setScope(nextScope);
@@ -200,6 +216,11 @@ export function BackgroundSettingsSection({ onBack }: BackgroundSettingsSectionP
         const ok = await setActiveWidgetBackground(payload);
         if (ok) {
           setResetToInherit(false);
+          if (isTauriRuntime()) {
+            await invoke("commit_window_background_draft", {
+              committedAssetId: payload?.imageAssetId ?? null,
+            }).catch(() => {});
+          }
         }
       } else {
         // Global scope updates ONLY globalPreferences; individual widget overrides remain untouched!
@@ -208,6 +229,11 @@ export function BackgroundSettingsSection({ onBack }: BackgroundSettingsSectionP
         );
         setResetToInherit(false);
         setDraftBackgroundPreview(null);
+        if (isTauriRuntime()) {
+          await invoke("commit_window_background_draft", {
+            committedAssetId: payload?.imageAssetId ?? null,
+          }).catch(() => {});
+        }
       }
     } finally {
       setSaving(false);
@@ -253,6 +279,11 @@ export function BackgroundSettingsSection({ onBack }: BackgroundSettingsSectionP
       if (ok) {
         setResetToInherit(false);
         setConfirmApplyAll(false);
+        if (isTauriRuntime()) {
+          await invoke("commit_window_background_draft", {
+            committedAssetId: payload?.imageAssetId ?? null,
+          }).catch(() => {});
+        }
       }
     } finally {
       setSaving(false);

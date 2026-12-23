@@ -371,27 +371,35 @@ export default function StickyNoteApp() {
       if (!result) return;
       seedBackgroundAssetCache(result.asset.id, result.dataUrl);
       setNoteMissingAssetId(null);
-      await updateMeta({
-        backgroundConfig: {
-          version: 1,
-          mode: "image",
-          imageAssetId: result.asset.id,
-          imageFit: "cover",
-          imagePosX: 50,
-          imagePosY: 50,
-          imageZoom: 1,
-          imageBlurPx: 0,
-          imageBrightness: 1,
-          imageContrast: 1,
-          imageSaturation: 1,
-          imageTint: null,
-          imageTintOpacity: 0,
-          autoReadability: true,
-          opacity: 1,
-          readabilityOverlay: 0.25,
-        },
-      });
-      setShowColors(false);
+      try {
+        await updateMeta({
+          backgroundConfig: {
+            version: 1,
+            mode: "image",
+            imageAssetId: result.asset.id,
+            imageFit: "cover",
+            imagePosX: 50,
+            imagePosY: 50,
+            imageZoom: 1,
+            imageBlurPx: 0,
+            imageBrightness: 1,
+            imageContrast: 1,
+            imageSaturation: 1,
+            imageTint: null,
+            imageTintOpacity: 0,
+            autoReadability: true,
+            opacity: 1,
+            readabilityOverlay: 0.25,
+          },
+        });
+        await invoke("commit_window_background_draft", {
+          committedAssetId: result.asset.id,
+        }).catch(() => {});
+        setShowColors(false);
+      } catch (saveErr) {
+        await invoke("set_window_background_draft_assets", { assetIds: [] }).catch(() => {});
+        throw saveErr;
+      }
     } catch (err) {
       setNoteImageError(err instanceof Error ? err.message : String(err));
     } finally {

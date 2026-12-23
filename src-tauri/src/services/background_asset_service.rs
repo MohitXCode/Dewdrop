@@ -2,6 +2,7 @@ use std::collections::{HashMap, HashSet};
 use std::fs;
 use std::io::Cursor;
 use std::path::{Path, PathBuf};
+use std::sync::Mutex;
 use std::time::{SystemTime, UNIX_EPOCH};
 
 use base64::Engine;
@@ -52,6 +53,175 @@ pub struct ImportBackgroundImageResult {
     pub asset: BackgroundAsset,
     pub deduplicated: bool,
     pub data_url: String,
+}
+
+#[derive(Debug, Default)]
+struct DraftRegistryState {
+    active_by_window: HashMap<String, HashSet<String>>,
+    uncommitted_by_window: HashMap<String, HashSet<String>>,
+}
+
+/// Shared cross-window registry of active and uncommitted background image drafts.
+/// Prevents storage cleanup or cancelled imports from deleting assets still previewed
+/// or edited in any open widget or Sticky Note window.
+#[derive(Debug, Default)]
+pub struct BackgroundDraftRegistry {
+    state: Mutex<DraftRegistryState>,
+}
+
+impl BackgroundDraftRegistry {
+    pub fn new() -> Self {
+        Self::default()
+    }
+
+    pub fn mark_imported(&self, window_label: &str, asset_id: &str, deduplicated: bool) {
+        if let Ok(mut guard) = self.state.lock() {
+            guard
+                .active_by_window
+                .entry(window_label.to_string())
+                .or_default()
+                .insert(asset_id.to_string());
+            if !deduplicated {
+                guard
+                    .uncommitted_by_window
+                    .entry(window_label.to_string())
+                    .or_default()
+                    .insert(asset_id.to_string());
+            }
+        }
+    }
+
+    /// Updates active drafts for `window_label` and returns any previously uncommitted
+    /// asset IDs for this window that are no longer active.
+    pub fn set_window_drafts(&self, window_label: &str, asset_ids: &[String]) -> Vec<String> {
+        let next: HashSet<String> = asset_ids
+            .iter()
+            .map(|s| s.trim().to_string())
+            .filter(|s| !s.is_empty())
+            .collect();
+        let Ok(mut guard) = self.state.lock() else {
+            return Vec::new();
+        };
+        if next.is_empty() {
+            guard.active_by_window.remove(window_label);
+        } else {
+            guard
+                .active_by_window
+                .insert(window_label.to_string(), next.clone());
+        }
+        let mut abandoned = Vec::new();
+        if let Some(uncommitted) = guard.uncommitted_by_window.get_mut(window_label) {
+            uncommitted.retain(|id| {
+                if next.contains(id) {
+                    true
+                } else {
+                    abandoned.push(id.clone());
+                    false
+                }
+            });
+            if uncommitted.is_empty() {
+                guard.uncommitted_by_window.remove(window_label);
+            }
+        }
+        abandoned
+    }
+
+    /// Marks `committed_asset_id` as committed for `window_label` and returns any
+    /// other abandoned uncommitted drafts from this window.
+    pub fn commit_window_drafts(
+        &self,
+        window_label: &str,
+        committed_asset_id: Option<&str>,
+    ) -> Vec<String> {
+        let Ok(mut guard) = self.state.lock() else {
+            return Vec::new();
+        };
+        let mut abandoned = Vec::new();
+        if let Some(uncommitted) = guard.uncommitted_by_window.remove(window_label) {
+            for id in uncommitted {
+                if committed_asset_id != Some(id.as_str()) {
+                    abandoned.push(id);
+                }
+            }
+        }
+        guard.active_by_window.remove(window_label);
+        abandoned
+    }
+
+    pub fn clear_window(&self, window_label: &str) -> Vec<String> {
+        let Ok(mut guard) = self.state.lock() else {
+            return Vec::new();
+        };
+        guard.active_by_window.remove(window_label);
+        guard
+            .uncommitted_by_window
+            .remove(window_label)
+            .map(|s| s.into_iter().collect())
+            .unwrap_or_default()
+    }
+
+    pub fn all_active_draft_ids(&self) -> Vec<String> {
+        let Ok(guard) = self.state.lock() else {
+            return Vec::new();
+        };
+        let mut all = HashSet::new();
+        for set in guard.active_by_window.values() {
+            all.extend(set.iter().cloned());
+        }
+        for set in guard.uncommitted_by_window.values() {
+            all.extend(set.iter().cloned());
+        }
+        all.into_iter().collect()
+    }
+
+    pub fn cleanup_abandoned_drafts(
+        &self,
+        db: &Database,
+        bg_dir: &Path,
+        candidate_ids: &[String],
+    ) -> AppResult<usize> {
+        if candidate_ids.is_empty() {
+            return Ok(0);
+        }
+        let protected: HashSet<String> = self.all_active_draft_ids().into_iter().collect();
+        let to_delete: Vec<(String, String)> = {
+            let mut conn = db.lock()?;
+            let tx = conn.transaction()?;
+            let counts = collect_asset_reference_counts(&tx)?;
+            let mut candidates = Vec::new();
+            for raw_id in candidate_ids {
+                let id = raw_id.trim();
+                if id.is_empty()
+                    || protected.contains(id)
+                    || counts.get(id).copied().unwrap_or(0) > 0
+                {
+                    continue;
+                }
+                let mime_opt: Option<String> = tx
+                    .query_row(
+                        "SELECT mime_type FROM background_assets WHERE id = ?1",
+                        [id],
+                        |row| row.get(0),
+                    )
+                    .optional()?;
+                if let Some(mime) = mime_opt {
+                    tx.execute("DELETE FROM background_assets WHERE id = ?1", [id])?;
+                    candidates.push((id.to_string(), mime));
+                }
+            }
+            tx.commit()?;
+            candidates
+        };
+
+        for (id, mime) in &to_delete {
+            if let Ok(path) = asset_file_path(bg_dir, id, mime) {
+                if path.is_file() {
+                    let _ = fs::remove_file(path);
+                }
+            }
+        }
+        Ok(to_delete.len())
+    }
 }
 
 fn now_unix_millis() -> AppResult<i64> {
@@ -861,5 +1031,119 @@ mod tests {
         assert_eq!(remaining[0].id, res1.asset.id);
         assert_eq!(remaining[0].reference_count, 1);
         assert!(remaining[0].exists_on_disk);
+    }
+
+    #[test]
+    fn draft_registry_cleans_cancelled_imports_and_protects_cross_window_and_dedup_assets() {
+        let db = Database::open_in_memory().unwrap();
+        let temp = TestTempDir::new();
+        let bg_dir = temp.path();
+        let registry = BackgroundDraftRegistry::new();
+
+        // 1. Committed asset (referenced by a widget)
+        let png_committed = make_png_bytes(48, 48);
+        let committed = store_normalized_image(
+            &db,
+            bg_dir,
+            validate_and_normalize_image_bytes(&png_committed).unwrap(),
+        )
+        .unwrap();
+        widget_service::create_widget(
+            &db,
+            CreateWidgetInput {
+                name: "Main".into(),
+                background_config: Some(BackgroundConfig {
+                    mode: BackgroundMode::Image,
+                    image_asset_id: Some(committed.asset.id.clone()),
+                    ..Default::default()
+                }),
+                ..Default::default()
+            },
+        )
+        .unwrap();
+
+        // 2. Uncommitted import in window "main" -> cancelled -> cleaned up
+        let png_cancel = make_png_bytes(60, 40);
+        let cancelled = store_normalized_image(
+            &db,
+            bg_dir,
+            validate_and_normalize_image_bytes(&png_cancel).unwrap(),
+        )
+        .unwrap();
+        registry.mark_imported("main", &cancelled.asset.id, cancelled.deduplicated);
+        let abandoned = registry.set_window_drafts("main", &[]);
+        assert_eq!(abandoned, vec![cancelled.asset.id.clone()]);
+        assert_eq!(
+            registry
+                .cleanup_abandoned_drafts(&db, bg_dir, &abandoned)
+                .unwrap(),
+            1
+        );
+        assert!(get_background_asset_data_url(&db, bg_dir, &cancelled.asset.id).is_err());
+
+        // 3. Deduplicated re-import of committed asset -> cancelled -> NEVER deleted
+        let dedup = store_normalized_image(
+            &db,
+            bg_dir,
+            validate_and_normalize_image_bytes(&png_committed).unwrap(),
+        )
+        .unwrap();
+        assert!(dedup.deduplicated);
+        registry.mark_imported("main", &dedup.asset.id, dedup.deduplicated);
+        let abandoned_dedup = registry.set_window_drafts("main", &[]);
+        assert!(abandoned_dedup.is_empty());
+        assert!(get_background_asset_data_url(&db, bg_dir, &committed.asset.id).is_ok());
+
+        // 4. Cross-window protection: window "widget-2" previews an asset while "main" runs cleanup
+        let png_w2 = make_png_bytes(72, 48);
+        let w2_draft = store_normalized_image(
+            &db,
+            bg_dir,
+            validate_and_normalize_image_bytes(&png_w2).unwrap(),
+        )
+        .unwrap();
+        registry.mark_imported("widget-2", &w2_draft.asset.id, w2_draft.deduplicated);
+        let all_active = registry.all_active_draft_ids();
+        assert_eq!(
+            cleanup_unused_background_assets(&db, bg_dir, &all_active).unwrap(),
+            0
+        );
+        assert!(delete_background_asset(&db, bg_dir, &w2_draft.asset.id, &all_active).is_err());
+
+        // Once "widget-2" closes, its uncommitted draft is cleaned up safely
+        let closed = registry.clear_window("widget-2");
+        assert_eq!(
+            registry
+                .cleanup_abandoned_drafts(&db, bg_dir, &closed)
+                .unwrap(),
+            1
+        );
+        assert!(get_background_asset_data_url(&db, bg_dir, &w2_draft.asset.id).is_err());
+
+        // 5. Replacing an uncommitted draft and committing the second cleans only the first
+        let d1 = store_normalized_image(
+            &db,
+            bg_dir,
+            validate_and_normalize_image_bytes(&make_png_bytes(50, 50)).unwrap(),
+        )
+        .unwrap();
+        let d2 = store_normalized_image(
+            &db,
+            bg_dir,
+            validate_and_normalize_image_bytes(&make_png_bytes(54, 54)).unwrap(),
+        )
+        .unwrap();
+        registry.mark_imported("main", &d1.asset.id, false);
+        registry.mark_imported("main", &d2.asset.id, false);
+        let replaced = registry.commit_window_drafts("main", Some(&d2.asset.id));
+        assert_eq!(replaced, vec![d1.asset.id.clone()]);
+        assert_eq!(
+            registry
+                .cleanup_abandoned_drafts(&db, bg_dir, &replaced)
+                .unwrap(),
+            1
+        );
+        assert!(get_background_asset_data_url(&db, bg_dir, &d1.asset.id).is_err());
+        assert!(get_background_asset_data_url(&db, bg_dir, &d2.asset.id).is_ok());
     }
 }
