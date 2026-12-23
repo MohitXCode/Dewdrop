@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- **Non-Blocking Native File Dialogs & Data Integrity Verification (`Phase 34A`):** Converted `export_backup_json`, `export_backup_markdown`, `pick_and_preview_backup`, `export_insights_csv`, `export_theme_file`, and `pick_and_preview_theme_file` to `async` Tauri commands using `spawn_blocking` so OS file dialogs never block the IPC/UI thread or hold SQLite locks; added historical `v0.1.0`–`v0.3.0` → `015` schema migration tests, 1,000-task full-feature backup roundtrip/failure-recovery tests, and expanded CI `v0.3.0` NSIS/MSI upgrade assertions.
+
 ### Added
 
 - **Personalization Library & Portable `.dewtheme` Themes (`015_personalization_library.sql`):** Dedicated **Settings → Appearance → Library** experience with miniature rendered theme preview cards across **All Themes**, **Favorites** (plus a **Quick-Access Favorites Bar** in **Settings → Appearance → Background**), **Recent** (latest 12 unique applied appearances with promote-to-preset, remove, and clear history), and **Workspaces** (6 curated starter collections: `Morning Clarity`, `Midnight Focus`, `Lavender Dreams`, `Forest Retreat`, `Arctic Minimal`, `Warm Studio`, plus user-saved coordinated appearance-only snapshots with **Restore Previous**). Includes appearance-only Copy/Paste, multi-target apply (current widget, selected widgets, global default, Sticky Notes), strict declarative `.dewtheme` v1 export/import preview & conflict resolution (`Keep Both` / `Replace` / `Cancel`), extended `background_assets` reference protection across presets/favorites/recents/workspaces, and JSON backup compatibility.

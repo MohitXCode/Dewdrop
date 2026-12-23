@@ -10,17 +10,21 @@ use crate::services::backup_service::{self, BackupPreview, ImportMode, ImportSum
 use crate::services::reminder_scheduler::ReminderScheduler;
 
 #[tauri::command]
-pub fn export_backup_json(
+pub async fn export_backup_json(
     app: AppHandle,
-    db: State<'_, Database>,
     include_background_images: Option<bool>,
 ) -> AppResult<Option<String>> {
-    let path = app
-        .dialog()
-        .file()
-        .set_file_name("dewdrop-backup.json")
-        .add_filter("Dewdrop Backup (JSON)", &["json"])
-        .blocking_save_file();
+    let picker_app = app.clone();
+    let path = tauri::async_runtime::spawn_blocking(move || {
+        picker_app
+            .dialog()
+            .file()
+            .set_file_name("dewdrop-backup.json")
+            .add_filter("Dewdrop Backup (JSON)", &["json"])
+            .blocking_save_file()
+    })
+    .await
+    .map_err(|err| AppError::Io(std::io::Error::other(err.to_string())))?;
 
     let Some(file_path) = path else {
         return Ok(None);
@@ -29,32 +33,40 @@ pub fn export_backup_json(
         .into_path()
         .map_err(|err| AppError::Io(std::io::Error::other(err.to_string())))?;
     let bg_dir = crate::commands::backgrounds::backgrounds_dir(&app)?;
-    let json = backup_service::export_json_with_options(
-        &db,
-        Some(&bg_dir),
-        &app.package_info().version.to_string(),
-        include_background_images.unwrap_or(false),
-    )?;
-    crate::commands::insights::write_file_atomically(&resolved, |writer| {
-        use std::io::Write;
-        writer.write_all(json.as_bytes())?;
-        Ok(())
-    })?;
-    Ok(Some(resolved.to_string_lossy().to_string()))
+    let write_app = app.clone();
+    let include_images = include_background_images.unwrap_or(false);
+    tauri::async_runtime::spawn_blocking(move || {
+        let db = write_app.state::<Database>();
+        let json = backup_service::export_json_with_options(
+            &db,
+            Some(&bg_dir),
+            &write_app.package_info().version.to_string(),
+            include_images,
+        )?;
+        crate::commands::insights::write_file_atomically(&resolved, |writer| {
+            use std::io::Write;
+            writer.write_all(json.as_bytes())?;
+            Ok(())
+        })?;
+        Ok::<_, AppError>(Some(resolved.to_string_lossy().to_string()))
+    })
+    .await
+    .map_err(|err| AppError::Io(std::io::Error::other(err.to_string())))?
 }
 
 #[tauri::command]
-pub fn export_backup_markdown(
-    app: AppHandle,
-    db: State<'_, Database>,
-) -> AppResult<Option<String>> {
-    let markdown = backup_service::export_markdown(&db)?;
-    let path = app
-        .dialog()
-        .file()
-        .set_file_name("dewdrop-tasks.md")
-        .add_filter("Markdown", &["md"])
-        .blocking_save_file();
+pub async fn export_backup_markdown(app: AppHandle) -> AppResult<Option<String>> {
+    let picker_app = app.clone();
+    let path = tauri::async_runtime::spawn_blocking(move || {
+        picker_app
+            .dialog()
+            .file()
+            .set_file_name("dewdrop-tasks.md")
+            .add_filter("Markdown", &["md"])
+            .blocking_save_file()
+    })
+    .await
+    .map_err(|err| AppError::Io(std::io::Error::other(err.to_string())))?;
 
     let Some(file_path) = path else {
         return Ok(None);
@@ -62,17 +74,33 @@ pub fn export_backup_markdown(
     let resolved = file_path
         .into_path()
         .map_err(|err| AppError::Io(std::io::Error::other(err.to_string())))?;
-    std::fs::write(&resolved, markdown)?;
-    Ok(Some(resolved.to_string_lossy().to_string()))
+    let write_app = app.clone();
+    tauri::async_runtime::spawn_blocking(move || {
+        let db = write_app.state::<Database>();
+        let markdown = backup_service::export_markdown(&db)?;
+        crate::commands::insights::write_file_atomically(&resolved, |writer| {
+            use std::io::Write;
+            writer.write_all(markdown.as_bytes())?;
+            Ok(())
+        })?;
+        Ok::<_, AppError>(Some(resolved.to_string_lossy().to_string()))
+    })
+    .await
+    .map_err(|err| AppError::Io(std::io::Error::other(err.to_string())))?
 }
 
 #[tauri::command]
-pub fn pick_and_preview_backup(app: AppHandle) -> AppResult<Option<BackupPreview>> {
-    let path = app
-        .dialog()
-        .file()
-        .add_filter("Dewdrop Backup (JSON)", &["json"])
-        .blocking_pick_file();
+pub async fn pick_and_preview_backup(app: AppHandle) -> AppResult<Option<BackupPreview>> {
+    let picker_app = app.clone();
+    let path = tauri::async_runtime::spawn_blocking(move || {
+        picker_app
+            .dialog()
+            .file()
+            .add_filter("Dewdrop Backup (JSON)", &["json"])
+            .blocking_pick_file()
+    })
+    .await
+    .map_err(|err| AppError::Io(std::io::Error::other(err.to_string())))?;
 
     let Some(file_path) = path else {
         return Ok(None);
@@ -80,7 +108,11 @@ pub fn pick_and_preview_backup(app: AppHandle) -> AppResult<Option<BackupPreview
     let resolved = file_path
         .into_path()
         .map_err(|err| AppError::Io(std::io::Error::other(err.to_string())))?;
-    backup_service::preview_backup_file(&resolved).map(Some)
+    tauri::async_runtime::spawn_blocking(move || {
+        backup_service::preview_backup_file(&resolved).map(Some)
+    })
+    .await
+    .map_err(|err| AppError::Io(std::io::Error::other(err.to_string())))?
 }
 
 #[tauri::command]

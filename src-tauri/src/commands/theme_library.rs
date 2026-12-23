@@ -1,6 +1,6 @@
 use std::path::PathBuf;
 
-use tauri::{AppHandle, Emitter, State};
+use tauri::{AppHandle, Emitter, Manager, State};
 use tauri_plugin_dialog::DialogExt;
 
 use crate::commands::backgrounds::backgrounds_dir;
@@ -263,15 +263,11 @@ pub fn restore_workspace_snapshot(
 }
 
 #[tauri::command]
-pub fn export_theme_file(
+pub async fn export_theme_file(
     app: AppHandle,
-    db: State<'_, Database>,
     preset_id: String,
     suggested_name: Option<String>,
 ) -> AppResult<Option<String>> {
-    let bg_dir = backgrounds_dir(&app)?;
-    let json =
-        theme_library_service::export_preset_to_dewtheme_str(&db, Some(&bg_dir), &preset_id)?;
     let file_name = format!(
         "{}.dewtheme",
         suggested_name
@@ -280,12 +276,17 @@ pub fn export_theme_file(
             .trim()
             .replace(['\\', '/', ':', '*', '?', '"', '<', '>', '|'], "-")
     );
-    let path = app
-        .dialog()
-        .file()
-        .set_file_name(&file_name)
-        .add_filter("Dewdrop Theme", &["dewtheme"])
-        .blocking_save_file();
+    let picker_app = app.clone();
+    let path = tauri::async_runtime::spawn_blocking(move || {
+        picker_app
+            .dialog()
+            .file()
+            .set_file_name(&file_name)
+            .add_filter("Dewdrop Theme", &["dewtheme"])
+            .blocking_save_file()
+    })
+    .await
+    .map_err(|err| AppError::Io(std::io::Error::other(err.to_string())))?;
 
     let Some(file_path) = path else {
         return Ok(None);
@@ -293,24 +294,37 @@ pub fn export_theme_file(
     let resolved = file_path
         .into_path()
         .map_err(|err| AppError::Io(std::io::Error::other(err.to_string())))?;
-    crate::commands::insights::write_file_atomically(&resolved, |writer| {
-        use std::io::Write;
-        writer.write_all(json.as_bytes())?;
-        Ok(())
-    })?;
-    Ok(Some(resolved.to_string_lossy().to_string()))
+    let bg_dir = backgrounds_dir(&app)?;
+    let write_app = app.clone();
+    tauri::async_runtime::spawn_blocking(move || {
+        let db = write_app.state::<Database>();
+        let json =
+            theme_library_service::export_preset_to_dewtheme_str(&db, Some(&bg_dir), &preset_id)?;
+        crate::commands::insights::write_file_atomically(&resolved, |writer| {
+            use std::io::Write;
+            writer.write_all(json.as_bytes())?;
+            Ok(())
+        })?;
+        Ok::<_, AppError>(Some(resolved.to_string_lossy().to_string()))
+    })
+    .await
+    .map_err(|err| AppError::Io(std::io::Error::other(err.to_string())))?
 }
 
 #[tauri::command]
-pub fn pick_and_preview_theme_file(
+pub async fn pick_and_preview_theme_file(
     app: AppHandle,
-    db: State<'_, Database>,
 ) -> AppResult<Option<(String, DewthemeImportPreview)>> {
-    let path = app
-        .dialog()
-        .file()
-        .add_filter("Dewdrop Theme", &["dewtheme"])
-        .blocking_pick_file();
+    let picker_app = app.clone();
+    let path = tauri::async_runtime::spawn_blocking(move || {
+        picker_app
+            .dialog()
+            .file()
+            .add_filter("Dewdrop Theme", &["dewtheme"])
+            .blocking_pick_file()
+    })
+    .await
+    .map_err(|err| AppError::Io(std::io::Error::other(err.to_string())))?;
 
     let Some(file_path) = path else {
         return Ok(None);
@@ -318,9 +332,15 @@ pub fn pick_and_preview_theme_file(
     let resolved = file_path
         .into_path()
         .map_err(|err| AppError::Io(std::io::Error::other(err.to_string())))?;
-    let raw = std::fs::read_to_string(&resolved)?;
-    let preview = theme_library_service::preview_dewtheme_str(&db, &raw)?;
-    Ok(Some((resolved.to_string_lossy().to_string(), preview)))
+    let read_app = app.clone();
+    tauri::async_runtime::spawn_blocking(move || {
+        let db = read_app.state::<Database>();
+        let raw = std::fs::read_to_string(&resolved)?;
+        let preview = theme_library_service::preview_dewtheme_str(&db, &raw)?;
+        Ok::<_, AppError>(Some((resolved.to_string_lossy().to_string(), preview)))
+    })
+    .await
+    .map_err(|err| AppError::Io(std::io::Error::other(err.to_string())))?
 }
 
 #[tauri::command]
