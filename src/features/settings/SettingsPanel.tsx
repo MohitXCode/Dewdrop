@@ -149,6 +149,7 @@ export function SettingsPanel() {
   const globalPreferences = useAppStore((state) => state.globalPreferences);
   const activeWidget = useAppStore((state) => state.activeWidget);
   const error = useAppStore((state) => state.error);
+  const clearError = useAppStore((state) => state.clearError);
   const settingsSection = useAppStore((state) => state.settingsSection);
   const setSettingsSection = useAppStore((state) => state.setSettingsSection);
   const shortcutStatus = useAppStore((state) => state.shortcutStatus);
@@ -1439,6 +1440,7 @@ export function SettingsPanel() {
               <button
                 type="button"
                 onClick={async () => {
+                  clearError();
                   setBackupStatus(null);
                   const savedPath = await exportBackupJson(includeBackupImages);
                   if (savedPath) setBackupStatus("Saved JSON backup.");
@@ -1451,6 +1453,7 @@ export function SettingsPanel() {
               <button
                 type="button"
                 onClick={async () => {
+                  clearError();
                   setBackupStatus(null);
                   const savedPath = await exportBackupMarkdown();
                   if (savedPath) setBackupStatus("Saved Markdown export.");
@@ -1465,6 +1468,7 @@ export function SettingsPanel() {
             <button
               type="button"
               onClick={async () => {
+                clearError();
                 setBackupStatus(null);
                 setConfirmReplace(false);
                 setActivateImportedReminders(false);
@@ -1497,6 +1501,7 @@ export function SettingsPanel() {
                   <button
                     type="button"
                     onClick={async () => {
+                      clearError();
                       const msg = await importBackup(
                         backupPreview.filePath,
                         "merge",
@@ -1514,6 +1519,7 @@ export function SettingsPanel() {
                     <button
                       type="button"
                       onClick={async () => {
+                        clearError();
                         const msg = await importBackup(
                           backupPreview.filePath,
                           "replace",
@@ -1553,6 +1559,11 @@ export function SettingsPanel() {
             {backupStatus && (
               <p role="status" className="text-[11px] text-[var(--accent-primary)]">
                 {backupStatus}
+              </p>
+            )}
+            {error && (
+              <p role="alert" className="text-[11px] text-[var(--danger-text)]">
+                {error}
               </p>
             )}
           </div>

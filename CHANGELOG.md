@@ -13,6 +13,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- **Data Settings Error Visibility (`SettingsPanel.tsx`):** Rendered store `error` alerts directly inside **Settings → Data** (and cleared stale errors at the start of backup export/preview/import actions) so failed backup operations never fail silently when the user is on the Data tab.
 - **Task Delete & Undo Attachment Preservation (`restore_task_full`, `useAppStore.ts`):** Fixed `removeTask` and `undoDelete` so deleting a task with attachments and clicking **Undo** captures `lastDeletedTaskAttachments` prior to cascade deletion and restores `task_attachments` atomically via `restore_attachments_tx` alongside subtasks and tags.
 - **Attachment Error Formatting (`TaskAttachmentsPanel.tsx`):** Fixed `formatAttachmentError` to extract `.message` from structured Tauri `{ code, message }` error rejections so validation and missing-resource errors display actionable messages instead of `[object Object]`.
 
