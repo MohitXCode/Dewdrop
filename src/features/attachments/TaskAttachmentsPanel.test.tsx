@@ -119,7 +119,10 @@ describe("TaskAttachmentsPanel", () => {
         }
         if (cmd === "create_attachment") {
           if (args?.input?.target?.startsWith("javascript:")) {
-            return Promise.reject(new Error("Only http:// and https:// web links are allowed."));
+            return Promise.reject({
+              code: "VALIDATION",
+              message: "Only http:// and https:// web links are allowed.",
+            });
           }
           items = [URL_ITEM];
           return Promise.resolve(URL_ITEM);

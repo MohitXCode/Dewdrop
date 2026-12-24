@@ -54,6 +54,20 @@ function renderAttachmentIcon(item: TaskAttachment) {
   return <FileIcon className="h-3.5 w-3.5" aria-hidden="true" />;
 }
 
+function formatAttachmentError(err: unknown): string {
+  if (err instanceof Error) return err.message;
+  if (typeof err === "string") return err;
+  if (
+    err &&
+    typeof err === "object" &&
+    "message" in err &&
+    typeof (err as { message?: unknown }).message === "string"
+  ) {
+    return (err as { message: string }).message;
+  }
+  return "An unexpected error occurred.";
+}
+
 export function TaskAttachmentsPanel() {
   const taskId = useAppStore((s) => s.attachmentsTaskId);
   const task = useAppStore((s) => s.tasks.find((t) => t.id === taskId) ?? null);
@@ -82,7 +96,7 @@ export function TaskAttachmentsPanel() {
         setItems(data);
         setError(null);
       } catch (err) {
-        setError(err instanceof Error ? err.message : String(err));
+        setError(formatAttachmentError(err));
       } finally {
         if (showSpinner) setIsLoading(false);
       }
@@ -171,7 +185,7 @@ export function TaskAttachmentsPanel() {
       await load(false);
       await refreshAttachmentCounts();
     } catch (err) {
-      setError(err instanceof Error ? err.message : String(err));
+      setError(formatAttachmentError(err));
     } finally {
       setIsBusy(false);
     }
@@ -192,7 +206,7 @@ export function TaskAttachmentsPanel() {
       await load(false);
       await refreshAttachmentCounts();
     } catch (err) {
-      setError(err instanceof Error ? err.message : String(err));
+      setError(formatAttachmentError(err));
     } finally {
       setIsBusy(false);
     }
@@ -211,7 +225,7 @@ export function TaskAttachmentsPanel() {
       setError(null);
       await load(false);
     } catch (err) {
-      setError(err instanceof Error ? err.message : String(err));
+      setError(formatAttachmentError(err));
     } finally {
       setIsBusy(false);
     }
@@ -225,7 +239,7 @@ export function TaskAttachmentsPanel() {
       setError(null);
       await load(false);
     } catch (err) {
-      setError(err instanceof Error ? err.message : String(err));
+      setError(formatAttachmentError(err));
     }
   };
 
@@ -248,7 +262,7 @@ export function TaskAttachmentsPanel() {
       setItems(saved);
       setError(null);
     } catch (err) {
-      setError(err instanceof Error ? err.message : String(err));
+      setError(formatAttachmentError(err));
       await load(false);
     } finally {
       setIsBusy(false);
@@ -265,7 +279,7 @@ export function TaskAttachmentsPanel() {
       await load(false);
       await refreshAttachmentCounts();
     } catch (err) {
-      setError(err instanceof Error ? err.message : String(err));
+      setError(formatAttachmentError(err));
     } finally {
       setIsBusy(false);
     }
@@ -283,14 +297,14 @@ export function TaskAttachmentsPanel() {
 
   const handleOpen = (item: TaskAttachment) => {
     void invoke("open_attachment", { id: item.id }).catch((err) =>
-      setError(err instanceof Error ? err.message : String(err)),
+      setError(formatAttachmentError(err)),
     );
   };
 
   const handleReveal = (item: TaskAttachment) => {
     setOpenMenuId(null);
     void invoke("reveal_attachment", { id: item.id }).catch((err) =>
-      setError(err instanceof Error ? err.message : String(err)),
+      setError(formatAttachmentError(err)),
     );
   };
 

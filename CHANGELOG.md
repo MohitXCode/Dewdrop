@@ -7,7 +7,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- **Windows Notification Diagnostics (`Settings → Reminders`):** Read-only Win32 registry inspection (`HKCU\...\PushNotifications\ToastEnabled` and per-app `Notifications\Settings\<identifier>\Enabled`) paired with `tauri-plugin-notification` permission state (`src-tauri/src/platform/notification_diagnostics.rs`, `get_notification_diagnostics`, `open_system_notification_settings`) distinguishing confirmed disabled, available, and unknown/unsupported states as well as Windows restrictions vs. Dewdrop internal toggles, with **Open Windows Settings** (`ms-settings:notifications`), **Send Test Notification**, **Refresh status**, and focus/visibility-return refresh without polling.
+
 ### Fixed
+
+- **Attachment Error Formatting (`TaskAttachmentsPanel.tsx`):** Fixed `formatAttachmentError` to extract `.message` from structured Tauri `{ code, message }` error rejections so validation and missing-resource errors display actionable messages instead of `[object Object]`.
 
 - **Live Tracked-Time Synchronization & Duration Precision:** Fixed stale task-row and Productivity Insights totals after Focus completions, skips, ends, restarts, and atomic timer switches by emitting `dewdrop://data-changed` (`focus,time`) from `focus_service.rs`, `commands/focus.rs`, and `TimerCoordinator::emit_both`, refreshing `taskTimeTotals` / open `timeHistory` in `useAppStore` (`receiveFocusEvent`, `receiveStopwatchEvent`, `refreshFromExternalEvent`, `setTaskEstimate`) and `InsightsApp` (`dewdrop://focus-completed`), adding fine-grained live monotonic elapsed-time updates (`useLiveTaskTrackedMs`) on `TaskItem` and `TimeHistoryPanel` without re-rendering unrelated rows, preserving `1m 30s`-style sub-10-minute precision in `formatDurationCompact`, and clarifying Windows notification-coupled completion sound behavior in `SettingsPanel` and docs.
 - **Universal Smart Priority Parsing & Single-Enter Quick Capture Autocomplete:** Added centralized `parsePriorityShortcut` (`!high`/`!h`/`!1`, `!medium`/`!med`/`!m`/`!2`, `!low`/`!l`/`!3`, `!none`/`!0`) integrated into `parseSmartTaskInput`, `QuickCaptureApp`, `TaskComposer`, `StickyNoteApp` task conversion, and the interactive website demo—with boundary/URL/email/path false-positive protection, `\!high` escaping, empty-title validation, live priority preview chips, manual dropdown override precedence, and single-`Enter` submission when hashtag autocomplete is open without intentional arrow-key navigation (`Tab` accepts suggestions, `ArrowUp`/`ArrowDown` + `Enter` selects, `Shift+Enter` saves & continues, `Escape` dismisses autocomplete first).
