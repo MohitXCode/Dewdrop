@@ -10,6 +10,7 @@ import type { Tag } from "@/types/tag";
 import type { TaskPriority } from "@/types/task";
 import { formatDueDateLabel, formatRecurrenceLabel, formatReminderLabel } from "@/utils/dates";
 import { getActiveHashtagQuery, parseHashtags } from "@/utils/hashtagParse";
+import { parsePriorityShortcut, PRIORITY_DISPLAY_META } from "@/utils/priorityParse";
 import { parseSmartTaskInput } from "@/utils/smartParse";
 import { applyVisualPreferences } from "@/utils/theme";
 
@@ -38,15 +39,17 @@ export function QuickCaptureApp() {
   const [lists, setLists] = useState<TaskListModel[]>([]);
   const [tags, setTags] = useState<Tag[]>([]);
   const [selectedListId, setSelectedListId] = useState("default");
-  const [priority, setPriority] = useState<TaskPriority>("none");
+  const [manualPriority, setManualPriority] = useState<TaskPriority | null>(null);
   const [text, setText] = useState("");
   const [keepOriginal, setKeepOriginal] = useState(false);
   const [dismissedDue, setDismissedDue] = useState(false);
   const [dismissedReminder, setDismissedReminder] = useState(false);
   const [dismissedRecurrence, setDismissedRecurrence] = useState(false);
+  const [dismissedPriority, setDismissedPriority] = useState(false);
   const [dismissedTags, setDismissedTags] = useState<string[]>([]);
   const [acQuery, setAcQuery] = useState<string | null>(null);
   const [acIndex, setAcIndex] = useState(0);
+  const [acNavigated, setAcNavigated] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [windowError, setWindowError] = useState<string | null>(null);
   const [savedFeedback, setSavedFeedback] = useState(false);
@@ -242,6 +245,14 @@ export function QuickCaptureApp() {
     !keepOriginal && !dismissedReminder && parsed?.reminderAt ? parsed.reminderAt : null;
   const effectiveRecurrence =
     !keepOriginal && !dismissedRecurrence && parsed?.recurrenceRule ? parsed.recurrenceRule : null;
+  const parsedPriority =
+    !keepOriginal &&
+    !dismissedPriority &&
+    parsed?.priority !== null &&
+    parsed?.priority !== undefined
+      ? parsed.priority
+      : null;
+  const effectivePriority: TaskPriority = manualPriority ?? parsedPriority ?? "none";
 
   const resetDraft = useCallback(() => {
     setText("");
@@ -249,10 +260,12 @@ export function QuickCaptureApp() {
     setDismissedDue(false);
     setDismissedReminder(false);
     setDismissedRecurrence(false);
+    setDismissedPriority(false);
     setDismissedTags([]);
     setAcQuery(null);
     setAcIndex(0);
-    setPriority("none");
+    setAcNavigated(false);
+    setManualPriority(null);
     setError(null);
     setWindowError(null);
     setHasRestoredDraft(false);
@@ -262,6 +275,7 @@ export function QuickCaptureApp() {
   const dismiss = useCallback(() => {
     if (acQuery !== null && autocompleteOptions.length > 0) {
       setAcQuery(null);
+      setAcNavigated(false);
       return;
     }
     if (!prefs.quickCapturePreserveDraft) {
@@ -288,6 +302,26 @@ export function QuickCaptureApp() {
       const trimmedRaw = text.trim();
       if (!trimmedRaw) {
         setError("Enter a task title first.");
+        return;
+      }
+
+      const hasActiveMetadata =
+        !keepOriginal &&
+        (effectiveDueDate !== null ||
+          effectiveReminderAt !== null ||
+          effectiveRecurrence !== null ||
+          parsedPriority !== null ||
+          activeTagNames.length > 0);
+
+      const strippedCandidate =
+        !keepOriginal && parsed
+          ? parsed.strippedTitle
+          : !keepOriginal && activeTagNames.length > 0 && hashtagParsed
+            ? hashtagParsed.strippedTitle
+            : trimmedRaw;
+
+      if (hasActiveMetadata && !strippedCandidate.trim()) {
+        setError("Enter a task title (not only shortcuts like !high, dates, or #tags).");
         return;
       }
 
@@ -319,7 +353,7 @@ export function QuickCaptureApp() {
           id: requestId,
           listId: targetList,
           title: finalTitle,
-          priority,
+          priority: effectivePriority,
           dueDate: effectiveDueDate,
           reminderAt: effectiveReminderAt,
           recurrenceRule: effectiveRecurrence,
@@ -380,7 +414,8 @@ export function QuickCaptureApp() {
       selectedListId,
       prefs,
       adapter,
-      priority,
+      effectivePriority,
+      parsedPriority,
       effectiveDueDate,
       effectiveReminderAt,
       effectiveRecurrence,
@@ -399,6 +434,7 @@ export function QuickCaptureApp() {
     setText(next);
     setAcQuery(null);
     setAcIndex(0);
+    setAcNavigated(false);
     pendingSubmissionIdRef.current = null;
     window.requestAnimationFrame(() => {
       if (input) {
@@ -421,14 +457,24 @@ export function QuickCaptureApp() {
       if (event.key === "ArrowDown") {
         event.preventDefault();
         setAcIndex((prev) => (prev + 1) % autocompleteOptions.length);
+        setAcNavigated(true);
         return;
       }
       if (event.key === "ArrowUp") {
         event.preventDefault();
         setAcIndex((prev) => (prev - 1 + autocompleteOptions.length) % autocompleteOptions.length);
+        setAcNavigated(true);
         return;
       }
-      if (event.key === "Enter" || event.key === "Tab") {
+      if (event.key === "Tab") {
+        const picked = autocompleteOptions[acIndex];
+        if (picked) {
+          event.preventDefault();
+          insertAutocompleteOption(picked);
+          return;
+        }
+      }
+      if (event.key === "Enter" && acNavigated && !event.shiftKey) {
         const picked = autocompleteOptions[acIndex];
         if (picked) {
           event.preventDefault();
@@ -439,6 +485,7 @@ export function QuickCaptureApp() {
       if (event.key === "Escape") {
         event.preventDefault();
         setAcQuery(null);
+        setAcNavigated(false);
         return;
       }
     }
@@ -451,6 +498,8 @@ export function QuickCaptureApp() {
 
     if (event.key === "Enter") {
       event.preventDefault();
+      setAcQuery(null);
+      setAcNavigated(false);
       void submit(event.shiftKey ? true : undefined);
     }
   };
@@ -459,6 +508,7 @@ export function QuickCaptureApp() {
     Boolean(effectiveDueDate) ||
     Boolean(effectiveReminderAt) ||
     Boolean(effectiveRecurrence) ||
+    parsedPriority !== null ||
     activeTagNames.length > 0;
 
   return (
@@ -483,6 +533,16 @@ export function QuickCaptureApp() {
             value={text}
             onChange={(e) => {
               const next = e.target.value;
+              const prevParsedPrio = parsedPriority;
+              const nextParsedPrio = prefs.smartParsingEnabled
+                ? parsePriorityShortcut(next).priority
+                : null;
+              if (nextParsedPrio !== null && nextParsedPrio !== prevParsedPrio) {
+                setManualPriority(null);
+                setDismissedPriority(false);
+              } else if (nextParsedPrio === null && prevParsedPrio !== null) {
+                setDismissedPriority(false);
+              }
               setText(next);
               setError(null);
               setKeepOriginal(false);
@@ -493,9 +553,10 @@ export function QuickCaptureApp() {
               const q = getActiveHashtagQuery(next, e.target.selectionStart ?? next.length);
               setAcQuery(q);
               setAcIndex(0);
+              setAcNavigated(false);
             }}
             onKeyDown={handleKeyDown}
-            placeholder="Add a task… (e.g. Review PR tomorrow at 5pm #work)"
+            placeholder="Add a task… (e.g. Review proposal tomorrow !high #work)"
             aria-label="Task title"
             autoComplete="off"
             className="dewdrop-focus min-w-0 flex-1 rounded bg-transparent py-1 text-[17.5px] font-medium text-[var(--text-primary)] placeholder:font-normal placeholder:text-[var(--text-muted)]"
@@ -572,6 +633,24 @@ export function QuickCaptureApp() {
                 <X className="h-2.5 w-2.5" aria-hidden="true" />
               </button>
             )}
+            {parsedPriority !== null && (
+              <button
+                type="button"
+                onClick={() => setDismissedPriority(true)}
+                aria-label="Remove detected priority"
+                style={{
+                  color:
+                    effectivePriority === "none"
+                      ? "var(--text-secondary)"
+                      : PRIORITY_DISPLAY_META[effectivePriority].colorVar,
+                }}
+                className="inline-flex items-center gap-1 rounded-full bg-[var(--surface-hover)] px-2 py-0.5 text-[11px] font-medium hover:opacity-80"
+              >
+                <Flag className="h-3 w-3" aria-hidden="true" />
+                {PRIORITY_DISPLAY_META[effectivePriority].label}
+                <X className="h-2.5 w-2.5" aria-hidden="true" />
+              </button>
+            )}
             {activeTagNames.map((name) => {
               const isExisting = tags.some((t) => t.name.toLowerCase() === name.toLowerCase());
               return (
@@ -593,7 +672,11 @@ export function QuickCaptureApp() {
             })}
             <button
               type="button"
-              onClick={() => setKeepOriginal(true)}
+              onClick={() => {
+                setKeepOriginal(true);
+                setError(null);
+                focusInput();
+              }}
               className="rounded px-1.5 py-0.5 text-[10.5px] text-[var(--text-muted)] underline hover:text-[var(--text-primary)]"
             >
               Keep literal text
@@ -642,11 +725,20 @@ export function QuickCaptureApp() {
             </select>
 
             <div className="flex items-center gap-1">
-              <Flag className="h-3 w-3 text-[var(--text-muted)]" aria-hidden="true" />
+              <Flag
+                className="h-3 w-3"
+                aria-hidden="true"
+                style={{
+                  color:
+                    effectivePriority === "none"
+                      ? "var(--text-muted)"
+                      : PRIORITY_DISPLAY_META[effectivePriority].colorVar,
+                }}
+              />
               <select
                 aria-label="Task priority"
-                value={priority}
-                onChange={(e) => setPriority(e.target.value as TaskPriority)}
+                value={effectivePriority}
+                onChange={(e) => setManualPriority(e.target.value as TaskPriority)}
                 onKeyDown={(e) => {
                   if (e.key === "Escape") {
                     e.preventDefault();
@@ -665,8 +757,11 @@ export function QuickCaptureApp() {
           </div>
 
           <div className="flex items-center gap-2">
-            <span className="hidden text-[10.5px] text-[var(--text-muted)] sm:inline">
-              Enter save · Shift+Enter add more · Esc close
+            <span
+              title="!1 High · !2 Medium · !3 Low · !0 None · #tag · Tomorrow"
+              className="hidden text-[10.5px] text-[var(--text-muted)] sm:inline"
+            >
+              Enter save · Shift+Enter add more · Tab accept · Esc close
             </span>
             <button
               type="button"

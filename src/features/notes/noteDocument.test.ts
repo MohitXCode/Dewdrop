@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import { createElement } from "react";
 import { cleanup, render, screen, waitFor } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
   extractNotePlainText,
@@ -365,5 +366,72 @@ describe("StickyNoteApp non-destructive recovery lifecycle", () => {
 
     await screen.findByText(/unsupported newer document format/i);
     expect(mockInvoke).not.toHaveBeenCalledWith("save_note_content", expect.anything());
+  });
+
+  it("parses priority shortcuts in Convert to task without mutating the original note", async () => {
+    const createdPayloads: unknown[] = [];
+    mockOnCloseRequested.mockResolvedValue(() => {});
+    mockInvoke.mockImplementation(async (cmd: string, args: Record<string, unknown>) => {
+      if (cmd === "get_note") {
+        return {
+          id: "note-test-1",
+          windowLabel: "note-test-1",
+          title: "",
+          contentJson: JSON.stringify({
+            version: 1,
+            blocks: [{ id: "b-1", type: "paragraph", spans: [{ text: "Ship hotfix !1" }] }],
+          }),
+          contentText: "Ship hotfix !1",
+          contentFormatVersion: 1,
+          colorPreset: "sage",
+          themeOverride: "light",
+          fontSize: "medium",
+          opacity: 1,
+          alwaysOnTop: false,
+          windowMode: "normal",
+          clickThrough: false,
+          posX: 100,
+          posY: 100,
+          logicalWidth: 300,
+          logicalHeight: 280,
+          visible: true,
+          restoreOnStartup: true,
+          archived: false,
+          deletedAt: null,
+          revision: 1,
+          createdAt: 1,
+          updatedAt: 1,
+          backgroundConfig: null,
+        };
+      }
+      if (cmd === "list_lists") {
+        return [{ id: "default", name: "Inbox", position: 0, createdAt: 1, updatedAt: 1 }];
+      }
+      if (cmd === "create_task") {
+        createdPayloads.push(args.input);
+        return { id: "task-1", listId: "default", title: "Ship hotfix", priority: "high" };
+      }
+      return null;
+    });
+
+    const user = userEvent.setup();
+    render(createElement(StickyNoteApp));
+
+    const moreBtn = await screen.findByRole("button", { name: "More note actions" });
+    await user.click(moreBtn);
+    const convertItem = await screen.findByRole("menuitem", { name: "Convert to task" });
+    await user.click(convertItem);
+
+    await screen.findByText("High");
+    const addBtn = await screen.findByRole("button", { name: "Add task" });
+    await user.click(addBtn);
+
+    await waitFor(() => expect(createdPayloads).toHaveLength(1));
+    expect(createdPayloads[0]).toMatchObject({
+      listId: "default",
+      title: "Ship hotfix",
+      priority: "high",
+    });
+    expect(screen.getByDisplayValue("Ship hotfix !1")).toBeTruthy();
   });
 });

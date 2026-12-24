@@ -1,10 +1,11 @@
 import { useEffect, useMemo, useRef, useState, type FormEvent, type KeyboardEvent } from "react";
-import { Bell, Calendar, Hash, Plus, Repeat, X } from "lucide-react";
+import { Bell, Calendar, Flag, Hash, Plus, Repeat, X } from "lucide-react";
 import { TagAutocomplete, type AutocompleteOption } from "@/features/tags/TagAutocomplete";
 import { appStore, useAppStore } from "@/stores/useAppStore";
 import { formatDueDateLabel, formatRecurrenceLabel, formatReminderLabel } from "@/utils/dates";
 import { resolveTaskCreationDefaults } from "@/utils/taskCreation";
 import { getActiveHashtagQuery, parseHashtags } from "@/utils/hashtagParse";
+import { PRIORITY_DISPLAY_META } from "@/utils/priorityParse";
 import { parseSmartTaskInput } from "@/utils/smartParse";
 
 export function TaskComposer() {
@@ -13,9 +14,12 @@ export function TaskComposer() {
   const [dismissedDue, setDismissedDue] = useState(false);
   const [dismissedReminder, setDismissedReminder] = useState(false);
   const [dismissedRecurrence, setDismissedRecurrence] = useState(false);
+  const [dismissedPriority, setDismissedPriority] = useState(false);
   const [dismissedTags, setDismissedTags] = useState<string[]>([]);
   const [acQuery, setAcQuery] = useState<string | null>(null);
   const [acIndex, setAcIndex] = useState(0);
+  const [acNavigated, setAcNavigated] = useState(false);
+  const [validationError, setValidationError] = useState<string | null>(null);
 
   const inputRef = useRef<HTMLInputElement>(null);
   const addTask = useAppStore((state) => state.addTask);
@@ -96,15 +100,25 @@ export function TaskComposer() {
     !keepOriginal && !dismissedReminder ? (parsed?.reminderAt ?? null) : null;
   const effectiveRecurrence =
     !keepOriginal && !dismissedRecurrence ? (parsed?.recurrenceRule ?? null) : null;
+  const parsedPriority =
+    !keepOriginal &&
+    !dismissedPriority &&
+    parsed?.priority !== null &&
+    parsed?.priority !== undefined
+      ? parsed.priority
+      : null;
 
   const resetPreviewFlags = () => {
     setKeepOriginal(false);
     setDismissedDue(false);
     setDismissedReminder(false);
     setDismissedRecurrence(false);
+    setDismissedPriority(false);
     setDismissedTags([]);
     setAcQuery(null);
     setAcIndex(0);
+    setAcNavigated(false);
+    setValidationError(null);
   };
 
   const applyAutocomplete = (option: AutocompleteOption) => {
@@ -117,6 +131,7 @@ export function TaskComposer() {
     setTitle(nextTitle);
     setAcQuery(null);
     setAcIndex(0);
+    setAcNavigated(false);
     requestAnimationFrame(() => {
       input?.focus();
       input?.setSelectionRange(replacedBefore.length, replacedBefore.length);
@@ -125,16 +140,43 @@ export function TaskComposer() {
 
   const handleSubmit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
-    const useDateClean =
+    const trimmedRaw = title.trim();
+    if (!trimmedRaw) return;
+
+    const hasActiveMetadata =
+      !keepOriginal &&
+      ((parsed?.dueDate !== null && !dismissedDue) ||
+        effectiveReminderAt !== null ||
+        effectiveRecurrence !== null ||
+        parsedPriority !== null ||
+        activeTagNames.length > 0);
+
+    const strippedCandidate =
+      !keepOriginal && parsed
+        ? parsed.strippedTitle
+        : !keepOriginal && activeTagNames.length > 0 && hashtagParsed
+          ? hashtagParsed.strippedTitle
+          : trimmedRaw;
+
+    if (hasActiveMetadata && !strippedCandidate.trim()) {
+      setValidationError("Enter a task title (not only shortcuts like !high, dates, or #tags).");
+      return;
+    }
+
+    const useSmartClean =
       parsed &&
       !keepOriginal &&
-      (effectiveDueDate !== null || effectiveReminderAt !== null || effectiveRecurrence !== null);
-    const submitTitle = useDateClean
+      ((!dismissedDue && parsed.dueDate !== null) ||
+        effectiveReminderAt !== null ||
+        effectiveRecurrence !== null ||
+        parsedPriority !== null);
+    const submitTitle = useSmartClean
       ? parsed.cleanTitle
       : activeTagNames.length > 0 && hashtagParsed && !keepOriginal
         ? hashtagParsed.cleanTitle
         : title;
     const created = await addTask(submitTitle, {
+      priority: parsedPriority ?? undefined,
       dueDate: effectiveDueDate,
       reminderAt: effectiveReminderAt,
       recurrenceRule: effectiveRecurrence,
@@ -148,18 +190,22 @@ export function TaskComposer() {
   };
 
   const handleKeyDown = (event: KeyboardEvent<HTMLInputElement>) => {
+    if (event.nativeEvent.isComposing) return;
+
     if (autocompleteOptions.length > 0) {
       if (event.key === "ArrowDown") {
         event.preventDefault();
         setAcIndex((prev) => (prev + 1) % autocompleteOptions.length);
+        setAcNavigated(true);
         return;
       }
       if (event.key === "ArrowUp") {
         event.preventDefault();
         setAcIndex((prev) => (prev - 1 + autocompleteOptions.length) % autocompleteOptions.length);
+        setAcNavigated(true);
         return;
       }
-      if (event.key === "Enter") {
+      if (event.key === "Tab") {
         const picked = autocompleteOptions[acIndex];
         if (picked) {
           event.preventDefault();
@@ -167,9 +213,23 @@ export function TaskComposer() {
           return;
         }
       }
+      if (event.key === "Enter" && acNavigated) {
+        const picked = autocompleteOptions[acIndex];
+        if (picked) {
+          event.preventDefault();
+          applyAutocomplete(picked);
+          return;
+        }
+      }
+      if (event.key === "Enter") {
+        setAcQuery(null);
+        setAcNavigated(false);
+        return;
+      }
       if (event.key === "Escape") {
         event.preventDefault();
         setAcQuery(null);
+        setAcNavigated(false);
         return;
       }
     }
@@ -185,7 +245,8 @@ export function TaskComposer() {
     ((parsed !== null &&
       ((!dismissedDue && parsed.dueDate !== null) ||
         (!dismissedReminder && parsed.reminderAt !== null) ||
-        (!dismissedRecurrence && parsed.recurrenceRule !== null))) ||
+        (!dismissedRecurrence && parsed.recurrenceRule !== null) ||
+        parsedPriority !== null)) ||
       activeTagNames.length > 0);
 
   return (
@@ -206,6 +267,7 @@ export function TaskComposer() {
           onChange={(event) => {
             const val = event.target.value;
             setTitle(val);
+            setValidationError(null);
             if (!val.trim()) {
               resetPreviewFlags();
               return;
@@ -213,6 +275,7 @@ export function TaskComposer() {
             const nextQuery = getActiveHashtagQuery(val, event.target.selectionStart ?? val.length);
             setAcQuery(nextQuery);
             setAcIndex(0);
+            setAcNavigated(false);
           }}
           onKeyDown={handleKeyDown}
           onBlur={() => setAcQuery(null)}
@@ -282,6 +345,29 @@ export function TaskComposer() {
             </span>
           )}
 
+          {parsedPriority !== null && (
+            <span
+              style={{
+                color:
+                  parsedPriority === "none"
+                    ? "var(--text-secondary)"
+                    : PRIORITY_DISPLAY_META[parsedPriority].colorVar,
+              }}
+              className="inline-flex items-center gap-1 rounded-full bg-[var(--surface-hover)] px-2 py-0.5 text-[10.5px] font-medium"
+            >
+              <Flag className="h-2.5 w-2.5" aria-hidden="true" />
+              {PRIORITY_DISPLAY_META[parsedPriority].label}
+              <button
+                type="button"
+                aria-label="Remove detected priority"
+                onClick={() => setDismissedPriority(true)}
+                className="ml-0.5 hover:opacity-75"
+              >
+                <X className="h-2.5 w-2.5" aria-hidden="true" />
+              </button>
+            </span>
+          )}
+
           {activeTagNames.map((tagName) => (
             <span
               key={tagName}
@@ -302,12 +388,22 @@ export function TaskComposer() {
 
           <button
             type="button"
-            onClick={() => setKeepOriginal(true)}
+            onClick={() => {
+              setKeepOriginal(true);
+              setValidationError(null);
+              inputRef.current?.focus();
+            }}
             className="text-[10.5px] text-[var(--text-muted)] underline-offset-2 hover:text-[var(--text-secondary)] hover:underline"
           >
             Keep text
           </button>
         </div>
+      )}
+
+      {validationError && (
+        <p role="alert" className="mt-1 px-1 text-[11px] font-medium text-[var(--danger-text)]">
+          {validationError}
+        </p>
       )}
     </form>
   );

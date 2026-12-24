@@ -8,6 +8,7 @@ import {
   Check,
   CheckSquare,
   Copy,
+  Flag,
   Italic,
   List,
   ListOrdered,
@@ -45,6 +46,7 @@ import {
 } from "@/features/notes/noteColors";
 import { isTauriRuntime } from "@/services/dewdropService";
 import { getQuickDueDate } from "@/utils/dates";
+import { parsePriorityShortcut, PRIORITY_DISPLAY_META } from "@/utils/priorityParse";
 import { getDefaultInboxListId } from "@/utils/taskCreation";
 import type { Task } from "@/types/task";
 import type { TaskListModel } from "@/types/list";
@@ -91,6 +93,7 @@ export default function StickyNoteApp() {
   const [convertText, setConvertText] = useState<string | null>(null);
   const [convertListId, setConvertListId] = useState<string>("");
   const [convertDueDate, setConvertDueDate] = useState<string | null>(null);
+  const [convertKeepLiteral, setConvertKeepLiteral] = useState(false);
   const [convertBusy, setConvertBusy] = useState(false);
   const [convertError, setConvertError] = useState<string | null>(null);
   const [convertNotice, setConvertNotice] = useState<{
@@ -351,6 +354,7 @@ export default function StickyNoteApp() {
       prev && lists.some((l) => l.id === prev) ? prev : getDefaultInboxListId(lists),
     );
     setConvertDueDate(null);
+    setConvertKeepLiteral(false);
     setConvertError(null);
     window.requestAnimationFrame(() => {
       if (convertBodyRef.current) {
@@ -360,9 +364,28 @@ export default function StickyNoteApp() {
     });
   };
 
+  const parsedConvertPriority =
+    convertText !== null && !convertKeepLiteral ? parsePriorityShortcut(convertText) : null;
+
   const handleConvertToTask = async () => {
     const trimmed = convertText?.trim() ?? "";
     if (!trimmed || convertBusyRef.current || !isTauriRuntime()) return;
+    if (
+      parsedConvertPriority &&
+      parsedConvertPriority.hasMatch &&
+      !parsedConvertPriority.strippedTitle.trim()
+    ) {
+      setConvertError("Enter a task title (not only a priority shortcut).");
+      return;
+    }
+    const finalTitle =
+      parsedConvertPriority && parsedConvertPriority.hasMatch
+        ? parsedConvertPriority.cleanTitle
+        : trimmed;
+    const targetPriority =
+      parsedConvertPriority && parsedConvertPriority.priority !== null
+        ? parsedConvertPriority.priority
+        : undefined;
     convertBusyRef.current = true;
     setConvertBusy(true);
     setConvertError(null);
@@ -374,7 +397,8 @@ export default function StickyNoteApp() {
       const created = await invoke<Task>("create_task", {
         input: {
           listId: targetListId,
-          title: trimmed.slice(0, 200),
+          title: finalTitle.slice(0, 200),
+          priority: targetPriority,
           dueDate: convertDueDate,
         },
       });
@@ -1211,7 +1235,11 @@ export default function StickyNoteApp() {
                   aria-label="Task title"
                   autoFocus
                   value={convertText}
-                  onChange={(e) => setConvertText(e.target.value)}
+                  onChange={(e) => {
+                    setConvertText(e.target.value);
+                    setConvertKeepLiteral(false);
+                    setConvertError(null);
+                  }}
                   onKeyDown={(e) => {
                     if (e.key === "Enter" && !e.shiftKey) {
                       e.preventDefault();
@@ -1222,6 +1250,32 @@ export default function StickyNoteApp() {
                   style={{ borderColor: palette.border }}
                 />
               </label>
+
+              {parsedConvertPriority && parsedConvertPriority.priority !== null && (
+                <div className="flex items-center gap-1.5 text-[10.5px]">
+                  <span
+                    className="inline-flex items-center gap-1 rounded-full px-2 py-0.5 font-medium"
+                    style={{
+                      backgroundColor: "var(--surface-hover)",
+                      color:
+                        parsedConvertPriority.priority === "none"
+                          ? "var(--text-secondary)"
+                          : PRIORITY_DISPLAY_META[parsedConvertPriority.priority].colorVar,
+                    }}
+                  >
+                    <Flag className="h-2.5 w-2.5" aria-hidden="true" />
+                    {PRIORITY_DISPLAY_META[parsedConvertPriority.priority].label}
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => setConvertKeepLiteral(true)}
+                    className="underline opacity-75 hover:opacity-100"
+                    style={{ color: palette.muted }}
+                  >
+                    Keep literal text
+                  </button>
+                </div>
+              )}
 
               <label className="block space-y-1">
                 <span className="text-[10.5px] font-medium" style={{ color: palette.muted }}>

@@ -215,4 +215,118 @@ describe("QuickCaptureApp", () => {
     await waitFor(() => expect(hideSpy).toHaveBeenCalledWith(true));
     expect(screen.queryByRole("alert")).not.toBeInTheDocument();
   });
+
+  it("synchronizes live priority preview & dropdown and enforces manual override precedence", async () => {
+    const user = userEvent.setup();
+    render(<QuickCaptureApp />);
+
+    const input = await screen.findByLabelText("Task title");
+    const prioSelect = screen.getByLabelText("Task priority");
+
+    await user.type(input, "Review Q4 budget !high");
+    expect(prioSelect).toHaveValue("high");
+    expect(screen.getByLabelText("Remove detected priority")).toBeInTheDocument();
+
+    // Manual override replaces parsed priority
+    await user.selectOptions(prioSelect, "low");
+    expect(prioSelect).toHaveValue("low");
+
+    // Removing the shortcut must not clear the intentional manual selection
+    await user.clear(input);
+    await user.type(input, "Review Q4 budget");
+    expect(prioSelect).toHaveValue("low");
+
+    // Adding a new shortcut updates preview and dropdown
+    await user.type(input, " !med");
+    expect(prioSelect).toHaveValue("medium");
+
+    // !0 explicitly clears priority
+    await user.type(input, " !0");
+    expect(prioSelect).toHaveValue("none");
+
+    await user.keyboard("{Enter}");
+    expect(createdInputs).toHaveLength(1);
+    expect(createdInputs[0]?.priority).toBe("none");
+    expect(createdInputs[0]?.title).toBe("Review Q4 budget");
+  });
+
+  it("submits with a single Enter when hashtag autocomplete is open without arrow navigation", async () => {
+    const user = userEvent.setup();
+    render(<QuickCaptureApp />);
+
+    const input = await screen.findByLabelText("Task title");
+    await user.type(input, "Review Q4 budget tomorrow !high #finance");
+    expect(screen.getByRole("listbox", { name: "Tag suggestions" })).toBeInTheDocument();
+
+    await user.keyboard("{Enter}");
+    expect(createdInputs).toHaveLength(1);
+    expect(createdInputs[0]).toMatchObject({
+      title: "Review Q4 budget",
+      priority: "high",
+      tagNames: ["finance"],
+    });
+    expect(createdInputs[0]?.dueDate).toBeTruthy();
+  });
+
+  it("supports Tab, ArrowDown+Enter, Escape, mouse click, IME guard, and empty-title protection", async () => {
+    const user = userEvent.setup();
+    render(<QuickCaptureApp />);
+
+    const input = await screen.findByLabelText("Task title");
+
+    // Empty-title protection
+    await user.type(input, "!high{Enter}");
+    expect(createdInputs).toHaveLength(0);
+    expect(await screen.findByRole("alert")).toHaveTextContent(/Enter a task title/i);
+
+    // Keep literal text preserves !high
+    await user.click(screen.getByRole("button", { name: "Keep literal text" }));
+    await user.keyboard("{Enter}");
+    expect(createdInputs).toHaveLength(1);
+    expect(createdInputs[0]?.title).toBe("!high");
+    expect(createdInputs[0]?.priority).toBe("none");
+
+    // Tab accepts suggestion without submitting
+    await user.type(input, "Check #wo");
+    await user.keyboard("{Tab}");
+    expect(createdInputs).toHaveLength(1);
+    expect(input).toHaveValue("Check #work ");
+    expect(input).toHaveFocus();
+
+    // ArrowDown + Enter accepts highlighted suggestion without submitting
+    await user.type(input, "#urg");
+    await user.keyboard("{ArrowDown}{Enter}");
+    expect(createdInputs).toHaveLength(1);
+    expect(input).toHaveValue("Check #work #urg ");
+
+    // Mouse click on suggestion keeps focus and does not submit
+    await user.type(input, "#wo");
+    const opt = screen.getByRole("option", { name: /#work/i });
+    await user.pointer({ target: opt, keys: "[MouseLeft]" });
+    expect(createdInputs).toHaveLength(1);
+    expect(input).toHaveFocus();
+
+    // First Escape dismisses autocomplete without closing window
+    hideSpy.mockClear();
+    await user.type(input, "#fi");
+    expect(screen.getByRole("listbox", { name: "Tag suggestions" })).toBeInTheDocument();
+    await user.keyboard("{Escape}");
+    expect(screen.queryByRole("listbox", { name: "Tag suggestions" })).not.toBeInTheDocument();
+    expect(hideSpy).not.toHaveBeenCalled();
+
+    // IME composition Enter must not submit prematurely
+    const imeEvent = new KeyboardEvent("keydown", { key: "Enter", bubbles: true });
+    Object.defineProperty(imeEvent, "isComposing", { value: true });
+    input.dispatchEvent(imeEvent);
+    expect(createdInputs).toHaveLength(1);
+
+    // Shift+Enter saves and keeps Quick Capture open with reset priority
+    await user.clear(input);
+    await user.type(input, "Rapid item !2");
+    await user.keyboard("{Shift>}{Enter}{/Shift}");
+    expect(createdInputs).toHaveLength(2);
+    expect(createdInputs[1]).toMatchObject({ title: "Rapid item", priority: "medium" });
+    expect(screen.getByLabelText("Task priority")).toHaveValue("none");
+    expect(input).toHaveValue("");
+  });
 });
