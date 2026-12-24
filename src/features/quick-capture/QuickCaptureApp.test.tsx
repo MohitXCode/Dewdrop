@@ -287,30 +287,34 @@ describe("QuickCaptureApp", () => {
     expect(createdInputs[0]?.title).toBe("!high");
     expect(createdInputs[0]?.priority).toBe("none");
 
+    const awaitCaretAtEnd = () =>
+      waitFor(() => {
+        expect(input).toHaveFocus();
+        expect((input as HTMLInputElement).selectionStart).toBe(
+          (input as HTMLInputElement).value.length,
+        );
+      });
+
     // Tab accepts suggestion without submitting
     await user.type(input, "Check #wo");
     await user.keyboard("{Tab}");
     expect(createdInputs).toHaveLength(1);
     expect(input).toHaveValue("Check #work ");
-    expect(input).toHaveFocus();
+    await awaitCaretAtEnd();
 
     // ArrowDown + Enter accepts highlighted suggestion without submitting
     await user.type(input, "#urg");
     await user.keyboard("{ArrowDown}{Enter}");
     expect(createdInputs).toHaveLength(1);
     expect(input).toHaveValue("Check #work #urg ");
+    await awaitCaretAtEnd();
 
     // Mouse click on suggestion keeps focus and does not submit
     await user.type(input, "#wo");
     const opt = screen.getByRole("option", { name: /#work/i });
     await user.pointer({ target: opt, keys: "[MouseLeft]" });
     expect(createdInputs).toHaveLength(1);
-    await waitFor(() => {
-      expect(input).toHaveFocus();
-      expect((input as HTMLInputElement).selectionStart).toBe(
-        (input as HTMLInputElement).value.length,
-      );
-    });
+    await awaitCaretAtEnd();
 
     // First Escape dismisses autocomplete without closing window
     hideSpy.mockClear();
