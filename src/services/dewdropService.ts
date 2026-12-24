@@ -1,5 +1,6 @@
 import { invoke } from "@tauri-apps/api/core";
 import { getCurrentWindow } from "@tauri-apps/api/window";
+import type { TaskAttachment } from "@/types/attachment";
 import type { BackupPreview, ImportMode, ImportSummary } from "@/types/backup";
 import {
   DEFAULT_FOCUS_SNAPSHOT,
@@ -60,7 +61,12 @@ export interface DewdropAdapter {
   updateTask(input: UpdateTaskInput): Promise<UpdateTaskOutcome>;
   deleteTask(id: string): Promise<void>;
   deleteFutureOccurrences(id: string): Promise<Task[]>;
-  restoreTask(task: Task, subtasks?: Subtask[], tagIds?: string[]): Promise<Task[]>;
+  restoreTask(
+    task: Task,
+    subtasks?: Subtask[],
+    tagIds?: string[],
+    attachments?: TaskAttachment[],
+  ): Promise<Task[]>;
   clearCompletedTasks(listId?: string): Promise<Task[]>;
   reorderTasks(listId: string, orderedIds: string[]): Promise<Task[]>;
   moveTaskToList(taskId: string, targetListId: string): Promise<Task[]>;
@@ -976,8 +982,8 @@ const tauriAdapter: DewdropAdapter = {
     await invoke("delete_task", { id });
   },
   deleteFutureOccurrences: (id) => invoke<Task[]>("delete_future_occurrences", { id }),
-  restoreTask: (task, subtasks, tagIds) =>
-    invoke<Task[]>("restore_task", { task, subtasks, tagIds }),
+  restoreTask: (task, subtasks, tagIds, attachments) =>
+    invoke<Task[]>("restore_task", { task, subtasks, tagIds, attachments }),
   clearCompletedTasks: (listId) => invoke<Task[]>("clear_completed_tasks", { listId }),
   reorderTasks: (listId, orderedIds) => invoke<Task[]>("reorder_tasks", { listId, orderedIds }),
   moveTaskToList: (taskId, targetListId) =>

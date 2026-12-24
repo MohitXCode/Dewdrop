@@ -7,7 +7,7 @@ import {
   type NotificationDiagnostics,
   type NotificationPermissionState,
 } from "@/services/dewdropService";
-import type { TaskAttachmentCount } from "@/types/attachment";
+import type { TaskAttachment, TaskAttachmentCount } from "@/types/attachment";
 import type { BackupPreview, ImportMode } from "@/types/backup";
 import type { BackgroundConfig } from "@/types/background";
 import {
@@ -114,6 +114,7 @@ export interface AppState {
   lastDeletedTask: Task | null;
   lastDeletedTaskSubtasks: Subtask[];
   lastDeletedTaskTagIds: string[];
+  lastDeletedTaskAttachments: TaskAttachment[];
   lastDeletedSubtask: Subtask | null;
   addingSubtaskForTaskId: string | null;
   initialize: () => Promise<void>;
@@ -295,6 +296,7 @@ export function createAppStore(adapter: DewdropAdapter = getDewdropAdapter()) {
     lastDeletedTask: null,
     lastDeletedTaskSubtasks: [],
     lastDeletedTaskTagIds: [],
+    lastDeletedTaskAttachments: [],
     lastDeletedSubtask: null,
     addingSubtaskForTaskId: null,
 
@@ -727,22 +729,38 @@ export function createAppStore(adapter: DewdropAdapter = getDewdropAdapter()) {
       const deletedTagIds = get()
         .taskTags.filter((l) => l.taskId === id)
         .map((l) => l.tagId);
+      const hasAttachments = (get().attachmentCounts[id] ?? 0) > 0;
+      let deletedAttachments: TaskAttachment[] = [];
+      if (hasAttachments && isTauriRuntime()) {
+        try {
+          deletedAttachments = await invoke<TaskAttachment[]>("list_attachments", { taskId: id });
+        } catch {
+          deletedAttachments = [];
+        }
+      }
       try {
         await adapter.deleteTask(id);
         const refreshedTags = deletedTagIds.length > 0 ? await adapter.listTags() : get().tags;
-        set((state) => ({
-          tasks: state.tasks.filter((task) => task.id !== id),
-          subtasks: state.subtasks.filter((s) => s.taskId !== id),
-          taskTags: state.taskTags.filter((l) => l.taskId !== id),
-          tags: refreshedTags,
-          lastDeletedTask: deleted,
-          lastDeletedTaskSubtasks: deletedSubs,
-          lastDeletedTaskTagIds: deletedTagIds,
-          addingSubtaskForTaskId:
-            state.addingSubtaskForTaskId === id ? null : state.addingSubtaskForTaskId,
-          attachmentsTaskId: state.attachmentsTaskId === id ? null : state.attachmentsTaskId,
-          error: null,
-        }));
+        set((state) => {
+          const nextCounts = Object.fromEntries(
+            Object.entries(state.attachmentCounts).filter(([key]) => key !== id),
+          );
+          return {
+            tasks: state.tasks.filter((task) => task.id !== id),
+            subtasks: state.subtasks.filter((s) => s.taskId !== id),
+            taskTags: state.taskTags.filter((l) => l.taskId !== id),
+            tags: refreshedTags,
+            attachmentCounts: nextCounts,
+            lastDeletedTask: deleted,
+            lastDeletedTaskSubtasks: deletedSubs,
+            lastDeletedTaskTagIds: deletedTagIds,
+            lastDeletedTaskAttachments: deletedAttachments,
+            addingSubtaskForTaskId:
+              state.addingSubtaskForTaskId === id ? null : state.addingSubtaskForTaskId,
+            attachmentsTaskId: state.attachmentsTaskId === id ? null : state.attachmentsTaskId,
+            error: null,
+          };
+        });
       } catch (error) {
         set({ error: getErrorMessage(error) });
       }
@@ -769,8 +787,14 @@ export function createAppStore(adapter: DewdropAdapter = getDewdropAdapter()) {
       if (!target) return;
       const savedSubs = get().lastDeletedTaskSubtasks;
       const savedTagIds = get().lastDeletedTaskTagIds;
+      const savedAttachments = get().lastDeletedTaskAttachments;
       try {
-        const restored = await adapter.restoreTask(target, savedSubs, savedTagIds);
+        const restored = await adapter.restoreTask(
+          target,
+          savedSubs,
+          savedTagIds,
+          savedAttachments,
+        );
         const [subtasks, taskTags, tags] = await Promise.all([
           adapter.listSubtasks(),
           adapter.listTaskTags(),
@@ -784,15 +808,22 @@ export function createAppStore(adapter: DewdropAdapter = getDewdropAdapter()) {
           lastDeletedTask: null,
           lastDeletedTaskSubtasks: [],
           lastDeletedTaskTagIds: [],
+          lastDeletedTaskAttachments: [],
           error: null,
         });
+        await get().refreshAttachmentCounts();
       } catch (error) {
         set({ error: getErrorMessage(error) });
       }
     },
 
     dismissUndo() {
-      set({ lastDeletedTask: null, lastDeletedTaskSubtasks: [], lastDeletedTaskTagIds: [] });
+      set({
+        lastDeletedTask: null,
+        lastDeletedTaskSubtasks: [],
+        lastDeletedTaskTagIds: [],
+        lastDeletedTaskAttachments: [],
+      });
     },
 
     async startAddingSubtask(taskId: string) {

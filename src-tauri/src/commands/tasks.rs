@@ -74,15 +74,17 @@ pub fn restore_task(
     task: Task,
     subtasks: Option<Vec<crate::models::subtask::Subtask>>,
     tag_ids: Option<Vec<String>>,
+    attachments: Option<Vec<crate::models::attachment::TaskAttachment>>,
 ) -> AppResult<Vec<Task>> {
     let tasks = task_service::restore_task_full(
         &db,
         task,
         subtasks.unwrap_or_default(),
         tag_ids.unwrap_or_default(),
+        attachments.unwrap_or_default(),
     )?;
     scheduler.notify();
-    emit_data_changed(&app, "tasks+tags");
+    emit_data_changed(&app, "tasks+tags+attachments");
     Ok(tasks)
 }
 

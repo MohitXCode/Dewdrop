@@ -578,7 +578,7 @@ pub fn restore_task_with_subtasks(
     task: Task,
     subtasks: Vec<crate::models::subtask::Subtask>,
 ) -> AppResult<Vec<Task>> {
-    restore_task_full(db, task, subtasks, Vec::new())
+    restore_task_full(db, task, subtasks, Vec::new(), Vec::new())
 }
 
 pub fn restore_task_full(
@@ -586,6 +586,7 @@ pub fn restore_task_full(
     task: Task,
     subtasks: Vec<crate::models::subtask::Subtask>,
     tag_ids: Vec<String>,
+    attachments: Vec<crate::models::attachment::TaskAttachment>,
 ) -> AppResult<Vec<Task>> {
     let title = validate_title(&task.title)?;
     let due_date = match task.due_date {
@@ -657,6 +658,15 @@ pub fn restore_task_full(
 
     if !tag_ids.is_empty() {
         crate::services::tag_service::restore_task_tags_tx(&tx, &task.id, &tag_ids, now)?;
+    }
+
+    if !attachments.is_empty() {
+        crate::services::attachment_service::restore_attachments_tx(
+            &tx,
+            &task.id,
+            &attachments,
+            now,
+        )?;
     }
 
     tx.commit()?;
@@ -1325,5 +1335,45 @@ mod tests {
         );
         // Generous sanity bound; actual timing printed with --nocapture
         assert!(elapsed.as_secs() < 30, "1000x5 took {:?}", elapsed);
+    }
+
+    #[test]
+    fn restore_task_full_preserves_attachments() {
+        let db = Database::open_in_memory().expect("db");
+        let task = create_task(
+            &db,
+            CreateTaskInput {
+                title: "Task with attachment".into(),
+                ..Default::default()
+            },
+        )
+        .expect("create");
+        let att = crate::services::attachment_service::create_attachment(
+            &db,
+            crate::models::attachment::CreateAttachmentInput {
+                task_id: task.id.clone(),
+                kind: crate::models::attachment::AttachmentKind::Url,
+                title: Some("Example".into()),
+                target: "https://example.com/undo-test".into(),
+            },
+        )
+        .expect("attach");
+        let saved_atts =
+            crate::services::attachment_service::list_attachments(&db, &task.id).expect("list");
+        assert_eq!(saved_atts.len(), 1);
+
+        delete_task(&db, &task.id).expect("delete");
+        assert!(
+            crate::services::attachment_service::list_attachments(&db, &task.id)
+                .expect("after delete")
+                .is_empty()
+        );
+
+        restore_task_full(&db, task.clone(), vec![], vec![], saved_atts).expect("restore");
+        let restored_atts =
+            crate::services::attachment_service::list_attachments(&db, &task.id).expect("restored");
+        assert_eq!(restored_atts.len(), 1);
+        assert_eq!(restored_atts[0].id, att.id);
+        assert_eq!(restored_atts[0].target, "https://example.com/undo-test");
     }
 }

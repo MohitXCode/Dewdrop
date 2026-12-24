@@ -304,6 +304,45 @@ pub fn create_attachment(db: &Database, input: CreateAttachmentInput) -> AppResu
     Ok(enrich_availability(created))
 }
 
+pub fn restore_attachments_tx(
+    tx: &Connection,
+    task_id: &str,
+    attachments: &[TaskAttachment],
+    now: i64,
+) -> AppResult<()> {
+    for (idx, item) in attachments.iter().enumerate() {
+        let target = validate_target(item.kind, &item.target)?;
+        let title = {
+            let trimmed = validate_attachment_title(&item.title)?;
+            if trimmed.is_empty() {
+                default_title_for_target(item.kind, &target)
+            } else {
+                trimmed
+            }
+        };
+        let id = if item.id.trim().is_empty() {
+            Uuid::new_v4().to_string()
+        } else {
+            item.id.clone()
+        };
+        tx.execute(
+            "INSERT OR IGNORE INTO task_attachments (id, task_id, kind, title, target, position, created_at, updated_at)
+             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8)",
+            params![
+                id,
+                task_id,
+                item.kind.as_str(),
+                title,
+                target,
+                idx as i64,
+                item.created_at,
+                now
+            ],
+        )?;
+    }
+    Ok(())
+}
+
 pub fn update_attachment(db: &Database, input: UpdateAttachmentInput) -> AppResult<TaskAttachment> {
     let now = now_unix_millis()?;
     let updated = {
