@@ -287,13 +287,15 @@ describe("QuickCaptureApp", () => {
     expect(createdInputs[0]?.title).toBe("!high");
     expect(createdInputs[0]?.priority).toBe("none");
 
-    const awaitCaretAtEnd = () =>
-      waitFor(() => {
+    const awaitCaretAtEnd = async () => {
+      await new Promise<void>((resolve) => window.requestAnimationFrame(() => resolve()));
+      await waitFor(() => {
         expect(input).toHaveFocus();
         expect((input as HTMLInputElement).selectionStart).toBe(
           (input as HTMLInputElement).value.length,
         );
       });
+    };
 
     // Tab accepts suggestion without submitting
     await user.type(input, "Check #wo");
