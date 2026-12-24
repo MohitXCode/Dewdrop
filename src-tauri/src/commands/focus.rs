@@ -1,6 +1,7 @@
 use tauri::{AppHandle, State};
 
 use crate::database::Database;
+use crate::emit_data_changed;
 use crate::models::error::AppResult;
 use crate::models::focus::{FocusSession, FocusTimerSnapshot, StartFocusInput};
 use crate::services::focus_service::{self, emit_focus_snapshot, FocusEngine};
@@ -60,6 +61,7 @@ pub fn restart_focus(
 ) -> AppResult<FocusTimerSnapshot> {
     let snap = engine.restart_session(&db)?;
     emit_focus_snapshot(&app, &snap);
+    emit_data_changed(&app, "focus,time");
     Ok(snap)
 }
 
@@ -71,6 +73,7 @@ pub fn skip_focus(
 ) -> AppResult<FocusTimerSnapshot> {
     let snap = engine.skip_session(&db)?;
     emit_focus_snapshot(&app, &snap);
+    emit_data_changed(&app, "focus,time");
     Ok(snap)
 }
 
@@ -82,6 +85,7 @@ pub fn end_focus(
 ) -> AppResult<FocusTimerSnapshot> {
     let snap = engine.end_session(&db)?;
     emit_focus_snapshot(&app, &snap);
+    emit_data_changed(&app, "focus,time");
     Ok(snap)
 }
 
