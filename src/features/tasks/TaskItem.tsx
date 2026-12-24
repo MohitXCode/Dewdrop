@@ -21,6 +21,7 @@ import {
 } from "lucide-react";
 import { IconButton } from "@/components/ui/IconButton";
 import { TagChip } from "@/features/tags/TagChip";
+import { useLiveTaskTrackedMs } from "@/features/time-tracking/useLiveTaskTrackedMs";
 import { SubtaskList } from "@/features/tasks/SubtaskList";
 import { TaskContextMenu } from "@/features/tasks/TaskContextMenu";
 import { TaskProgress } from "@/features/tasks/TaskProgress";
@@ -84,6 +85,7 @@ export const TaskItem = memo(function TaskItem({
   const [menuAnchor, setMenuAnchor] = useState<{ x: number; y: number } | null>(null);
   const [showAllTags, setShowAllTags] = useState(false);
   const trackedMs = useAppStore((s) => s.taskTimeTotals[task.id]?.totalMs ?? 0);
+  const liveTrackedMs = useLiveTaskTrackedMs(task.id, trackedMs);
   const showTrackedTime = useAppStore((s) => s.preferences.showTrackedTimeOnTasks);
   const attachmentCount = useAppStore((s) => s.attachmentCounts[task.id] ?? 0);
 
@@ -271,7 +273,7 @@ export const TaskItem = memo(function TaskItem({
               Boolean(task.dueDate) ||
               task.reminderAt != null ||
               task.recurrenceRule != null ||
-              (showTrackedTime && trackedMs > 0) ||
+              (showTrackedTime && liveTrackedMs > 0) ||
               attachmentCount > 0 ||
               (showTags && taskTags.length > 0)) && (
               <div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1">
@@ -334,7 +336,7 @@ export const TaskItem = memo(function TaskItem({
                   </span>
                 )}
 
-                {showTrackedTime && trackedMs > 0 && (
+                {showTrackedTime && liveTrackedMs > 0 && (
                   <button
                     type="button"
                     title="View time history"
@@ -342,7 +344,7 @@ export const TaskItem = memo(function TaskItem({
                     className="dewdrop-focus inline-flex items-center gap-1 rounded px-1 text-[length:var(--font-size-meta)] text-[var(--text-muted)] tabular-nums hover:bg-[var(--surface-hover)] hover:text-[var(--text-primary)]"
                   >
                     <Clock className="h-2.5 w-2.5" aria-hidden="true" />
-                    {formatDurationCompact(trackedMs)}
+                    {formatDurationCompact(liveTrackedMs)}
                   </button>
                 )}
 

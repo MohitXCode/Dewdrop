@@ -1181,6 +1181,9 @@ export function SettingsPanel() {
                 checked={preferences.focusSoundEnabled}
                 onChange={(checked) => void updatePreferences({ focusSoundEnabled: checked })}
               />
+              <p className="text-[10.5px] text-[var(--text-muted)]">
+                Uses the Windows notification sound when completion notifications are enabled.
+              </p>
             </div>
 
             <button

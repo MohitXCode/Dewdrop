@@ -1373,6 +1373,22 @@ export function createAppStore(adapter: DewdropAdapter = getDewdropAdapter()) {
                 // Keep previous totals on transient read error.
               }),
           );
+          const openHistoryId = get().timeHistoryTaskId;
+          if (openHistoryId) {
+            jobs.push(
+              adapter
+                .getTaskTimeHistory(openHistoryId)
+                .then((timeHistory) => {
+                  if (
+                    myRev.totals === refreshRev.totals &&
+                    get().timeHistoryTaskId === openHistoryId
+                  ) {
+                    set({ timeHistory });
+                  }
+                })
+                .catch(() => {}),
+            );
+          }
         }
         if (needAttachments && isTauriRuntime()) {
           jobs.push(
@@ -1498,10 +1514,17 @@ export function createAppStore(adapter: DewdropAdapter = getDewdropAdapter()) {
       ) {
         return;
       }
+      const sessionChanged =
+        snapshot.activeSessionId !== current.activeSessionId ||
+        snapshot.status !== current.status ||
+        snapshot.completedFocusCount !== current.completedFocusCount;
       set({
         focusState: snapshot,
         focusStateReceivedAt: typeof performance !== "undefined" ? performance.now() : Date.now(),
       });
+      if (sessionChanged) {
+        void get().refreshTimeTotals();
+      }
     },
 
     async refreshFocusState() {
@@ -1547,6 +1570,7 @@ export function createAppStore(adapter: DewdropAdapter = getDewdropAdapter()) {
           pendingFocusReplacement: null,
           error: null,
         });
+        await get().refreshTimeTotals();
       } catch (error) {
         set({ error: getErrorMessage(error) });
       } finally {
@@ -1568,6 +1592,7 @@ export function createAppStore(adapter: DewdropAdapter = getDewdropAdapter()) {
           pendingFocusReplacement: null,
           error: null,
         });
+        await get().refreshTimeTotals();
       } catch (error) {
         set({ error: getErrorMessage(error) });
       } finally {
@@ -1624,6 +1649,7 @@ export function createAppStore(adapter: DewdropAdapter = getDewdropAdapter()) {
           pendingFocusReplacement: null,
           error: null,
         });
+        await get().refreshTimeTotals();
       } catch (error) {
         set({ error: getErrorMessage(error) });
       } finally {
@@ -1642,6 +1668,7 @@ export function createAppStore(adapter: DewdropAdapter = getDewdropAdapter()) {
           pendingFocusReplacement: null,
           error: null,
         });
+        await get().refreshTimeTotals();
       } catch (error) {
         set({ error: getErrorMessage(error) });
       } finally {
@@ -1660,6 +1687,7 @@ export function createAppStore(adapter: DewdropAdapter = getDewdropAdapter()) {
           pendingFocusReplacement: null,
           error: null,
         });
+        await get().refreshTimeTotals();
       } catch (error) {
         set({ error: getErrorMessage(error) });
       } finally {
@@ -1690,10 +1718,15 @@ export function createAppStore(adapter: DewdropAdapter = getDewdropAdapter()) {
       ) {
         return;
       }
+      const entryChanged =
+        snapshot.activeEntryId !== current.activeEntryId || snapshot.status !== current.status;
       set({
         stopwatchState: snapshot,
         stopwatchReceivedAt: typeof performance !== "undefined" ? performance.now() : Date.now(),
       });
+      if (entryChanged) {
+        void get().refreshTimeTotals();
+      }
     },
 
     async refreshTimeTotals() {
@@ -1704,6 +1737,13 @@ export function createAppStore(adapter: DewdropAdapter = getDewdropAdapter()) {
           taskTimeTotals[row.taskId] = row;
         }
         set({ taskTimeTotals });
+        const historyTaskId = get().timeHistoryTaskId;
+        if (historyTaskId) {
+          const timeHistory = await adapter.getTaskTimeHistory(historyTaskId).catch(() => null);
+          if (timeHistory && get().timeHistoryTaskId === historyTaskId) {
+            set({ timeHistory });
+          }
+        }
       } catch {
         // Keep last known totals on transient IPC failure.
       }
@@ -1928,6 +1968,7 @@ export function createAppStore(adapter: DewdropAdapter = getDewdropAdapter()) {
           const timeHistory = await adapter.getTaskTimeHistory(taskId);
           set({ timeHistory });
         }
+        await get().refreshTimeTotals();
         return true;
       } catch (error) {
         set({ error: getErrorMessage(error) });
