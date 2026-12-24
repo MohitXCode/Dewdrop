@@ -281,6 +281,7 @@ describe("QuickCaptureApp", () => {
 
     // Keep literal text preserves !high
     await user.click(screen.getByRole("button", { name: "Keep literal text" }));
+    await waitFor(() => expect(input).toHaveFocus());
     await user.keyboard("{Enter}");
     expect(createdInputs).toHaveLength(1);
     expect(createdInputs[0]?.title).toBe("!high");
