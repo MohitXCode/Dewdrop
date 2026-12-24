@@ -683,14 +683,26 @@ mod tests {
         let pending = vec![sample_pending("t1", "Late night task", 1_000_000)];
 
         // 23:59 -> quiet
-        assert!(evaluate_due_reminders(1_005_000, 23 * 60 + 59, &pending, &prefs).to_notify.is_empty());
+        assert!(
+            evaluate_due_reminders(1_005_000, 23 * 60 + 59, &pending, &prefs)
+                .to_notify
+                .is_empty()
+        );
         // 00:00 (midnight boundary) -> quiet
-        assert!(evaluate_due_reminders(1_005_000, 0, &pending, &prefs).to_notify.is_empty());
+        assert!(evaluate_due_reminders(1_005_000, 0, &pending, &prefs)
+            .to_notify
+            .is_empty());
         // 07:59 -> quiet
-        assert!(evaluate_due_reminders(1_005_000, 7 * 60 + 59, &pending, &prefs).to_notify.is_empty());
+        assert!(
+            evaluate_due_reminders(1_005_000, 7 * 60 + 59, &pending, &prefs)
+                .to_notify
+                .is_empty()
+        );
         // 08:00 (end boundary) -> awake, fires
         assert_eq!(
-            evaluate_due_reminders(1_005_000, 8 * 60, &pending, &prefs).to_notify.len(),
+            evaluate_due_reminders(1_005_000, 8 * 60, &pending, &prefs)
+                .to_notify
+                .len(),
             1
         );
 
