@@ -305,7 +305,12 @@ describe("QuickCaptureApp", () => {
     const opt = screen.getByRole("option", { name: /#work/i });
     await user.pointer({ target: opt, keys: "[MouseLeft]" });
     expect(createdInputs).toHaveLength(1);
-    expect(input).toHaveFocus();
+    await waitFor(() => {
+      expect(input).toHaveFocus();
+      expect((input as HTMLInputElement).selectionStart).toBe(
+        (input as HTMLInputElement).value.length,
+      );
+    });
 
     // First Escape dismisses autocomplete without closing window
     hideSpy.mockClear();
