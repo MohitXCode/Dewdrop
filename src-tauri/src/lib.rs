@@ -3022,6 +3022,8 @@ pub fn run() {
             commands::preferences::get_click_through_shortcut_status,
             commands::preferences::retry_click_through_shortcut,
             commands::preferences::get_notification_permission_state,
+            commands::preferences::get_notification_diagnostics,
+            commands::preferences::open_system_notification_settings,
             commands::preferences::send_test_notification,
             commands::window::hide_window,
             commands::window::open_quick_capture,

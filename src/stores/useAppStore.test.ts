@@ -123,6 +123,17 @@ function createMemoryAdapter(): DewdropAdapter {
     async getNotificationPermissionState() {
       return "granted";
     },
+    async getNotificationDiagnostics() {
+      return {
+        status: "available",
+        permissionState: "granted",
+        windowsGlobalEnabled: true,
+        windowsAppEnabled: null,
+        restrictionReason: null,
+        canOpenSystemSettings: true,
+      };
+    },
+    async openSystemNotificationSettings() {},
     async listSubtasks() {
       return [];
     },

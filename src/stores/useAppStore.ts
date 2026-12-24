@@ -4,6 +4,7 @@ import {
   getDewdropAdapter,
   isTauriRuntime,
   type DewdropAdapter,
+  type NotificationDiagnostics,
   type NotificationPermissionState,
 } from "@/services/dewdropService";
 import type { TaskAttachmentCount } from "@/types/attachment";
@@ -179,6 +180,8 @@ export interface AppState {
   resetAppearance: () => Promise<void>;
   setSettingsSection: (section: SettingsSection) => void;
   getNotificationPermissionState: () => Promise<NotificationPermissionState>;
+  getNotificationDiagnostics: () => Promise<NotificationDiagnostics>;
+  openSystemNotificationSettings: () => Promise<void>;
   sendTestNotification: () => Promise<void>;
   toggleSettings: () => void;
   openFocus: () => void;
@@ -1478,12 +1481,27 @@ export function createAppStore(adapter: DewdropAdapter = getDewdropAdapter()) {
       }
     },
 
-    async sendTestNotification() {
+    async getNotificationDiagnostics() {
       try {
-        await adapter.sendTestNotification();
-      } catch (error) {
-        set({ error: getErrorMessage(error) });
+        return await adapter.getNotificationDiagnostics();
+      } catch {
+        return {
+          status: "unknown",
+          permissionState: "unsupported",
+          windowsGlobalEnabled: null,
+          windowsAppEnabled: null,
+          restrictionReason: null,
+          canOpenSystemSettings: false,
+        };
       }
+    },
+
+    async openSystemNotificationSettings() {
+      await adapter.openSystemNotificationSettings();
+    },
+
+    async sendTestNotification() {
+      await adapter.sendTestNotification();
     },
 
     toggleSettings() {
