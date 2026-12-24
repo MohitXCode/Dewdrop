@@ -49,7 +49,7 @@ export function QuickCaptureApp() {
   const [dismissedTags, setDismissedTags] = useState<string[]>([]);
   const [acQuery, setAcQuery] = useState<string | null>(null);
   const [acIndex, setAcIndex] = useState(0);
-  const [acNavigated, setAcNavigated] = useState(false);
+  const acNavigatedRef = useRef(false);
   const [error, setError] = useState<string | null>(null);
   const [windowError, setWindowError] = useState<string | null>(null);
   const [savedFeedback, setSavedFeedback] = useState(false);
@@ -264,7 +264,7 @@ export function QuickCaptureApp() {
     setDismissedTags([]);
     setAcQuery(null);
     setAcIndex(0);
-    setAcNavigated(false);
+    acNavigatedRef.current = false;
     setManualPriority(null);
     setError(null);
     setWindowError(null);
@@ -275,7 +275,7 @@ export function QuickCaptureApp() {
   const dismiss = useCallback(() => {
     if (acQuery !== null && autocompleteOptions.length > 0) {
       setAcQuery(null);
-      setAcNavigated(false);
+      acNavigatedRef.current = false;
       return;
     }
     if (!prefs.quickCapturePreserveDraft) {
@@ -434,7 +434,7 @@ export function QuickCaptureApp() {
     setText(next);
     setAcQuery(null);
     setAcIndex(0);
-    setAcNavigated(false);
+    acNavigatedRef.current = false;
     pendingSubmissionIdRef.current = null;
     window.requestAnimationFrame(() => {
       if (input) {
@@ -457,13 +457,13 @@ export function QuickCaptureApp() {
       if (event.key === "ArrowDown") {
         event.preventDefault();
         setAcIndex((prev) => (prev + 1) % autocompleteOptions.length);
-        setAcNavigated(true);
+        acNavigatedRef.current = true;
         return;
       }
       if (event.key === "ArrowUp") {
         event.preventDefault();
         setAcIndex((prev) => (prev - 1 + autocompleteOptions.length) % autocompleteOptions.length);
-        setAcNavigated(true);
+        acNavigatedRef.current = true;
         return;
       }
       if (event.key === "Tab") {
@@ -474,7 +474,7 @@ export function QuickCaptureApp() {
           return;
         }
       }
-      if (event.key === "Enter" && acNavigated && !event.shiftKey) {
+      if (event.key === "Enter" && acNavigatedRef.current && !event.shiftKey) {
         const picked = autocompleteOptions[acIndex];
         if (picked) {
           event.preventDefault();
@@ -485,7 +485,7 @@ export function QuickCaptureApp() {
       if (event.key === "Escape") {
         event.preventDefault();
         setAcQuery(null);
-        setAcNavigated(false);
+        acNavigatedRef.current = false;
         return;
       }
     }
@@ -499,7 +499,7 @@ export function QuickCaptureApp() {
     if (event.key === "Enter") {
       event.preventDefault();
       setAcQuery(null);
-      setAcNavigated(false);
+      acNavigatedRef.current = false;
       void submit(event.shiftKey ? true : undefined);
     }
   };
@@ -553,7 +553,7 @@ export function QuickCaptureApp() {
               const q = getActiveHashtagQuery(next, e.target.selectionStart ?? next.length);
               setAcQuery(q);
               setAcIndex(0);
-              setAcNavigated(false);
+              acNavigatedRef.current = false;
             }}
             onKeyDown={handleKeyDown}
             placeholder="Add a task… (e.g. Review proposal tomorrow !high #work)"

@@ -18,7 +18,7 @@ export function TaskComposer() {
   const [dismissedTags, setDismissedTags] = useState<string[]>([]);
   const [acQuery, setAcQuery] = useState<string | null>(null);
   const [acIndex, setAcIndex] = useState(0);
-  const [acNavigated, setAcNavigated] = useState(false);
+  const acNavigatedRef = useRef(false);
   const [validationError, setValidationError] = useState<string | null>(null);
 
   const inputRef = useRef<HTMLInputElement>(null);
@@ -117,7 +117,7 @@ export function TaskComposer() {
     setDismissedTags([]);
     setAcQuery(null);
     setAcIndex(0);
-    setAcNavigated(false);
+    acNavigatedRef.current = false;
     setValidationError(null);
   };
 
@@ -131,7 +131,7 @@ export function TaskComposer() {
     setTitle(nextTitle);
     setAcQuery(null);
     setAcIndex(0);
-    setAcNavigated(false);
+    acNavigatedRef.current = false;
     requestAnimationFrame(() => {
       input?.focus();
       input?.setSelectionRange(replacedBefore.length, replacedBefore.length);
@@ -196,13 +196,13 @@ export function TaskComposer() {
       if (event.key === "ArrowDown") {
         event.preventDefault();
         setAcIndex((prev) => (prev + 1) % autocompleteOptions.length);
-        setAcNavigated(true);
+        acNavigatedRef.current = true;
         return;
       }
       if (event.key === "ArrowUp") {
         event.preventDefault();
         setAcIndex((prev) => (prev - 1 + autocompleteOptions.length) % autocompleteOptions.length);
-        setAcNavigated(true);
+        acNavigatedRef.current = true;
         return;
       }
       if (event.key === "Tab") {
@@ -213,7 +213,7 @@ export function TaskComposer() {
           return;
         }
       }
-      if (event.key === "Enter" && acNavigated) {
+      if (event.key === "Enter" && acNavigatedRef.current) {
         const picked = autocompleteOptions[acIndex];
         if (picked) {
           event.preventDefault();
@@ -223,13 +223,13 @@ export function TaskComposer() {
       }
       if (event.key === "Enter") {
         setAcQuery(null);
-        setAcNavigated(false);
+        acNavigatedRef.current = false;
         return;
       }
       if (event.key === "Escape") {
         event.preventDefault();
         setAcQuery(null);
-        setAcNavigated(false);
+        acNavigatedRef.current = false;
         return;
       }
     }
@@ -275,7 +275,7 @@ export function TaskComposer() {
             const nextQuery = getActiveHashtagQuery(val, event.target.selectionStart ?? val.length);
             setAcQuery(nextQuery);
             setAcIndex(0);
-            setAcNavigated(false);
+            acNavigatedRef.current = false;
           }}
           onKeyDown={handleKeyDown}
           onBlur={() => setAcQuery(null)}
