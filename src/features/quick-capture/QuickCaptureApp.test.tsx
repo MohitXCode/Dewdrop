@@ -311,7 +311,7 @@ describe("QuickCaptureApp", () => {
 
     // Mouse click on suggestion keeps focus and does not submit
     await user.type(input, "#wo");
-    const opt = screen.getByRole("option", { name: /#work/i });
+    const opt = await screen.findByRole("option", { name: /#work/i });
     await user.pointer({ target: opt, keys: "[MouseLeft]" });
     expect(createdInputs).toHaveLength(1);
     await awaitCaretAtEnd();
