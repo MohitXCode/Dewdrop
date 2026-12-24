@@ -1,12 +1,15 @@
-import type { RecurrenceRule } from "@/types/task";
+import type { RecurrenceRule, TaskPriority } from "@/types/task";
 import { formatLocalIsoDate } from "@/utils/dates";
+import { parsePriorityShortcut } from "@/utils/priorityParse";
 
 export interface SmartParseResult {
   cleanTitle: string;
+  strippedTitle: string;
   originalTitle: string;
   dueDate: string | null;
   reminderAt: number | null;
   recurrenceRule: RecurrenceRule | null;
+  priority: TaskPriority | null;
   hasMatches: boolean;
 }
 
@@ -62,15 +65,18 @@ export function parseSmartTaskInput(
   if (!originalTitle) {
     return {
       cleanTitle: "",
+      strippedTitle: "",
       originalTitle: "",
       dueDate: null,
       reminderAt: null,
       recurrenceRule: null,
+      priority: null,
       hasMatches: false,
     };
   }
 
-  let working = originalTitle;
+  const priorityResult = parsePriorityShortcut(originalTitle);
+  let working = priorityResult.strippedTitle;
   let dueDateObj: Date | null = null;
   let recurrenceRule: RecurrenceRule | null = null;
   let parsedTime: { hours: number; minutes: number } | null = null;
@@ -210,15 +216,19 @@ export function parseSmartTaskInput(
   }
 
   const dueDate = dueDateObj ? formatLocalIsoDate(dueDateObj) : null;
-  const cleanTitle = working.length > 0 ? working : originalTitle;
-  const hasMatches = dueDate !== null || reminderAt !== null || recurrenceRule !== null;
+  const strippedTitle = working.trim();
+  const cleanTitle = strippedTitle.length > 0 ? strippedTitle : priorityResult.cleanTitle;
+  const hasMatches =
+    dueDate !== null || reminderAt !== null || recurrenceRule !== null || priorityResult.hasMatch;
 
   return {
     cleanTitle,
+    strippedTitle,
     originalTitle,
     dueDate,
     reminderAt,
     recurrenceRule,
+    priority: priorityResult.priority,
     hasMatches,
   };
 }
