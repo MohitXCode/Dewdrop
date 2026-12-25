@@ -27,10 +27,21 @@ describe("Phase 34C accessibility & design-system compliance", () => {
     const globalCss = readFileSync(resolve(process.cwd(), "src/styles/global.css"), "utf8");
 
     expect(tokensCss).toContain("@media (forced-colors: active)");
+    expect(tokensCss).toContain("--surface-hover: ButtonFace;");
+    expect(tokensCss).toContain("--accent-primary: ButtonFace;");
+    expect(tokensCss).toContain("--accent-contrast: ButtonText;");
     expect(tokensCss).toContain("@media (prefers-reduced-motion: reduce)");
     expect(globalCss).toContain("@media (forced-colors: active)");
+    expect(globalCss).toContain("forced-color-adjust: none;");
+    expect(globalCss).toContain("background-color: Highlight !important;");
     expect(globalCss).toContain("@media (prefers-reduced-motion: reduce)");
     expect(globalCss).toContain(".dewdrop-focus:focus-visible");
+  });
+
+  it("wraps TitleBar header controls cleanly for 200% text scaling", () => {
+    render(<TitleBar />);
+    const header = document.querySelector("header");
+    expect(header).toHaveClass("flex-wrap");
   });
 
   it("exposes accessible names, ARIA states, and Escape dismissal on TitleBar menus", async () => {
