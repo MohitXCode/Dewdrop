@@ -59,7 +59,9 @@ export function createSpring(
   preset: string | SpringPreset = "settle",
 ): SpringController {
   const resolved =
-    typeof preset === "string" ? (SPRING_PRESETS[preset] ?? SPRING_PRESETS.settle!) : preset;
+    typeof preset === "string"
+      ? (SPRING_PRESETS[preset] ?? { stiffness: 280, damping: 22 })
+      : preset;
   let stiffness = resolved.stiffness;
   let damping = resolved.damping;
   let x = initial;

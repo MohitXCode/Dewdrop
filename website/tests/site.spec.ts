@@ -362,35 +362,45 @@ test.describe("Responsive viewports & accessibility", () => {
   }) => {
     const errors = attachErrorListeners(page);
     const matrix: [number, number][] = [
-      [320, 640],
-      [360, 800],
-      [390, 844],
-      [430, 932],
-      [768, 1024],
-      [1024, 768],
-      [1366, 768],
       [1440, 900],
-      [1920, 1080],
       [2560, 1440],
+      [1920, 1080],
+      [1366, 768],
+      [1024, 768],
+      [768, 1024],
+      [430, 932],
+      [390, 844],
+      [360, 800],
+      [320, 640],
+      [844, 390],
     ];
+
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await page.goto("./");
+    await expect(page.locator("#hero-poster")).toHaveClass(/is-enhanced/, { timeout: 15000 });
 
     for (const [w, h] of matrix) {
       await page.setViewportSize({ width: w, height: h });
-      await page.goto("./");
-      await expect(page.locator("#hero-poster")).toHaveClass(/is-enhanced/, { timeout: 10000 });
+      await page.waitForTimeout(80);
 
       // Playback controls must not intersect the canvas
       const stageBox = await page.locator("#hero-stage").boundingBox();
       const ctrlBox = await page.locator("#hero-controls-bar").boundingBox();
       expect(stageBox).not.toBeNull();
       expect(ctrlBox).not.toBeNull();
-      expect(ctrlBox!.y).toBeGreaterThanOrEqual(stageBox!.y + stageBox!.height - 1);
+      if (stageBox && ctrlBox) {
+        expect(ctrlBox.y).toBeGreaterThanOrEqual(stageBox.y + stageBox.height - 1);
+      }
+
+      const ov = await page.evaluate(() => ({
+        sw: document.documentElement.scrollWidth,
+        iw: window.innerWidth,
+      }));
+      expect(ov.sw, `overflow on live resize ${w}x${h}`).toBeLessThanOrEqual(ov.iw);
     }
 
-    // Mobile switcher transitions cleanly between Tasks -> Focus -> Note and survives orientation change
+    // Mobile switcher transitions cleanly between Tasks -> Focus -> Note
     await page.setViewportSize({ width: 390, height: 844 });
-    await page.goto("./");
-    await expect(page.locator("#hero-poster")).toHaveClass(/is-enhanced/, { timeout: 10000 });
     await page.locator('[data-mobile-view="focus"]').click();
     await expect(page.locator('[data-mobile-view="focus"]')).toHaveAttribute(
       "aria-selected",
@@ -406,23 +416,6 @@ test.describe("Responsive viewports & accessibility", () => {
       "aria-selected",
       "true",
     );
-
-    // Live resize across breakpoints & mobile orientation change without reload
-    for (const [rw, rh] of [
-      [1440, 900],
-      [768, 1024],
-      [390, 844],
-      [844, 390],
-      [1366, 768],
-    ] as [number, number][]) {
-      await page.setViewportSize({ width: rw, height: rh });
-      await page.waitForTimeout(150);
-      const ov = await page.evaluate(() => ({
-        sw: document.documentElement.scrollWidth,
-        iw: window.innerWidth,
-      }));
-      expect(ov.sw, `overflow on live resize ${rw}x${rh}`).toBeLessThanOrEqual(ov.iw);
-    }
 
     errors.assertClean();
   });
