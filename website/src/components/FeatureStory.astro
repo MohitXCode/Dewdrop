@@ -17,7 +17,7 @@ const base = import.meta.env.BASE_URL.replace(/\/?$/, "/");
       <!-- SECTION A: Everything you need, within reach -->
       <article class="story-row reveal">
         <div class="story-copy">
-          <span class="story-num">01 · Tasks, Lists, Subtasks &amp; Tags · v0.3.0 Live</span>
+          <span class="story-num">01 · Organize your day · Tasks, Lists, Subtasks &amp; Tags</span>
           <h3>Everything you need, within reach.</h3>
           <p>
             Capture tasks with inline <code>#tags</code>, priorities, due dates,
@@ -34,21 +34,21 @@ const base = import.meta.env.BASE_URL.replace(/\/?$/, "/");
         <div class="story-visual card dual-shot-card">
           <figure class="shot-figure">
             <img
-              src={`${base}brand/preview-light.png`}
+              src={`${base}screenshots/widget-light.webp`}
               alt="Dewdrop light task widget showing tasks, subtasks, tags, and priorities"
-              width="322"
-              height="422"
-              loading="lazy"
+              width="318"
+              height="411"
+              decoding="async"
             />
             <figcaption>Light Theme</figcaption>
           </figure>
           <figure class="shot-figure">
             <img
-              src={`${base}brand/preview-dark.png`}
+              src={`${base}screenshots/widget-dark.webp`}
               alt="Dewdrop dark task widget showing tasks, subtasks, tags, and priorities"
-              width="322"
-              height="422"
-              loading="lazy"
+              width="318"
+              height="411"
+              decoding="async"
             />
             <figcaption>Dark Theme</figcaption>
           </figure>
@@ -58,7 +58,7 @@ const base = import.meta.env.BASE_URL.replace(/\/?$/, "/");
       <!-- SECTION B: Capture ideas instantly -->
       <article class="story-row story-row-reverse reveal">
         <div class="story-copy">
-          <span class="story-num">02 · Global Quick Capture · v0.3.0 Live</span>
+          <span class="story-num">02 · Global Quick Capture · Instant Entry</span>
           <h3>Capture ideas instantly.</h3>
           <p>
             Press <kbd>Ctrl</kbd> + <kbd>Shift</kbd> + <kbd>A</kbd> from any app
@@ -95,7 +95,7 @@ const base = import.meta.env.BASE_URL.replace(/\/?$/, "/");
       <!-- SECTION C: Make time for focus -->
       <article class="story-row reveal">
         <div class="story-copy">
-          <span class="story-num">03 · Focus Mode, Time Tracking &amp; Insights · v0.3.0 Live</span>
+          <span class="story-num">03 · Stay focused · Focus Mode, Time Tracking &amp; Insights</span>
           <h3>Make time for focus.</h3>
           <p>
             Launch a 25-minute Pomodoro session or a task stopwatch directly from
@@ -104,32 +104,44 @@ const base = import.meta.env.BASE_URL.replace(/\/?$/, "/");
             anytime.
           </p>
           <ul class="story-points">
-            <li>Atomic timer coordination—one active timer at a time with tray controls</li>
-            <li>Crash-safe recovery if Windows restarts mid-session</li>
+            <li>Keep one timer running at a time, with quick controls in the system tray</li>
+            <li>Recovers your session safely if Windows restarts mid-timer</li>
             <li>Local 7-day, 30-day, and 90-day charts with zero cloud tracking</li>
           </ul>
         </div>
-        <div class="story-visual card insights-card">
-          <div class="insights-head">
-            <div>
-              <strong>Productivity Insights</strong>
-              <span>Last 7 days · Local SQLite</span>
+        <div class="story-visual card dual-shot-card">
+          <figure class="shot-figure">
+            <img
+              src={`${base}screenshots/focus-mode.webp`}
+              alt="Dewdrop Focus Mode timer with circular progress indicator"
+              width="318"
+              height="411"
+              decoding="async"
+            />
+            <figcaption>Focus Timer</figcaption>
+          </figure>
+          <div class="insights-card" style="width:100%;max-width:300px;padding:18px;border:1px solid var(--border-subtle);border-radius:12px;background:var(--bg-subtle)">
+            <div class="insights-head">
+              <div>
+                <strong>Productivity Insights</strong>
+                <span>Last 7 days · Local SQLite</span>
+              </div>
+              <span class="insights-pill">6h 25m</span>
             </div>
-            <span class="insights-pill">6h 25m focused</span>
-          </div>
-          <div class="insights-metrics">
-            <div class="im-box"><strong>18</strong><span>Tasks done</span></div>
-            <div class="im-box"><strong>14</strong><span>Focus sessions</span></div>
-            <div class="im-box"><strong>5d</strong><span>Active streak</span></div>
-          </div>
-          <div class="insights-bars" aria-label="Weekly focus minutes bar chart">
-            <div class="bar-col"><span class="bar" style="height:52%"></span><em>Mon</em></div>
-            <div class="bar-col"><span class="bar" style="height:76%"></span><em>Tue</em></div>
-            <div class="bar-col"><span class="bar" style="height:44%"></span><em>Wed</em></div>
-            <div class="bar-col"><span class="bar" style="height:92%"></span><em>Thu</em></div>
-            <div class="bar-col"><span class="bar" style="height:68%"></span><em>Fri</em></div>
-            <div class="bar-col"><span class="bar" style="height:36%"></span><em>Sat</em></div>
-            <div class="bar-col"><span class="bar" style="height:60%"></span><em>Sun</em></div>
+            <div class="insights-metrics">
+              <div class="im-box"><strong>18</strong><span>Tasks</span></div>
+              <div class="im-box"><strong>14</strong><span>Focus</span></div>
+              <div class="im-box"><strong>5d</strong><span>Streak</span></div>
+            </div>
+            <div class="insights-bars" aria-label="Weekly focus minutes bar chart">
+              <div class="bar-col"><span class="bar" style="height:52%"></span><em>M</em></div>
+              <div class="bar-col"><span class="bar" style="height:76%"></span><em>T</em></div>
+              <div class="bar-col"><span class="bar" style="height:44%"></span><em>W</em></div>
+              <div class="bar-col"><span class="bar" style="height:92%"></span><em>T</em></div>
+              <div class="bar-col"><span class="bar" style="height:68%"></span><em>F</em></div>
+              <div class="bar-col"><span class="bar" style="height:36%"></span><em>S</em></div>
+              <div class="bar-col"><span class="bar" style="height:60%"></span><em>S</em></div>
+            </div>
           </div>
         </div>
       </article>
@@ -137,41 +149,48 @@ const base = import.meta.env.BASE_URL.replace(/\/?$/, "/");
       <!-- SECTION D: Build your own desktop workspace (v0.4.0 Preview) -->
       <article class="story-row story-row-reverse reveal">
         <div class="story-copy">
-          <span class="story-num preview-badge">04 · Desktop Workspace · v0.4.0 Preview (Unreleased)</span>
+          <span class="story-num">04 · Build your desktop workspace · Widgets, Notes &amp; Modes</span>
           <h3>Build your own desktop workspace.</h3>
           <p>
-            The upcoming v0.4.0 update expands Dewdrop from a single widget into
+            Dewdrop v0.4.0 expands from a single widget into
             a coordinated Windows desktop workspace—while keeping memory usage
             and idle CPU minimal.
           </p>
           <ul class="story-points">
             <li><strong>Multiple Independent Widgets:</strong> Pin separate widgets per list</li>
-            <li><strong>Sticky Notes:</strong> Color-coded markdown notes with safe shutdown flush</li>
-            <li><strong>Task Attachments:</strong> Reference local files, folders, and URLs safely</li>
-            <li><strong>Desktop Mode &amp; Click-Through:</strong> Pin behind apps with tray recovery</li>
+            <li><strong>Sticky Notes:</strong> Your notes save automatically with checklists and formatting</li>
+            <li><strong>Task Attachments:</strong> Link local files, folders, and URLs without copying</li>
+            <li><strong>Desktop &amp; Click-Through Modes:</strong> Keep widgets behind your open apps with tray recovery</li>
           </ul>
         </div>
-        <div class="story-visual card workspace-mini">
-          <div class="wm-window">
-            <div class="wm-head"><strong>Work Widget</strong><span>Desktop Mode</span></div>
-            <div class="wm-line">○ Prepare release notes</div>
-            <div class="wm-line">○ Attach Proposal_v2.md (2 files)</div>
-          </div>
-          <div class="wm-window wm-note">
-            <div class="wm-head"><strong>Sticky Note</strong><span>Autosaved</span></div>
-            <div class="wm-line">• Keep the desk clear</div>
-            <div class="wm-line">• Review typography</div>
-          </div>
-          <div class="wm-badge-bar">
-            <span>Window Modes: Normal · Always on Top · Desktop Mode · Click-through</span>
-          </div>
+        <div class="story-visual card dual-shot-card">
+          <figure class="shot-figure">
+            <img
+              src={`${base}screenshots/work-widget.webp`}
+              alt="Dewdrop Work list widget"
+              width="318"
+              height="431"
+              decoding="async"
+            />
+            <figcaption>Work Widget</figcaption>
+          </figure>
+          <figure class="shot-figure">
+            <img
+              src={`${base}screenshots/sticky-note.webp`}
+              alt="Dewdrop Sticky Note with formatting and checklist"
+              width="278"
+              height="241"
+              decoding="async"
+            />
+            <figcaption>Sticky Note</figcaption>
+          </figure>
         </div>
       </article>
 
       <!-- SECTION E: Make it yours (v0.4.0 Preview) -->
       <article class="story-row reveal">
         <div class="story-copy">
-          <span class="story-num preview-badge">05 · Personalization Studio · v0.4.0 Preview (Unreleased)</span>
+          <span class="story-num">05 · Make it yours · Backgrounds, Image Studio &amp; Library</span>
           <h3>Make it yours.</h3>
           <p>
             Personalize every widget or your entire workspace with 12 curated
@@ -180,17 +199,21 @@ const base = import.meta.env.BASE_URL.replace(/\/?$/, "/");
           </p>
           <ul class="story-points">
             <li>Curated solid, gradient, and frosted glass presets</li>
-            <li>Image Studio with drag framing, blur/tint, and readability checks</li>
-            <li>Personalization Library with favorites and safe Workspace Restore</li>
+            <li>Image Studio with drag framing, blur/tint, and automatic readability improvements</li>
+            <li>Personalization Library with favorites and one-click Restore Previous</li>
             <li>Export and share <code>.dewtheme</code> files locally—no account needed</li>
           </ul>
         </div>
         <div class="story-visual card studio-mini">
-          <div class="studio-row">
-            <div class="studio-tile grad"><span>Gradient</span></div>
-            <div class="studio-tile glass"><span>Glass</span></div>
-            <div class="studio-tile image"><span>Image Studio</span></div>
-          </div>
+          <figure class="shot-figure" style="margin:0 auto">
+            <img
+              src={`${base}screenshots/library.webp`}
+              alt="Dewdrop Personalization Library with curated themes and workspaces"
+              width="318"
+              height="411"
+              decoding="async"
+            />
+          </figure>
           <div class="studio-file">
             <code>morning-dew-workspace.dewtheme</code>
             <span>Portable Preset · Local JSON</span>

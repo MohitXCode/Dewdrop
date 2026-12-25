@@ -7,12 +7,12 @@ const base = import.meta.env.BASE_URL.replace(/\/?$/, "/");
 <section class="hero section">
   <div class="container">
     <div class="hero-header">
-      <span class="eyebrow">Free &amp; Open Source for Windows 10 &amp; 11 · Local SQLite</span>
+      <span class="eyebrow">{SITE.versionLabel} · Windows 10 &amp; 11 · Free &amp; Open Source</span>
       <h1 class="hero-title">
-        Your desktop.<br />Your little space for focus.
+        Your desktop,<br />a little more organized.
       </h1>
       <p class="hero-desc">
-        Dewdrop keeps tasks, Pomodoro focus sessions, and time tracking quietly on your Windows desktop—without cloud accounts, browser tabs, or telemetry.
+        Tasks, sticky notes, focus sessions, and beautiful desktop widgets. Everything you need to organize your day, right on your Windows desktop.
       </p>
 
       <div class="hero-actions">
@@ -36,7 +36,7 @@ const base = import.meta.env.BASE_URL.replace(/\/?$/, "/");
       </div>
 
       <p class="hero-meta">
-        {SITE.versionLabel} · Windows 10/11 (x64) · {SITE.releaseExeSize} · {SITE.license} License
+        {SITE.tagline} · Free &amp; Open Source ({SITE.license}) · Local-first &amp; Offline · {SITE.releaseExeSize}
       </p>
     </div>
 
@@ -60,7 +60,7 @@ const base = import.meta.env.BASE_URL.replace(/\/?$/, "/");
             ))
           }
         </div>
-        <span class="stage-badge">Desktop Scene · Includes v0.4.0 Workspace Preview</span>
+        <span class="stage-badge">Desktop Workspace</span>
       </div>
 
       <div class="desktop-scene" id="hero-desktop-scene">
@@ -91,7 +91,7 @@ const base = import.meta.env.BASE_URL.replace(/\/?$/, "/");
               <span>Today</span>
               <span class="win-pill">4</span>
             </div>
-            <span class="win-tag">v0.3.0 Live</span>
+            <span class="win-tag">Tasks</span>
           </div>
           <div class="win-composer">+ Add a task...</div>
           <ul class="win-task-list">
@@ -153,7 +153,7 @@ const base = import.meta.env.BASE_URL.replace(/\/?$/, "/");
             <div class="scene-window scene-note">
               <div class="win-bar">
                 <span class="win-title">Morning Notes</span>
-                <span class="win-tag preview">v0.4.0 Preview</span>
+                <span class="win-tag preview">Sticky Note</span>
               </div>
               <ul class="note-lines">
                 <li>Keep the desk clear</li>
@@ -167,7 +167,7 @@ const base = import.meta.env.BASE_URL.replace(/\/?$/, "/");
             <div class="scene-window scene-focus">
               <div class="win-bar">
                 <span class="win-title">Focus Mode</span>
-                <span class="win-tag">v0.3.0 Live</span>
+                <span class="win-tag">Tasks</span>
               </div>
               <div class="focus-ring">
                 <span class="focus-time">24:18</span>
