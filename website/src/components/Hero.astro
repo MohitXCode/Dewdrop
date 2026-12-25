@@ -1,240 +1,268 @@
 ---
-import { HERO_ENVIRONMENTS, SITE } from "../data/site";
+import { SITE } from "../data/site";
 
 const base = import.meta.env.BASE_URL.replace(/\/?$/, "/");
 ---
 
-<section class="hero section">
-  <div class="container">
-    <div class="hero-header">
-      <span class="eyebrow">{SITE.versionLabel} · Windows 10 &amp; 11 · Free &amp; Open Source</span>
-      <h1 class="hero-title">
-        Your desktop,<br />a little more organized.
-      </h1>
-      <p class="hero-desc">
-        Tasks, sticky notes, focus sessions, and beautiful desktop widgets. Everything you need to organize your day, right on your Windows desktop.
-      </p>
+<section class="hero band-white" aria-labelledby="hero-title">
+  <div class="container hero-copy">
+    <p class="hero-kicker">Dewdrop for Windows</p>
+    <h1 id="hero-title" class="hero-display">
+      <span class="hero-line-mask"><span class="hero-line">A little clarity</span></span>
+      <span class="hero-line-mask"><span class="hero-line hero-line-2">for your day.</span></span>
+    </h1>
+    <p class="hero-lead">
+      Keep tasks, notes and a focus timer right on your desktop.
+    </p>
+    <div class="hero-actions">
+      <a class="btn btn-primary" href={SITE.releaseExeUrl}>
+        Download for Windows
+      </a>
+      <a class="btn btn-secondary" href="#demo">
+        Try the demo
+      </a>
+    </div>
+    <p class="hero-status">
+      <span class="launch-label">v{SITE.version} pre-release · Free and open source</span>
+    </p>
+  </div>
 
-      <div class="hero-actions">
-        <a class="btn btn-primary" href={SITE.releaseDownloadUrl}>
-          Download for Windows
-        </a>
-        <a class="btn btn-secondary" href="#demo">
-          Try the interactive demo
-        </a>
-        <a
-          class="btn btn-ghost"
-          href={SITE.repoUrl}
-          target="_blank"
-          rel="noopener noreferrer"
-        >
-          <svg width="17" height="17" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
-            <path d="M12 2C6.477 2 2 6.484 2 12.017c0 4.425 2.865 8.18 6.839 9.504.5.092.682-.217.682-.483 0-.237-.008-.868-.013-1.703-2.782.605-3.369-1.343-3.369-1.343-.454-1.158-1.11-1.466-1.11-1.466-.908-.62.069-.608.069-.608 1.003.07 1.53 1.032 1.53 1.032.892 1.53 2.341 1.088 2.91.832.092-.647.35-1.088.636-1.338-2.22-.253-4.555-1.113-4.555-4.951 0-1.093.39-1.988 1.029-2.688-.103-.253-.446-1.272.098-2.65 0 0 .84-.27 2.75 1.026A9.564 9.564 0 0 1 12 6.844a9.59 9.59 0 0 1 2.504.337c1.909-1.296 2.747-1.027 2.747-1.027.546 1.379.202 2.398.1 2.651.64.7 1.028 1.595 1.028 2.688 0 3.848-2.339 4.695-4.566 4.943.359.309.678.92.678 1.855 0 1.338-.012 2.419-.012 2.747 0 .268.18.58.688.482A10.019 10.019 0 0 0 22 12.017C22 6.484 17.522 2 12 2Z" />
-          </svg>
-          <span>GitHub</span>
-        </a>
+  <!-- Full-width white visual stage directly beneath the copy -->
+  <div class="stage-container">
+    <div class="hero-stage" id="hero-stage" data-base={base}>
+      <!-- Composed poster visible immediately at t=0, and serves as no-WebGL / reduced-motion fallback -->
+      <div class="hero-poster" id="hero-poster">
+        <div class="poster-plane poster-focus">
+          <img
+            src={`${base}screenshots/focus-mode.webp`}
+            alt="Dewdrop Focus timer widget"
+            width="318"
+            height="411"
+            decoding="async"
+          />
+        </div>
+        <div class="poster-plane poster-main">
+          <img
+            src={`${base}screenshots/widget-light.webp`}
+            alt="Dewdrop main task widget on Windows"
+            width="318"
+            height="411"
+            fetchpriority="high"
+          />
+        </div>
+        <div class="poster-plane poster-note">
+          <img
+            src={`${base}screenshots/sticky-note.webp`}
+            alt="Dewdrop Sticky Note widget"
+            width="278"
+            height="241"
+            decoding="async"
+          />
+        </div>
+        <div class="poster-mark" aria-hidden="true">
+          <img src={`${base}brand/logo.svg`} alt="" width="88" height="88" />
+        </div>
       </div>
 
-      <p class="hero-meta">
-        {SITE.tagline} · Free &amp; Open Source ({SITE.license}) · Local-first &amp; Offline · {SITE.releaseExeSize}
-      </p>
+      <!-- Progressively enhanced Three.js 3D gallery scene -->
+      <canvas
+        id="hero-3d-canvas"
+        class="hero-3d-canvas"
+        aria-hidden="true"
+      ></canvas>
     </div>
 
-    <div class="workspace-stage" id="hero-workspace" data-env="morning-dew" data-env-mode="light">
-      <div class="env-toolbar">
-        <div class="env-pills" role="group" aria-label="Desktop workspace environment">
-          {
-            HERO_ENVIRONMENTS.map((env, idx) => (
-              <button
-                type="button"
-                class:list={["env-pill", idx === 0 && "is-active"]}
-                data-hero-env={env.id}
-                data-hero-mode={env.mode}
-                data-hero-accent={env.accent}
-                data-hero-backdrop={env.backdrop}
-                aria-pressed={idx === 0 ? "true" : "false"}
-              >
-                <span class="env-dot" style={`background:${env.accent}`} aria-hidden="true" />
-                <span>{env.name}</span>
-              </button>
-            ))
-          }
-        </div>
-        <span class="stage-badge">Desktop Workspace</span>
+    <!-- Subtle controls positioned OUTSIDE the 3D artwork canvas -->
+    <div class="hero-controls-bar" id="hero-controls-bar">
+      <div class="mobile-view-switcher" id="mobile-view-switcher" role="tablist" aria-label="Switch Dewdrop widget view" hidden>
+        <button type="button" role="tab" aria-selected="true" class="mvs-btn is-active" data-mobile-view="tasks">Tasks</button>
+        <button type="button" role="tab" aria-selected="false" class="mvs-btn" data-mobile-view="focus">Focus</button>
+        <button type="button" role="tab" aria-selected="false" class="mvs-btn" data-mobile-view="note">Note</button>
       </div>
 
-      <div class="desktop-scene" id="hero-desktop-scene">
-        <svg class="scene-wallpaper" viewBox="0 0 1200 620" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
-          <defs>
-            <radialGradient id="dew-orb" cx="78%" cy="22%" r="48%">
-              <stop offset="0%" stop-color="var(--scene-glow, rgba(118, 163, 150, 0.4))" />
-              <stop offset="100%" stop-color="transparent" />
-            </radialGradient>
-            <linearGradient id="ridge-1" x1="0" y1="0" x2="0" y2="1">
-              <stop offset="0%" stop-color="var(--scene-ridge-1, rgba(70, 122, 107, 0.16))" />
-              <stop offset="100%" stop-color="var(--scene-ridge-1, rgba(70, 122, 107, 0.04))" />
-            </linearGradient>
-            <linearGradient id="ridge-2" x1="0" y1="0" x2="0" y2="1">
-              <stop offset="0%" stop-color="var(--scene-ridge-2, rgba(41, 71, 63, 0.14))" />
-              <stop offset="100%" stop-color="var(--scene-ridge-2, rgba(41, 71, 63, 0.03))" />
-            </linearGradient>
-          </defs>
-          <rect width="1200" height="620" fill="url(#dew-orb)" />
-          <path d="M0 390 Q240 290 520 355 T1200 315 L1200 620 L0 620 Z" fill="url(#ridge-1)" />
-          <path d="M0 470 Q340 370 680 440 T1200 400 L1200 620 L0 620 Z" fill="url(#ridge-2)" />
-        </svg>
-        <!-- Floating Task Widget -->
-        <div class="scene-window scene-tasks">
-          <div class="win-bar">
-            <div class="win-title">
-              <img src={`${base}brand/logo-flat.svg`} alt="" width="16" height="16" />
-              <span>Today</span>
-              <span class="win-pill">4</span>
-            </div>
-            <span class="win-tag">Tasks</span>
-          </div>
-          <div class="win-composer">+ Add a task...</div>
-          <ul class="win-task-list">
-            <li class="win-task">
-              <span class="chk" aria-hidden="true"></span>
-              <div class="wt-body">
-                <strong>Finish portfolio redesign</strong>
-                <div class="wt-meta">
-                  <span class="prio high">High</span>
-                  <span>Today</span>
-                  <span class="tag-chip">#design</span>
-                </div>
-                <div class="wt-progress"><span style="width:66%"></span></div>
-              </div>
-            </li>
-            <li class="win-task">
-              <span class="chk" aria-hidden="true"></span>
-              <div class="wt-body">
-                <strong>Review project proposal</strong>
-                <div class="wt-meta">
-                  <span class="prio med">Med</span>
-                  <span>2 links</span>
-                  <span class="tag-chip">#writing</span>
-                </div>
-              </div>
-            </li>
-            <li class="win-task">
-              <span class="chk" aria-hidden="true"></span>
-              <div class="wt-body">
-                <strong>Plan weekend getaway</strong>
-                <div class="wt-meta">
-                  <span class="prio low">Low</span>
-                  <span class="tag-chip">#home</span>
-                </div>
-              </div>
-            </li>
-            <li class="win-task is-done">
-              <span class="chk checked" aria-hidden="true">✓</span>
-              <div class="wt-body">
-                <span>Water the plants</span>
-              </div>
-            </li>
-          </ul>
-        </div>
-
-        <!-- Right column: Quick Capture + Sticky Note + Focus Timer -->
-        <div class="scene-side">
-          <!-- Quick Capture -->
-          <div class="scene-window scene-capture">
-            <div class="qc-row">
-              <img src={`${base}brand/logo-flat.svg`} alt="" width="16" height="16" />
-              <span class="qc-text">Read for 20 minutes <strong>#evening</strong></span>
-              <kbd class="qc-kbd">Ctrl+Shift+A</kbd>
-            </div>
-          </div>
-
-          <div class="scene-pair">
-            <!-- Personalized Sticky Note (v0.4.0) -->
-            <div class="scene-window scene-note">
-              <div class="win-bar">
-                <span class="win-title">Morning Notes</span>
-                <span class="win-tag preview">Sticky Note</span>
-              </div>
-              <ul class="note-lines">
-                <li>Keep the desk clear</li>
-                <li>Refine hero typography</li>
-                <li>Pick up coffee beans at 5pm</li>
-              </ul>
-              <div class="note-foot">Saved locally</div>
-            </div>
-
-            <!-- Compact Active Focus Timer -->
-            <div class="scene-window scene-focus">
-              <div class="win-bar">
-                <span class="win-title">Focus Mode</span>
-                <span class="win-tag">Tasks</span>
-              </div>
-              <div class="focus-ring">
-                <span class="focus-time">24:18</span>
-                <span class="focus-sub">Focus · 2/4</span>
-              </div>
-              <div class="focus-task">Finish portfolio redesign</div>
-            </div>
-          </div>
-        </div>
+      <div class="playback-controls" id="hero-playback-controls" hidden>
+        <button
+          type="button"
+          class="playback-btn"
+          id="hero-replay-btn"
+          hidden
+        >
+          <span aria-hidden="true">↻</span> Replay intro
+        </button>
+        <button
+          type="button"
+          class="playback-btn"
+          id="hero-skip-btn"
+          hidden
+        >
+          Skip intro <span aria-hidden="true">→</span>
+        </button>
       </div>
     </div>
   </div>
 </section>
 
 <script>
-  const stage = document.getElementById("hero-workspace");
-  const scene = document.getElementById("hero-desktop-scene");
-  const envBtns = document.querySelectorAll<HTMLButtonElement>("[data-hero-env]");
+  import type { MobileProductView } from "../scripts/hero3d";
 
-  envBtns.forEach((btn) => {
-    btn.addEventListener("click", () => {
-      const envId = btn.dataset.heroEnv ?? "morning-dew";
-      const mode = btn.dataset.heroMode ?? "light";
-      const accent = btn.dataset.heroAccent ?? "#467A6B";
-      const backdrop = btn.dataset.heroBackdrop ?? "";
+  const stage = document.getElementById("hero-stage");
+  const poster = document.getElementById("hero-poster");
+  const canvas = document.getElementById("hero-3d-canvas") as HTMLCanvasElement | null;
+  const playbackControls = document.getElementById("hero-playback-controls");
+  const replayBtn = document.getElementById("hero-replay-btn") as HTMLButtonElement | null;
+  const skipBtn = document.getElementById("hero-skip-btn") as HTMLButtonElement | null;
+  const mobileSwitcher = document.getElementById("mobile-view-switcher");
+  const mobileBtns = Array.from(document.querySelectorAll<HTMLButtonElement>("[data-mobile-view]"));
 
-      if (stage && scene) {
-        stage.dataset.env = envId;
-        stage.dataset.envMode = mode;
-        scene.style.setProperty("--scene-accent", accent);
-        scene.style.background = backdrop;
+  const reducedMotion = window.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches ?? false;
+  const params = new URLSearchParams(window.location.search);
+  const disableWebGL = params.has("nowebgl");
+
+  if (stage && poster && canvas && !reducedMotion && !disableWebGL) {
+    const baseUrl = stage.dataset.base ?? "/";
+    const init3D = async () => {
+      try {
+        const { mountHero3D } = await import("../scripts/hero3d");
+        await new Promise<void>((resolve) => requestAnimationFrame(() => resolve()));
+        const ctrl = await mountHero3D({
+          canvas,
+          stage,
+          poster,
+          baseUrl,
+          onStateChange({ settled }) {
+            if (playbackControls) playbackControls.hidden = false;
+            if (replayBtn) replayBtn.hidden = !settled;
+            if (skipBtn) skipBtn.hidden = settled;
+          },
+        });
+        if (!ctrl) return;
+        if (playbackControls) playbackControls.hidden = false;
+        if (skipBtn) skipBtn.hidden = false;
+        if (mobileSwitcher) mobileSwitcher.hidden = false;
+
+        replayBtn?.addEventListener("click", () => {
+          mobileBtns.forEach((b, i) => {
+            b.classList.toggle("is-active", i === 0);
+            b.setAttribute("aria-selected", i === 0 ? "true" : "false");
+          });
+          ctrl.replay();
+        });
+        skipBtn?.addEventListener("click", () => ctrl.skip());
+
+        mobileBtns.forEach((btn) => {
+          btn.addEventListener("click", () => {
+            const view = (btn.dataset.mobileView ?? "tasks") as MobileProductView;
+            mobileBtns.forEach((b) => {
+              const active = b === btn;
+              b.classList.toggle("is-active", active);
+              b.setAttribute("aria-selected", active ? "true" : "false");
+            });
+            ctrl.setMobileView(view);
+          });
+        });
+
+        // Mobile touch swipe between Tasks / Focus / Note
+        let touchStartX = 0;
+        const order: MobileProductView[] = ["tasks", "focus", "note"];
+        stage.addEventListener(
+          "touchstart",
+          (e) => {
+            touchStartX = e.touches[0]?.clientX ?? 0;
+          },
+          { passive: true }
+        );
+        stage.addEventListener(
+          "touchend",
+          (e) => {
+            if (window.innerWidth >= 600) return;
+            const dx = (e.changedTouches[0]?.clientX ?? 0) - touchStartX;
+            if (Math.abs(dx) < 42) return;
+            const currentIdx = mobileBtns.findIndex((b) => b.classList.contains("is-active"));
+            const nextIdx = Math.max(0, Math.min(2, currentIdx + (dx < 0 ? 1 : -1)));
+            mobileBtns[nextIdx]?.click();
+            void order;
+          },
+          { passive: true }
+        );
+      } catch {
+        // Fallback poster stays cleanly visible
       }
+    };
 
-      envBtns.forEach((b) => {
-        const active = b === btn;
-        b.classList.toggle("is-active", active);
-        b.setAttribute("aria-pressed", active ? "true" : "false");
-      });
+    requestAnimationFrame(() => {
+      void init3D();
     });
-  });
+  }
 </script>
 
 <style>
   .hero {
-    padding-top: 48px;
-    padding-bottom: 56px;
+    padding-top: 20px;
+    padding-bottom: 24px;
   }
 
-  .hero-header {
-    max-width: 740px;
-    margin: 0 auto 38px;
+  .hero-copy {
     text-align: center;
+    max-width: 780px;
+    margin-inline: auto;
   }
 
-  .hero-title {
-    margin: 16px 0 16px;
-    font-size: clamp(2.3rem, 4.8vw, 3.6rem);
-    line-height: 1.07;
-    letter-spacing: -0.035em;
-    font-weight: 750;
+  .hero-kicker {
+    margin: 0 0 8px;
+    font-family: var(--font-sf-pro-display);
+    font-size: var(--text-product-kicker);
+    font-weight: 600;
+    line-height: var(--leading-product-kicker);
+    letter-spacing: var(--tracking-product-kicker);
+    color: var(--text);
   }
 
-  .hero-desc {
-    margin: 0 auto 26px;
-    max-width: 58ch;
-    font-size: 17.5px;
-    color: var(--text-secondary);
+  .hero-display {
+    margin: 0 0 14px;
+    font-family: var(--font-sf-pro-display);
+    font-size: var(--text-hero-display);
+    font-weight: 600;
+    line-height: var(--leading-hero-display);
+    letter-spacing: var(--tracking-hero-display);
+    color: var(--text);
+  }
+
+  .hero-line-mask {
+    display: block;
+    overflow: hidden;
+  }
+
+  .hero-line {
+    display: inline-block;
+    animation: heroLineReveal 0.72s cubic-bezier(0.22, 1, 0.36, 1) both;
+  }
+
+  .hero-line-2 {
+    animation-delay: 0.08s;
+  }
+
+  @keyframes heroLineReveal {
+    from {
+      transform: translateY(105%);
+    }
+    to {
+      transform: translateY(0);
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .hero-line {
+      animation: none;
+    }
+  }
+
+  .hero-lead {
+    margin: 0 auto 20px;
+    max-width: 520px;
+    font-size: var(--text-body);
+    line-height: var(--leading-body);
+    letter-spacing: var(--tracking-body);
+    color: var(--text-muted);
   }
 
   .hero-actions {
@@ -242,403 +270,171 @@ const base = import.meta.env.BASE_URL.replace(/\/?$/, "/");
     flex-wrap: wrap;
     justify-content: center;
     gap: 12px;
+    margin-bottom: 10px;
   }
 
-  .btn-ghost {
-    background: transparent;
-    border: 1px solid var(--border);
-    color: var(--text);
+  .hero-status {
+    margin: 0;
   }
 
-  .btn-ghost:hover {
-    background: var(--bg-muted);
-    border-color: var(--border-strong);
-  }
-
-  .hero-meta {
-    margin: 16px 0 0;
-    font-size: 13px;
-    color: var(--text-muted);
-  }
-
-  .workspace-stage {
-    border: 1px solid var(--border);
-    border-radius: 24px;
-    background: var(--bg-elevated);
-    box-shadow: var(--shadow-lg);
-    overflow: hidden;
-  }
-
-  .env-toolbar {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    flex-wrap: wrap;
-    gap: 12px;
-    padding: 14px 20px;
-    border-bottom: 1px solid var(--border);
-    background: var(--bg-elevated);
-  }
-
-  .env-pills {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 8px;
-  }
-
-  .env-pill {
-    display: inline-flex;
-    align-items: center;
-    gap: 7px;
-    padding: 6px 12px;
-    border-radius: 999px;
-    border: 1px solid var(--border);
-    background: var(--bg);
-    color: var(--text);
-    font-size: 12.5px;
-    font-weight: 600;
-    cursor: pointer;
-    transition: border-color 140ms ease, background-color 140ms ease;
-  }
-
-  .env-pill.is-active {
-    border-color: var(--accent);
-    background: var(--accent-soft);
-  }
-
-  .env-dot {
-    width: 10px;
-    height: 10px;
-    border-radius: 50%;
-  }
-
-  .stage-badge {
-    font-size: 12px;
-    color: var(--text-muted);
-    font-weight: 500;
-  }
-
-  .desktop-scene {
+  /* Edge-free white visual stage */
+  .hero-stage {
     position: relative;
+    margin-top: 12px;
+    height: clamp(340px, 50vh, 470px);
+    display: flex;
+    align-items: center;
+    justify-content: center;
     overflow: hidden;
-    --scene-accent: #467a6b;
-    --scene-glow: rgba(118, 163, 150, 0.38);
-    --scene-ridge-1: rgba(70, 122, 107, 0.15);
-    --scene-ridge-2: rgba(41, 71, 63, 0.12);
-    --win-bg: rgba(255, 255, 255, 0.94);
-    --win-border: rgba(23, 27, 26, 0.11);
-    --win-text: #171b1a;
-    --win-muted: #5a6762;
-    --win-soft: #f1f5f3;
-    background: linear-gradient(135deg, #ddece6 0%, #eff5f2 50%, #d4e6df 100%);
-    padding: 36px 32px;
-    display: grid;
-    grid-template-columns: 1fr 1.15fr;
-    gap: 24px;
-    align-items: start;
-    transition: background 240ms ease;
+    background: var(--bg);
   }
 
-  .scene-wallpaper {
-    position: absolute;
-    inset: 0;
-    width: 100%;
-    height: 100%;
-    pointer-events: none;
-    z-index: 0;
-  }
-
-  .scene-window,
-  .scene-side {
+  .hero-poster {
     position: relative;
     z-index: 1;
-  }
-
-  .workspace-stage[data-env-mode="dark"] .desktop-scene {
-    --scene-glow: rgba(122, 165, 235, 0.25);
-    --scene-ridge-1: rgba(255, 255, 255, 0.06);
-    --scene-ridge-2: rgba(0, 0, 0, 0.22);
-    --win-bg: rgba(24, 31, 29, 0.92);
-    --win-border: rgba(246, 249, 248, 0.14);
-    --win-text: #f3f7f5;
-    --win-muted: #a4b5ae;
-    --win-soft: rgba(255, 255, 255, 0.07);
-  }
-
-  .scene-window {
-    background: var(--win-bg);
-    color: var(--win-text);
-    border: 1px solid var(--win-border);
-    border-radius: 16px;
-    box-shadow: 0 18px 40px -12px rgba(0, 0, 0, 0.18);
-    padding: 14px 16px;
-    backdrop-filter: blur(10px);
-  }
-
-  .win-bar {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 8px;
-    margin-bottom: 12px;
-  }
-
-  .win-title {
-    display: inline-flex;
-    align-items: center;
-    gap: 7px;
-    font-weight: 700;
-    font-size: 13.5px;
-  }
-
-  .win-pill {
-    font-size: 11px;
-    padding: 1px 7px;
-    border-radius: 999px;
-    background: var(--win-soft);
-    color: var(--win-muted);
-  }
-
-  .win-tag {
-    font-size: 10.5px;
-    font-weight: 700;
-    padding: 2px 7px;
-    border-radius: 6px;
-    background: var(--win-soft);
-    color: var(--win-muted);
-  }
-
-  .win-tag.preview {
-    background: rgba(70, 122, 107, 0.16);
-    color: #29473f;
-  }
-
-  .workspace-stage[data-env-mode="dark"] .win-tag.preview {
-    color: #b8d8cc;
-  }
-
-  .win-composer {
-    padding: 9px 12px;
-    border-radius: 10px;
-    background: var(--win-soft);
-    color: var(--win-muted);
-    font-size: 13px;
-    margin-bottom: 12px;
-  }
-
-  .win-task-list {
-    list-style: none;
-    margin: 0;
-    padding: 0;
-    display: flex;
-    flex-direction: column;
-    gap: 10px;
-  }
-
-  .win-task {
-    display: flex;
-    align-items: flex-start;
-    gap: 10px;
-    font-size: 13.5px;
-  }
-
-  .win-task.is-done {
-    color: var(--win-muted);
-    text-decoration: line-through;
-  }
-
-  .chk {
-    width: 17px;
-    height: 17px;
-    border-radius: 50%;
-    border: 1.5px solid var(--win-muted);
-    flex-shrink: 0;
-    margin-top: 2px;
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    font-size: 10px;
-  }
-
-  .chk.checked {
-    background: var(--scene-accent);
-    border-color: var(--scene-accent);
-    color: #fff;
-  }
-
-  .wt-body {
-    flex: 1;
-    min-width: 0;
-  }
-
-  .wt-body strong {
-    display: block;
-    font-weight: 600;
-    font-size: 13.5px;
-  }
-
-  .wt-meta {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 8px;
-    margin-top: 4px;
-    font-size: 11.5px;
-    color: var(--win-muted);
-    align-items: center;
-  }
-
-  .prio {
-    font-weight: 600;
-    padding: 1px 6px;
-    border-radius: 6px;
-    background: var(--win-soft);
-  }
-
-  .prio.high { color: #b02a2a; }
-  .prio.med { color: #85530c; }
-  .prio.low { color: #2b508f; }
-
-  .workspace-stage[data-env-mode="dark"] .prio.high { color: #f29b9b; }
-  .workspace-stage[data-env-mode="dark"] .prio.med { color: #ebc078; }
-  .workspace-stage[data-env-mode="dark"] .prio.low { color: #9bc0f7; }
-
-  .tag-chip {
-    padding: 1px 7px;
-    border-radius: 999px;
-    background: rgba(70, 122, 107, 0.14);
-    color: #29473f;
-    font-weight: 600;
-  }
-
-  .workspace-stage[data-env-mode="dark"] .tag-chip {
-    color: #b8d8cc;
-  }
-
-  .wt-progress {
-    height: 4px;
-    border-radius: 99px;
-    background: var(--win-soft);
-    margin-top: 7px;
-    overflow: hidden;
-  }
-
-  .wt-progress span {
-    display: block;
+    width: 100%;
+    max-width: 920px;
     height: 100%;
-    background: var(--scene-accent);
-    border-radius: 99px;
-  }
-
-  .scene-side {
     display: flex;
-    flex-direction: column;
-    gap: 18px;
-  }
-
-  .qc-row {
-    display: flex;
-    align-items: center;
-    gap: 10px;
-    font-size: 13px;
-  }
-
-  .qc-text {
-    flex: 1;
-    min-width: 0;
-  }
-
-  .qc-kbd {
-    font-family: ui-monospace, Consolas, monospace;
-    font-size: 11px;
-    padding: 3px 7px;
-    border-radius: 6px;
-    background: var(--win-soft);
-    color: var(--win-muted);
-    border: 1px solid var(--win-border);
-    white-space: nowrap;
-  }
-
-  .scene-pair {
-    display: grid;
-    grid-template-columns: 1fr 1fr;
-    gap: 18px;
-  }
-
-  .scene-note {
-    background: #edf5f1;
-    color: #171b1a;
-  }
-
-  .workspace-stage[data-env-mode="dark"] .scene-note {
-    background: #1f2d28;
-    color: #f2f6f4;
-  }
-
-  .note-lines {
-    margin: 0 0 14px;
-    padding-left: 18px;
-    font-size: 13px;
-    display: flex;
-    flex-direction: column;
-    gap: 6px;
-  }
-
-  .note-foot {
-    font-size: 11px;
-    color: var(--win-muted);
-    border-top: 1px solid var(--win-border);
-    padding-top: 8px;
-  }
-
-  .scene-focus {
-    text-align: center;
-  }
-
-  .focus-ring {
-    width: 110px;
-    height: 110px;
-    margin: 6px auto 10px;
-    border-radius: 50%;
-    border: 4px solid var(--scene-accent);
-    display: flex;
-    flex-direction: column;
     align-items: center;
     justify-content: center;
+    gap: 24px;
+    padding: 12px 16px;
+    transition: opacity 0.35s ease;
   }
 
-  .focus-time {
-    font-size: 22px;
-    font-weight: 750;
-    font-variant-numeric: tabular-nums;
+  .hero-poster.is-enhanced {
+    opacity: 0;
+    pointer-events: none;
   }
 
-  .focus-sub {
-    font-size: 11px;
-    color: var(--win-muted);
+  .poster-mark {
+    position: absolute;
+    left: 16%;
+    top: 26%;
+    z-index: 4;
+    pointer-events: none;
   }
 
-  .focus-task {
-    font-size: 12px;
-    color: var(--win-muted);
-    white-space: nowrap;
-    overflow: hidden;
-    text-overflow: ellipsis;
+  .poster-plane img {
+    display: block;
+    max-width: 100%;
+    max-height: 360px;
+    width: auto;
+    height: auto;
+    border-radius: 16px;
+    border: 1px solid var(--border);
   }
 
-  @media (max-width: 960px) {
-    .desktop-scene {
-      grid-template-columns: 1fr;
-      padding: 18px;
+  .poster-main {
+    position: relative;
+    z-index: 3;
+    width: 240px;
+  }
+
+  .poster-focus {
+    width: 204px;
+    transform: translateY(12px);
+    opacity: 0.94;
+  }
+
+  .poster-note {
+    width: 210px;
+    transform: translateY(-10px);
+  }
+
+  .hero-3d-canvas {
+    position: absolute;
+    inset: 0;
+    z-index: 2;
+    width: 100%;
+    height: 100%;
+    display: block;
+    opacity: 0;
+    pointer-events: auto;
+    transition: opacity 0.35s ease;
+  }
+
+  /* Controls live OUTSIDE the 3D canvas so they never cover product UI */
+  .hero-controls-bar {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 10px;
+    margin-top: 8px;
+    min-height: 32px;
+  }
+
+  .mobile-view-switcher {
+    display: none;
+    padding: 4px;
+    border-radius: var(--radius-buttons);
+    background: var(--bg-muted);
+    border: 1px solid var(--border-subtle);
+    gap: 4px;
+  }
+
+  .mvs-btn {
+    border: none;
+    background: transparent;
+    color: var(--text-muted);
+    font-family: var(--font-sf-pro-text);
+    font-size: 12.5px;
+    font-weight: 500;
+    padding: 6px 14px;
+    border-radius: var(--radius-buttons);
+    cursor: pointer;
+  }
+
+  .mvs-btn.is-active {
+    background: var(--bg-elevated);
+    color: var(--text);
+  }
+
+  .playback-controls {
+    display: inline-flex;
+    align-items: center;
+    gap: 12px;
+  }
+
+  .playback-btn {
+    border: none;
+    background: transparent;
+    color: var(--link-blue);
+    font-family: var(--font-sf-pro-text);
+    font-size: 12.5px;
+    font-weight: 500;
+    padding: 4px 10px;
+    border-radius: var(--radius-buttons);
+    cursor: pointer;
+  }
+
+  .playback-btn:hover {
+    text-decoration: underline;
+  }
+
+  @media (max-width: 599px) {
+    .hero {
+      padding-top: 16px;
+      padding-bottom: 20px;
     }
-  }
 
-  @media (max-width: 600px) {
-    .scene-pair {
-      grid-template-columns: 1fr;
+    .hero-stage {
+      height: clamp(320px, 48vh, 410px);
     }
 
-    .qc-kbd {
+    .mobile-view-switcher:not([hidden]) {
+      display: inline-flex;
+    }
+
+    .poster-focus,
+    .poster-note,
+    .poster-mark {
       display: none;
+    }
+
+    .poster-main {
+      width: 224px;
     }
   }
 </style>
