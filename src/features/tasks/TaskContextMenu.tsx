@@ -74,6 +74,7 @@ export function TaskContextMenu({ task, anchorX, anchorY, onEdit, onClose }: Tas
   const menuRef = useRef<HTMLDivElement>(null);
   const [section, setSection] = useState<MenuSection>("main");
   const [position, setPosition] = useState({ left: anchorX, top: anchorY });
+  const [canScrollMore, setCanScrollMore] = useState(false);
 
   const [recKind, setRecKind] = useState<RecurrenceKind>(task.recurrenceRule?.kind ?? "daily");
   const [recInterval, setRecInterval] = useState<number>(task.recurrenceRule?.interval ?? 1);
@@ -96,6 +97,7 @@ export function TaskContextMenu({ task, anchorX, anchorY, onEdit, onClose }: Tas
       left: Math.min(Math.max(8, anchorX), maxLeft),
       top: Math.min(Math.max(8, preferredTop), maxTop),
     });
+    setCanScrollMore(el.scrollTop + el.clientHeight < el.scrollHeight - 4);
   }, [anchorX, anchorY, section]);
 
   useEffect(() => {
@@ -156,6 +158,10 @@ export function TaskContextMenu({ task, anchorX, anchorY, onEdit, onClose }: Tas
       ref={menuRef}
       role="menu"
       aria-label={`Actions for ${task.title}`}
+      onScroll={(event) => {
+        const el = event.currentTarget;
+        setCanScrollMore(el.scrollTop + el.clientHeight < el.scrollHeight - 4);
+      }}
       style={{ left: position.left, top: position.top }}
       className="dewdrop-panel-enter dewdrop-scroll fixed z-40 max-h-[calc(100vh-16px)] w-56 max-w-[calc(100vw-16px)] scroll-py-2 overflow-y-auto rounded-[var(--radius-md)] border border-[var(--border-subtle)] bg-[var(--surface-toast)] p-1.5 text-xs text-[var(--text-toast)] shadow-xl backdrop-blur-md"
     >
@@ -701,6 +707,12 @@ export function TaskContextMenu({ task, anchorX, anchorY, onEdit, onClose }: Tas
               </button>
             )}
           </div>
+          {canScrollMore && (
+            <div
+              aria-hidden="true"
+              className="pointer-events-none sticky -bottom-1.5 -mx-1.5 mt-1 h-4 rounded-b-[var(--radius-md)] bg-gradient-to-t from-[var(--surface-toast)] to-transparent"
+            />
+          )}
         </>
       )}
     </div>

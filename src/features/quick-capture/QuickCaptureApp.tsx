@@ -520,8 +520,8 @@ export function QuickCaptureApp() {
     >
       <div
         ref={cardRef}
-        style={{ backgroundColor: "rgba(var(--surface-canvas-rgb), 0.95)" }}
-        className="dewdrop-panel-enter w-full max-w-[600px] rounded-[20px] border border-[var(--border-subtle)] p-4 shadow-[0_18px_48px_rgba(0,0,0,0.22)] backdrop-blur-2xl"
+        style={{ backgroundColor: "rgba(var(--surface-canvas-rgb), 0.97)" }}
+        className="dewdrop-panel-enter w-full max-w-[600px] rounded-[20px] border border-[var(--border-strong)] p-4 shadow-[0_18px_48px_rgba(0,0,0,0.24)] backdrop-blur-2xl backdrop-saturate-150"
       >
         {/* Top Row: Brand mark + large input + close */}
         <div className="flex items-center gap-3">

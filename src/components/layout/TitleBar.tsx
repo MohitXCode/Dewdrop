@@ -252,14 +252,14 @@ export function TitleBar() {
     <header
       data-tauri-drag-region
       onMouseDown={handleMouseDown}
-      className="relative flex flex-nowrap items-center justify-between gap-1.5 px-3 pt-3.5 pb-2"
+      className="@container/header relative flex flex-nowrap items-center justify-between gap-1 px-2.5 pt-3 pb-2"
     >
-      <div className="relative flex min-w-0 flex-1 items-center gap-1.5" ref={dropdownRef}>
+      <div className="relative flex min-w-0 flex-1 items-center gap-1" ref={dropdownRef}>
         <span
-          className="pointer-events-none flex h-6 w-6 shrink-0 items-center justify-center rounded-[var(--radius-sm)] bg-[var(--accent-soft)] text-[var(--accent-primary)]"
+          className="pointer-events-none flex h-5 w-5 shrink-0 items-center justify-center rounded-[var(--radius-sm)] bg-[var(--accent-soft)] text-[var(--accent-primary)]"
           aria-hidden="true"
         >
-          <BrandMark variant="flat" size={14} />
+          <BrandMark variant="flat" size={13} />
         </span>
 
         {editingListId === activeListId && !isDropdownOpen ? (
@@ -319,7 +319,7 @@ export function TitleBar() {
         {showTaskCount && (
           <span
             aria-label={`${openCount} remaining tasks`}
-            className="pointer-events-none shrink-0 rounded-full bg-[var(--surface-hover)] px-2 py-0.5 text-[11px] font-medium tabular-nums text-[var(--text-secondary)]"
+            className="pointer-events-none shrink-0 rounded-full bg-[var(--surface-hover)] px-1.5 py-0.5 text-[10.5px] font-medium tabular-nums text-[var(--text-secondary)]"
           >
             {openCount}
           </span>
@@ -561,6 +561,18 @@ export function TitleBar() {
                 <BarChart3 className="h-3.5 w-3.5 shrink-0 opacity-80" aria-hidden="true" />
                 <span>Productivity Insights</span>
               </button>
+              <button
+                type="button"
+                role="menuitem"
+                onClick={() => {
+                  setOpenMenu(null);
+                  toggleSettings();
+                }}
+                className="dewdrop-focus flex w-full items-center gap-2 rounded-[var(--radius-sm)] px-2 py-1.5 text-left text-xs hover:bg-white/10 @[305px]/header:hidden"
+              >
+                <Settings className="h-3.5 w-3.5 shrink-0 opacity-80" aria-hidden="true" />
+                <span>Settings</span>
+              </button>
             </div>
           )}
         </div>
@@ -586,6 +598,7 @@ export function TitleBar() {
             setOpenMenu(null);
             toggleSettings();
           }}
+          className="hidden @[305px]/header:inline-flex"
         >
           <Settings className="h-3.5 w-3.5" aria-hidden="true" />
         </IconButton>

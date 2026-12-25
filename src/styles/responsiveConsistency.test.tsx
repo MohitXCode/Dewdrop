@@ -86,10 +86,18 @@ describe("Phase 38B responsive UI consistency", () => {
     expect(actionsContainer).not.toHaveClass("absolute");
   });
 
-  it("renders single-row scrollable Settings tablist and high-contrast HEX input (F-05, F-06)", () => {
+  it("renders adaptive compact Settings category selector and high-contrast HEX input (F-05, F-06)", async () => {
+    const user = userEvent.setup();
     render(<SettingsPanel />);
-    const tablist = screen.getByRole("tablist", { name: "Settings sections" });
-    expect(tablist).toHaveClass("flex-nowrap", "overflow-x-auto");
+    const categoryBtn = screen.getByRole("button", { name: "Settings category: Appearance" });
+    expect(categoryBtn).toHaveAttribute("aria-haspopup", "listbox");
+    await user.click(categoryBtn);
+    const listbox = screen.getByRole("listbox", { name: "Settings categories" });
+    expect(listbox.querySelectorAll('[role="option"]')).toHaveLength(10);
+    await user.click(screen.getByRole("option", { name: "General" }));
+    expect(screen.getByRole("tabpanel", { name: "General settings" })).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Settings category: General" }));
+    await user.click(screen.getByRole("option", { name: "Appearance" }));
 
     const hexInput = screen.getByLabelText("Custom accent hex code");
     expect(hexInput).toHaveClass(

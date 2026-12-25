@@ -5,9 +5,21 @@ All notable changes to Dewdrop will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## [0.4.0] - Unreleased
+## [Unreleased]
 
-**Dewdrop v0.4.0 — The Desktop Workspace Update** (Release Candidate).
+### Fixed
+
+- **Responsive UI Consistency Across Compact Windows (Phase 38B):**
+  - Kept `TitleBar` single-row at `280px` with compact header spacing, full-title tooltips, and automatic overflow of the standalone `Settings` button into `More actions` below `305px` so short list names (`Inbox`, `Today`, `Work`, `Personal`) remain readable without truncation.
+  - Reserved non-overlapping `shrink-0` flex space for `TaskItem` hover/focus `[⋯ 🗑]` actions with tighter row padding (`pl-2.5 pr-1 gap-1.5`) to maximize title width and prevent layout jumping.
+  - Added `@container/note` responsive formatting overflow (`More formatting`) below `250px` on Sticky Notes, added title ellipsis at `220×200`, and fixed `Convert to task` scroll-top reset and label/focus-ring clearance (`space-y-1.5`, `pt-3`).
+  - Replaced multi-row Settings pill wrapping below `400px` with a compact active-category selector and 2-column accessible `listbox` popover (`SettingsPanel`), and raised custom HEX input and disabled `Apply` contrast (`border-[var(--border-strong)]`).
+  - Improved Quick Capture translucent surface contrast (`rgba(..., 0.97)` + `border-[var(--border-strong)]`) and tightened `#tag` pill `gap-0.5` and `TagAutocomplete` separation.
+  - Added viewport-aware above/below flipping, `max-w`/`max-h` clamping, and bottom scroll fade affordances to `TaskContextMenu` and `WindowModeMenu`, plus extra bottom scroll padding in `InsightsApp`.
+
+## [0.4.0] - 2026-12-25
+
+**Dewdrop v0.4.0 — The Desktop Workspace Update** (Pre-release).
 
 ### Added
 
@@ -27,8 +39,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Synchronized Native Window Titles:** Synchronized OS window titles (`<Subject> — Dewdrop`) across list/Smart View switches, renames, widgets, and Sticky Note title autosaves.
 
 ### Fixed
-
-- **Responsive UI Consistency Across Compact Windows:** Kept `TitleBar` single-row with smart list-title truncation at `280px`, reserved non-overlapping flex space for `TaskItem` hover/focus actions, added `@container/note` formatting overflow and `Convert to task` label/scroll clearance on Sticky Notes (`220×200` / `280×280`), switched Settings navigation to a single-row horizontally scrollable tab strip, improved custom HEX input and disabled `Apply` contrast, tightened Quick Capture `#tag` pill and autocomplete spacing, and added viewport-aware flipping/clamping to context and window-mode menus.
 
 - **Live Tracked-Time Synchronization & Duration Precision:** Fixed stale task-row and Insights totals after Focus completions, skips, ends, and atomic timer switches, and preserved `1m 30s`-style sub-10-minute precision in `formatDurationCompact`.
 - **Sticky Note Recovery & Validation:** Added strict versioned document validation and non-destructive plain-text/legacy recovery (`parseNoteDocumentWithRecovery`, `recoverLegacyProseMirrorDoc`) without silently discarding malformed blocks.
