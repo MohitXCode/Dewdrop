@@ -5,6 +5,7 @@ import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it } from "vitest";
 import { TitleBar } from "@/components/layout/TitleBar";
 import { TaskComposer } from "@/features/tasks/TaskComposer";
+import { TaskItem } from "@/features/tasks/TaskItem";
 import { appStore } from "@/stores/useAppStore";
 import { DEFAULT_PREFERENCES } from "@/types/preferences";
 
@@ -102,5 +103,54 @@ describe("Phase 34C accessibility & design-system compliance", () => {
     await user.click(settingsBtn);
     expect(screen.queryByRole("menu", { name: "Window mode" })).not.toBeInTheDocument();
     expect(appStore.getState().isSettingsOpen).toBe(true);
+  });
+
+  it("exposes accessible Edit task title input and cancels cleanly on Escape", async () => {
+    const user = userEvent.setup();
+    render(
+      <ul>
+        <TaskItem
+          task={{
+            id: "t-a11y-1",
+            listId: "default",
+            title: "Accessible task",
+            completed: false,
+            priority: "none",
+            dueDate: null,
+            reminderAt: null,
+            reminderFiredAt: null,
+            recurrenceRule: null,
+            recurrenceSeriesId: null,
+            position: 0,
+            createdAt: 1,
+            updatedAt: 1,
+          }}
+          subtasks={[]}
+          taskTags={[]}
+          showTags={false}
+          isExpanded={false}
+          showSubtaskProgress={false}
+          isAddingSubtask={false}
+          searchQuery=""
+          hasMatchingSubtask={false}
+          animateEntry={false}
+          isDragging={false}
+          isDropTarget={false}
+          onDragStartTask={() => {}}
+          onDragOverTask={() => {}}
+          onDropTask={() => {}}
+          onDragEndTask={() => {}}
+        />
+      </ul>,
+    );
+
+    await user.dblClick(screen.getByText("Accessible task"));
+
+    const editInput = screen.getByRole("textbox", { name: 'Edit "Accessible task"' });
+    expect(editInput).toHaveFocus();
+    await user.keyboard("{Escape}");
+    expect(
+      screen.queryByRole("textbox", { name: 'Edit "Accessible task"' }),
+    ).not.toBeInTheDocument();
   });
 });
