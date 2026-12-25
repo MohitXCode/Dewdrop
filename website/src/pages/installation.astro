@@ -7,7 +7,7 @@ const base = import.meta.env.BASE_URL.replace(/\/?$/, "/");
 
 <BaseLayout
   title={`Installation — ${SITE.name}`}
-  description="How to build or install Dewdrop v0.3.0 Beta on Windows 10 and Windows 11."
+  description={`How to build or install Dewdrop ${SITE.versionLabel} on Windows 10 and Windows 11.`}
   canonicalPath="installation/"
 >
   <section class="section page-doc">
@@ -16,14 +16,14 @@ const base = import.meta.env.BASE_URL.replace(/\/?$/, "/");
       <span class="eyebrow">Installation</span>
       <h1>Getting Dewdrop on Windows.</h1>
       <p class="lead">
-        Dewdrop v{SITE.version} (Public Beta) is available for 64-bit Windows 10
-        and Windows 11. Download the signed-checksum installer below or build
+        {SITE.versionLabel} is available for 64-bit Windows 10 and Windows 11.
+        Download an installer below, verify its SHA-256 checksum, or build
         directly from source.
       </p>
 
       <div class="doc-blocks">
         <article class="card doc-card">
-          <h2>Download Dewdrop v{SITE.version} Beta</h2>
+          <h2>Download {SITE.releaseTitle}</h2>
           {
             SITE.releaseDownloadUrl ? (
               <div class="release-downloads">

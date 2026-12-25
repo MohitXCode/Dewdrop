@@ -1,7 +1,7 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Page } from "@playwright/test";
 
-const VIEWPORT_WIDTHS = [320, 360, 375, 390, 414, 430, 768, 1024, 1280, 1440, 1920];
+const VIEWPORT_WIDTHS = [320, 360, 375, 390, 414, 430, 768, 1024, 1280, 1440, 1920, 2560];
 const BACKGROUND_NAMES = [
   "Morning Dew",
   "Forest Mist",
@@ -94,27 +94,29 @@ test.describe("Navigation, pages, and internal links", () => {
     await expect(page.locator("#hero-workspace")).toHaveAttribute("data-env", "midnight-focus");
     await expect(page.locator("#hero-workspace")).toHaveAttribute("data-env-mode", "dark");
 
-    // Verify primary Download CTA and version separation on homepage
+    // Verify primary Download CTA and v0.4.0 metadata on homepage
     const heroDownload = page.locator(".hero-actions a.btn-primary");
     await expect(heroDownload).toHaveText("Download for Windows");
     await expect(heroDownload).toHaveAttribute(
       "href",
-      "https://github.com/MohitXCode/Dewdrop/releases/download/v0.3.0/Dewdrop_0.3.0_x64-setup.exe",
+      "https://github.com/MohitXCode/Dewdrop/releases/download/v0.4.0/Dewdrop_0.4.0_x64-setup.exe",
     );
-    await expect(page.locator(".hero-meta")).toContainText("v0.3.0 Public Beta");
-    await expect(page.locator(".hero-meta")).toContainText("2.23 MiB");
+    await expect(page.locator("#whats-new")).toContainText(
+      "Dewdrop v0.4.0 — The Desktop Workspace Update",
+    );
+    await expect(page.locator(".hero-meta")).toContainText("2.86 MiB");
 
     // Download section links
-    await expect(page.locator('#download a[href$="Dewdrop_0.3.0_x64-setup.exe"]')).toBeVisible();
-    await expect(page.locator('#download a[href$="Dewdrop_0.3.0_x64_en-US.msi"]')).toBeVisible();
-    await expect(page.locator('#download a[href$="SHA256SUMS.txt"]')).toBeVisible();
+    await expect(page.locator('#download a[href$="Dewdrop_0.4.0_x64-setup.exe"]')).toBeVisible();
+    await expect(page.locator('#download a[href$="Dewdrop_0.4.0_x64_en-US.msi"]')).toBeVisible();
+    await expect(page.locator('#download a[href$="checksums.txt"]')).toBeVisible();
 
     // Navigate to Installation and Privacy pages
     await page.locator('#download a[href$="installation/"]').click();
     await expect(page).toHaveURL(/\/Dewdrop\/installation\/$/);
     await expect(page.locator("h1")).toContainText("Getting Dewdrop on Windows");
     await expect(
-      page.locator('.release-actions a[href$="Dewdrop_0.3.0_x64-setup.exe"]'),
+      page.locator('.release-actions a[href$="Dewdrop_0.4.0_x64-setup.exe"]'),
     ).toBeVisible();
 
     await page.locator('footer a[href$="privacy/"]').click();
@@ -257,19 +259,19 @@ test.describe("12-Theme gallery & searchable FAQ", () => {
     errors.assertClean();
   });
 
-  test("expands and searches all 12 FAQ items", async ({ page }) => {
+  test("expands and searches all 14 FAQ items", async ({ page }) => {
     const errors = attachErrorListeners(page);
     await page.setViewportSize({ width: 1280, height: 900 });
     await page.goto("./#faq");
 
     const items = page.locator("#faq details.faq-item");
-    await expect(items).toHaveCount(12);
+    await expect(items).toHaveCount(14);
 
     await page.locator("#faq-search-input").fill("SmartScreen");
-    await expect(items.filter({ hasText: "security warning" })).toBeVisible();
+    await expect(items.filter({ hasText: "SmartScreen warning" })).toBeVisible();
     await page.locator("#faq-search-input").fill("");
 
-    for (let i = 0; i < 12; i++) {
+    for (let i = 0; i < 14; i++) {
       const summary = items.nth(i).locator("summary");
       await summary.focus();
       await page.keyboard.press("Enter");

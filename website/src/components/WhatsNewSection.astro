@@ -1,0 +1,82 @@
+---
+import { SITE, WHATS_NEW_ITEMS } from "../data/site";
+---
+
+<section class="section whats-new-section" id="whats-new">
+  <div class="container">
+    <div class="section-header reveal">
+      <span class="eyebrow">{SITE.versionLabel}</span>
+      <h2>{SITE.releaseTitle}</h2>
+      <p>
+        Dewdrop now brings your entire desktop workspace together—multiple
+        widgets, Sticky Notes, attachments, Desktop &amp; Click-through modes,
+        and deep visual personalization.
+      </p>
+    </div>
+
+    <div class="whats-new-grid">
+      {
+        WHATS_NEW_ITEMS.map((item) => (
+          <article class="card whats-new-card reveal">
+            <h3>{item.title}</h3>
+            <p>{item.summary}</p>
+          </article>
+        ))
+      }
+    </div>
+
+    <div class="whats-new-footer reveal">
+      <a
+        class="btn btn-secondary"
+        href={SITE.releaseNotesUrl}
+        target="_blank"
+        rel="noopener noreferrer"
+      >
+        Read complete v{SITE.version} release notes
+      </a>
+    </div>
+  </div>
+</section>
+
+<style>
+  .whats-new-grid {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 16px;
+  }
+
+  .whats-new-card {
+    padding: 20px;
+  }
+
+  .whats-new-card h3 {
+    margin: 0 0 8px;
+    font-size: 1rem;
+    letter-spacing: -0.01em;
+  }
+
+  .whats-new-card p {
+    margin: 0;
+    font-size: 0.9rem;
+    line-height: 1.55;
+    color: var(--text-secondary);
+  }
+
+  .whats-new-footer {
+    margin-top: 24px;
+    display: flex;
+    justify-content: center;
+  }
+
+  @media (max-width: 960px) {
+    .whats-new-grid {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+  }
+
+  @media (max-width: 620px) {
+    .whats-new-grid {
+      grid-template-columns: 1fr;
+    }
+  }
+</style>

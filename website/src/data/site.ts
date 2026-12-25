@@ -2,15 +2,16 @@ export const SITE = {
   name: "Dewdrop",
   tagline: "A little clarity for your day.",
   description:
-    "A lightweight, local-first Windows desktop workspace for tasks, focus sessions, time tracking, and calm organization. Free, offline-first, and MIT licensed.",
-  version: "0.3.0",
-  versionLabel: "v0.3.0 Public Beta",
-  upcomingVersion: "0.4.0",
+    "Tasks, sticky notes, focus sessions, and beautiful desktop widgets. Everything you need to organize your day, right on your Windows desktop.",
+  version: "0.4.0",
+  versionLabel: "v0.4.0 Pre-release",
+  releaseTitle: "Dewdrop v0.4.0 — The Desktop Workspace Update",
   creator: "MohitXCode",
   license: "MIT",
   url: "https://mohitxcode.github.io/Dewdrop/",
   repoUrl: "https://github.com/MohitXCode/Dewdrop",
   issuesUrl: "https://github.com/MohitXCode/Dewdrop/issues",
+  featureRequestUrl: "https://github.com/MohitXCode/Dewdrop/issues/new/choose",
   discussionsUrl: "https://github.com/MohitXCode/Dewdrop/discussions",
   releasesUrl: "https://github.com/MohitXCode/Dewdrop/releases",
   contributingUrl: "https://github.com/MohitXCode/Dewdrop/blob/main/CONTRIBUTING.md",
@@ -19,17 +20,65 @@ export const SITE = {
   docsUrl: "https://github.com/MohitXCode/Dewdrop/tree/main/docs",
   privacyDocUrl: "https://github.com/MohitXCode/Dewdrop/blob/main/PRIVACY.md",
   releaseDownloadUrl:
-    "https://github.com/MohitXCode/Dewdrop/releases/download/v0.3.0/Dewdrop_0.3.0_x64-setup.exe",
+    "https://github.com/MohitXCode/Dewdrop/releases/download/v0.4.0/Dewdrop_0.4.0_x64-setup.exe",
   releaseExeUrl:
-    "https://github.com/MohitXCode/Dewdrop/releases/download/v0.3.0/Dewdrop_0.3.0_x64-setup.exe",
+    "https://github.com/MohitXCode/Dewdrop/releases/download/v0.4.0/Dewdrop_0.4.0_x64-setup.exe",
   releaseMsiUrl:
-    "https://github.com/MohitXCode/Dewdrop/releases/download/v0.3.0/Dewdrop_0.3.0_x64_en-US.msi",
-  releaseNotesUrl: "https://github.com/MohitXCode/Dewdrop/releases/tag/v0.3.0",
+    "https://github.com/MohitXCode/Dewdrop/releases/download/v0.4.0/Dewdrop_0.4.0_x64_en-US.msi",
+  releaseNotesUrl: "https://github.com/MohitXCode/Dewdrop/releases/tag/v0.4.0",
   releaseChecksumsUrl:
-    "https://github.com/MohitXCode/Dewdrop/releases/download/v0.3.0/SHA256SUMS.txt",
-  releaseExeSize: "2.23 MiB",
-  releaseMsiSize: "2.98 MiB",
+    "https://github.com/MohitXCode/Dewdrop/releases/download/v0.4.0/checksums.txt",
+  releaseExeSize: "2.86 MiB",
+  releaseMsiSize: "3.84 MiB",
 } as const;
+
+export const WHATS_NEW_ITEMS = [
+  {
+    title: "Multiple Desktop Widgets",
+    summary:
+      "Run independent task widgets side by side, each pinned to its own list or Smart View with separate bounds and appearance.",
+  },
+  {
+    title: "Sticky Notes",
+    summary:
+      "Lightweight formatted notes with bold, italic, checklists, 10 color presets, autosave, and one-click task conversion.",
+  },
+  {
+    title: "Task Links & Attachments",
+    summary:
+      "Attach website URLs, local files, and folders by reference—original files are never copied, moved, or deleted.",
+  },
+  {
+    title: "Desktop Mode",
+    summary:
+      "Pin widgets or notes directly onto your desktop layer behind normal application windows using supported Win32 APIs.",
+  },
+  {
+    title: "Click-through Mode",
+    summary:
+      "Let mouse clicks pass through any widget or note, with first-time confirmation, tray recovery, and emergency shortcut.",
+  },
+  {
+    title: "Custom Backgrounds",
+    summary:
+      "Style individual widgets with Default, Solid, Gradient, or Glass backgrounds and background-only opacity.",
+  },
+  {
+    title: "Image Studio",
+    summary:
+      "Import local PNG, JPG, or WebP images (EXIF-stripped) with drag framing, blur, color tuning, and Auto Readability scrims.",
+  },
+  {
+    title: "Personalization Library",
+    summary:
+      "Browse All Themes, Favorites, Recent, and 6 starter Workspaces with snapshot Restore Previous and Copy/Paste appearance.",
+  },
+  {
+    title: "Portable Theme Sharing",
+    summary:
+      "Export and import self-contained .dewtheme files with conflict preview—keeping your tasks and personal paths private.",
+  },
+] as const;
 
 export interface ThemePreset {
   id: string;
@@ -460,63 +509,73 @@ export const HERO_ENVIRONMENTS = [
 
 export const FAQ_ITEMS = [
   {
-    q: "Is Dewdrop free?",
-    a: "Yes. Dewdrop is completely free to download and use, with no subscriptions, paid tiers, or advertisements.",
+    q: "Is Dewdrop completely free?",
+    a: "Yes. Dewdrop is completely free and open source under the MIT License, with no subscriptions, paid tiers, or advertisements.",
     tag: "General",
-  },
-  {
-    q: "Is Dewdrop open source?",
-    a: "Yes. Dewdrop is open source under the MIT License. You can inspect every line of the React frontend, Rust backend, and SQLite migrations on GitHub.",
-    tag: "General",
-  },
-  {
-    q: "Which Windows versions are supported?",
-    a: "Dewdrop targets 64-bit Windows 10 and Windows 11 (x64) with the Microsoft Edge WebView2 runtime, which is included on Windows 11 and most updated Windows 10 systems.",
-    tag: "Installation",
   },
   {
     q: "Does Dewdrop work offline?",
-    a: "Yes. Dewdrop is local-first and offline-first. Creating tasks, running Pomodoro timers, tracking time, and viewing insights all work with zero internet connection.",
+    a: "Yes. Dewdrop is local-first and offline-first. Managing tasks, Sticky Notes, Focus timers, time tracking, Insights, and themes all work with zero internet connection.",
     tag: "Privacy",
   },
   {
     q: "Where is my data stored?",
-    a: "Your tasks, lists, focus sessions, and preferences are stored in a local SQLite database inside your Windows local application data folder (%APPDATA%\\app.dewdrop.desktop\\). Nothing is uploaded to a server.",
+    a: "Your tasks, lists, Sticky Notes, focus sessions, and preferences are stored in a local SQLite database inside %APPDATA%\\app.dewdrop.desktop\\. Nothing is uploaded to any server.",
     tag: "Privacy",
   },
   {
-    q: "Can I back up my tasks?",
-    a: "Yes. Open Settings -> Data to export a complete versioned JSON backup or a readable Markdown export. Restoring a backup previews its contents first and creates a local safety backup beforehand.",
+    q: "Can I create multiple widgets?",
+    a: "Yes. You can open multiple independent desktop widgets side by side, each assigned to its own list or Smart View with separate size, position, and appearance.",
+    tag: "Workspace",
+  },
+  {
+    q: "Can I use Sticky Notes?",
+    a: "Yes. Dewdrop includes local-first desktop Sticky Notes with bold/italic/underline formatting, checklists, 10 color presets, autosave, and one-click conversion into tasks.",
+    tag: "Workspace",
+  },
+  {
+    q: "Can I customize widget backgrounds?",
+    a: "Yes. Choose from 12 curated themes or customize Default, Solid, Gradient, Glass, and Image backgrounds via Image Studio—with background-only opacity so text stays readable.",
+    tag: "Personalization",
+  },
+  {
+    q: "What is Desktop Mode?",
+    a: "Desktop Mode places a widget or Sticky Note at the bottom of the window stack (behind normal application windows) using supported Win32 APIs so it sits calmly on your wallpaper.",
+    tag: "Workspace",
+  },
+  {
+    q: "What is Click-through Mode?",
+    a: "Click-through Mode lets mouse clicks pass straight through a widget or Sticky Note onto windows underneath, ideal for keeping a reference list visible while working.",
+    tag: "Workspace",
+  },
+  {
+    q: "How do I recover an unclickable widget?",
+    a: "Use the Windows system tray icon menu (Disable click-through for all windows or Open interactive Settings) or press your configured emergency recovery shortcut.",
+    tag: "Workspace",
+  },
+  {
+    q: "Can I back up my tasks and notes?",
+    a: "Yes. Open Settings -> Data to export a complete versioned JSON backup (optionally including imported background images) or a readable Markdown export.",
     tag: "Data",
   },
   {
-    q: "Why does Windows display a security warning?",
-    a: "The current v0.3.0 public beta installers are unsigned, so Windows SmartScreen may show an 'Unknown publisher' prompt on first run. Verify the SHA-256 checksum from GitHub Releases before installing, and choose 'More info' -> 'Run anyway' only after verifying.",
+    q: "Can I move my data to another computer?",
+    a: "Yes. Export a JSON backup (with background images enabled if you use Image Studio) from Settings -> Data on your old PC and import it on your new Windows PC.",
+    tag: "Data",
+  },
+  {
+    q: "Why does Windows display a SmartScreen warning?",
+    a: "Current v0.4.0 pre-release installers are unsigned, so Windows SmartScreen may show an unknown-publisher prompt. Verify the SHA-256 checksum from GitHub Releases before installing.",
     tag: "Installation",
   },
   {
-    q: "Do reminders work when Dewdrop is closed?",
-    a: "Closing the widget hides Dewdrop to the Windows system tray so scheduled task reminders and active timers continue working. Choosing Quit from the tray menu exits Dewdrop completely.",
-    tag: "Behavior",
+    q: "How do I update Dewdrop?",
+    a: "Export a safety backup from Settings -> Data, download the newer NSIS (.exe) or MSI (.msi) installer from GitHub Releases, and run it. Your local SQLite database migrates automatically.",
+    tag: "Installation",
   },
   {
-    q: "How do I recover a click-through widget? (v0.4.0 Preview)",
-    a: "In the upcoming v0.4.0 Desktop Workspace update, you can restore interaction anytime from the Windows system tray menu or with the emergency shortcut, which turns click-through off before opening Settings.",
-    tag: "v0.4.0 Preview",
-  },
-  {
-    q: "Can I use my own background image? (v0.4.0 Preview)",
-    a: "Yes, in the upcoming v0.4.0 release. Image Studio imports local PNG, JPG, or WebP images into Dewdrop's local app data folder with framing, blur/tint, and readability controls—keeping your original file untouched.",
-    tag: "v0.4.0 Preview",
-  },
-  {
-    q: "How do I report a bug?",
-    a: "Open an issue in the Dewdrop GitHub repository using the bug report template, including your Windows version, Dewdrop version, and steps to reproduce.",
-    tag: "Support",
-  },
-  {
-    q: "How can I contribute?",
-    a: "Read CONTRIBUTING.md in the repository, set up the isolated development build (pnpm dev:app), run pnpm check before opening a pull request, or join GitHub Discussions.",
-    tag: "Support",
+    q: "Does Dewdrop support macOS or Linux?",
+    a: "Dewdrop currently targets 64-bit Windows 10 and Windows 11 (x64) with WebView2. Cross-platform support for macOS and Linux is planned for a future release.",
+    tag: "General",
   },
 ] as const;

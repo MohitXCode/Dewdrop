@@ -8,12 +8,12 @@ const base = import.meta.env.BASE_URL.replace(/\/?$/, "/");
   <div class="container">
     <div class="download-card card reveal">
       <div class="dl-copy">
-        <span class="eyebrow">Current Public Release · {SITE.versionLabel}</span>
+        <span class="eyebrow">Current Release · {SITE.versionLabel}</span>
         <h2>Download Dewdrop for Windows.</h2>
         <p>
-          Install the verified {SITE.version} public beta on 64-bit Windows 10 or
-          Windows 11. Your tasks, focus history, and settings stay locally on
-          your machine in SQLite.
+          Install {SITE.releaseTitle} on 64-bit Windows 10 or Windows 11. Your
+          tasks, Sticky Notes, focus history, and custom backgrounds stay
+          locally on your machine in SQLite.
         </p>
 
         <div class="dl-actions">
@@ -34,6 +34,10 @@ const base = import.meta.env.BASE_URL.replace(/\/?$/, "/");
             SHA-256 checksums
           </a>
           <span>·</span>
+          <a href={SITE.releasesUrl} target="_blank" rel="noopener noreferrer">
+            Previous releases
+          </a>
+          <span>·</span>
           <a href={`${base}installation/`}>Full installation guide</a>
         </p>
       </div>
@@ -41,15 +45,18 @@ const base = import.meta.env.BASE_URL.replace(/\/?$/, "/");
       <aside class="dl-trust" aria-label="Installer details and SmartScreen guidance">
         <h3>Release &amp; Signing Status</h3>
         <ul class="dl-meta-list">
-          <li><strong>Version:</strong> {SITE.versionLabel} (v{SITE.upcomingVersion} is unreleased)</li>
+          <li><strong>Version:</strong> {SITE.versionLabel}</li>
           <li><strong>Platform:</strong> Windows 10 / 11 (x64 · WebView2)</li>
-          <li><strong>Code signing:</strong> Unsigned public beta</li>
+          <li><strong>Code signing:</strong> Unsigned pre-release</li>
           <li><strong>License:</strong> {SITE.license} Open Source</li>
         </ul>
         <p class="dl-note">
-          Because this beta installer is currently unsigned, Windows SmartScreen
-          may display an unknown-publisher prompt. Verify the SHA-256 checksum
-          from GitHub Releases before installing.
+          Current Windows installers are unsigned, so Windows SmartScreen may
+          display an unknown-publisher prompt. Existing users should export a
+          JSON backup in <strong>Settings → Data</strong> before upgrading, and
+          verify the SHA-256 checksum from <code>checksums.txt</code> to confirm
+          download integrity (checksums verify file integrity, not publisher
+          identity).
         </p>
       </aside>
     </div>
