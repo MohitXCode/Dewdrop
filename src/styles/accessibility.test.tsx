@@ -40,10 +40,12 @@ describe("Phase 34C accessibility & design-system compliance", () => {
     expect(globalCss).toContain(".dewdrop-focus:focus-visible");
   });
 
-  it("wraps TitleBar header controls cleanly for 200% text scaling", () => {
+  it("keeps TitleBar single-row with truncating title for compact widths and 200% text scaling", () => {
     render(<TitleBar />);
     const header = document.querySelector("header");
-    expect(header).toHaveClass("flex-wrap");
+    const heading = header?.querySelector("h1");
+    expect(header).toHaveClass("flex-nowrap");
+    expect(heading).toHaveClass("min-w-0", "truncate");
   });
 
   it("displays the current package.json version in Settings About", async () => {
