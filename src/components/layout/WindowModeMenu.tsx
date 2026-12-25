@@ -181,7 +181,7 @@ export function WindowModeMenu({
           ref={menuRef}
           role="menu"
           aria-label="Window mode"
-          className="dewdrop-panel-enter absolute top-full right-0 z-40 mt-1 w-52 max-w-[calc(100vw-16px)] rounded-[var(--radius-md)] border border-[var(--border-subtle)] bg-[var(--surface-elevated)] p-1 text-[11.5px] text-[var(--text-primary)] shadow-xl backdrop-blur-md"
+          className="dewdrop-panel-enter dewdrop-scroll absolute top-full right-0 z-40 mt-1 max-h-[calc(100vh-44px)] w-52 max-w-[calc(100vw-16px)] overflow-y-auto rounded-[var(--radius-md)] border border-[var(--border-subtle)] bg-[var(--surface-elevated)] p-1 text-[11.5px] text-[var(--text-primary)] shadow-xl backdrop-blur-md"
         >
           {confirming ? (
             <div className="space-y-2 p-2">

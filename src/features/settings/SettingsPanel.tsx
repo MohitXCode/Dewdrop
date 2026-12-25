@@ -325,7 +325,11 @@ export function SettingsPanel() {
           <span className="w-12" aria-hidden="true" />
         </div>
 
-        <div role="tablist" aria-label="Settings sections" className="flex flex-wrap gap-1">
+        <div
+          role="tablist"
+          aria-label="Settings sections"
+          className="dewdrop-scroll-x flex flex-nowrap gap-1 overflow-x-auto pb-1.5"
+        >
           {SETTINGS_TABS.map((tab) => {
             const active = settingsSection === tab.id;
             return (
@@ -334,8 +338,11 @@ export function SettingsPanel() {
                 type="button"
                 role="tab"
                 aria-selected={active}
-                onClick={() => setSettingsSection(tab.id)}
-                className={`dewdrop-focus rounded-full px-2.5 py-0.5 text-[11px] font-medium transition-colors duration-[var(--motion-hover)] ${
+                onClick={(event) => {
+                  setSettingsSection(tab.id);
+                  event.currentTarget.scrollIntoView?.({ block: "nearest", inline: "nearest" });
+                }}
+                className={`dewdrop-focus shrink-0 whitespace-nowrap rounded-full px-2.5 py-0.5 text-[11px] font-medium transition-colors duration-[var(--motion-hover)] ${
                   active
                     ? "bg-[var(--accent-primary)] text-[var(--accent-contrast)]"
                     : "bg-[var(--surface-hover)] text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
@@ -511,7 +518,7 @@ export function SettingsPanel() {
                     setHexDraft(val);
                     applyCustomHex(val);
                   }}
-                  className="dewdrop-focus h-7 w-8 shrink-0 cursor-pointer rounded border border-[var(--border-subtle)] bg-transparent p-0.5"
+                  className="dewdrop-focus h-7 w-8 shrink-0 cursor-pointer rounded border border-[var(--border-strong)] bg-transparent p-0.5"
                 />
                 <input
                   aria-label="Custom accent hex code"
@@ -527,7 +534,7 @@ export function SettingsPanel() {
                       applyCustomHex(hexDraft);
                     }
                   }}
-                  className="dewdrop-focus min-w-0 flex-1 rounded-[var(--radius-sm)] border border-[var(--border-subtle)] bg-[var(--surface-hover)] px-2 py-1 font-mono text-[11.5px] text-[var(--text-primary)]"
+                  className="dewdrop-focus min-w-0 flex-1 rounded-[var(--radius-sm)] border border-[var(--border-strong)] bg-[var(--surface-elevated)] px-2 py-1 font-mono text-[11.5px] text-[var(--text-primary)] placeholder:text-[var(--text-muted)] selection:bg-[var(--accent-soft)] selection:text-[var(--text-primary)]"
                 />
                 {preferences.customAccentColor && (
                   <button

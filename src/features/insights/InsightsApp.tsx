@@ -331,7 +331,7 @@ export function InsightsApp() {
       </nav>
 
       {/* Body */}
-      <main className="dewdrop-scroll flex-1 overflow-y-auto px-5 py-4 sm:px-6 sm:py-5">
+      <main className="dewdrop-scroll flex-1 overflow-y-auto px-5 pt-4 pb-6 sm:px-6 sm:pt-5 sm:pb-7">
         {error && (
           <div
             role="alert"

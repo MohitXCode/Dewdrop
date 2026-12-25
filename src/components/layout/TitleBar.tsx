@@ -252,9 +252,9 @@ export function TitleBar() {
     <header
       data-tauri-drag-region
       onMouseDown={handleMouseDown}
-      className="relative flex flex-wrap items-center justify-between gap-1.5 px-3 pt-3.5 pb-2"
+      className="relative flex flex-nowrap items-center justify-between gap-1.5 px-3 pt-3.5 pb-2"
     >
-      <div className="relative flex min-w-0 items-center gap-2" ref={dropdownRef}>
+      <div className="relative flex min-w-0 flex-1 items-center gap-1.5" ref={dropdownRef}>
         <span
           className="pointer-events-none flex h-6 w-6 shrink-0 items-center justify-center rounded-[var(--radius-sm)] bg-[var(--accent-soft)] text-[var(--accent-primary)]"
           aria-hidden="true"
@@ -291,12 +291,12 @@ export function TitleBar() {
               }}
               title={
                 activeSmartMeta
-                  ? activeSmartMeta.description
+                  ? `${headerTitle} — ${activeSmartMeta.description}`
                   : activeListId === "default"
-                    ? "Inbox — Your default task list (double-click to rename)"
-                    : "Double-click to rename list"
+                    ? `${headerTitle} — Your default task list (double-click to rename)`
+                    : `${headerTitle} — Double-click to rename list`
               }
-              className="truncate text-[14px] font-semibold tracking-tight text-[var(--text-primary)]"
+              className="min-w-0 truncate text-[14px] font-semibold tracking-tight text-[var(--text-primary)]"
             >
               {headerTitle}
             </h1>
@@ -329,7 +329,7 @@ export function TitleBar() {
           <div
             role="menu"
             aria-label="Task lists and smart views"
-            className="dewdrop-panel-enter absolute top-8 left-0 z-30 w-60 rounded-[var(--radius-md)] border border-[var(--border-subtle)] bg-[var(--surface-toast)] p-1.5 text-[var(--text-toast)] shadow-xl backdrop-blur-md"
+            className="dewdrop-panel-enter dewdrop-scroll absolute top-8 left-0 z-30 max-h-[calc(100vh-56px)] w-60 max-w-[calc(100vw-24px)] overflow-y-auto rounded-[var(--radius-md)] border border-[var(--border-subtle)] bg-[var(--surface-toast)] p-1.5 text-[var(--text-toast)] shadow-xl backdrop-blur-md"
           >
             <div className="mb-1 px-2 pt-0.5 text-[10px] font-semibold uppercase tracking-wider opacity-55">
               Smart views
