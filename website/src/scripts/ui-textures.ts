@@ -1,7 +1,7 @@
-import * as THREE from "three";
+import { CanvasTexture, LinearFilter, LinearMipmapLinearFilter, SRGBColorSpace } from "three";
 
 export interface DynamicTaskWidgetHandle {
-  texture: THREE.CanvasTexture;
+  texture: CanvasTexture;
   update(completedProgress: number, countText: string): void;
   dispose(): void;
 }
@@ -20,10 +20,10 @@ export function createDynamicTaskWidgetTexture(): DynamicTaskWidgetHandle {
   const ctx = canvas.getContext("2d");
   if (!ctx) throw new Error("2D canvas context unavailable");
 
-  const texture = new THREE.CanvasTexture(canvas);
-  texture.colorSpace = THREE.SRGBColorSpace;
-  texture.minFilter = THREE.LinearMipmapLinearFilter;
-  texture.magFilter = THREE.LinearFilter;
+  const texture = new CanvasTexture(canvas);
+  texture.colorSpace = SRGBColorSpace;
+  texture.minFilter = LinearMipmapLinearFilter;
+  texture.magFilter = LinearFilter;
   texture.generateMipmaps = true;
 
   let lastKey = "";

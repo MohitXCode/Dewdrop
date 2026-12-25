@@ -1,12 +1,30 @@
-import * as THREE from "three";
+import {
+  Color,
+  DoubleSide,
+  ExtrudeGeometry,
+  Mesh,
+  MeshBasicMaterial,
+  MeshPhysicalMaterial,
+  Path,
+  PlaneGeometry,
+  PMREMGenerator,
+  Scene,
+  Shape,
+  type Material,
+  type Texture,
+  type WebGLRenderer,
+} from "three";
 import { mergeVertices } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 
 /**
  * Generates the exact Dewdrop silhouette and V-checkmark hole from logo.svg.
  * Centered at (0,0) with Y-up coordinates.
  */
-export function createDewdropLogoGeometry(scale = 0.055): THREE.ExtrudeGeometry {
-  const s = new THREE.Shape();
+export function createDewdropLogoGeometry(
+  scale = 0.055,
+  detail: "mobile" | "desktop" = "desktop",
+): ExtrudeGeometry {
+  const s = new Shape();
   const p = (x: number, y: number): [number, number] => [(x - 32) * scale, (32 - y) * scale];
 
   const [x0, y0] = p(32, 4);
@@ -46,7 +64,7 @@ export function createDewdropLogoGeometry(scale = 0.055): THREE.ExtrudeGeometry 
   const outerBx = bx + (abOutX + bcOutX) * r * 0.72;
   const outerBy = by + (abOutY + bcOutY) * r * 0.72;
 
-  const hole = new THREE.Path();
+  const hole = new Path();
   const arcSteps = 10;
 
   const angAIn = Math.atan2(abInY, abInX);
@@ -76,16 +94,16 @@ export function createDewdropLogoGeometry(scale = 0.055): THREE.ExtrudeGeometry 
   hole.closePath();
   s.holes.push(hole);
 
-  const geo = new THREE.ExtrudeGeometry(s, {
+  const geo = new ExtrudeGeometry(s, {
     depth: 0.28,
     bevelEnabled: true,
     bevelThickness: 0.065,
     bevelSize: 0.055,
-    bevelSegments: 6,
-    curveSegments: 28,
+    bevelSegments: detail === "mobile" ? 4 : 5,
+    curveSegments: detail === "mobile" ? 20 : 24,
   });
   geo.translate(0, 0, -0.14);
-  const smoothGeo = mergeVertices(geo, 1e-4) as THREE.ExtrudeGeometry;
+  const smoothGeo = mergeVertices(geo, 1e-4) as ExtrudeGeometry;
   smoothGeo.computeVertexNormals();
   geo.dispose();
   return smoothGeo;
@@ -93,10 +111,10 @@ export function createDewdropLogoGeometry(scale = 0.055): THREE.ExtrudeGeometry 
 
 export type LogoMaterialStudy = "satin-enamel" | "polished-ceramic" | "sea-glass";
 
-export function createDewdropLogoMaterial(study: LogoMaterialStudy): THREE.MeshPhysicalMaterial {
+export function createDewdropLogoMaterial(study: LogoMaterialStudy): MeshPhysicalMaterial {
   if (import.meta.env.DEV && study === "polished-ceramic") {
-    return new THREE.MeshPhysicalMaterial({
-      color: new THREE.Color("#3b6d5e"),
+    return new MeshPhysicalMaterial({
+      color: new Color("#3b6d5e"),
       roughness: 0.14,
       metalness: 0.02,
       clearcoat: 1.0,
@@ -107,13 +125,13 @@ export function createDewdropLogoMaterial(study: LogoMaterialStudy): THREE.MeshP
     });
   }
   if (import.meta.env.DEV && study === "sea-glass") {
-    return new THREE.MeshPhysicalMaterial({
-      color: new THREE.Color("#4f8776"),
+    return new MeshPhysicalMaterial({
+      color: new Color("#4f8776"),
       roughness: 0.32,
       metalness: 0.0,
       transmission: 0.42,
       thickness: 0.65,
-      attenuationColor: new THREE.Color("#29473f"),
+      attenuationColor: new Color("#29473f"),
       attenuationDistance: 0.9,
       clearcoat: 0.45,
       clearcoatRoughness: 0.24,
@@ -122,8 +140,8 @@ export function createDewdropLogoMaterial(study: LogoMaterialStudy): THREE.MeshP
     });
   }
   // Default / Study A: Satin sage enamel — rich authentic Dewdrop sage with soft satin sheen & crisp bevel highlights
-  return new THREE.MeshPhysicalMaterial({
-    color: new THREE.Color("#366758"),
+  return new MeshPhysicalMaterial({
+    color: new Color("#366758"),
     roughness: 0.25,
     metalness: 0.05,
     clearcoat: 0.8,
@@ -132,15 +150,15 @@ export function createDewdropLogoMaterial(study: LogoMaterialStudy): THREE.MeshP
     reflectivity: 0.78,
     sheen: 0.28,
     sheenRoughness: 0.4,
-    sheenColor: new THREE.Color("#96c4b5"),
+    sheenColor: new Color("#96c4b5"),
     envMapIntensity: 0.7,
   });
 }
 
-export function createGalleryStudioEnv(renderer: THREE.WebGLRenderer): THREE.Texture {
-  const envScene = new THREE.Scene();
+export function createGalleryStudioEnv(renderer: WebGLRenderer): Texture {
+  const envScene = new Scene();
   // Balanced neutral studio room so sage enamel keeps rich saturation and bevel contrast against pure white
-  envScene.background = new THREE.Color("#7f8784");
+  envScene.background = new Color("#7f8784");
 
   const addPanel = (
     x: number,
@@ -151,11 +169,11 @@ export function createGalleryStudioEnv(renderer: THREE.WebGLRenderer): THREE.Tex
     color: string,
     intensity: number,
   ) => {
-    const mat = new THREE.MeshBasicMaterial({
-      color: new THREE.Color(color).multiplyScalar(intensity),
-      side: THREE.DoubleSide,
+    const mat = new MeshBasicMaterial({
+      color: new Color(color).multiplyScalar(intensity),
+      side: DoubleSide,
     });
-    const mesh = new THREE.Mesh(new THREE.PlaneGeometry(w, h), mat);
+    const mesh = new Mesh(new PlaneGeometry(w, h), mat);
     mesh.position.set(x, y, z);
     mesh.lookAt(0, 0, 0);
     envScene.add(mesh);
@@ -169,13 +187,13 @@ export function createGalleryStudioEnv(renderer: THREE.WebGLRenderer): THREE.Tex
   addPanel(2.5, 3.5, 8.5, 1.4, 4.5, "#ffffff", 2.7);
   addPanel(0, 5.5, -5, 9, 2.2, "#d8ebe4", 2.0);
 
-  const pmrem = new THREE.PMREMGenerator(renderer);
+  const pmrem = new PMREMGenerator(renderer);
   const rt = pmrem.fromScene(envScene, 0.025);
   pmrem.dispose();
   envScene.traverse((obj) => {
-    if (obj instanceof THREE.Mesh) {
+    if (obj instanceof Mesh) {
       obj.geometry.dispose();
-      (obj.material as THREE.Material).dispose();
+      (obj.material as Material).dispose();
     }
   });
   return rt.texture;

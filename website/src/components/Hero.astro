@@ -123,6 +123,7 @@ const base = import.meta.env.BASE_URL.replace(/\/?$/, "/");
     const init3D = async () => {
       try {
         const { mountHero3D } = await import("../scripts/hero3d");
+        await new Promise<void>((resolve) => requestAnimationFrame(() => resolve()));
         const ctrl = await mountHero3D({
           canvas,
           stage,

@@ -92,9 +92,11 @@ export async function mountHero3D(opts: Hero3DOptions): Promise<Hero3DController
   const { canvas, stage, poster, baseUrl, onSettled, onStateChange } = opts;
   if (prefersReducedMotion()) return null;
 
+  const isMobileInit = window.innerWidth < 600;
+
   // Phase 1: Build smooth extruded geometry, then yield to main thread before WebGL context creation
   if (import.meta.env.DEV) performance.mark("h3d-geo-start");
-  const dropletGeo = createDewdropLogoGeometry(0.052);
+  const dropletGeo = createDewdropLogoGeometry(0.052, isMobileInit ? "mobile" : "desktop");
   const dropletMat = createDewdropLogoMaterial("satin-enamel");
   if (import.meta.env.DEV) performance.measure("h3d-geo", "h3d-geo-start");
   await nextFrame();
@@ -118,7 +120,9 @@ export async function mountHero3D(opts: Hero3DOptions): Promise<Hero3DController
   const getTier = (w: number): "mobile" | "tablet" | "desktop" =>
     w < 600 ? "mobile" : w < 1024 ? "tablet" : "desktop";
 
-  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, window.innerWidth < 768 ? 1.5 : 2));
+  renderer.setPixelRatio(
+    Math.min(window.devicePixelRatio || 1, isMobileInit ? 1.25 : window.innerWidth < 768 ? 1.5 : 2),
+  );
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
   renderer.toneMappingExposure = 1.0;
   renderer.outputColorSpace = THREE.SRGBColorSpace;
@@ -126,22 +130,22 @@ export async function mountHero3D(opts: Hero3DOptions): Promise<Hero3DController
 
   const scene = new THREE.Scene();
   if (import.meta.env.DEV) performance.mark("h3d-pmrem-start");
-  const envTex = createGalleryStudioEnv(renderer);
+  const envTex = isMobileInit ? null : createGalleryStudioEnv(renderer);
   if (import.meta.env.DEV) performance.measure("h3d-pmrem", "h3d-pmrem-start");
-  scene.environment = envTex;
+  if (envTex) scene.environment = envTex;
   await nextFrame();
 
   const camera = new THREE.PerspectiveCamera(30, 16 / 9, 0.1, 50);
   const rig = new THREE.Group();
   scene.add(rig);
 
-  // Studio lighting for the Satin Sage Enamel mark
-  const ambient = new THREE.AmbientLight("#ffffff", 0.34);
-  const keyLight = new THREE.DirectionalLight("#ffffff", 1.18);
+  // Studio lighting for the Satin Sage Enamel mark (boosted slightly on mobile when PMREM is skipped)
+  const ambient = new THREE.AmbientLight("#ffffff", isMobileInit ? 0.56 : 0.34);
+  const keyLight = new THREE.DirectionalLight("#ffffff", isMobileInit ? 1.32 : 1.18);
   keyLight.position.set(-4.2, 5.6, 6.5);
-  const rimLight = new THREE.DirectionalLight("#d5ebe3", 0.92);
+  const rimLight = new THREE.DirectionalLight("#d5ebe3", isMobileInit ? 1.12 : 0.92);
   rimLight.position.set(4.5, 2.8, -3.5);
-  const fillLight = new THREE.DirectionalLight("#eef4fa", 0.42);
+  const fillLight = new THREE.DirectionalLight("#eef4fa", isMobileInit ? 0.62 : 0.42);
   fillLight.position.set(3.5, -3, 4);
   scene.add(ambient, keyLight, rimLight, fillLight);
 
@@ -174,7 +178,7 @@ export async function mountHero3D(opts: Hero3DOptions): Promise<Hero3DController
     ]);
   } catch {
     renderer.dispose();
-    envTex.dispose();
+    envTex?.dispose();
     dropletGeo.dispose();
     dropletMat.dispose();
     return null;
@@ -232,7 +236,9 @@ export async function mountHero3D(opts: Hero3DOptions): Promise<Hero3DController
     const rect = stage.getBoundingClientRect();
     const w = Math.max(280, Math.round(rect.width));
     const h = Math.max(260, Math.round(rect.height));
-    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, w < 768 ? 1.5 : 2));
+    renderer.setPixelRatio(
+      Math.min(window.devicePixelRatio || 1, w < 600 ? 1.25 : w < 768 ? 1.5 : 2),
+    );
     renderer.setSize(w, h, false);
     camera.aspect = w / h;
     camera.updateProjectionMatrix();
@@ -568,7 +574,7 @@ export async function mountHero3D(opts: Hero3DOptions): Promise<Hero3DController
       dynamicMain.dispose();
       texFocus.dispose();
       texNote.dispose();
-      envTex.dispose();
+      envTex?.dispose();
       renderer.dispose();
     },
   };
