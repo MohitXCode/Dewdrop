@@ -4,16 +4,18 @@ import { SITE } from "../data/site";
 const base = import.meta.env.BASE_URL.replace(/\/?$/, "/");
 ---
 
-<section class="section download-section" id="download">
+<section class="section band-white download-section" id="download" aria-labelledby="download-title">
   <div class="container">
-    <div class="download-card card reveal">
+    <div class="download-hero reveal">
       <div class="dl-copy">
-        <span class="eyebrow">Current Release · {SITE.versionLabel}</span>
-        <h2>Download Dewdrop for Windows.</h2>
-        <p>
-          Install {SITE.releaseTitle} on 64-bit Windows 10 or Windows 11. Your
-          tasks, Sticky Notes, focus history, and custom backgrounds stay
-          locally on your machine in SQLite.
+        <div class="dl-brand-row">
+          <img class="dl-mark" src={`${base}brand/logo.svg`} alt="" width="36" height="36" />
+          <span class="launch-label">{SITE.versionLabel}</span>
+        </div>
+        <h2 id="download-title">Download Dewdrop for Windows.</h2>
+        <p class="dl-lead">
+          Install {SITE.releaseTitle} on 64-bit Windows 10 or Windows 11. Free,
+          MIT-licensed, and stored locally on your machine.
         </p>
 
         <div class="dl-actions">
@@ -26,66 +28,88 @@ const base = import.meta.env.BASE_URL.replace(/\/?$/, "/");
         </div>
 
         <p class="dl-links">
-          <a href={SITE.releaseNotesUrl} target="_blank" rel="noopener noreferrer">
-            Release notes (v{SITE.version})
+          <a class="gallery-link" href={SITE.releaseNotesUrl} target="_blank" rel="noopener noreferrer">
+            Release notes ({SITE.version})
           </a>
           <span>·</span>
-          <a href={SITE.releaseChecksumsUrl} target="_blank" rel="noopener noreferrer">
+          <a class="gallery-link" href={SITE.releaseChecksumsUrl} target="_blank" rel="noopener noreferrer">
             SHA-256 checksums
           </a>
           <span>·</span>
-          <a href={SITE.releasesUrl} target="_blank" rel="noopener noreferrer">
+          <a class="gallery-link" href={SITE.releasesUrl} target="_blank" rel="noopener noreferrer">
             Previous releases
           </a>
           <span>·</span>
-          <a href={`${base}installation/`}>Full installation guide</a>
+          <a class="gallery-link" href={`${base}installation/`}>Installation guide</a>
         </p>
+
+        <aside class="dl-disclosure" aria-label="Installer details and SmartScreen guidance">
+          <strong>Before you install</strong>
+          <p>
+            Current Windows installers are unsigned pre-releases, so Windows
+            SmartScreen may show an unknown-publisher prompt. Existing users
+            should export a JSON backup in <strong>Settings → Data</strong> before
+            upgrading. Checksums in <code>checksums.txt</code> verify file
+            integrity, not publisher identity.
+          </p>
+        </aside>
       </div>
 
-      <aside class="dl-trust" aria-label="Installer details and SmartScreen guidance">
-        <h3>Release &amp; Signing Status</h3>
-        <ul class="dl-meta-list">
-          <li><strong>Version:</strong> {SITE.versionLabel}</li>
-          <li><strong>Platform:</strong> Windows 10 / 11 (x64 · WebView2)</li>
-          <li><strong>Code signing:</strong> Unsigned pre-release</li>
-          <li><strong>License:</strong> {SITE.license} Open Source</li>
-        </ul>
-        <p class="dl-note">
-          Current Windows installers are unsigned, so Windows SmartScreen may
-          display an unknown-publisher prompt. Existing users should export a
-          JSON backup in <strong>Settings → Data</strong> before upgrading, and
-          verify the SHA-256 checksum from <code>checksums.txt</code> to confirm
-          download integrity (checksums verify file integrity, not publisher
-          identity).
-        </p>
-      </aside>
+      <div class="dl-visual">
+        <img
+          src={`${base}screenshots/widget-light.webp`}
+          alt="Dewdrop desktop widget"
+          width="318"
+          height="411"
+          loading="lazy"
+          decoding="async"
+        />
+      </div>
     </div>
   </div>
 </section>
 
 <style>
-  .download-card {
-    padding: 40px;
+  .download-hero {
+    background: var(--bg-muted);
+    border-radius: var(--radius-cards);
+    padding: 44px;
     display: grid;
-    grid-template-columns: 1.2fr 0.8fr;
-    gap: 36px;
+    grid-template-columns: 1.25fr 0.75fr;
+    gap: 40px;
     align-items: center;
   }
 
   .dl-copy,
-  .dl-trust {
+  .dl-visual {
     min-width: 0;
   }
 
-  .dl-copy h2 {
-    margin: 14px 0 12px;
-    font-size: clamp(1.85rem, 3.2vw, 2.4rem);
-    letter-spacing: -0.025em;
-    line-height: 1.14;
+  .dl-brand-row {
+    display: inline-flex;
+    align-items: center;
+    gap: 12px;
+    margin-bottom: 14px;
   }
 
-  .dl-copy p {
-    margin: 0 0 22px;
+  .dl-mark {
+    transition: transform 0.45s cubic-bezier(0.22, 1, 0.36, 1);
+  }
+
+  .download-hero:hover .dl-mark {
+    transform: rotate(-8deg) scale(1.06);
+  }
+
+  .dl-copy h2 {
+    margin: 0 0 12px;
+    font-size: var(--text-feature-heading);
+    font-weight: 600;
+    line-height: var(--leading-feature-heading);
+    letter-spacing: var(--tracking-feature-heading);
+  }
+
+  .dl-lead {
+    margin: 0 0 24px;
     color: var(--text-secondary);
   }
 
@@ -99,57 +123,55 @@ const base = import.meta.env.BASE_URL.replace(/\/?$/, "/");
   .dl-links {
     display: flex;
     flex-wrap: wrap;
+    align-items: center;
     gap: 10px;
-    font-size: 13.5px;
+    margin: 0 0 24px;
+    font-size: var(--text-body-small);
     color: var(--text-muted);
-    margin: 0 !important;
   }
 
-  .dl-links a {
-    color: var(--accent-ink);
-    font-weight: 600;
-    text-decoration: none;
-  }
-
-  .dl-links a:hover {
-    text-decoration: underline;
-  }
-
-  .dl-trust {
-    background: var(--bg);
+  .dl-disclosure {
+    padding: 16px 20px;
+    border-radius: 18px;
+    background: var(--bg-elevated);
     border: 1px solid var(--border);
-    border-radius: var(--radius-md);
-    padding: 20px;
-  }
-
-  .dl-trust h3 {
-    margin: 0 0 12px;
-    font-size: 15px;
-  }
-
-  .dl-meta-list {
-    list-style: none;
-    margin: 0 0 14px;
-    padding: 0;
-    display: flex;
-    flex-direction: column;
-    gap: 7px;
     font-size: 13.5px;
+    line-height: 1.48;
     color: var(--text-secondary);
   }
 
-  .dl-note {
+  .dl-disclosure strong {
+    display: block;
+    color: var(--text);
+    margin-bottom: 4px;
+  }
+
+  .dl-disclosure p {
     margin: 0;
-    font-size: 12.5px;
-    color: var(--text-muted);
-    border-top: 1px solid var(--border);
-    padding-top: 12px;
+  }
+
+  .dl-disclosure code {
+    font-family: ui-monospace, Consolas, monospace;
+    font-size: 0.9em;
+  }
+
+  .dl-visual {
+    display: flex;
+    justify-content: center;
+  }
+
+  .dl-visual img {
+    max-width: 260px;
+    width: 100%;
+    height: auto;
+    border-radius: 18px;
+    border: 1px solid var(--border);
   }
 
   @media (max-width: 900px) {
-    .download-card {
+    .download-hero {
       grid-template-columns: 1fr;
-      padding: 24px;
+      padding: 28px 22px;
     }
   }
 </style>

@@ -55,7 +55,7 @@ test.describe("Navigation, pages, and internal links", () => {
     await page.goto("./");
 
     await expect(page).toHaveTitle(/Dewdrop/);
-    await expect(page.locator("header .desktop-nav a")).toHaveCount(5);
+    await expect(page.locator("header .local-nav a")).toHaveCount(5);
 
     const internalUrls = await page.evaluate(() => {
       const urls = new Set<string>();
@@ -89,11 +89,6 @@ test.describe("Navigation, pages, and internal links", () => {
     await page.reload();
     expect(await page.evaluate(() => document.documentElement.dataset.theme)).toBe(toggledTheme);
 
-    // Hero environment switcher
-    await page.locator('[data-hero-env="midnight-focus"]').click();
-    await expect(page.locator("#hero-workspace")).toHaveAttribute("data-env", "midnight-focus");
-    await expect(page.locator("#hero-workspace")).toHaveAttribute("data-env-mode", "dark");
-
     // Verify primary Download CTA and v0.4.0 metadata on homepage
     const heroDownload = page.locator(".hero-actions a.btn-primary");
     await expect(heroDownload).toHaveText("Download for Windows");
@@ -101,10 +96,8 @@ test.describe("Navigation, pages, and internal links", () => {
       "href",
       "https://github.com/MohitXCode/Dewdrop/releases/download/v0.4.0/Dewdrop_0.4.0_x64-setup.exe",
     );
-    await expect(page.locator("#whats-new")).toContainText(
-      "Dewdrop v0.4.0 — The Desktop Workspace Update",
-    );
-    await expect(page.locator(".hero-meta")).toContainText("2.86 MiB");
+    await expect(page.locator("#whats-new")).toContainText("A closer look.");
+    await expect(page.locator(".hero-status")).toContainText("v0.4.0 pre-release");
 
     // Download section links
     await expect(page.locator('#download a[href$="Dewdrop_0.4.0_x64-setup.exe"]')).toBeVisible();
@@ -125,7 +118,7 @@ test.describe("Navigation, pages, and internal links", () => {
 
     const res404 = await page.goto("./404.html");
     expect(res404?.status()).toBe(200);
-    await expect(page.locator("h1")).toContainText("Page not found");
+    await expect(page.locator("h1")).toContainText("Nothing on this widget yet.");
 
     errors.assertClean();
   });
@@ -215,13 +208,13 @@ test.describe("Interactive demo", () => {
     await expect(page.locator("#demo-widget")).toHaveAttribute("data-widget-theme", "ocean");
 
     // Focus tab
-    await page.getByRole("tab", { name: "Focus" }).click();
+    await page.getByRole("tab", { name: "Focus", exact: true }).click();
     await expect(page.locator("#demo-focus-clock")).toHaveText("25:00");
     await page.locator("#demo-focus-toggle").click();
     await expect(page.locator("#demo-focus-toggle")).toHaveText("Pause");
     await page.locator("#demo-focus-reset").click();
     await expect(page.locator("#demo-focus-clock")).toHaveText("25:00");
-    await page.getByRole("tab", { name: "Tasks" }).click();
+    await page.getByRole("tab", { name: "Tasks", exact: true }).click();
 
     // Reset demo
     await page.locator("#demo-reset-btn").click();
@@ -319,5 +312,118 @@ test.describe("Responsive viewports & accessibility", () => {
 
       await page.locator("#site-theme-toggle").click();
     }
+  });
+
+  test("highlights carousel, no-WebGL poster, reduced-motion, and 3D scrubbing work cleanly", async ({
+    page,
+  }) => {
+    const errors = attachErrorListeners(page);
+    await page.setViewportSize({ width: 1280, height: 900 });
+
+    // 1. Reduced motion keeps poster visible without WebGL canvas
+    await page.emulateMedia({ reducedMotion: "reduce" });
+    await page.goto("./");
+    await expect(page.locator("#hero-poster")).toBeVisible();
+    await expect(page.locator("#hero-poster")).not.toHaveClass(/is-enhanced/);
+
+    // 2. ?nowebgl keeps poster visible
+    await page.emulateMedia({ reducedMotion: "no-preference" });
+    await page.goto("./?nowebgl=1");
+    await expect(page.locator("#hero-poster")).toBeVisible();
+    await expect(page.locator("#hero-poster")).not.toHaveClass(/is-enhanced/);
+
+    // 3. Highlights carousel navigation
+    await page.locator("#hc-next").click();
+    await expect(page.locator('[data-hc-dot="1"]')).toHaveAttribute("aria-selected", "true");
+    await page.locator("#highlights-viewport").focus();
+    await page.keyboard.press("ArrowRight");
+    await expect(page.locator('[data-hc-dot="2"]')).toHaveAttribute("aria-selected", "true");
+    await page.keyboard.press("ArrowLeft");
+    await expect(page.locator('[data-hc-dot="1"]')).toHaveAttribute("aria-selected", "true");
+
+    // 4. Production bundle has no review/debug globals and Replay/Skip work cleanly
+    await page.goto("./");
+    await expect(page.locator("#hero-poster")).toHaveClass(/is-enhanced/, { timeout: 10000 });
+    const hasDebugHook = await page.evaluate(() =>
+      Boolean((window as unknown as { d3Motion?: unknown }).d3Motion),
+    );
+    expect(hasDebugHook).toBe(false);
+
+    await page.locator("#hero-skip-btn").click();
+    await expect(page.locator("#hero-replay-btn")).toBeVisible();
+    await page.locator("#hero-replay-btn").click();
+    await expect(page.locator("#hero-skip-btn")).toBeVisible();
+
+    errors.assertClean();
+  });
+
+  test("settled 3D composition fits all 10 viewports, supports live resize, and switches cleanly on mobile", async ({
+    page,
+  }) => {
+    const errors = attachErrorListeners(page);
+    const matrix: [number, number][] = [
+      [320, 640],
+      [360, 800],
+      [390, 844],
+      [430, 932],
+      [768, 1024],
+      [1024, 768],
+      [1366, 768],
+      [1440, 900],
+      [1920, 1080],
+      [2560, 1440],
+    ];
+
+    for (const [w, h] of matrix) {
+      await page.setViewportSize({ width: w, height: h });
+      await page.goto("./");
+      await expect(page.locator("#hero-poster")).toHaveClass(/is-enhanced/, { timeout: 10000 });
+
+      // Playback controls must not intersect the canvas
+      const stageBox = await page.locator("#hero-stage").boundingBox();
+      const ctrlBox = await page.locator("#hero-controls-bar").boundingBox();
+      expect(stageBox).not.toBeNull();
+      expect(ctrlBox).not.toBeNull();
+      expect(ctrlBox!.y).toBeGreaterThanOrEqual(stageBox!.y + stageBox!.height - 1);
+    }
+
+    // Mobile switcher transitions cleanly between Tasks -> Focus -> Note and survives orientation change
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.goto("./");
+    await expect(page.locator("#hero-poster")).toHaveClass(/is-enhanced/, { timeout: 10000 });
+    await page.locator('[data-mobile-view="focus"]').click();
+    await expect(page.locator('[data-mobile-view="focus"]')).toHaveAttribute(
+      "aria-selected",
+      "true",
+    );
+    await page.locator('[data-mobile-view="note"]').click();
+    await expect(page.locator('[data-mobile-view="note"]')).toHaveAttribute(
+      "aria-selected",
+      "true",
+    );
+    await page.locator('[data-mobile-view="tasks"]').click();
+    await expect(page.locator('[data-mobile-view="tasks"]')).toHaveAttribute(
+      "aria-selected",
+      "true",
+    );
+
+    // Live resize across breakpoints & mobile orientation change without reload
+    for (const [rw, rh] of [
+      [1440, 900],
+      [768, 1024],
+      [390, 844],
+      [844, 390],
+      [1366, 768],
+    ] as [number, number][]) {
+      await page.setViewportSize({ width: rw, height: rh });
+      await page.waitForTimeout(150);
+      const ov = await page.evaluate(() => ({
+        sw: document.documentElement.scrollWidth,
+        iw: window.innerWidth,
+      }));
+      expect(ov.sw, `overflow on live resize ${rw}x${rh}`).toBeLessThanOrEqual(ov.iw);
+    }
+
+    errors.assertClean();
   });
 });

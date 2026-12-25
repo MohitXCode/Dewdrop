@@ -7,142 +7,108 @@ const base = import.meta.env.BASE_URL.replace(/\/?$/, "/");
 
 <BaseLayout
   title={`Installation — ${SITE.name}`}
-  description={`How to build or install Dewdrop ${SITE.versionLabel} on Windows 10 and Windows 11.`}
+  description={`How to choose, verify, and install Dewdrop ${SITE.versionLabel} on Windows 10 and Windows 11.`}
   canonicalPath="installation/"
 >
-  <section class="section page-doc">
+  <section class="section band-white page-doc">
     <div class="container doc-container">
-      <a class="back-link" href={base}>← Back to Dewdrop</a>
-      <span class="eyebrow">Installation</span>
+      <a class="gallery-link back-link" href={base}>← Back to Dewdrop</a>
+      <span class="launch-label">{SITE.versionLabel}</span>
       <h1>Getting Dewdrop on Windows.</h1>
       <p class="lead">
-        {SITE.versionLabel} is available for 64-bit Windows 10 and Windows 11.
-        Download an installer below, verify its SHA-256 checksum, or build
-        directly from source.
+        Follow these five steps to choose an installer, back up existing data,
+        verify the file hash, and install {SITE.releaseTitle} on 64-bit Windows
+        10 or Windows 11.
       </p>
 
       <div class="doc-blocks">
-        <article class="card doc-card">
-          <h2>Download {SITE.releaseTitle}</h2>
-          {
-            SITE.releaseDownloadUrl ? (
-              <div class="release-downloads">
-                <div class="release-actions">
-                  <a
-                    class="btn btn-primary"
-                    href={SITE.releaseExeUrl ?? SITE.releaseDownloadUrl}
-                  >
-                    Download Windows Installer (.exe · {SITE.releaseExeSize})
-                  </a>
-                  {SITE.releaseMsiUrl && (
-                    <a class="btn btn-secondary" href={SITE.releaseMsiUrl}>
-                      Alternative MSI (.msi · {SITE.releaseMsiSize})
-                    </a>
-                  )}
-                </div>
-                <p class="release-meta">
-                  Dewdrop v{SITE.version} Beta · Windows 10/11 · x64
-                  {SITE.releaseNotesUrl && (
-                    <>
-                      {" · "}
-                      <a href={SITE.releaseNotesUrl} target="_blank" rel="noopener noreferrer">
-                        Release notes
-                      </a>
-                    </>
-                  )}
-                  {SITE.releaseChecksumsUrl && (
-                    <>
-                      {" · "}
-                      <a href={SITE.releaseChecksumsUrl} target="_blank" rel="noopener noreferrer">
-                        SHA-256 checksums
-                      </a>
-                    </>
-                  )}
-                </p>
-                <p class="release-meta">
-                  Upgrading from v0.1.0, v0.1.1, or v0.1.2? Close Dewdrop and run the matching{" "}
-                  <code>.exe</code> or <code>.msi</code> installer directly over your existing
-                  installation; your tasks, lists, reminders, and preferences are preserved. We
-                  recommend exporting a JSON backup in Settings first.
-                </p>
-              </div>
-            ) : (
-              <p>
-                No public release binary has been published yet. Follow updates
-                or inspect the latest source on{" "}
-                <a href={SITE.repoUrl} target="_blank" rel="noopener noreferrer">
-                  GitHub
-                </a>
-                .
-              </p>
-            )
-          }
-        </article>
-
-        <article class="card doc-card">
-          <h2>System requirements</h2>
-          <ul>
-            <li>Windows 10 (1809 or newer, 64-bit x64) or Windows 11 (64-bit x64)</li>
-            <li>Microsoft Edge WebView2 Runtime (pre-installed on Windows 11 and most Windows 10 systems)</li>
-          </ul>
-        </article>
-
-        <article class="card doc-card">
-          <h2>Unsigned beta &amp; SHA-256 verification</h2>
+        <article class="doc-card">
+          <span class="step-num">Step 1</span>
+          <h2>Choose your Windows installer</h2>
           <p>
-            Dewdrop <code>v{SITE.version}</code> Beta is unsigned (no
-            Windows Authenticode certificate), so Windows SmartScreen may show an
-            unrecognized-app prompt on first launch. Verify your download against{" "}
-            <code>checksums.txt</code> in PowerShell before running:
+            Most users should pick the NSIS <code>.exe</code> installer. Use the
+            <code>.msi</code> package if you prefer Windows Installer deployment.
           </p>
-          <pre><code>Get-FileHash .\Dewdrop_{SITE.version}_x64-setup.exe -Algorithm SHA256</code></pre>
+          <div class="release-actions">
+            <a class="btn btn-primary" href={SITE.releaseExeUrl}>
+              Download Installer (.exe · {SITE.releaseExeSize})
+            </a>
+            <a class="btn btn-secondary" href={SITE.releaseMsiUrl}>
+              MSI Package (.msi · {SITE.releaseMsiSize})
+            </a>
+          </div>
+          <p class="release-meta">
+            <a class="gallery-link" href={SITE.releaseNotesUrl} target="_blank" rel="noopener noreferrer">
+              Release notes (v{SITE.version})
+            </a>
+            {" · "}
+            <a class="gallery-link" href={SITE.releaseChecksumsUrl} target="_blank" rel="noopener noreferrer">
+              SHA-256 checksums
+            </a>
+            {" · "}
+            <a class="gallery-link" href={SITE.releasesUrl} target="_blank" rel="noopener noreferrer">
+              Previous releases
+            </a>
+          </p>
         </article>
 
-        <article class="card doc-card">
-          <h2>Uninstalling &amp; known limitations</h2>
+        <article class="doc-card">
+          <span class="step-num">Step 2</span>
+          <h2>Back up existing data before upgrading</h2>
+          <p>
+            Upgrading from an earlier version preserves your SQLite database,
+            tasks, lists, Sticky Notes and preferences automatically. Still,
+            export a JSON backup in <strong>Settings → Data</strong> and close
+            Dewdrop from the system tray before running the new installer.
+          </p>
+        </article>
+
+        <article class="doc-card">
+          <span class="step-num">Step 3</span>
+          <h2>Verify download integrity</h2>
+          <p>
+            Compare your downloaded file against <code>checksums.txt</code> in
+            PowerShell. Checksums verify file integrity and cannot establish
+            publisher identity.
+          </p>
+          <pre><code>Get-FileHash .\Dewdrop_0.4.0_x64-setup.exe -Algorithm SHA256</code></pre>
+        </article>
+
+        <article class="doc-card">
+          <span class="step-num">Step 4</span>
+          <h2>Install and review SmartScreen</h2>
+          <p>
+            Current Dewdrop Windows installers are unsigned pre-releases, so
+            Windows SmartScreen may display an unknown-publisher prompt. Review
+            your SHA-256 match and release source, then choose{" "}
+            <strong>More info → Run anyway</strong> if you trust the download.
+            Dewdrop requires 64-bit Windows 10 (1809+) or Windows 11 and
+            Microsoft Edge WebView2 Runtime (pre-installed on Windows 11).
+          </p>
+        </article>
+
+        <article class="doc-card">
+          <span class="step-num">Step 5</span>
+          <h2>Troubleshooting &amp; recovery</h2>
           <ul>
             <li>
-              <strong>Uninstall:</strong> Remove Dewdrop from{" "}
-              <strong>Settings → Apps → Installed apps</strong>. Your SQLite task
-              database at <code>%APPDATA%\app.dewdrop.desktop\dewdrop.db</code> is
-              preserved unless you delete it manually.
+              <strong>Click-through recovery:</strong> Press{" "}
+              <code>Ctrl+Shift+Alt+T</code> or right-click the Dewdrop tray icon
+              to restore widget interaction or open Settings.
             </li>
             <li>
-              <strong>Reminders:</strong> Scheduled notifications fire only while
-              Dewdrop is running or minimized to the system tray.
+              <strong>Off-screen windows:</strong> Use the tray menu{" "}
+              <em>Recover Off-screen Windows</em> action after monitor changes.
             </li>
             <li>
-              <strong>Need help?</strong> See{" "}
-              <a
-                href={`${SITE.repoUrl}/blob/main/docs/troubleshooting.md`}
-                target="_blank"
-                rel="noopener noreferrer"
-              >
-                Troubleshooting
+              <strong>Build from source:</strong> Clone{" "}
+              <a class="gallery-link" href={SITE.repoUrl} target="_blank" rel="noopener noreferrer">
+                MohitXCode/Dewdrop
               </a>{" "}
-              or{" "}
-              <a
-                href={`${SITE.repoUrl}/blob/main/docs/installation.md`}
-                target="_blank"
-                rel="noopener noreferrer"
-              >
-                full installation docs
-              </a>
-              .
+              and run <code>pnpm install</code> followed by{" "}
+              <code>pnpm tauri build</code>.
             </li>
           </ul>
-        </article>
-
-        <article class="card doc-card">
-          <h2>Build from source</h2>
-          <pre><code>git clone https://github.com/MohitXCode/Dewdrop.git
-cd Dewdrop
-pnpm install
-pnpm tauri build</code></pre>
-          <p>
-            The Windows MSI and NSIS installers are generated under{" "}
-            <code>src-tauri/target/release/bundle/</code>.
-          </p>
         </article>
       </div>
     </div>
@@ -151,105 +117,109 @@ pnpm tauri build</code></pre>
 
 <style>
   .doc-container {
-    max-width: 820px;
+    max-width: 840px;
   }
 
   .back-link {
-    display: block;
-    width: fit-content;
-    margin-bottom: 24px;
-    font-size: 14px;
-    font-weight: 500;
-    color: var(--text-secondary);
-    text-decoration: none;
-  }
-
-  .back-link:hover {
-    color: var(--accent);
+    display: inline-block;
+    margin-bottom: 18px;
+    font-size: var(--text-body-small);
   }
 
   h1 {
-    margin: 14px 0 14px;
-    font-size: clamp(2rem, 3.6vw, 2.75rem);
-    letter-spacing: -0.03em;
-    line-height: 1.12;
+    margin: 10px 0 14px;
+    font-size: var(--text-feature-heading);
+    font-weight: 600;
+    line-height: var(--leading-feature-heading);
+    letter-spacing: var(--tracking-feature-heading);
   }
 
   .lead {
     margin: 0 0 36px;
-    font-size: 17px;
     color: var(--text-secondary);
   }
 
   .doc-blocks {
-    display: grid;
-    gap: 16px;
+    display: flex;
+    flex-direction: column;
+    gap: 20px;
   }
 
   .doc-card {
-    padding: 24px;
+    background: var(--bg-muted);
+    border-radius: var(--radius-cards);
+    padding: 28px 32px;
+  }
+
+  .step-num {
+    display: inline-block;
+    font-size: 12px;
+    font-weight: 600;
+    color: var(--link-blue);
+    margin-bottom: 6px;
   }
 
   .doc-card h2 {
     margin: 0 0 10px;
-    font-size: 18px;
+    font-size: 22px;
+    font-weight: 600;
+    letter-spacing: -0.015em;
   }
 
   .doc-card p,
+  .doc-card li {
+    color: var(--text-secondary);
+    font-size: 15.5px;
+    line-height: 1.5;
+  }
+
+  .doc-card p {
+    margin: 0 0 12px;
+  }
+
+  .doc-card p:last-child {
+    margin-bottom: 0;
+  }
+
   .doc-card ul {
     margin: 0;
-    color: var(--text-secondary);
-    font-size: 15px;
-  }
-
-  .doc-card ul {
-    padding-left: 18px;
+    padding-left: 20px;
     display: flex;
     flex-direction: column;
-    gap: 6px;
+    gap: 8px;
   }
 
-  .doc-card a {
-    color: var(--accent);
-    font-weight: 500;
+  .doc-card code {
+    font-family: ui-monospace, Consolas, monospace;
+    font-size: 0.88em;
+    padding: 1px 6px;
+    border-radius: 6px;
+    background: var(--bg-elevated);
   }
 
-  .release-downloads {
-    display: flex;
-    flex-direction: column;
-    gap: 12px;
+  .doc-card pre {
+    margin: 12px 0 0;
+    padding: 14px 16px;
+    border-radius: 14px;
+    background: var(--bg-elevated);
+    border: 1px solid var(--border);
+    overflow-x: auto;
+  }
+
+  .doc-card pre code {
+    padding: 0;
+    background: transparent;
   }
 
   .release-actions {
     display: flex;
     flex-wrap: wrap;
-    gap: 10px;
-  }
-
-  .release-actions .btn-primary {
-    color: var(--accent-contrast);
-  }
-
-  .release-actions .btn-secondary {
-    color: var(--text);
+    gap: 12px;
+    margin: 16px 0 14px;
   }
 
   .release-meta {
-    font-size: 13.5px;
-    color: var(--text-muted);
-  }
-
-  pre {
-    margin: 0 0 12px;
-    padding: 14px 16px;
-    border-radius: 12px;
-    background: var(--bg);
-    border: 1px solid var(--border);
-    overflow-x: auto;
-    font-size: 13.5px;
-  }
-
-  code {
-    font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    font-size: 14px !important;
+    color: var(--text-muted) !important;
   }
 </style>

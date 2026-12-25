@@ -4,11 +4,11 @@ import { SITE } from "../data/site";
 const base = import.meta.env.BASE_URL.replace(/\/?$/, "/");
 ---
 
-<footer class="site-footer">
+<footer class="site-footer band-mist">
   <div class="container footer-grid">
     <div class="footer-brand">
       <a class="footer-logo" href={base}>
-        <img src={`${base}brand/logo.svg`} alt="" width="28" height="28" />
+        <img src={`${base}brand/logo.svg`} alt="" width="24" height="24" />
         <span>Dewdrop</span>
       </a>
       <p class="footer-tagline">{SITE.tagline}</p>
@@ -21,8 +21,9 @@ const base = import.meta.env.BASE_URL.replace(/\/?$/, "/");
     <div class="footer-col">
       <h3>Product</h3>
       <ul>
-        <li><a href={`${base}#features`}>Features</a></li>
+        <li><a href={`${base}#whats-new`}>Highlights</a></li>
         <li><a href={`${base}#demo`}>Interactive Demo</a></li>
+        <li><a href={`${base}#features`}>Features</a></li>
         <li><a href={`${base}#themes`}>Personalization</a></li>
         <li><a href={`${base}#download`}>Download</a></li>
         <li><a href={`${base}installation/`}>Installation</a></li>
@@ -45,15 +46,14 @@ const base = import.meta.env.BASE_URL.replace(/\/?$/, "/");
 
   <div class="container footer-bottom">
     <p>© 2026 {SITE.creator} · <a href={SITE.licenseUrl} target="_blank" rel="noopener noreferrer">MIT License</a></p>
-    <p>Version {SITE.version} (Public Beta)</p>
+    <p>Version {SITE.version} (Pre-release)</p>
   </div>
 </footer>
 
 <style>
   .site-footer {
-    border-top: 1px solid var(--border);
-    background: var(--bg-elevated);
-    padding-top: 56px;
+    border-top: 1px solid var(--border-subtle);
+    padding-top: 52px;
     padding-bottom: 32px;
   }
 
@@ -66,33 +66,33 @@ const base = import.meta.env.BASE_URL.replace(/\/?$/, "/");
   .footer-logo {
     display: inline-flex;
     align-items: center;
-    gap: 10px;
+    gap: 8px;
     text-decoration: none;
-    font-weight: 650;
-    font-size: 16px;
+    font-family: var(--font-sf-pro-display);
+    font-weight: 600;
+    font-size: 15px;
   }
 
   .footer-tagline {
-    margin: 12px 0 6px;
+    margin: 10px 0 6px;
     font-weight: 500;
     color: var(--text);
-    font-size: 14.5px;
+    font-size: 14px;
   }
 
   .footer-note {
     margin: 0;
-    max-width: 340px;
-    font-size: 13.5px;
+    max-width: 320px;
+    font-size: 12.5px;
+    line-height: 1.45;
     color: var(--text-muted);
   }
 
   .footer-col h3 {
     margin: 0 0 12px;
-    font-size: 13px;
+    font-size: 12px;
     font-weight: 600;
-    text-transform: uppercase;
-    letter-spacing: 0.04em;
-    color: var(--text-muted);
+    color: var(--text);
   }
 
   .footer-col ul {
@@ -105,24 +105,25 @@ const base = import.meta.env.BASE_URL.replace(/\/?$/, "/");
   }
 
   .footer-col a {
-    font-size: 14px;
+    font-size: 12.5px;
     color: var(--text-secondary);
     text-decoration: none;
   }
 
   .footer-col a:hover {
-    color: var(--accent);
+    color: var(--link-blue);
+    text-decoration: underline;
   }
 
   .footer-bottom {
-    margin-top: 40px;
-    padding-top: 20px;
-    border-top: 1px solid var(--border);
+    margin-top: 36px;
+    padding-top: 18px;
+    border-top: 1px solid var(--border-subtle);
     display: flex;
-    flex-wrap: wrap;
     justify-content: space-between;
+    flex-wrap: wrap;
     gap: 12px;
-    font-size: 13px;
+    font-size: 12px;
     color: var(--text-muted);
   }
 
@@ -131,11 +132,16 @@ const base = import.meta.env.BASE_URL.replace(/\/?$/, "/");
   }
 
   .footer-bottom a {
+    color: var(--link-blue);
     text-decoration: underline;
     text-underline-offset: 2px;
   }
 
-  @media (max-width: 768px) {
+  .footer-bottom a:hover {
+    text-decoration: underline;
+  }
+
+  @media (max-width: 760px) {
     .footer-grid {
       grid-template-columns: 1fr;
       gap: 28px;

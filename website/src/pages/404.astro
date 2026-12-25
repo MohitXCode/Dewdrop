@@ -6,34 +6,73 @@ const base = import.meta.env.BASE_URL.replace(/\/?$/, "/");
 ---
 
 <BaseLayout title={`Page not found — ${SITE.name}`} canonicalPath="404.html">
-  <section class="section not-found">
-    <div class="container nf-inner">
-      <img src={`${base}brand/logo.svg`} alt="" width="56" height="56" />
-      <h1>Page not found</h1>
-      <p>The page you requested does not exist or has moved.</p>
-      <a class="btn btn-primary" href={base}>Return home</a>
+  <section class="section band-white not-found">
+    <div class="container nf-stage">
+      <div class="nf-card">
+        <div class="nf-mark" aria-hidden="true">
+          <img src={`${base}brand/logo.svg`} alt="" width="64" height="64" />
+        </div>
+        <span class="launch-label">404 · Page not found</span>
+        <h1>Nothing on this widget yet.</h1>
+        <p>
+          The page you requested has moved or does not exist. Return to the
+          Dewdrop gallery or jump straight to the Windows installer.
+        </p>
+        <div class="nf-actions">
+          <a class="btn btn-primary" href={base}>Return home</a>
+          <a class="btn btn-secondary" href={`${base}#download`}>Download {SITE.version}</a>
+        </div>
+      </div>
     </div>
   </section>
 </BaseLayout>
 
 <style>
-  .nf-inner {
+  .nf-stage {
+    max-width: 680px;
+    padding-block: 36px;
+  }
+
+  .nf-card {
+    background: var(--bg-muted);
+    border-radius: var(--radius-cards);
+    padding: 52px 36px;
     text-align: center;
-    padding-block: 48px;
     display: flex;
     flex-direction: column;
     align-items: center;
     gap: 14px;
   }
 
+  .nf-mark {
+    width: 88px;
+    height: 88px;
+    border-radius: 24px;
+    background: var(--bg-elevated);
+    border: 1px solid var(--border);
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    margin-bottom: 6px;
+  }
+
   h1 {
     margin: 0;
-    font-size: 2rem;
-    letter-spacing: -0.025em;
+    font-size: clamp(1.75rem, 3.2vw, 2.35rem);
+    font-weight: 600;
+    letter-spacing: -0.02em;
   }
 
   p {
     margin: 0 0 8px;
+    max-width: 440px;
     color: var(--text-secondary);
+  }
+
+  .nf-actions {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 12px;
   }
 </style>
