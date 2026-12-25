@@ -73,6 +73,8 @@ const base = import.meta.env.BASE_URL.replace(/\/?$/, "/");
 
   .featured-story {
     padding: 24px;
+    min-width: 0;
+    overflow: hidden;
     display: flex;
     flex-direction: column;
     justify-content: space-between;
@@ -111,6 +113,8 @@ const base = import.meta.env.BASE_URL.replace(/\/?$/, "/");
     display: flex;
     justify-content: center;
     align-items: center;
+    min-width: 0;
+    max-width: 100%;
     padding: 16px;
     border-radius: 12px;
     background: var(--bg-subtle);
@@ -118,6 +122,7 @@ const base = import.meta.env.BASE_URL.replace(/\/?$/, "/");
   }
 
   .fs-media .shot-img {
+    max-width: 100%;
     max-height: 260px;
     width: auto;
     height: auto;
