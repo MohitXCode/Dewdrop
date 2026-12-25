@@ -24,4 +24,6 @@ Dewdrop includes an optional, distraction-free Pomodoro Focus Mode backed by Rus
 - **Backup safety:** Importing a JSON backup normalizes any `running`/`paused` rows so the single-active-session unique index is never violated.
 - **Task safety:** Focus Mode never auto-completes a task when a timer finishes. Deleting a task sets `task_id` to `NULL` while preserving `task_title_snapshot` for future history.
 - **Tray integration:** The system tray shows live timer status (`Focus · 24:15` / `Paused` / `Idle`) with `Start` / `Pause` / `Resume` and `End Focus Session` actions.
-- **Limitations:** Reminders and timer notifications run while Dewdrop is open or minimized to the system tray. If Dewdrop is fully exited, the active session is recovered on next launch.
+- **Notifications & sound:** Completion notifications use Windows native toast notifications (`show_native_notification`). **Completion sound** plays the Windows notification sound when **Completion notifications** is enabled; sound does not play independently when visual notifications are disabled.
+- **Live sync:** Natural completions, skips, ends, restarts, and cross-timer switches emit `dewdrop://data-changed` (`focus,time`) and trigger immediate `taskTimeTotals` / `timeHistory` / Insights refreshes across all open windows.
+- **Limitations:** Reminders and timer notifications run while Dewdrop is open or minimized to the system tray. If Dewdrop is fully exited, the active session is recovered on next launch. Visual toast delivery remains subject to Windows Focus Assist / Do Not Disturb settings.

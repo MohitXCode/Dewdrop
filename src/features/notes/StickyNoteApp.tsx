@@ -8,6 +8,7 @@ import {
   Check,
   CheckSquare,
   Copy,
+  Flag,
   Italic,
   List,
   ListOrdered,
@@ -40,10 +41,14 @@ import {
   extractNotePlainText,
   NOTE_COLOR_LIST,
   NOTE_PRESETS,
-  parseNoteDocument,
+  parseNoteDocumentWithRecovery,
   resolveNotePalette,
 } from "@/features/notes/noteColors";
 import { isTauriRuntime } from "@/services/dewdropService";
+import { getQuickDueDate } from "@/utils/dates";
+import { parsePriorityShortcut, PRIORITY_DISPLAY_META } from "@/utils/priorityParse";
+import { getDefaultInboxListId } from "@/utils/taskCreation";
+import type { Task } from "@/types/task";
 import type { TaskListModel } from "@/types/list";
 import type {
   NoteBlock,
@@ -69,6 +74,7 @@ export default function StickyNoteApp() {
   const [title, setTitle] = useState("");
   const [doc, setDoc] = useState<NoteDocument>(createEmptyNoteDocument);
   const [loadError, setLoadError] = useState<string | null>(null);
+  const [recoveryNotice, setRecoveryNotice] = useState<string | null>(null);
   const [saveState, setSaveState] = useState<"saved" | "saving" | "dirty" | "error">("saved");
   const [saveError, setSaveError] = useState<string | null>(null);
   const [showColors, setShowColors] = useState(false);
@@ -86,7 +92,24 @@ export default function StickyNoteApp() {
   const [lists, setLists] = useState<TaskListModel[]>([]);
   const [convertText, setConvertText] = useState<string | null>(null);
   const [convertListId, setConvertListId] = useState<string>("");
+  const [convertDueDate, setConvertDueDate] = useState<string | null>(null);
+  const [convertKeepLiteral, setConvertKeepLiteral] = useState(false);
   const [convertBusy, setConvertBusy] = useState(false);
+  const [convertError, setConvertError] = useState<string | null>(null);
+  const [convertNotice, setConvertNotice] = useState<{
+    taskId: string;
+    listId: string;
+    message: string;
+  } | null>(null);
+  const [lastConverted, setLastConverted] = useState<{
+    taskId: string;
+    listId: string;
+    signature: string;
+  } | null>(null);
+  const convertBusyRef = useRef(false);
+  const convertNoticeTimerRef = useRef<number | null>(null);
+  const convertBodyRef = useRef<HTMLDivElement>(null);
+  const convertInputRef = useRef<HTMLInputElement>(null);
   const [activeBlockId, setActiveBlockId] = useState<string>("b-1");
   const selectionRef = useRef<{ blockId: string; start: number; end: number }>({
     blockId: "b-1",
@@ -160,10 +183,25 @@ export default function StickyNoteApp() {
       setNote(loaded);
       noteRef.current = loaded;
       setTitle(loaded.title);
-      setDoc(parseNoteDocument(loaded.contentJson));
+      const parsed = parseNoteDocumentWithRecovery(loaded.contentJson, loaded.contentText);
+      if (parsed.status === "invalid") {
+        setRecoveryNotice(null);
+        setLoadError(
+          parsed.reason === "unsupported_version"
+            ? "This note uses an unsupported newer document format. Editing is paused to protect the original data."
+            : "This note's saved document format is corrupted. Editing is paused to protect the original data.",
+        );
+        return;
+      }
+      setRecoveryNotice(
+        parsed.status === "recovered_text"
+          ? "Recovered plain text from a malformed note. Original data is preserved until you edit."
+          : null,
+      );
+      setDoc(parsed.doc);
       revRef.current = loaded.revision;
       setLists(taskLists);
-      setConvertListId(taskLists[0]?.id ?? "");
+      setConvertListId(getDefaultInboxListId(taskLists));
       setLoadError(null);
       setSaveState("saved");
     } catch (err) {
@@ -310,19 +348,97 @@ export default function StickyNoteApp() {
     });
   };
 
+  const openConvertPanel = (prefill: string) => {
+    setConvertText(prefill);
+    setConvertListId((prev) =>
+      prev && lists.some((l) => l.id === prev) ? prev : getDefaultInboxListId(lists),
+    );
+    setConvertDueDate(null);
+    setConvertKeepLiteral(false);
+    setConvertError(null);
+    window.requestAnimationFrame(() => {
+      if (convertBodyRef.current) {
+        convertBodyRef.current.scrollTop = 0;
+      }
+      convertInputRef.current?.focus();
+    });
+  };
+
+  const parsedConvertPriority =
+    convertText !== null && !convertKeepLiteral ? parsePriorityShortcut(convertText) : null;
+
   const handleConvertToTask = async () => {
-    if (!convertText?.trim() || convertBusy || !isTauriRuntime()) return;
+    const trimmed = convertText?.trim() ?? "";
+    if (!trimmed || convertBusyRef.current || !isTauriRuntime()) return;
+    if (
+      parsedConvertPriority &&
+      parsedConvertPriority.hasMatch &&
+      !parsedConvertPriority.strippedTitle.trim()
+    ) {
+      setConvertError("Enter a task title (not only a priority shortcut).");
+      return;
+    }
+    const finalTitle =
+      parsedConvertPriority && parsedConvertPriority.hasMatch
+        ? parsedConvertPriority.cleanTitle
+        : trimmed;
+    const targetPriority =
+      parsedConvertPriority && parsedConvertPriority.priority !== null
+        ? parsedConvertPriority.priority
+        : undefined;
+    convertBusyRef.current = true;
     setConvertBusy(true);
+    setConvertError(null);
+    const targetListId = convertListId || getDefaultInboxListId(lists);
+    const targetListName = lists.find((l) => l.id === targetListId)?.name ?? "Inbox";
+    const todayIso = getQuickDueDate("today");
+    const tomorrowIso = getQuickDueDate("tomorrow");
     try {
-      await invoke("create_task", {
+      const created = await invoke<Task>("create_task", {
         input: {
-          listId: convertListId || undefined,
-          title: convertText.trim().slice(0, 200),
+          listId: targetListId,
+          title: finalTitle.slice(0, 200),
+          priority: targetPriority,
+          dueDate: convertDueDate,
         },
       });
+      const dueSuffix =
+        convertDueDate === todayIso
+          ? " for today"
+          : convertDueDate === tomorrowIso
+            ? " for tomorrow"
+            : convertDueDate
+              ? ` for ${convertDueDate}`
+              : "";
+      const sig = `${trimmed}|${targetListId}|${convertDueDate ?? ""}`;
+      setLastConverted({ taskId: created.id, listId: created.listId, signature: sig });
+      setConvertNotice({
+        taskId: created.id,
+        listId: created.listId,
+        message: `Task added to ${targetListName}${dueSuffix}`,
+      });
+      if (convertNoticeTimerRef.current !== null) {
+        window.clearTimeout(convertNoticeTimerRef.current);
+      }
+      convertNoticeTimerRef.current = window.setTimeout(() => {
+        setConvertNotice(null);
+      }, 7000);
       setConvertText(null);
+    } catch (err) {
+      setConvertError(err instanceof Error ? err.message : String(err));
     } finally {
+      convertBusyRef.current = false;
       setConvertBusy(false);
+    }
+  };
+
+  const handleViewConvertedTask = async (taskId: string, listId: string) => {
+    if (!isTauriRuntime()) return;
+    try {
+      await invoke("focus_task_in_widget", { taskId, listId });
+      setConvertNotice(null);
+    } catch (err) {
+      setConvertError(err instanceof Error ? err.message : String(err));
     }
   };
 
@@ -779,9 +895,11 @@ export default function StickyNoteApp() {
                 role="menuitem"
                 onClick={() => {
                   const selection = window.getSelection()?.toString().trim();
-                  setConvertText(
-                    selection || title || extractNotePlainText(doc).split("\n")[0] || "",
-                  );
+                  const firstLine = extractNotePlainText(doc)
+                    .split("\n")
+                    .map((l) => l.trim())
+                    .find(Boolean);
+                  openConvertPanel(selection || title.trim() || firstLine || "");
                   setShowMore(false);
                 }}
                 className="flex w-full items-center gap-2 rounded px-2 py-1.5 text-left hover:opacity-80"
@@ -834,6 +952,30 @@ export default function StickyNoteApp() {
             </div>
           )}
         </header>
+
+        {recoveryNotice && (
+          <div
+            role="status"
+            className="flex items-center justify-between gap-2 border-b px-3 py-1.5 text-[11px]"
+            style={{
+              backgroundColor: "var(--surface-elevated)",
+              borderColor: "var(--border-subtle)",
+              color: "var(--text-primary)",
+            }}
+          >
+            <span className="truncate" title={recoveryNotice}>
+              {recoveryNotice}
+            </span>
+            <button
+              type="button"
+              aria-label="Dismiss recovery notice"
+              onClick={() => setRecoveryNotice(null)}
+              className="dewdrop-focus shrink-0 rounded p-0.5 opacity-70 hover:opacity-100"
+            >
+              <X className="h-3 w-3" />
+            </button>
+          </div>
+        )}
 
         {noteMissingAsset && (
           <div
@@ -1002,10 +1144,10 @@ export default function StickyNoteApp() {
                 {block.type === "checklist" && text.trim() && (
                   <button
                     type="button"
-                    title="Convert to task"
+                    title="Convert checklist item to task"
                     aria-label="Convert checklist item to task"
-                    onClick={() => setConvertText(text.trim())}
-                    className="mt-0.5 hidden shrink-0 rounded p-0.5 group-hover:inline-flex"
+                    onClick={() => openConvertPanel(text.trim())}
+                    className="dewdrop-focus mt-0.5 hidden shrink-0 rounded p-0.5 group-focus-within:inline-flex group-hover:inline-flex"
                     style={{ color: palette.muted }}
                   >
                     <Plus className="h-3 w-3" />
@@ -1019,49 +1161,234 @@ export default function StickyNoteApp() {
         {convertText !== null && (
           <div
             role="dialog"
+            aria-modal="true"
             aria-label="Convert to task"
-            className="space-y-2 border-t px-3 py-2 text-xs"
-            style={{ borderColor: palette.border }}
+            className="absolute inset-0 z-30 flex flex-col text-xs backdrop-blur-sm"
+            style={{
+              backgroundColor: palette.bg,
+              color: palette.fg,
+            }}
+            onKeyDown={(e) => {
+              if (e.key === "Escape") {
+                e.preventDefault();
+                setConvertText(null);
+              }
+            }}
           >
-            <p className="font-medium">Convert to task</p>
-            <input
-              type="text"
-              aria-label="Task title"
-              value={convertText}
-              onChange={(e) => setConvertText(e.target.value)}
-              className="dewdrop-focus w-full rounded border bg-transparent px-2 py-1 text-xs"
+            <div
+              className="flex shrink-0 items-center justify-between gap-2 border-b px-3 py-2"
               style={{ borderColor: palette.border }}
-            />
-            <div className="flex items-center gap-1.5">
-              <select
-                aria-label="Destination list"
-                value={convertListId}
-                onChange={(e) => setConvertListId(e.target.value)}
-                className="min-w-0 flex-1 rounded border bg-transparent px-1.5 py-1 text-[11px]"
-                style={{ borderColor: palette.border }}
+            >
+              <p className="font-semibold">Convert to task</p>
+              <button
+                type="button"
+                aria-label="Close conversion panel"
+                onClick={() => setConvertText(null)}
+                className="dewdrop-focus rounded p-0.5 hover:opacity-80"
+                style={{ color: palette.muted }}
               >
-                {lists.map((l) => (
-                  <option key={l.id} value={l.id} style={{ color: "#111" }}>
-                    {l.name}
-                  </option>
-                ))}
-              </select>
+                <X className="h-3.5 w-3.5" aria-hidden="true" />
+              </button>
+            </div>
+
+            <div
+              ref={convertBodyRef}
+              className="dewdrop-scroll min-h-0 flex-1 space-y-2.5 overflow-y-auto px-3 py-2.5"
+            >
+              {lastConverted &&
+                lastConverted.signature ===
+                  `${convertText.trim()}|${convertListId || getDefaultInboxListId(lists)}|${convertDueDate ?? ""}` && (
+                  <p
+                    className="rounded border px-2 py-1 text-[10.5px]"
+                    style={{ borderColor: palette.border, color: palette.muted }}
+                  >
+                    Already added just now ·{" "}
+                    <button
+                      type="button"
+                      onClick={() =>
+                        void handleViewConvertedTask(lastConverted.taskId, lastConverted.listId)
+                      }
+                      className="dewdrop-focus underline hover:opacity-80"
+                      style={{ color: palette.accent }}
+                    >
+                      View task
+                    </button>
+                  </p>
+                )}
+
+              {convertError && (
+                <p
+                  role="alert"
+                  className="rounded bg-red-500/15 px-2 py-1 text-[11px] text-red-700 dark:text-red-300"
+                >
+                  {convertError}
+                </p>
+              )}
+
+              <label className="block space-y-1">
+                <span className="text-[10.5px] font-medium" style={{ color: palette.muted }}>
+                  Task title
+                </span>
+                <input
+                  ref={convertInputRef}
+                  type="text"
+                  aria-label="Task title"
+                  autoFocus
+                  value={convertText}
+                  onChange={(e) => {
+                    setConvertText(e.target.value);
+                    setConvertKeepLiteral(false);
+                    setConvertError(null);
+                  }}
+                  onKeyDown={(e) => {
+                    if (e.key === "Enter" && !e.shiftKey) {
+                      e.preventDefault();
+                      void handleConvertToTask();
+                    }
+                  }}
+                  className="dewdrop-focus w-full rounded border bg-transparent px-2 py-1 text-xs"
+                  style={{ borderColor: palette.border }}
+                />
+              </label>
+
+              {parsedConvertPriority && parsedConvertPriority.priority !== null && (
+                <div className="flex items-center gap-1.5 text-[10.5px]">
+                  <span
+                    className="inline-flex items-center gap-1 rounded-full px-2 py-0.5 font-medium"
+                    style={{
+                      backgroundColor: "var(--surface-hover)",
+                      color:
+                        parsedConvertPriority.priority === "none"
+                          ? "var(--text-secondary)"
+                          : PRIORITY_DISPLAY_META[parsedConvertPriority.priority].colorVar,
+                    }}
+                  >
+                    <Flag className="h-2.5 w-2.5" aria-hidden="true" />
+                    {PRIORITY_DISPLAY_META[parsedConvertPriority.priority].label}
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => setConvertKeepLiteral(true)}
+                    className="underline opacity-75 hover:opacity-100"
+                    style={{ color: palette.muted }}
+                  >
+                    Keep literal text
+                  </button>
+                </div>
+              )}
+
+              <label className="block space-y-1">
+                <span className="text-[10.5px] font-medium" style={{ color: palette.muted }}>
+                  Add to
+                </span>
+                <select
+                  aria-label="Add to"
+                  value={convertListId}
+                  onChange={(e) => setConvertListId(e.target.value)}
+                  className="dewdrop-focus w-full truncate rounded border bg-transparent px-1.5 py-1 text-[11px]"
+                  style={{ borderColor: palette.border }}
+                >
+                  {lists.map((l) => (
+                    <option key={l.id} value={l.id} style={{ color: "#111" }}>
+                      {l.name}
+                    </option>
+                  ))}
+                </select>
+              </label>
+
+              <div className="space-y-1">
+                <span className="block text-[10.5px] font-medium" style={{ color: palette.muted }}>
+                  Due date
+                </span>
+                <div className="flex flex-wrap items-center gap-1">
+                  {(
+                    [
+                      { label: "No date", value: null },
+                      { label: "Today", value: getQuickDueDate("today") },
+                      { label: "Tomorrow", value: getQuickDueDate("tomorrow") },
+                    ] as const
+                  ).map((opt) => {
+                    const active = convertDueDate === opt.value;
+                    return (
+                      <button
+                        key={opt.label}
+                        type="button"
+                        onClick={() => setConvertDueDate(opt.value)}
+                        aria-pressed={active}
+                        className="dewdrop-focus rounded border px-1.5 py-0.5 text-[10.5px] font-medium"
+                        style={{
+                          borderColor: active ? palette.accent : palette.border,
+                          backgroundColor: active ? palette.accent : "transparent",
+                          color: active ? "#fff" : palette.fg,
+                        }}
+                      >
+                        {opt.label}
+                      </button>
+                    );
+                  })}
+                  <input
+                    type="date"
+                    aria-label="Choose date"
+                    value={convertDueDate ?? ""}
+                    onChange={(e) => setConvertDueDate(e.target.value || null)}
+                    className="dewdrop-focus rounded border bg-transparent px-1 py-0.5 text-[10.5px]"
+                    style={{ borderColor: palette.border }}
+                  />
+                </div>
+              </div>
+            </div>
+
+            <div
+              className="flex shrink-0 items-center justify-end gap-1.5 border-t px-3 py-2"
+              style={{ borderColor: palette.border }}
+            >
+              <button
+                type="button"
+                onClick={() => setConvertText(null)}
+                className="dewdrop-focus rounded px-2.5 py-1 text-[11px]"
+                style={{ color: palette.muted }}
+              >
+                Cancel
+              </button>
               <button
                 type="button"
                 disabled={!convertText.trim() || convertBusy}
                 onClick={() => void handleConvertToTask()}
-                className="rounded px-2 py-1 text-[11px] font-medium text-white disabled:opacity-50"
+                className="dewdrop-focus rounded px-3 py-1 text-[11px] font-medium text-white disabled:opacity-50"
                 style={{ backgroundColor: palette.accent }}
               >
-                Add
+                {convertBusy ? "Adding..." : "Add task"}
+              </button>
+            </div>
+          </div>
+        )}
+
+        {convertNotice && convertText === null && (
+          <div
+            role="status"
+            aria-live="polite"
+            className="flex items-center justify-between gap-2 border-t px-3 py-1.5 text-[11px]"
+            style={{ borderColor: palette.border }}
+          >
+            <span className="truncate">{convertNotice.message}</span>
+            <div className="flex shrink-0 items-center gap-2">
+              <button
+                type="button"
+                onClick={() =>
+                  void handleViewConvertedTask(convertNotice.taskId, convertNotice.listId)
+                }
+                className="dewdrop-focus font-semibold underline hover:opacity-80"
+                style={{ color: palette.accent }}
+              >
+                View task
               </button>
               <button
                 type="button"
-                onClick={() => setConvertText(null)}
-                className="rounded px-1.5 py-1 text-[11px]"
-                style={{ color: palette.muted }}
+                aria-label="Dismiss confirmation"
+                onClick={() => setConvertNotice(null)}
+                className="dewdrop-focus rounded p-0.5 opacity-70 hover:opacity-100"
               >
-                Cancel
+                <X className="h-3 w-3" />
               </button>
             </div>
           </div>

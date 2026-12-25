@@ -181,6 +181,9 @@ impl TimerCoordinator {
         if let Some(s) = sw {
             emit_stopwatch_snapshot(app, s);
         }
+        if focus.is_some() || sw.is_some() {
+            crate::emit_data_changed(app, "focus,time");
+        }
     }
 
     #[allow(dead_code)]

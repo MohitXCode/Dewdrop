@@ -1,5 +1,6 @@
 import { invoke } from "@tauri-apps/api/core";
 import { getCurrentWindow } from "@tauri-apps/api/window";
+import type { TaskAttachment } from "@/types/attachment";
 import type { BackupPreview, ImportMode, ImportSummary } from "@/types/backup";
 import {
   DEFAULT_FOCUS_SNAPSHOT,
@@ -41,6 +42,15 @@ import {
 
 export type NotificationPermissionState = "granted" | "prompt" | "denied" | "unsupported";
 
+export interface NotificationDiagnostics {
+  status: "available" | "disabled" | "unknown";
+  permissionState: NotificationPermissionState;
+  windowsGlobalEnabled: boolean | null;
+  windowsAppEnabled: boolean | null;
+  restrictionReason: "global_disabled" | "app_disabled" | "permission_denied" | null;
+  canOpenSystemSettings: boolean;
+}
+
 export interface DewdropAdapter {
   listLists(): Promise<TaskListModel[]>;
   createList(input: CreateListInput): Promise<TaskListModel>;
@@ -51,7 +61,12 @@ export interface DewdropAdapter {
   updateTask(input: UpdateTaskInput): Promise<UpdateTaskOutcome>;
   deleteTask(id: string): Promise<void>;
   deleteFutureOccurrences(id: string): Promise<Task[]>;
-  restoreTask(task: Task, subtasks?: Subtask[], tagIds?: string[]): Promise<Task[]>;
+  restoreTask(
+    task: Task,
+    subtasks?: Subtask[],
+    tagIds?: string[],
+    attachments?: TaskAttachment[],
+  ): Promise<Task[]>;
   clearCompletedTasks(listId?: string): Promise<Task[]>;
   reorderTasks(listId: string, orderedIds: string[]): Promise<Task[]>;
   moveTaskToList(taskId: string, targetListId: string): Promise<Task[]>;
@@ -75,6 +90,8 @@ export interface DewdropAdapter {
   getQuickCaptureShortcutStatus(): Promise<GlobalShortcutStatus>;
   retryQuickCaptureShortcut(): Promise<GlobalShortcutStatus>;
   getNotificationPermissionState(): Promise<NotificationPermissionState>;
+  getNotificationDiagnostics(): Promise<NotificationDiagnostics>;
+  openSystemNotificationSettings(): Promise<void>;
   sendTestNotification(): Promise<void>;
   hideWindow(): Promise<void>;
   openQuickCapture(): Promise<void>;
@@ -134,7 +151,7 @@ function createLocalPreviewAdapter(): DewdropAdapter {
     }
     const now = Date.now();
     const initial: TaskListModel[] = [
-      { id: "default", name: "Today", position: 0, createdAt: now, updatedAt: now },
+      { id: "default", name: "Inbox", position: 0, createdAt: now, updatedAt: now },
     ];
     window.localStorage.setItem(STORAGE_LISTS_KEY, JSON.stringify(initial));
     return initial;
@@ -724,6 +741,17 @@ function createLocalPreviewAdapter(): DewdropAdapter {
     async getNotificationPermissionState() {
       return "granted";
     },
+    async getNotificationDiagnostics() {
+      return {
+        status: "unknown",
+        permissionState: "granted",
+        windowsGlobalEnabled: null,
+        windowsAppEnabled: null,
+        restrictionReason: null,
+        canOpenSystemSettings: false,
+      };
+    },
+    async openSystemNotificationSettings() {},
     async getGlobalShortcutStatus() {
       const prefs = readPrefs();
       return {
@@ -954,8 +982,8 @@ const tauriAdapter: DewdropAdapter = {
     await invoke("delete_task", { id });
   },
   deleteFutureOccurrences: (id) => invoke<Task[]>("delete_future_occurrences", { id }),
-  restoreTask: (task, subtasks, tagIds) =>
-    invoke<Task[]>("restore_task", { task, subtasks, tagIds }),
+  restoreTask: (task, subtasks, tagIds, attachments) =>
+    invoke<Task[]>("restore_task", { task, subtasks, tagIds, attachments }),
   clearCompletedTasks: (listId) => invoke<Task[]>("clear_completed_tasks", { listId }),
   reorderTasks: (listId, orderedIds) => invoke<Task[]>("reorder_tasks", { listId, orderedIds }),
   moveTaskToList: (taskId, targetListId) =>
@@ -985,6 +1013,10 @@ const tauriAdapter: DewdropAdapter = {
   retryQuickCaptureShortcut: () => invoke<GlobalShortcutStatus>("retry_quick_capture_shortcut"),
   getNotificationPermissionState: () =>
     invoke<NotificationPermissionState>("get_notification_permission_state"),
+  getNotificationDiagnostics: () => invoke<NotificationDiagnostics>("get_notification_diagnostics"),
+  openSystemNotificationSettings: async () => {
+    await invoke("open_system_notification_settings");
+  },
   sendTestNotification: async () => {
     await invoke("send_test_notification");
   },

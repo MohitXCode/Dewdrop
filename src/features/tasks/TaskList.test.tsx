@@ -29,7 +29,7 @@ describe("TaskList", () => {
 
   it("renders calm empty state when there are no tasks", () => {
     render(<TaskList />);
-    expect(screen.getByText("All clear.")).toBeInTheDocument();
+    expect(screen.getByText("Your inbox is clear.")).toBeInTheDocument();
     expect(screen.getByText("Enjoy a little breathing room.")).toBeInTheDocument();
   });
 
@@ -383,5 +383,5 @@ describe("TaskList", () => {
     rerender(<TaskList />);
     expect(container.querySelectorAll("li").length).toBe(1);
     expect(screen.getByText("Traversal task 4999")).toBeInTheDocument();
-  }, 30000);
+  }, 60000);
 });

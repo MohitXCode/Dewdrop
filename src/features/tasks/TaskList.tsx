@@ -98,6 +98,10 @@ export function TaskList() {
   const showTagsOnTasks = useAppStore((state) => state.preferences.showTagsOnTasks);
   const expandedTaskIds = useAppStore((state) => state.preferences.expandedTaskIds);
   const addingSubtaskForTaskId = useAppStore((state) => state.addingSubtaskForTaskId);
+  const highlightedTaskId = useAppStore((state) => state.highlightedTaskId);
+  const clearHighlightedTask = useAppStore((state) => state.clearHighlightedTask);
+  const selectSmartView = useAppStore((state) => state.selectSmartView);
+  const selectList = useAppStore((state) => state.selectList);
   const isLoading = useAppStore((state) => state.isLoading);
   const error = useAppStore((state) => state.error);
   const lastDeletedTask = useAppStore((state) => state.lastDeletedTask);
@@ -319,6 +323,26 @@ export function TaskList() {
     setDropTargetId(null);
   }, []);
 
+  useEffect(() => {
+    if (!highlightedTaskId) return;
+    const raf = window.requestAnimationFrame(() => {
+      const el = document.querySelector<HTMLElement>(`[data-task-id="${highlightedTaskId}"]`);
+      if (el && typeof el.scrollIntoView === "function") {
+        const reduced =
+          typeof window.matchMedia === "function" &&
+          window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+        el.scrollIntoView({ behavior: reduced ? "auto" : "smooth", block: "nearest" });
+      }
+    });
+    const timer = window.setTimeout(() => {
+      clearHighlightedTask();
+    }, 2200);
+    return () => {
+      window.cancelAnimationFrame(raf);
+      window.clearTimeout(timer);
+    };
+  }, [highlightedTaskId, clearHighlightedTask]);
+
   if (isLoading) {
     return (
       <div className="flex flex-1 items-center justify-center px-4 py-8">
@@ -328,8 +352,12 @@ export function TaskList() {
   }
 
   const animateEntries = visibleTasks.length <= 60;
+  const highlightedIndex = highlightedTaskId
+    ? visibleTasks.findIndex((t) => t.id === highlightedTaskId)
+    : -1;
+  const effectiveLimit = highlightedIndex >= renderLimit ? highlightedIndex + 1 : renderLimit;
   const renderedTasks =
-    visibleTasks.length > renderLimit ? visibleTasks.slice(0, renderLimit) : visibleTasks;
+    visibleTasks.length > effectiveLimit ? visibleTasks.slice(0, effectiveLimit) : visibleTasks;
 
   const expandRenderLimit = () => {
     setRenderState({
@@ -369,15 +397,35 @@ export function TaskList() {
         {visibleTasks.length === 0 ? (
           <div className="dewdrop-panel-enter flex h-full min-h-[200px] flex-col items-center justify-center gap-2.5 px-4 text-center">
             <BrandMark variant="gradient" size={40} />
-            <div className="space-y-0.5">
+            <div className="space-y-1">
               <p className="text-[13.5px] font-medium text-[var(--text-primary)]">
-                {isSearchOpen ? "No matching tasks." : "All clear."}
+                {isSearchOpen
+                  ? "No matching tasks."
+                  : activeSmartView === "smart:today"
+                    ? "Nothing scheduled for today."
+                    : !activeSmartView && selectedListId === "default"
+                      ? "Your inbox is clear."
+                      : "All clear."}
               </p>
               <p className="text-[12px] text-[var(--text-muted)]">
                 {isSearchOpen
                   ? "Try a different search term or filter."
-                  : "Enjoy a little breathing room."}
+                  : activeSmartView === "smart:today"
+                    ? "Tasks without a due date live in Inbox."
+                    : "Enjoy a little breathing room."}
               </p>
+              {!isSearchOpen && activeSmartView === "smart:today" && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    selectSmartView(null);
+                    void selectList("default");
+                  }}
+                  className="dewdrop-focus mt-1 inline-flex items-center rounded-[var(--radius-sm)] px-2.5 py-1 text-[11.5px] font-medium text-[var(--accent-primary)] transition-colors hover:bg-[var(--accent-soft)]"
+                >
+                  Open Inbox
+                </button>
+              )}
             </div>
           </div>
         ) : (
@@ -398,6 +446,7 @@ export function TaskList() {
                   animateEntry={animateEntries}
                   isDragging={draggingId === task.id}
                   isDropTarget={dropTargetId === task.id}
+                  isHighlighted={highlightedTaskId === task.id}
                   onDragStartTask={handleDragStart}
                   onDragOverTask={handleDragOver}
                   onDropTask={handleDrop}

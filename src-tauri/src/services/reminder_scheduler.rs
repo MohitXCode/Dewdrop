@@ -626,4 +626,118 @@ mod tests {
         let prefs = load_privacy_safe_preferences(&db);
         assert!(!prefs.show_task_title_in_notifications);
     }
+
+    #[test]
+    fn fires_multiple_reminders_sharing_exact_timestamp_without_dropping_any() {
+        let db = Database::open_in_memory().expect("db");
+        let t1 = task_service::create_task(
+            &db,
+            CreateTaskInput {
+                title: "First simultaneous reminder".into(),
+                reminder_at: Some(2_000),
+                ..Default::default()
+            },
+        )
+        .expect("create t1");
+        let t2 = task_service::create_task(
+            &db,
+            CreateTaskInput {
+                title: "Second simultaneous reminder".into(),
+                reminder_at: Some(2_000),
+                ..Default::default()
+            },
+        )
+        .expect("create t2");
+
+        let prefs = AppPreferences::default();
+        let pending = vec![
+            sample_pending(&t1.id, &t1.title, 2_000),
+            sample_pending(&t2.id, &t2.title, 2_000),
+        ];
+        let plan = evaluate_due_reminders(2_500, 12 * 60, &pending, &prefs);
+        assert_eq!(plan.to_notify.len(), 2);
+
+        let mut fired_ids = Vec::new();
+        for due in &plan.to_notify {
+            let marked = dispatch_single_notification(&db, due, 2_500, || {
+                fired_ids.push(due.id.clone());
+                Ok(())
+            })
+            .expect("dispatch");
+            assert!(marked);
+        }
+        assert_eq!(fired_ids, vec![t1.id.clone(), t2.id.clone()]);
+
+        let tasks = task_service::list_tasks(&db).expect("list");
+        assert!(tasks.iter().all(|t| t.reminder_fired_at == Some(2_500)));
+    }
+
+    #[test]
+    fn handles_midnight_quiet_hours_and_disabled_reminders() {
+        let prefs = AppPreferences {
+            quiet_hours_enabled: true,
+            quiet_hours_start: "22:00".into(),
+            quiet_hours_end: "08:00".into(),
+            ..Default::default()
+        };
+        let pending = vec![sample_pending("t1", "Late night task", 1_000_000)];
+
+        // 23:59 -> quiet
+        assert!(
+            evaluate_due_reminders(1_005_000, 23 * 60 + 59, &pending, &prefs)
+                .to_notify
+                .is_empty()
+        );
+        // 00:00 (midnight boundary) -> quiet
+        assert!(evaluate_due_reminders(1_005_000, 0, &pending, &prefs)
+            .to_notify
+            .is_empty());
+        // 07:59 -> quiet
+        assert!(
+            evaluate_due_reminders(1_005_000, 7 * 60 + 59, &pending, &prefs)
+                .to_notify
+                .is_empty()
+        );
+        // 08:00 (end boundary) -> awake, fires
+        assert_eq!(
+            evaluate_due_reminders(1_005_000, 8 * 60, &pending, &prefs)
+                .to_notify
+                .len(),
+            1
+        );
+
+        let disabled = AppPreferences {
+            reminders_enabled: false,
+            ..Default::default()
+        };
+        let disabled_plan = evaluate_due_reminders(1_005_000, 12 * 60, &pending, &disabled);
+        assert!(disabled_plan.to_notify.is_empty());
+        assert_eq!(disabled_plan.next_wait_ms, None);
+    }
+
+    #[test]
+    fn deleted_task_mid_dispatch_is_not_marked_fired() {
+        let db = Database::open_in_memory().expect("db");
+        let task = task_service::create_task(
+            &db,
+            CreateTaskInput {
+                title: "Delete mid-dispatch".into(),
+                reminder_at: Some(5_000),
+                ..Default::default()
+            },
+        )
+        .expect("create");
+
+        let due = DueNotification {
+            id: task.id.clone(),
+            reminder_at: 5_000,
+            body: task.title.clone(),
+        };
+        let marked = dispatch_single_notification(&db, &due, 5_500, || {
+            task_service::delete_task(&db, &task.id).expect("delete mid-dispatch");
+            Ok(())
+        })
+        .expect("should handle delete cleanly");
+        assert!(!marked);
+    }
 }

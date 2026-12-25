@@ -181,6 +181,13 @@ export function App() {
       }),
     );
     track(
+      listen<{ taskId: string; listId: string }>("dewdrop://navigate-to-task", (event) => {
+        if (!cancelled && event.payload?.taskId) {
+          void appStore.getState().navigateToTask(event.payload.taskId, event.payload.listId);
+        }
+      }),
+    );
+    track(
       listen<{ section: string }>("dewdrop://open-settings-section", (event) => {
         if (!cancelled && event.payload.section) {
           appStore.setState({

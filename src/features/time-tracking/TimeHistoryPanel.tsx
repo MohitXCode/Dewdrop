@@ -1,6 +1,7 @@
 import { useState, type FormEvent } from "react";
 import { ArrowLeft, Clock, Pencil, Plus, Timer, Trash2 } from "lucide-react";
 import { useAppStore } from "@/stores/useAppStore";
+import { useLiveTaskTrackedMs } from "@/features/time-tracking/useLiveTaskTrackedMs";
 import { formatDurationCompact, parseDurationInput } from "@/utils/duration";
 
 export function TimeHistoryPanel() {
@@ -33,9 +34,10 @@ export function TimeHistoryPanel() {
   const [editDuration, setEditDuration] = useState("");
   const [editNotes, setEditNotes] = useState("");
 
+  const persistedTotalMs = history?.totalMs ?? 0;
+  const totalMs = useLiveTaskTrackedMs(taskId ?? "", persistedTotalMs);
   if (!taskId) return null;
 
-  const totalMs = history?.totalMs ?? 0;
   const estimateMs = history?.estimatedDurationMs ?? null;
   const ratio = estimateMs && estimateMs > 0 ? totalMs / estimateMs : 0;
   const isOver = estimateMs !== null && totalMs > estimateMs;

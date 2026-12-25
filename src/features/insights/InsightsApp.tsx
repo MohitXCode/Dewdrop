@@ -138,24 +138,29 @@ export function InsightsApp() {
   useEffect(() => {
     if (!isTauriRuntime()) return;
     let active = true;
-    let unlisten: (() => void) | undefined;
+    const unlisteners: (() => void)[] = [];
     let debounceTimer: number | undefined;
-    void listen("dewdrop://data-changed", () => {
+    const scheduleRefresh = () => {
       window.clearTimeout(debounceTimer);
       debounceTimer = window.setTimeout(() => {
         void loadDataRef.current();
       }, 200);
-    }).then((fn) => {
-      if (!active) {
-        fn();
-      } else {
-        unlisten = fn;
-      }
-    });
+    };
+    const track = (promise: Promise<() => void>) => {
+      void promise.then((fn) => {
+        if (!active) {
+          fn();
+        } else {
+          unlisteners.push(fn);
+        }
+      });
+    };
+    track(listen("dewdrop://data-changed", scheduleRefresh));
+    track(listen("dewdrop://focus-completed", scheduleRefresh));
     return () => {
       active = false;
       window.clearTimeout(debounceTimer);
-      unlisten?.();
+      for (const fn of unlisteners) fn();
     };
   }, []);
 

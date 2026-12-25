@@ -162,7 +162,7 @@ pub fn ensure_default_widget(db: &Database) -> AppResult<DesktopWidget> {
     let list_id = resolve_existing_list_id(&conn, Some(&prefs.selected_list_id))
         .unwrap_or_else(|_| resolve_existing_list_id(&conn, None).ok().flatten());
     let name = if prefs.list_title.trim().is_empty() {
-        "Today".to_string()
+        "Inbox".to_string()
     } else {
         prefs
             .list_title

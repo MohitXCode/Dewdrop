@@ -42,12 +42,81 @@ pub async fn create_widget(
 }
 
 #[tauri::command]
+pub fn sync_window_title(
+    app: AppHandle,
+    window: tauri::WebviewWindow,
+    subject: String,
+) -> AppResult<()> {
+    let title = crate::platform::window_title::format_window_title(&app, Some(&subject));
+    window
+        .set_title(&title)
+        .map_err(|err| AppError::Window(format!("Failed to set window title: {err}")))
+}
+
+#[tauri::command]
 pub fn set_widget_dirty_state(
     window: tauri::WebviewWindow,
     dirty_registry: State<'_, crate::WidgetDirtyRegistry>,
     dirty: bool,
 ) {
     dirty_registry.set_dirty(window.label(), dirty);
+}
+
+#[derive(serde::Serialize, Clone)]
+#[serde(rename_all = "camelCase")]
+struct NavigateToTaskPayload {
+    task_id: String,
+    list_id: String,
+    widget_id: String,
+}
+
+#[tauri::command]
+pub async fn focus_task_in_widget(
+    app: AppHandle,
+    db: State<'_, Database>,
+    task_id: String,
+    list_id: String,
+) -> AppResult<DesktopWidget> {
+    let widgets = widget_service::list_widgets(&db)?;
+    let target = widgets
+        .iter()
+        .find(|w| w.visible && w.list_id.as_deref() == Some(list_id.as_str()))
+        .or_else(|| {
+            widgets
+                .iter()
+                .find(|w| w.list_id.as_deref() == Some(list_id.as_str()))
+        })
+        .or_else(|| widgets.iter().find(|w| w.id == "main"))
+        .or_else(|| widgets.first())
+        .cloned()
+        .ok_or_else(|| AppError::NotFound("No desktop widget available".into()))?;
+
+    let target = if !target.visible {
+        let updated = widget_service::update_widget(
+            &db,
+            UpdateWidgetInput {
+                id: target.id,
+                visible: Some(true),
+                ..Default::default()
+            },
+        )?;
+        notify_widgets_changed(&app);
+        updated
+    } else {
+        target
+    };
+
+    crate::open_widget_window(&app, &target)?;
+    let _ = app.emit_to(
+        target.window_label.as_str(),
+        "dewdrop://navigate-to-task",
+        NavigateToTaskPayload {
+            task_id,
+            list_id,
+            widget_id: target.id.clone(),
+        },
+    );
+    Ok(target)
 }
 
 pub fn hide_or_destroy_widget_window(app: &AppHandle, window_label: &str) {
@@ -93,7 +162,8 @@ pub async fn update_widget(
     let prev_ct = previous.as_ref().map(|p| p.click_through);
     let updated = widget_service::update_widget(&db, input)?;
     if let Some(window) = app.get_webview_window(&updated.window_label) {
-        let _ = window.set_title(&updated.name);
+        let title = crate::platform::window_title::resolve_widget_title(&app, Some(&db), &updated);
+        let _ = window.set_title(&title);
         if updated.visible {
             let _ = window.show();
         } else {

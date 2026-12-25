@@ -1,5 +1,6 @@
 export interface ParsedHashtags {
   cleanTitle: string;
+  strippedTitle: string;
   tags: string[];
 }
 
@@ -14,7 +15,8 @@ const HASHTAG_TOKEN_RE = /(^|\s)(\\)?#([\p{L}\p{N}_-]{1,32})/gu;
  */
 export function parseHashtags(raw: string): ParsedHashtags {
   if (!raw.includes("#")) {
-    return { cleanTitle: raw.trim().replace(/\s+/g, " "), tags: [] };
+    const normalized = raw.trim().replace(/\s+/g, " ");
+    return { cleanTitle: normalized, strippedTitle: normalized, tags: [] };
   }
 
   const found: string[] = [];
@@ -51,10 +53,11 @@ export function parseHashtags(raw: string): ParsedHashtags {
     },
   );
 
-  const cleanTitle = stripped.trim().replace(/\s+/g, " ");
+  const strippedTitle = stripped.trim().replace(/\s+/g, " ");
   // Do not silently strip everything if the entire input was just hashtags
   return {
-    cleanTitle: cleanTitle || raw.trim().replace(/\s+/g, " "),
+    cleanTitle: strippedTitle || raw.trim().replace(/\s+/g, " "),
+    strippedTitle,
     tags: found,
   };
 }

@@ -235,7 +235,7 @@ export const DEFAULT_PREFERENCES: AppPreferences = {
   showEstimateProgress: true,
   includeFocusInTimeTotals: true,
   confirmTimerSwitch: true,
-  listTitle: "Today",
+  listTitle: "Inbox",
   remindersEnabled: true,
   defaultReminderTime: "09:00",
   reminderSoundEnabled: true,

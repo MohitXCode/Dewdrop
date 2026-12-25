@@ -21,6 +21,7 @@ import {
 } from "lucide-react";
 import { IconButton } from "@/components/ui/IconButton";
 import { TagChip } from "@/features/tags/TagChip";
+import { useLiveTaskTrackedMs } from "@/features/time-tracking/useLiveTaskTrackedMs";
 import { SubtaskList } from "@/features/tasks/SubtaskList";
 import { TaskContextMenu } from "@/features/tasks/TaskContextMenu";
 import { TaskProgress } from "@/features/tasks/TaskProgress";
@@ -53,6 +54,7 @@ interface TaskItemProps {
   animateEntry: boolean;
   isDragging: boolean;
   isDropTarget: boolean;
+  isHighlighted?: boolean;
   onDragStartTask: (id: string, event: DragEvent<HTMLLIElement>) => void;
   onDragOverTask: (id: string, event: DragEvent<HTMLLIElement>) => void;
   onDropTask: (id: string, event: DragEvent<HTMLLIElement>) => void;
@@ -72,6 +74,7 @@ export const TaskItem = memo(function TaskItem({
   animateEntry,
   isDragging,
   isDropTarget,
+  isHighlighted = false,
   onDragStartTask,
   onDragOverTask,
   onDropTask,
@@ -82,6 +85,7 @@ export const TaskItem = memo(function TaskItem({
   const [menuAnchor, setMenuAnchor] = useState<{ x: number; y: number } | null>(null);
   const [showAllTags, setShowAllTags] = useState(false);
   const trackedMs = useAppStore((s) => s.taskTimeTotals[task.id]?.totalMs ?? 0);
+  const liveTrackedMs = useLiveTaskTrackedMs(task.id, trackedMs);
   const showTrackedTime = useAppStore((s) => s.preferences.showTrackedTimeOnTasks);
   const attachmentCount = useAppStore((s) => s.attachmentCounts[task.id] ?? 0);
 
@@ -163,6 +167,7 @@ export const TaskItem = memo(function TaskItem({
   return (
     <>
       <li
+        data-task-id={task.id}
         draggable={!isEditing}
         onDragStart={(event) => onDragStartTask(task.id, event)}
         onDragOver={(event) => onDragOverTask(task.id, event)}
@@ -176,7 +181,9 @@ export const TaskItem = memo(function TaskItem({
         className={`dewdrop-row dewdrop-focus group relative flex items-start gap-2.5 pr-2 pl-3 ${
           animateEntry ? "dewdrop-task-enter" : ""
         } ${isDragging ? "opacity-45" : "opacity-100"} ${
-          isDropTarget ? "ring-1 ring-[var(--accent-primary)] bg-[var(--accent-soft)]" : ""
+          isDropTarget || isHighlighted
+            ? "ring-2 ring-[var(--accent-primary)] bg-[var(--accent-soft)]"
+            : ""
         }`}
       >
         <span
@@ -266,7 +273,7 @@ export const TaskItem = memo(function TaskItem({
               Boolean(task.dueDate) ||
               task.reminderAt != null ||
               task.recurrenceRule != null ||
-              (showTrackedTime && trackedMs > 0) ||
+              (showTrackedTime && liveTrackedMs > 0) ||
               attachmentCount > 0 ||
               (showTags && taskTags.length > 0)) && (
               <div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1">
@@ -329,7 +336,7 @@ export const TaskItem = memo(function TaskItem({
                   </span>
                 )}
 
-                {showTrackedTime && trackedMs > 0 && (
+                {showTrackedTime && liveTrackedMs > 0 && (
                   <button
                     type="button"
                     title="View time history"
@@ -337,7 +344,7 @@ export const TaskItem = memo(function TaskItem({
                     className="dewdrop-focus inline-flex items-center gap-1 rounded px-1 text-[length:var(--font-size-meta)] text-[var(--text-muted)] tabular-nums hover:bg-[var(--surface-hover)] hover:text-[var(--text-primary)]"
                   >
                     <Clock className="h-2.5 w-2.5" aria-hidden="true" />
-                    {formatDurationCompact(trackedMs)}
+                    {formatDurationCompact(liveTrackedMs)}
                   </button>
                 )}
 

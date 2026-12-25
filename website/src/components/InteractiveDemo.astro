@@ -57,7 +57,7 @@ const base = import.meta.env.BASE_URL.replace(/\/?$/, "/");
               <img src={`${base}brand/logo-flat.svg`} alt="" width="18" height="18" class="dw-logo" />
               <label class="sr-only" for="demo-list-select">Task list</label>
               <select id="demo-list-select" class="dw-list-select">
-                <option value="today">Today</option>
+                <option value="inbox">Inbox</option>
                 <option value="work">Work</option>
                 <option value="personal">Personal</option>
               </select>
@@ -71,7 +71,7 @@ const base = import.meta.env.BASE_URL.replace(/\/?$/, "/");
             <input
               id="demo-task-input"
               type="text"
-              placeholder="Add a task… (e.g. Call Alex #work)"
+              placeholder="Add a task… (e.g. Call Alex !high #work)"
               maxlength="120"
               autocomplete="off"
             />
@@ -113,24 +113,32 @@ const base = import.meta.env.BASE_URL.replace(/\/?$/, "/");
 <script>
   interface DemoTask {
     id: string;
-    list: "today" | "work" | "personal";
+    list: "inbox" | "work" | "personal";
     title: string;
     completed: boolean;
     tag?: string;
+    priority?: "high" | "medium" | "low" | "none";
   }
 
+  const DEMO_PRIORITY_ALIASES: Record<string, "high" | "medium" | "low" | "none"> = {
+    high: "high", h: "high", "1": "high",
+    medium: "medium", med: "medium", m: "medium", "2": "medium",
+    low: "low", l: "low", "3": "low",
+    none: "none", "0": "none",
+  };
+
   const INITIAL_TASKS: DemoTask[] = [
-    { id: "1", list: "today", title: "Finish portfolio redesign", completed: false, tag: "design" },
-    { id: "2", list: "today", title: "Review project proposal", completed: false, tag: "writing" },
-    { id: "3", list: "today", title: "Plan weekend getaway", completed: false, tag: "home" },
-    { id: "4", list: "today", title: "Read for 20 minutes", completed: false },
-    { id: "5", list: "today", title: "Water the plants", completed: true },
+    { id: "1", list: "inbox", title: "Finish portfolio redesign", completed: false, tag: "design" },
+    { id: "2", list: "inbox", title: "Review project proposal", completed: false, tag: "writing" },
+    { id: "3", list: "inbox", title: "Plan weekend getaway", completed: false, tag: "home" },
+    { id: "4", list: "inbox", title: "Read for 20 minutes", completed: false },
+    { id: "5", list: "inbox", title: "Water the plants", completed: true },
     { id: "6", list: "work", title: "Prepare v0.4.0 release notes", completed: false, tag: "docs" },
     { id: "7", list: "personal", title: "Pick up fresh coffee beans", completed: false },
   ];
 
   let tasks: DemoTask[] = INITIAL_TASKS.map((t) => ({ ...t }));
-  let currentList: "today" | "work" | "personal" = "today";
+  let currentList: "inbox" | "work" | "personal" = "inbox";
   let editingId: string | null = null;
   let focusSeconds = 25 * 60;
   let focusRunning = false;
@@ -218,6 +226,15 @@ const base = import.meta.env.BASE_URL.replace(/\/?$/, "/");
       titleSpan.textContent = task.title;
       body.appendChild(titleSpan);
 
+      if (task.priority && task.priority !== "none") {
+        const prioSpan = document.createElement("span");
+        prioSpan.className = "dw-item-tag";
+        prioSpan.textContent = task.priority === "high" ? "High" : task.priority === "medium" ? "Med" : "Low";
+        prioSpan.style.color =
+          task.priority === "high" ? "#b24336" : task.priority === "medium" ? "#856129" : "#396b8a";
+        body.appendChild(prioSpan);
+      }
+
       if (task.tag) {
         const tagSpan = document.createElement("span");
         tagSpan.className = "dw-item-tag";
@@ -299,14 +316,24 @@ const base = import.meta.env.BASE_URL.replace(/\/?$/, "/");
     e.preventDefault();
     const raw = inputEl?.value.trim() ?? "";
     if (!raw) return;
-    const tagMatch = raw.match(/#([a-zA-Z0-9_-]+)/);
-    const cleanTitle = raw.replace(/#[a-zA-Z0-9_-]+/g, "").trim() || raw;
+    let parsedPriority: "high" | "medium" | "low" | "none" | undefined;
+    const withoutPrio = raw.replace(/(^|\s)(\\)?!([a-zA-Z0-9]+)(?=$|\s)/g, (full, prefix: string, escaped: string | undefined, tok: string) => {
+      const mapped = DEMO_PRIORITY_ALIASES[tok.toLowerCase()];
+      if (!mapped) return full;
+      if (escaped) return `${prefix}!${tok}`;
+      parsedPriority = mapped;
+      return prefix;
+    });
+    const tagMatch = withoutPrio.match(/#([a-zA-Z0-9_-]+)/);
+    const cleanTitle = withoutPrio.replace(/#[a-zA-Z0-9_-]+/g, "").replace(/\s{2,}/g, " ").trim();
+    if (!cleanTitle) return;
     tasks.unshift({
       id: String(Date.now()),
       list: currentList,
       title: cleanTitle,
       completed: false,
       tag: tagMatch?.[1]?.toLowerCase(),
+      priority: parsedPriority,
     });
     if (inputEl) inputEl.value = "";
     renderTasks();
@@ -314,7 +341,7 @@ const base = import.meta.env.BASE_URL.replace(/\/?$/, "/");
 
   selectEl?.addEventListener("change", () => {
     const val = selectEl.value;
-    if (val === "today" || val === "work" || val === "personal") {
+    if (val === "inbox" || val === "work" || val === "personal") {
       currentList = val;
       editingId = null;
       renderTasks();
@@ -349,9 +376,9 @@ const base = import.meta.env.BASE_URL.replace(/\/?$/, "/");
 
   resetBtn?.addEventListener("click", () => {
     tasks = INITIAL_TASKS.map((t) => ({ ...t }));
-    currentList = "today";
+    currentList = "inbox";
     editingId = null;
-    if (selectEl) selectEl.value = "today";
+    if (selectEl) selectEl.value = "inbox";
     if (widget) widget.dataset.widgetTheme = "dewdrop";
     swatchBtns.forEach((b, idx) => {
       b.classList.toggle("is-active", idx === 0);

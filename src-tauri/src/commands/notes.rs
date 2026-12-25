@@ -55,13 +55,29 @@ pub async fn create_note(
     Ok(note)
 }
 
+fn sync_note_window_title(app: &AppHandle, note: &StickyNote) {
+    if let Some(window) = app.get_webview_window(&note.window_label) {
+        let subject = if note.title.trim().is_empty() {
+            "Dewdrop Note"
+        } else {
+            note.title.trim()
+        };
+        let title = crate::platform::window_title::format_window_title(app, Some(subject));
+        let _ = window.set_title(&title);
+    }
+}
+
 #[tauri::command]
 pub fn save_note_content(
     app: AppHandle,
     db: State<'_, Database>,
     input: SaveNoteContentInput,
 ) -> AppResult<StickyNote> {
+    let prev_title = note_service::get_note(&db, &input.id)?.map(|n| n.title);
     let saved = note_service::save_note_content(&db, input)?;
+    if prev_title.as_deref() != Some(saved.title.as_str()) {
+        sync_note_window_title(&app, &saved);
+    }
     notify_notes_changed(&app);
     Ok(saved)
 }
@@ -116,12 +132,7 @@ pub async fn update_note(
                 return Err(err);
             }
         }
-        let title = if updated.title.is_empty() {
-            "Dewdrop Note".to_string()
-        } else {
-            updated.title.clone()
-        };
-        let _ = window.set_title(&title);
+        sync_note_window_title(&app, &updated);
         if updated.visible && updated.deleted_at.is_none() && !updated.archived {
             let _ = window.show();
         } else {

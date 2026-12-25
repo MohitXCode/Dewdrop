@@ -1682,4 +1682,98 @@ mod tests {
             "Insights query too slow: {elapsed_ms}ms"
         );
     }
+
+    #[test]
+    fn combines_focus_stopwatch_and_manual_510s_excluding_breaks_and_paused_time() {
+        let db = Database::open_in_memory().expect("db");
+        let now = now_unix_millis().expect("now");
+        {
+            let conn = db.lock().expect("lock");
+            conn.execute(
+                "INSERT INTO tasks (id, list_id, title, completed, priority, position, created_at, updated_at) VALUES ('t-510', 'default', 'Exact 510s Task', 0, 'none', 0, ?1, ?1)",
+                params![now - 1_000_000],
+            )
+            .expect("task");
+
+            // Two completed Focus sessions: 60s + 60s = 120s (with 20s + 15s paused time excluded)
+            conn.execute(
+                "INSERT INTO focus_sessions VALUES ('f-1', 't-510', 'Exact 510s Task', 'focus', 60000, 60000, 20000, 1, 'completed', ?1, ?2, ?2, ?2)",
+                params![now - 900_000, now - 820_000],
+            )
+            .expect("focus 1");
+            conn.execute(
+                "INSERT INTO focus_sessions VALUES ('f-2', 't-510', 'Exact 510s Task', 'focus', 60000, 60000, 15000, 2, 'completed', ?1, ?2, ?2, ?2)",
+                params![now - 700_000, now - 625_000],
+            )
+            .expect("focus 2");
+
+            // Completed short break (60s) and cancelled long break (30s) must both be excluded
+            conn.execute(
+                "INSERT INTO focus_sessions VALUES ('b-1', 't-510', 'Exact 510s Task', 'shortBreak', 60000, 60000, 0, 1, 'completed', ?1, ?2, ?2, ?2)",
+                params![now - 820_000, now - 760_000],
+            )
+            .expect("short break");
+            conn.execute(
+                "INSERT INTO focus_sessions VALUES ('b-2', 't-510', 'Exact 510s Task', 'longBreak', 300000, 30000, 0, 2, 'cancelled', ?1, ?2, ?2, ?2)",
+                params![now - 625_000, now - 595_000],
+            )
+            .expect("long break");
+
+            // Stopwatch entry: 90s active (with 45s paused time excluded)
+            conn.execute(
+                "INSERT INTO time_entries VALUES ('sw-1', 't-510', 'Exact 510s Task', 'stopwatch', ?1, ?2, 90000, 45000, 'completed', NULL, ?2, ?1, ?2)",
+                params![now - 500_000, now - 365_000],
+            )
+            .expect("stopwatch");
+
+            // Manual entry: 300s (5m)
+            conn.execute(
+                "INSERT INTO time_entries VALUES ('mn-1', 't-510', 'Exact 510s Task', 'manual', ?1, ?2, 300000, 0, 'completed', 'Manual log', ?2, ?1, ?2)",
+                params![now - 300_000, now],
+            )
+            .expect("manual");
+        }
+
+        let report = get_insights_report(
+            &db,
+            InsightsQuery {
+                start_ms: now - MS_PER_DAY,
+                end_ms: now + 60_000,
+                prev_start_ms: None,
+                prev_end_ms: None,
+                tz_offset_minutes: Some(0),
+                group_by: "day".into(),
+            },
+        )
+        .expect("report");
+
+        assert_eq!(report.overview.completed_focus_sessions, 2);
+        assert_eq!(report.overview.task_focus_ms, 120_000);
+        assert_eq!(report.overview.stopwatch_ms, 90_000);
+        assert_eq!(report.overview.manual_ms, 300_000);
+        assert_eq!(report.overview.total_productive_ms, 510_000);
+
+        // When include_focus_in_time_totals is false, productive total excludes Focus (90s + 300s = 390s)
+        {
+            let conn = db.lock().expect("lock");
+            conn.execute(
+                "INSERT OR REPLACE INTO preferences (key, value, updated_at) VALUES ('app_preferences', '{\"includeFocusInTimeTotals\":false}', ?1)",
+                params![now],
+            )
+            .expect("prefs");
+        }
+        let report_no_focus = get_insights_report(
+            &db,
+            InsightsQuery {
+                start_ms: now - MS_PER_DAY,
+                end_ms: now + 60_000,
+                prev_start_ms: None,
+                prev_end_ms: None,
+                tz_offset_minutes: Some(0),
+                group_by: "day".into(),
+            },
+        )
+        .expect("report without focus");
+        assert_eq!(report_no_focus.overview.total_productive_ms, 390_000);
+    }
 }

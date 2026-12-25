@@ -4,9 +4,10 @@ import {
   getDewdropAdapter,
   isTauriRuntime,
   type DewdropAdapter,
+  type NotificationDiagnostics,
   type NotificationPermissionState,
 } from "@/services/dewdropService";
-import type { TaskAttachmentCount } from "@/types/attachment";
+import type { TaskAttachment, TaskAttachmentCount } from "@/types/attachment";
 import type { BackupPreview, ImportMode } from "@/types/backup";
 import type { BackgroundConfig } from "@/types/background";
 import {
@@ -24,6 +25,7 @@ import {
 import type { Subtask } from "@/types/subtask";
 import type { Tag, TagColor, TaskTagLink } from "@/types/tag";
 import type { RecurrenceRule, Task, TaskPriority, UpdateTaskInput } from "@/types/task";
+import { resolveTaskCreationDefaults } from "@/utils/taskCreation";
 import {
   DEFAULT_STOPWATCH_SNAPSHOT,
   type ActiveStopwatchSnapshot,
@@ -101,6 +103,7 @@ export interface AppState {
   settingsSection: SettingsSection;
   draftBackgroundPreview: BackgroundConfig | null;
   activeSmartView: SmartViewId | null;
+  highlightedTaskId: string | null;
   isSearchOpen: boolean;
   searchQuery: string;
   searchFilter: SearchFilter;
@@ -111,11 +114,15 @@ export interface AppState {
   lastDeletedTask: Task | null;
   lastDeletedTaskSubtasks: Subtask[];
   lastDeletedTaskTagIds: string[];
+  lastDeletedTaskAttachments: TaskAttachment[];
   lastDeletedSubtask: Subtask | null;
   addingSubtaskForTaskId: string | null;
   initialize: () => Promise<void>;
   selectList: (listId: string) => Promise<void>;
   selectSmartView: (view: SmartViewId | null) => void;
+  openListInNewWidget: (listId: string) => Promise<DesktopWidget | null>;
+  navigateToTask: (taskId: string, listId: string) => Promise<boolean>;
+  clearHighlightedTask: () => void;
   openSearch: () => void;
   closeSearch: () => void;
   setSearchQuery: (query: string) => void;
@@ -174,6 +181,8 @@ export interface AppState {
   resetAppearance: () => Promise<void>;
   setSettingsSection: (section: SettingsSection) => void;
   getNotificationPermissionState: () => Promise<NotificationPermissionState>;
+  getNotificationDiagnostics: () => Promise<NotificationDiagnostics>;
+  openSystemNotificationSettings: () => Promise<void>;
   sendTestNotification: () => Promise<void>;
   toggleSettings: () => void;
   openFocus: () => void;
@@ -242,6 +251,7 @@ export function createAppStore(adapter: DewdropAdapter = getDewdropAdapter()) {
     attachments: 0,
     preferences: 0,
   };
+  const openingWidgetListIds = new Set<string>();
   return createStore<AppState>((set, get) => ({
     lists: [],
     tasks: [],
@@ -249,6 +259,7 @@ export function createAppStore(adapter: DewdropAdapter = getDewdropAdapter()) {
     tags: [],
     taskTags: [],
     preferences: { ...DEFAULT_PREFERENCES },
+    highlightedTaskId: null,
     draftBackgroundPreview: null,
     activeWidget: null,
     globalPreferences: { ...DEFAULT_PREFERENCES },
@@ -285,6 +296,7 @@ export function createAppStore(adapter: DewdropAdapter = getDewdropAdapter()) {
     lastDeletedTask: null,
     lastDeletedTaskSubtasks: [],
     lastDeletedTaskTagIds: [],
+    lastDeletedTaskAttachments: [],
     lastDeletedSubtask: null,
     addingSubtaskForTaskId: null,
 
@@ -419,6 +431,69 @@ export function createAppStore(adapter: DewdropAdapter = getDewdropAdapter()) {
       set({ activeSmartView: view, isSettingsOpen: false });
     },
 
+    clearHighlightedTask() {
+      set({ highlightedTaskId: null });
+    },
+
+    async openListInNewWidget(listId: string) {
+      const targetList = get().lists.find((l) => l.id === listId);
+      if (!targetList) return null;
+      if (openingWidgetListIds.has(listId)) return null;
+      openingWidgetListIds.add(listId);
+      try {
+        if (!isTauriRuntime()) {
+          await get().selectList(listId);
+          return null;
+        }
+        const created = await invoke<DesktopWidget>("create_widget", {
+          input: { listId: targetList.id, name: targetList.name },
+        });
+        set({ error: null });
+        return created;
+      } catch (error) {
+        set({ error: getErrorMessage(error) });
+        return null;
+      } finally {
+        openingWidgetListIds.delete(listId);
+      }
+    },
+
+    async navigateToTask(taskId: string, listId: string) {
+      set({
+        activeSmartView: null,
+        isSettingsOpen: false,
+        isFocusOpen: false,
+        isSearchOpen: false,
+        searchQuery: "",
+        searchFilter: "all",
+        searchTagIds: [],
+        searchUntaggedOnly: false,
+        searchHasSubtasksOnly: false,
+      });
+
+      let targetTask = get().tasks.find((t) => t.id === taskId);
+      if (!targetTask) {
+        const refreshed = await adapter.listTasks();
+        set({ tasks: refreshed });
+        targetTask = refreshed.find((t) => t.id === taskId);
+      }
+
+      if (!targetTask) {
+        set({ highlightedTaskId: null, error: "That task was deleted." });
+        return false;
+      }
+
+      const destListId = get().lists.some((l) => l.id === targetTask.listId)
+        ? targetTask.listId
+        : listId;
+      await get().selectList(destListId);
+      if (targetTask.completed && !get().preferences.showCompleted) {
+        await get().updatePreferences({ showCompleted: true });
+      }
+      set({ highlightedTaskId: targetTask.id, error: null });
+      return true;
+    },
+
     openSearch() {
       set({ isSearchOpen: true, isSettingsOpen: false });
     },
@@ -497,13 +572,20 @@ export function createAppStore(adapter: DewdropAdapter = getDewdropAdapter()) {
     async addTask(title: string, options?: AddTaskOptions) {
       const trimmed = title.trim();
       if (!trimmed) return false;
-      const listId = options?.listId ?? get().preferences.selectedListId;
+      const defaults = resolveTaskCreationDefaults({
+        lists: get().lists,
+        selectedListId: get().preferences.selectedListId,
+        activeSmartView: get().activeSmartView,
+        explicitListId: options?.listId ?? null,
+        explicitDueDate: options?.dueDate,
+      });
+      const listId = defaults.listId;
       try {
         const created = await adapter.createTask({
           listId,
           title: trimmed,
           priority: options?.priority,
-          dueDate: options?.dueDate,
+          dueDate: defaults.dueDate,
           reminderAt: options?.reminderAt,
           recurrenceRule: options?.recurrenceRule,
           tagNames: options?.tagNames,
@@ -647,22 +729,38 @@ export function createAppStore(adapter: DewdropAdapter = getDewdropAdapter()) {
       const deletedTagIds = get()
         .taskTags.filter((l) => l.taskId === id)
         .map((l) => l.tagId);
+      const hasAttachments = (get().attachmentCounts[id] ?? 0) > 0;
+      let deletedAttachments: TaskAttachment[] = [];
+      if (hasAttachments && isTauriRuntime()) {
+        try {
+          deletedAttachments = await invoke<TaskAttachment[]>("list_attachments", { taskId: id });
+        } catch {
+          deletedAttachments = [];
+        }
+      }
       try {
         await adapter.deleteTask(id);
         const refreshedTags = deletedTagIds.length > 0 ? await adapter.listTags() : get().tags;
-        set((state) => ({
-          tasks: state.tasks.filter((task) => task.id !== id),
-          subtasks: state.subtasks.filter((s) => s.taskId !== id),
-          taskTags: state.taskTags.filter((l) => l.taskId !== id),
-          tags: refreshedTags,
-          lastDeletedTask: deleted,
-          lastDeletedTaskSubtasks: deletedSubs,
-          lastDeletedTaskTagIds: deletedTagIds,
-          addingSubtaskForTaskId:
-            state.addingSubtaskForTaskId === id ? null : state.addingSubtaskForTaskId,
-          attachmentsTaskId: state.attachmentsTaskId === id ? null : state.attachmentsTaskId,
-          error: null,
-        }));
+        set((state) => {
+          const nextCounts = Object.fromEntries(
+            Object.entries(state.attachmentCounts).filter(([key]) => key !== id),
+          );
+          return {
+            tasks: state.tasks.filter((task) => task.id !== id),
+            subtasks: state.subtasks.filter((s) => s.taskId !== id),
+            taskTags: state.taskTags.filter((l) => l.taskId !== id),
+            tags: refreshedTags,
+            attachmentCounts: nextCounts,
+            lastDeletedTask: deleted,
+            lastDeletedTaskSubtasks: deletedSubs,
+            lastDeletedTaskTagIds: deletedTagIds,
+            lastDeletedTaskAttachments: deletedAttachments,
+            addingSubtaskForTaskId:
+              state.addingSubtaskForTaskId === id ? null : state.addingSubtaskForTaskId,
+            attachmentsTaskId: state.attachmentsTaskId === id ? null : state.attachmentsTaskId,
+            error: null,
+          };
+        });
       } catch (error) {
         set({ error: getErrorMessage(error) });
       }
@@ -689,8 +787,14 @@ export function createAppStore(adapter: DewdropAdapter = getDewdropAdapter()) {
       if (!target) return;
       const savedSubs = get().lastDeletedTaskSubtasks;
       const savedTagIds = get().lastDeletedTaskTagIds;
+      const savedAttachments = get().lastDeletedTaskAttachments;
       try {
-        const restored = await adapter.restoreTask(target, savedSubs, savedTagIds);
+        const restored = await adapter.restoreTask(
+          target,
+          savedSubs,
+          savedTagIds,
+          savedAttachments,
+        );
         const [subtasks, taskTags, tags] = await Promise.all([
           adapter.listSubtasks(),
           adapter.listTaskTags(),
@@ -704,15 +808,22 @@ export function createAppStore(adapter: DewdropAdapter = getDewdropAdapter()) {
           lastDeletedTask: null,
           lastDeletedTaskSubtasks: [],
           lastDeletedTaskTagIds: [],
+          lastDeletedTaskAttachments: [],
           error: null,
         });
+        await get().refreshAttachmentCounts();
       } catch (error) {
         set({ error: getErrorMessage(error) });
       }
     },
 
     dismissUndo() {
-      set({ lastDeletedTask: null, lastDeletedTaskSubtasks: [], lastDeletedTaskTagIds: [] });
+      set({
+        lastDeletedTask: null,
+        lastDeletedTaskSubtasks: [],
+        lastDeletedTaskTagIds: [],
+        lastDeletedTaskAttachments: [],
+      });
     },
 
     async startAddingSubtask(taskId: string) {
@@ -1296,6 +1407,22 @@ export function createAppStore(adapter: DewdropAdapter = getDewdropAdapter()) {
                 // Keep previous totals on transient read error.
               }),
           );
+          const openHistoryId = get().timeHistoryTaskId;
+          if (openHistoryId) {
+            jobs.push(
+              adapter
+                .getTaskTimeHistory(openHistoryId)
+                .then((timeHistory) => {
+                  if (
+                    myRev.totals === refreshRev.totals &&
+                    get().timeHistoryTaskId === openHistoryId
+                  ) {
+                    set({ timeHistory });
+                  }
+                })
+                .catch(() => {}),
+            );
+          }
         }
         if (needAttachments && isTauriRuntime()) {
           jobs.push(
@@ -1385,12 +1512,27 @@ export function createAppStore(adapter: DewdropAdapter = getDewdropAdapter()) {
       }
     },
 
-    async sendTestNotification() {
+    async getNotificationDiagnostics() {
       try {
-        await adapter.sendTestNotification();
-      } catch (error) {
-        set({ error: getErrorMessage(error) });
+        return await adapter.getNotificationDiagnostics();
+      } catch {
+        return {
+          status: "unknown",
+          permissionState: "unsupported",
+          windowsGlobalEnabled: null,
+          windowsAppEnabled: null,
+          restrictionReason: null,
+          canOpenSystemSettings: false,
+        };
       }
+    },
+
+    async openSystemNotificationSettings() {
+      await adapter.openSystemNotificationSettings();
+    },
+
+    async sendTestNotification() {
+      await adapter.sendTestNotification();
     },
 
     toggleSettings() {
@@ -1421,10 +1563,17 @@ export function createAppStore(adapter: DewdropAdapter = getDewdropAdapter()) {
       ) {
         return;
       }
+      const sessionChanged =
+        snapshot.activeSessionId !== current.activeSessionId ||
+        snapshot.status !== current.status ||
+        snapshot.completedFocusCount !== current.completedFocusCount;
       set({
         focusState: snapshot,
         focusStateReceivedAt: typeof performance !== "undefined" ? performance.now() : Date.now(),
       });
+      if (sessionChanged) {
+        void get().refreshTimeTotals();
+      }
     },
 
     async refreshFocusState() {
@@ -1470,6 +1619,7 @@ export function createAppStore(adapter: DewdropAdapter = getDewdropAdapter()) {
           pendingFocusReplacement: null,
           error: null,
         });
+        await get().refreshTimeTotals();
       } catch (error) {
         set({ error: getErrorMessage(error) });
       } finally {
@@ -1491,6 +1641,7 @@ export function createAppStore(adapter: DewdropAdapter = getDewdropAdapter()) {
           pendingFocusReplacement: null,
           error: null,
         });
+        await get().refreshTimeTotals();
       } catch (error) {
         set({ error: getErrorMessage(error) });
       } finally {
@@ -1547,6 +1698,7 @@ export function createAppStore(adapter: DewdropAdapter = getDewdropAdapter()) {
           pendingFocusReplacement: null,
           error: null,
         });
+        await get().refreshTimeTotals();
       } catch (error) {
         set({ error: getErrorMessage(error) });
       } finally {
@@ -1565,6 +1717,7 @@ export function createAppStore(adapter: DewdropAdapter = getDewdropAdapter()) {
           pendingFocusReplacement: null,
           error: null,
         });
+        await get().refreshTimeTotals();
       } catch (error) {
         set({ error: getErrorMessage(error) });
       } finally {
@@ -1583,6 +1736,7 @@ export function createAppStore(adapter: DewdropAdapter = getDewdropAdapter()) {
           pendingFocusReplacement: null,
           error: null,
         });
+        await get().refreshTimeTotals();
       } catch (error) {
         set({ error: getErrorMessage(error) });
       } finally {
@@ -1613,10 +1767,15 @@ export function createAppStore(adapter: DewdropAdapter = getDewdropAdapter()) {
       ) {
         return;
       }
+      const entryChanged =
+        snapshot.activeEntryId !== current.activeEntryId || snapshot.status !== current.status;
       set({
         stopwatchState: snapshot,
         stopwatchReceivedAt: typeof performance !== "undefined" ? performance.now() : Date.now(),
       });
+      if (entryChanged) {
+        void get().refreshTimeTotals();
+      }
     },
 
     async refreshTimeTotals() {
@@ -1627,6 +1786,13 @@ export function createAppStore(adapter: DewdropAdapter = getDewdropAdapter()) {
           taskTimeTotals[row.taskId] = row;
         }
         set({ taskTimeTotals });
+        const historyTaskId = get().timeHistoryTaskId;
+        if (historyTaskId) {
+          const timeHistory = await adapter.getTaskTimeHistory(historyTaskId).catch(() => null);
+          if (timeHistory && get().timeHistoryTaskId === historyTaskId) {
+            set({ timeHistory });
+          }
+        }
       } catch {
         // Keep last known totals on transient IPC failure.
       }
@@ -1851,6 +2017,7 @@ export function createAppStore(adapter: DewdropAdapter = getDewdropAdapter()) {
           const timeHistory = await adapter.getTaskTimeHistory(taskId);
           set({ timeHistory });
         }
+        await get().refreshTimeTotals();
         return true;
       } catch (error) {
         set({ error: getErrorMessage(error) });

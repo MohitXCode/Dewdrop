@@ -36,10 +36,10 @@
   --text-muted: #5c626b;
   --text-completed: #5e646d;
 
-  /* Default Dewdrop Evergreen/Sage accent (light, WCAG AA >= 4.5:1 on white) */
-  --accent-primary: #467a6b;
-  --accent-primary-hover: #376256;
-  --accent-soft: rgba(70, 122, 107, 0.14);
+  /* Default Dewdrop Evergreen/Sage accent (light, WCAG AA >= 4.5:1 on translucent canvas) */
+  --accent-primary: #3a685b;
+  --accent-primary-hover: #2d5449;
+  --accent-soft: rgba(58, 104, 91, 0.14);
   --accent-contrast: #ffffff;
 
   --danger-text: #b42318;
@@ -162,9 +162,9 @@
 
 :root[data-preset="ocean"] {
   --surface-canvas-rgb: 243, 250, 252;
-  --accent-primary: #25788f;
-  --accent-primary-hover: #1d6275;
-  --accent-soft: rgba(37, 120, 143, 0.14);
+  --accent-primary: #1e667a;
+  --accent-primary-hover: #175263;
+  --accent-soft: rgba(30, 102, 122, 0.14);
   --accent-contrast: #ffffff;
 }
 :root[data-theme="dark"][data-preset="ocean"] {
@@ -178,9 +178,9 @@
 
 :root[data-preset="forest"] {
   --surface-canvas-rgb: 245, 250, 246;
-  --accent-primary: #3f7a54;
-  --accent-primary-hover: #326344;
-  --accent-soft: rgba(63, 122, 84, 0.14);
+  --accent-primary: #346847;
+  --accent-primary-hover: #285237;
+  --accent-soft: rgba(52, 104, 71, 0.14);
   --accent-contrast: #ffffff;
 }
 :root[data-theme="dark"][data-preset="forest"] {
@@ -194,9 +194,9 @@
 
 :root[data-preset="rose"] {
   --surface-canvas-rgb: 253, 246, 248;
-  --accent-primary: #a84e68;
-  --accent-primary-hover: #8c3e55;
-  --accent-soft: rgba(168, 78, 104, 0.14);
+  --accent-primary: #98415b;
+  --accent-primary-hover: #7d344a;
+  --accent-soft: rgba(152, 65, 91, 0.14);
   --accent-contrast: #ffffff;
 }
 :root[data-theme="dark"][data-preset="rose"] {
@@ -210,9 +210,9 @@
 
 :root[data-preset="sand"] {
   --surface-canvas-rgb: 252, 249, 243;
-  --accent-primary: #8c6b3f;
-  --accent-primary-hover: #735732;
-  --accent-soft: rgba(140, 107, 63, 0.14);
+  --accent-primary: #7b5c34;
+  --accent-primary-hover: #634929;
+  --accent-soft: rgba(123, 92, 52, 0.14);
   --accent-contrast: #ffffff;
 }
 :root[data-theme="dark"][data-preset="sand"] {
@@ -337,15 +337,15 @@
     --surface-canvas-rgb: 0, 0, 0;
     --surface-row: Canvas;
     --surface-elevated: Canvas;
-    --surface-hover: Highlight;
+    --surface-hover: ButtonFace;
     --surface-toast: Canvas;
     --text-primary: CanvasText;
     --text-secondary: CanvasText;
     --text-muted: CanvasText;
     --text-completed: GrayText;
     --text-toast: CanvasText;
-    --accent-primary: Highlight;
-    --accent-contrast: HighlightText;
+    --accent-primary: ButtonFace;
+    --accent-contrast: ButtonText;
     --border-subtle: ButtonText;
     --border-strong: ButtonText;
     --danger-soft: Canvas;

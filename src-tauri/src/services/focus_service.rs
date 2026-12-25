@@ -887,6 +887,7 @@ impl FocusEngine {
         };
 
         emit_focus_snapshot(app, &snapshot);
+        crate::emit_data_changed(app, "focus,time");
         Ok(None)
     }
 }

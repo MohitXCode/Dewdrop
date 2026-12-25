@@ -7,6 +7,12 @@ export function formatDurationCompact(ms: number): string {
     const secs = Math.round(safeMs / 1000);
     return secs > 0 ? `${secs}s` : "0m";
   }
+  if (safeMs < 10 * 60_000) {
+    const totalSecs = Math.round(safeMs / 1000);
+    const mins = Math.floor(totalSecs / 60);
+    const secs = totalSecs % 60;
+    return secs > 0 ? `${mins}m ${secs}s` : `${mins}m`;
+  }
   const totalMinutes = Math.round(safeMs / 60_000);
   const hours = Math.floor(totalMinutes / 60);
   const mins = totalMinutes % 60;

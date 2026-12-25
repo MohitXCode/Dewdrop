@@ -53,6 +53,7 @@ A lightweight, local-first Windows desktop workspace for tasks, focus sessions, 
 - **Desktop Mode & Click-Through:** Pin widgets behind normal windows (`HWND_BOTTOM`) or enable click-through with tray and shortcut recovery.
 - **Task Links & Attachments:** Attach local files, folders, and web URLs as safe references without copying or deleting originals.
 - **Personalization Studio & Library:** 12 curated backgrounds, Image Studio for local images, and portable `.dewtheme` presets.
+- **Universal Smart Priority Shortcuts & Single-Enter Quick Capture:** Type `!high`/`!h`/`!1`, `!medium`/`!med`/`!m`/`!2`, `!low`/`!l`/`!3`, or `!none`/`!0` (with backslash escaping `\\!high`, live preview, and manual override precedence) across task composers, Quick Capture, and Sticky Note conversion, plus single-`Enter` submission with `Tab`/`Arrow` hashtag autocomplete.
 
 ## Installation (v0.3.0 Public Beta)
 

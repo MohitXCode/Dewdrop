@@ -8,6 +8,9 @@ use tauri_plugin_notification::{NotificationExt, PermissionState};
 use crate::database::Database;
 use crate::models::error::{AppError, AppResult};
 use crate::models::preferences::{AppPreferences, GlobalShortcutStatus, UpdatePreferencesInput};
+use crate::platform::notification_diagnostics::{
+    inspect_notification_diagnostics, open_os_notification_settings, NotificationDiagnostics,
+};
 use crate::services::preferences_service;
 use crate::services::reminder_scheduler::{show_native_notification, ReminderScheduler};
 use crate::{
@@ -100,6 +103,17 @@ pub fn get_notification_permission_state(app: AppHandle) -> String {
         Ok(PermissionState::Prompt | PermissionState::PromptWithRationale) => "prompt".to_string(),
         Err(_) => "unsupported".to_string(),
     }
+}
+
+#[tauri::command]
+pub fn get_notification_diagnostics(app: AppHandle) -> NotificationDiagnostics {
+    let permission = get_notification_permission_state(app.clone());
+    inspect_notification_diagnostics(&app.config().identifier, &permission)
+}
+
+#[tauri::command]
+pub fn open_system_notification_settings() -> AppResult<()> {
+    open_os_notification_settings().map_err(AppError::Window)
 }
 
 #[tauri::command]

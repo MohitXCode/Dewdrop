@@ -2394,11 +2394,14 @@ pub fn open_note_window(app: &AppHandle, note: &models::note::StickyNote) -> App
         return Ok(());
     }
     let url = format!("index.html?view=note&noteId={}", note.id);
-    let title = if note.title.trim().is_empty() {
-        "Dewdrop Note"
-    } else {
-        note.title.trim()
-    };
+    let title = platform::window_title::format_window_title(
+        app,
+        Some(if note.title.trim().is_empty() {
+            "Dewdrop Note"
+        } else {
+            note.title.trim()
+        }),
+    );
     let mut builder = tauri::WebviewWindowBuilder::new(
         app,
         &note.window_label,
@@ -2489,12 +2492,15 @@ pub fn open_widget_window(
         return Ok(());
     }
     let url = format!("index.html?view=widget&widgetId={}", widget.id);
+    let db_state = app.try_state::<Database>();
+    let widget_title =
+        platform::window_title::resolve_widget_title(app, db_state.as_deref(), widget);
     let mut builder = tauri::WebviewWindowBuilder::new(
         app,
         &widget.window_label,
         tauri::WebviewUrl::App(url.into()),
     )
-    .title(&widget.name)
+    .title(&widget_title)
     .inner_size(
         f64::from(widget.logical_width),
         f64::from(widget.logical_height),
@@ -2934,6 +2940,8 @@ pub fn run() {
             commands::widgets::delete_widget,
             commands::widgets::show_widget,
             commands::widgets::hide_widget,
+            commands::widgets::focus_task_in_widget,
+            commands::widgets::sync_window_title,
             commands::widgets::set_widget_dirty_state,
             commands::widgets::show_all_widgets,
             commands::widgets::bring_widget_to_front,
@@ -3014,6 +3022,8 @@ pub fn run() {
             commands::preferences::get_click_through_shortcut_status,
             commands::preferences::retry_click_through_shortcut,
             commands::preferences::get_notification_permission_state,
+            commands::preferences::get_notification_diagnostics,
+            commands::preferences::open_system_notification_settings,
             commands::preferences::send_test_notification,
             commands::window::hide_window,
             commands::window::open_quick_capture,

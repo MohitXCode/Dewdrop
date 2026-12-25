@@ -87,6 +87,11 @@ const MIGRATIONS: &[Migration] = &[
         name: "015_personalization_library",
         sql: include_str!("../../migrations/015_personalization_library.sql"),
     },
+    Migration {
+        version: 16,
+        name: "016_rename_default_list_to_inbox",
+        sql: include_str!("../../migrations/016_rename_default_list_to_inbox.sql"),
+    },
 ];
 
 pub struct Database {
@@ -189,9 +194,9 @@ impl Database {
             if let Ok(value) = serde_json::from_str::<serde_json::Value>(&raw) {
                 if let Some(title) = value.get("listTitle").and_then(|v| v.as_str()) {
                     let trimmed = title.trim();
-                    if !trimmed.is_empty() && trimmed != "Today" {
+                    if !trimmed.is_empty() && trimmed != "Today" && trimmed != "Inbox" {
                         conn.execute(
-                            "UPDATE lists SET name = ?1 WHERE id = 'default' AND name = 'Today'",
+                            "UPDATE lists SET name = ?1 WHERE id = 'default' AND name IN ('Today', 'Inbox')",
                             [trimmed],
                         )?;
                     }
@@ -518,7 +523,84 @@ mod tests {
             let mig_count: i64 = conn
                 .query_row("SELECT COUNT(*) FROM schema_migrations", [], |r| r.get(0))
                 .unwrap();
-            assert_eq!(mig_count, 15);
+            assert_eq!(mig_count, MIGRATIONS.len() as i64);
         }
+    }
+
+    #[test]
+    fn renames_default_today_list_to_inbox_safely_and_handles_collisions() {
+        // 1. Fresh DB initializes default list as 'Inbox'
+        let fresh = Database::open_in_memory().expect("fresh db");
+        {
+            let conn = fresh.lock().expect("lock");
+            let name: String = conn
+                .query_row("SELECT name FROM lists WHERE id = 'default'", [], |r| {
+                    r.get(0)
+                })
+                .expect("default list");
+            assert_eq!(name, "Inbox");
+        }
+
+        // 2. Historical DB with system 'default' ('Today') + user-created 'Today' list renames only 'default'
+        let mut conn = Connection::open_in_memory().expect("mem");
+        Database::apply_migrations(&mut conn, &MIGRATIONS[..15]).expect("apply 001..015");
+        conn.execute(
+            "INSERT INTO lists (id, name, position, created_at, updated_at) VALUES ('user-today', 'Today', 1, 1, 1)",
+            [],
+        )
+        .unwrap();
+        conn.execute(
+            "INSERT INTO tasks (id, list_id, title, completed, priority, position, created_at, updated_at) VALUES ('t1', 'default', 'In default', 0, 'none', 0, 1, 1)",
+            [],
+        )
+        .unwrap();
+        Database::apply_migrations(&mut conn, MIGRATIONS).expect("apply 016");
+        Database::apply_migrations(&mut conn, MIGRATIONS).expect("idempotent 016");
+
+        let default_name: String = conn
+            .query_row("SELECT name FROM lists WHERE id = 'default'", [], |r| {
+                r.get(0)
+            })
+            .unwrap();
+        let user_today_name: String = conn
+            .query_row("SELECT name FROM lists WHERE id = 'user-today'", [], |r| {
+                r.get(0)
+            })
+            .unwrap();
+        assert_eq!(default_name, "Inbox");
+        assert_eq!(user_today_name, "Today");
+
+        // 3. Collision: if user already created a separate 'Inbox' list, preserve both without duplicate 'Inbox'
+        let mut coll = Connection::open_in_memory().expect("mem");
+        Database::apply_migrations(&mut coll, &MIGRATIONS[..15]).expect("apply 001..015");
+        coll.execute(
+            "INSERT INTO lists (id, name, position, created_at, updated_at) VALUES ('user-inbox', 'Inbox', 1, 1, 1)",
+            [],
+        )
+        .unwrap();
+        Database::apply_migrations(&mut coll, MIGRATIONS).expect("apply 016 with collision");
+        let coll_default_name: String = coll
+            .query_row("SELECT name FROM lists WHERE id = 'default'", [], |r| {
+                r.get(0)
+            })
+            .unwrap();
+        assert_eq!(coll_default_name, "Today");
+
+        // 4. Custom renamed default list is preserved
+        let mut custom = Connection::open_in_memory().expect("mem");
+        Database::apply_migrations(&mut custom, &MIGRATIONS[..15]).expect("apply 001..015");
+        custom
+            .execute(
+                "UPDATE lists SET name = 'My Tasks' WHERE id = 'default'",
+                [],
+            )
+            .unwrap();
+        Database::apply_migrations(&mut custom, MIGRATIONS).expect("apply 016 with custom");
+        let custom_name: String = custom
+            .query_row("SELECT name FROM lists WHERE id = 'default'", [], |r| {
+                r.get(0)
+            })
+            .unwrap();
+        assert_eq!(custom_name, "My Tasks");
     }
 }

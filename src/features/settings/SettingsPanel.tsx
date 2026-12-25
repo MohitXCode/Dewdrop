@@ -1,11 +1,14 @@
-import { useEffect, useState, type KeyboardEvent } from "react";
+import { useCallback, useEffect, useState, type KeyboardEvent } from "react";
 import {
+  AlertTriangle,
   ArrowLeft,
   Bell,
   Check,
   ChevronRight,
   Download,
+  ExternalLink,
   FileText,
+  RefreshCw,
   RotateCcw,
   Upload,
 } from "lucide-react";
@@ -16,7 +19,11 @@ import { NotesManagerSection } from "@/features/notes/NotesManagerSection";
 import { TagManager } from "@/features/tags/TagManager";
 import { WidgetManagerSection } from "@/features/widgets/WidgetManagerSection";
 import { BrandMark } from "@/components/ui/BrandMark";
-import type { NotificationPermissionState } from "@/services/dewdropService";
+import packageJson from "../../../package.json";
+import type {
+  NotificationDiagnostics,
+  NotificationPermissionState,
+} from "@/services/dewdropService";
 import { appStore, useAppStore, type SettingsSection } from "@/stores/useAppStore";
 import type { BackupPreview } from "@/types/backup";
 import type {
@@ -143,6 +150,7 @@ export function SettingsPanel() {
   const globalPreferences = useAppStore((state) => state.globalPreferences);
   const activeWidget = useAppStore((state) => state.activeWidget);
   const error = useAppStore((state) => state.error);
+  const clearError = useAppStore((state) => state.clearError);
   const settingsSection = useAppStore((state) => state.settingsSection);
   const setSettingsSection = useAppStore((state) => state.setSettingsSection);
   const shortcutStatus = useAppStore((state) => state.shortcutStatus);
@@ -163,6 +171,10 @@ export function SettingsPanel() {
   const getNotificationPermissionState = useAppStore(
     (state) => state.getNotificationPermissionState,
   );
+  const getNotificationDiagnostics = useAppStore((state) => state.getNotificationDiagnostics);
+  const openSystemNotificationSettings = useAppStore(
+    (state) => state.openSystemNotificationSettings,
+  );
   const sendTestNotification = useAppStore((state) => state.sendTestNotification);
 
   const [isCapturingShortcut, setIsCapturingShortcut] = useState(false);
@@ -177,10 +189,56 @@ export function SettingsPanel() {
   const [confirmReplace, setConfirmReplace] = useState(false);
   const [backupStatus, setBackupStatus] = useState<string | null>(null);
   const [permissionState, setPermissionState] = useState<NotificationPermissionState>("prompt");
+  const [notificationDiagnostics, setNotificationDiagnostics] =
+    useState<NotificationDiagnostics | null>(null);
+  const [isRefreshingDiagnostics, setIsRefreshingDiagnostics] = useState(false);
+  const [notificationFeedback, setNotificationFeedback] = useState<{
+    tone: "info" | "warning" | "error";
+    text: string;
+  } | null>(null);
+
+  const refreshNotificationDiagnostics = useCallback(async () => {
+    setIsRefreshingDiagnostics(true);
+    try {
+      const [perm, diag] = await Promise.all([
+        getNotificationPermissionState(),
+        getNotificationDiagnostics(),
+      ]);
+      setPermissionState(perm);
+      setNotificationDiagnostics(diag);
+    } finally {
+      setIsRefreshingDiagnostics(false);
+    }
+  }, [getNotificationDiagnostics, getNotificationPermissionState]);
 
   useEffect(() => {
-    void getNotificationPermissionState().then(setPermissionState);
-  }, [getNotificationPermissionState]);
+    if (settingsSection !== "reminders") {
+      return;
+    }
+    let cancelled = false;
+    const syncDiagnostics = () => {
+      void Promise.all([getNotificationPermissionState(), getNotificationDiagnostics()]).then(
+        ([perm, diag]) => {
+          if (cancelled) return;
+          setPermissionState(perm);
+          setNotificationDiagnostics(diag);
+        },
+      );
+    };
+    syncDiagnostics();
+    const handleReturnFocus = () => {
+      if (document.visibilityState === "visible") {
+        syncDiagnostics();
+      }
+    };
+    window.addEventListener("focus", handleReturnFocus);
+    document.addEventListener("visibilitychange", handleReturnFocus);
+    return () => {
+      cancelled = true;
+      window.removeEventListener("focus", handleReturnFocus);
+      document.removeEventListener("visibilitychange", handleReturnFocus);
+    };
+  }, [getNotificationDiagnostics, getNotificationPermissionState, settingsSection]);
 
   const handleShortcutKeyDown = (event: KeyboardEvent<HTMLInputElement>) => {
     if (event.key === "Escape") {
@@ -1061,22 +1119,138 @@ export function SettingsPanel() {
               }
             />
 
-            <div className="flex items-center justify-between gap-2 border-t border-[var(--border-subtle)] pt-2">
-              <span className="text-[11px] text-[var(--text-muted)]">
-                Permission: <span className="font-medium capitalize">{permissionState}</span>
-              </span>
-              <button
-                type="button"
-                onClick={async () => {
-                  await sendTestNotification();
-                  const next = await getNotificationPermissionState();
-                  setPermissionState(next);
-                }}
-                className="dewdrop-focus inline-flex items-center gap-1 rounded-[var(--radius-sm)] bg-[var(--surface-hover)] px-2.5 py-1 text-[11.5px] font-medium text-[var(--text-primary)] hover:bg-[var(--accent-soft)]"
-              >
-                <Bell className="h-3 w-3" aria-hidden="true" />
-                Test notification
-              </button>
+            <div className="space-y-2 border-t border-[var(--border-subtle)] pt-2">
+              {notificationDiagnostics?.status === "disabled" ? (
+                <div
+                  role="status"
+                  aria-live="polite"
+                  className="rounded-[var(--radius-sm)] border border-[var(--danger-text)]/30 bg-[var(--danger-soft)] p-2 text-[11.5px] text-[var(--text-primary)]"
+                >
+                  <div className="flex items-start gap-1.5">
+                    <AlertTriangle
+                      className="mt-0.5 h-3.5 w-3.5 shrink-0 text-[var(--danger-text)]"
+                      aria-hidden="true"
+                    />
+                    <div className="space-y-0.5">
+                      <p className="font-medium">Windows notifications are disabled</p>
+                      <p className="text-[11px] text-[var(--text-secondary)]">
+                        {notificationDiagnostics.restrictionReason === "app_disabled"
+                          ? "Per-app notifications for Dewdrop are turned off in Windows Settings. Reminders and Focus alerts may not appear until enabled."
+                          : "Reminders and Focus alerts may not appear until you enable notifications in Windows Settings."}
+                      </p>
+                      {!preferences.remindersEnabled && (
+                        <p className="text-[10.5px] text-[var(--text-muted)]">
+                          Dewdrop reminders are also turned off above.
+                        </p>
+                      )}
+                    </div>
+                  </div>
+                </div>
+              ) : (
+                <div
+                  role="status"
+                  aria-live="polite"
+                  className="flex items-center justify-between gap-2 text-[11px] text-[var(--text-muted)]"
+                >
+                  <span>
+                    Windows notifications:{" "}
+                    <span className="font-medium text-[var(--text-secondary)]">
+                      {notificationDiagnostics?.status === "available"
+                        ? "Available"
+                        : "Status unavailable"}
+                    </span>
+                    {notificationDiagnostics?.status === "available" &&
+                      " (subject to Focus Assist)"}
+                  </span>
+                  <span className="capitalize">Permission: {permissionState}</span>
+                </div>
+              )}
+
+              <div className="flex flex-wrap items-center gap-1.5">
+                {notificationDiagnostics?.canOpenSystemSettings && (
+                  <button
+                    type="button"
+                    onClick={async () => {
+                      setNotificationFeedback(null);
+                      try {
+                        await openSystemNotificationSettings();
+                      } catch (err) {
+                        setNotificationFeedback({
+                          tone: "error",
+                          text:
+                            err instanceof Error
+                              ? err.message
+                              : "Could not open Windows notification settings.",
+                        });
+                      }
+                    }}
+                    className="dewdrop-focus inline-flex items-center gap-1 rounded-[var(--radius-sm)] bg-[var(--accent-soft)] px-2 py-1 text-[11px] font-medium text-[var(--text-primary)] hover:opacity-90"
+                  >
+                    <ExternalLink className="h-3 w-3" aria-hidden="true" />
+                    Open Windows Settings
+                  </button>
+                )}
+
+                <button
+                  type="button"
+                  onClick={async () => {
+                    setNotificationFeedback(null);
+                    try {
+                      await sendTestNotification();
+                      await refreshNotificationDiagnostics();
+                      setNotificationFeedback(
+                        notificationDiagnostics?.status === "disabled"
+                          ? {
+                              tone: "warning",
+                              text: "Sent to Windows, but Windows notifications are currently disabled.",
+                            }
+                          : {
+                              tone: "info",
+                              text: "Test notification sent to Windows (delivery depends on Focus Assist).",
+                            },
+                      );
+                    } catch (err) {
+                      setNotificationFeedback({
+                        tone: "error",
+                        text:
+                          err instanceof Error ? err.message : "Failed to send test notification.",
+                      });
+                    }
+                  }}
+                  className="dewdrop-focus inline-flex items-center gap-1 rounded-[var(--radius-sm)] bg-[var(--surface-hover)] px-2 py-1 text-[11px] font-medium text-[var(--text-primary)] hover:bg-[var(--accent-soft)]"
+                >
+                  <Bell className="h-3 w-3" aria-hidden="true" />
+                  Send Test Notification
+                </button>
+
+                <button
+                  type="button"
+                  aria-label="Refresh notification status"
+                  disabled={isRefreshingDiagnostics}
+                  onClick={() => void refreshNotificationDiagnostics()}
+                  className="dewdrop-focus inline-flex items-center gap-1 rounded-[var(--radius-sm)] bg-[var(--surface-hover)] px-2 py-1 text-[11px] text-[var(--text-secondary)] hover:text-[var(--text-primary)] disabled:opacity-50"
+                >
+                  <RefreshCw
+                    className={`h-3 w-3 ${isRefreshingDiagnostics ? "animate-spin" : ""}`}
+                    aria-hidden="true"
+                  />
+                  Refresh status
+                </button>
+              </div>
+
+              {notificationFeedback && (
+                <p
+                  role="status"
+                  aria-live="polite"
+                  className={`text-[10.5px] ${
+                    notificationFeedback.tone === "error" || notificationFeedback.tone === "warning"
+                      ? "text-[var(--danger-text)]"
+                      : "text-[var(--text-muted)]"
+                  }`}
+                >
+                  {notificationFeedback.text}
+                </p>
+              )}
             </div>
           </div>
         )}
@@ -1181,6 +1355,9 @@ export function SettingsPanel() {
                 checked={preferences.focusSoundEnabled}
                 onChange={(checked) => void updatePreferences({ focusSoundEnabled: checked })}
               />
+              <p className="text-[10.5px] text-[var(--text-muted)]">
+                Uses the Windows notification sound when completion notifications are enabled.
+              </p>
             </div>
 
             <button
@@ -1264,6 +1441,7 @@ export function SettingsPanel() {
               <button
                 type="button"
                 onClick={async () => {
+                  clearError();
                   setBackupStatus(null);
                   const savedPath = await exportBackupJson(includeBackupImages);
                   if (savedPath) setBackupStatus("Saved JSON backup.");
@@ -1276,6 +1454,7 @@ export function SettingsPanel() {
               <button
                 type="button"
                 onClick={async () => {
+                  clearError();
                   setBackupStatus(null);
                   const savedPath = await exportBackupMarkdown();
                   if (savedPath) setBackupStatus("Saved Markdown export.");
@@ -1290,6 +1469,7 @@ export function SettingsPanel() {
             <button
               type="button"
               onClick={async () => {
+                clearError();
                 setBackupStatus(null);
                 setConfirmReplace(false);
                 setActivateImportedReminders(false);
@@ -1322,6 +1502,7 @@ export function SettingsPanel() {
                   <button
                     type="button"
                     onClick={async () => {
+                      clearError();
                       const msg = await importBackup(
                         backupPreview.filePath,
                         "merge",
@@ -1339,6 +1520,7 @@ export function SettingsPanel() {
                     <button
                       type="button"
                       onClick={async () => {
+                        clearError();
                         const msg = await importBackup(
                           backupPreview.filePath,
                           "replace",
@@ -1380,6 +1562,11 @@ export function SettingsPanel() {
                 {backupStatus}
               </p>
             )}
+            {error && (
+              <p role="alert" className="text-[11px] text-[var(--danger-text)]">
+                {error}
+              </p>
+            )}
           </div>
         )}
 
@@ -1397,7 +1584,9 @@ export function SettingsPanel() {
               <div className="min-w-0 flex-1">
                 <div className="flex items-center justify-between">
                   <span className="font-semibold text-[var(--text-primary)]">Dewdrop</span>
-                  <span className="tabular-nums text-[var(--text-secondary)]">v0.1.0</span>
+                  <span className="tabular-nums text-[var(--text-secondary)]">
+                    v{packageJson.version}
+                  </span>
                 </div>
                 <p className="text-[11px] text-[var(--text-muted)]">
                   A little clarity for your day.
