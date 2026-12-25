@@ -6,7 +6,7 @@ Dewdrop is a compact, frameless desktop to-do widget designed to stay out of you
 
 - **Move the widget:** Drag anywhere along the top header bar.
 - **Resize the widget:** Drag any window edge or corner (minimum size `280 x 340`).
-- **Rename the list:** Double-click the header title (`Today`) to customize it, then press `Enter` to save or `Escape` to cancel.
+- **Rename the list:** Double-click a custom list header title to customize it, then press `Enter` to save or `Escape` to cancel. (`Inbox`, `Work`, and `Personal` are built-in lists, alongside Smart Views like `Today`, `Upcoming`, `Overdue`, and `Completed`.)
 - **Add a task:** Type into **Add a task...** and press `Enter`. Focus stays in the input for rapid entry.
 - **Complete a task:** Click the circular checkbox beside any task.
 - **Edit a task:** Double-click a task title, edit inline, and press `Enter` to save or `Escape` to cancel.
@@ -18,10 +18,14 @@ Dewdrop is a compact, frameless desktop to-do widget designed to stay out of you
 
 ## Keyboard Shortcuts
 
-| Shortcut              | Action                                  |
-| --------------------- | --------------------------------------- |
-| `Ctrl+N`              | Focus the new task input                |
-| `Ctrl+,`              | Toggle the Settings panel               |
-| `Alt+Up` / `Alt+Down` | Move the focused task up or down        |
-| `Enter`               | Submit new task or save inline edit     |
-| `Escape`              | Clear input focus or cancel inline edit |
+| Shortcut              | Action                                          |
+| --------------------- | ----------------------------------------------- |
+| `Ctrl+Shift+Space`    | Toggle main Dewdrop widget                      |
+| `Ctrl+Shift+A`        | Open global Quick Capture                       |
+| `Ctrl+Shift+N`        | Create a new Sticky Note (when enabled)         |
+| `Ctrl+Shift+L`        | Emergency Click-through recovery (when enabled) |
+| `Ctrl+N` / `Ctrl+F`   | Focus the new task input / cross-list search    |
+| `Ctrl+,`              | Toggle the Settings panel                       |
+| `Alt+Up` / `Alt+Down` | Move the focused task up or down                |
+| `Enter`               | Submit new task or save inline edit             |
+| `Escape`              | Clear input focus or cancel inline edit         |
