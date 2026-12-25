@@ -345,7 +345,10 @@ test.describe("Responsive viewports & accessibility", () => {
     await page.goto("./");
     await expect(page.locator("#hero-poster")).toHaveClass(/is-enhanced/, { timeout: 10000 });
     const hasDebugHook = await page.evaluate(() =>
-      Boolean((window as unknown as { d3Motion?: unknown }).d3Motion),
+      Boolean(
+        (window as unknown as { d3Motion?: unknown; __hero3dTest?: unknown }).d3Motion ||
+        (window as unknown as { __hero3dTest?: unknown }).__hero3dTest,
+      ),
     );
     expect(hasDebugHook).toBe(false);
 

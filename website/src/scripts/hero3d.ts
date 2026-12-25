@@ -93,10 +93,13 @@ export async function mountHero3D(opts: Hero3DOptions): Promise<Hero3DController
   if (prefersReducedMotion()) return null;
 
   // Phase 1: Build smooth extruded geometry, then yield to main thread before WebGL context creation
+  if (import.meta.env.DEV) performance.mark("h3d-geo-start");
   const dropletGeo = createDewdropLogoGeometry(0.052);
   const dropletMat = createDewdropLogoMaterial("satin-enamel");
+  if (import.meta.env.DEV) performance.measure("h3d-geo", "h3d-geo-start");
   await nextFrame();
 
+  if (import.meta.env.DEV) performance.mark("h3d-renderer-start");
   let renderer: THREE.WebGLRenderer;
   try {
     renderer = new THREE.WebGLRenderer({
@@ -110,6 +113,7 @@ export async function mountHero3D(opts: Hero3DOptions): Promise<Hero3DController
     dropletMat.dispose();
     return null;
   }
+  if (import.meta.env.DEV) performance.measure("h3d-renderer", "h3d-renderer-start");
 
   const getTier = (w: number): "mobile" | "tablet" | "desktop" =>
     w < 600 ? "mobile" : w < 1024 ? "tablet" : "desktop";
@@ -118,9 +122,12 @@ export async function mountHero3D(opts: Hero3DOptions): Promise<Hero3DController
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
   renderer.toneMappingExposure = 1.0;
   renderer.outputColorSpace = THREE.SRGBColorSpace;
+  await nextFrame();
 
   const scene = new THREE.Scene();
+  if (import.meta.env.DEV) performance.mark("h3d-pmrem-start");
   const envTex = createGalleryStudioEnv(renderer);
+  if (import.meta.env.DEV) performance.measure("h3d-pmrem", "h3d-pmrem-start");
   scene.environment = envTex;
   await nextFrame();
 
@@ -199,10 +206,12 @@ export async function mountHero3D(opts: Hero3DOptions): Promise<Hero3DController
     return { group, slabGeo, faceGeo, faceMat };
   };
 
+  if (import.meta.env.DEV) performance.mark("h3d-cards-start");
   const mainCard = makeCard(dynamicMain.texture, 2.38, 3.04, 0.14);
   const focusCard = makeCard(texFocus, 2.08, 2.69, 0.14);
   const noteCard = makeCard(texNote, 2.08, 1.8, 0.13);
   rig.add(focusCard.group, noteCard.group, mainCard.group);
+  if (import.meta.env.DEV) performance.measure("h3d-cards", "h3d-cards-start");
 
   const pxSpring = createSpring(0, "follow");
   const pySpring = createSpring(0, "follow");
@@ -393,11 +402,15 @@ export async function mountHero3D(opts: Hero3DOptions): Promise<Hero3DController
   };
 
   // Phase 4: Async shader pre-compilation before revealing the WebGL canvas
+  if (import.meta.env.DEV) performance.mark("h3d-compile-start");
   if (typeof renderer.compileAsync === "function") {
     await renderer.compileAsync(scene, camera);
   }
+  if (import.meta.env.DEV) performance.measure("h3d-compile", "h3d-compile-start");
   await nextFrame();
+  if (import.meta.env.DEV) performance.mark("h3d-render0-start");
   drawFrame(0);
+  if (import.meta.env.DEV) performance.measure("h3d-render0", "h3d-render0-start");
   canvas.style.opacity = "1";
   poster.classList.add("is-enhanced");
 
@@ -559,6 +572,62 @@ export async function mountHero3D(opts: Hero3DOptions): Promise<Hero3DController
       renderer.dispose();
     },
   };
+
+  if (import.meta.env.DEV || import.meta.env.PUBLIC_HERO3D_TEST === "1") {
+    const projectObjectBounds = (obj: THREE.Object3D) => {
+      if (!obj.visible) return null;
+      const box = new THREE.Box3().setFromObject(obj);
+      if (box.isEmpty()) return null;
+      const pts = [
+        new THREE.Vector3(box.min.x, box.min.y, box.min.z),
+        new THREE.Vector3(box.min.x, box.min.y, box.max.z),
+        new THREE.Vector3(box.min.x, box.max.y, box.min.z),
+        new THREE.Vector3(box.min.x, box.max.y, box.max.z),
+        new THREE.Vector3(box.max.x, box.min.y, box.min.z),
+        new THREE.Vector3(box.max.x, box.min.y, box.max.z),
+        new THREE.Vector3(box.max.x, box.max.y, box.min.z),
+        new THREE.Vector3(box.max.x, box.max.y, box.max.z),
+      ];
+      let minX = 1;
+      let maxX = 0;
+      let minY = 1;
+      let maxY = 0;
+      for (const p of pts) {
+        p.project(camera);
+        const nx = (p.x + 1) * 0.5;
+        const ny = (1 - p.y) * 0.5;
+        minX = Math.min(minX, nx);
+        maxX = Math.max(maxX, nx);
+        minY = Math.min(minY, ny);
+        maxY = Math.max(maxY, ny);
+      }
+      return { minX, maxX, minY, maxY, cx: (minX + maxX) * 0.5, cy: (minY + maxY) * 0.5 };
+    };
+
+    (window as unknown as Record<string, unknown>).__hero3dTest = {
+      skip: () => controller.skip(),
+      setMobileView: (v: MobileProductView) => {
+        controller.setMobileView(v);
+        const idx = v === "tasks" ? 0 : v === "focus" ? 1 : 2;
+        mobileSwitchSpring.snap(idx);
+        drawFrame(DURATION);
+      },
+      getProjectedBounds() {
+        scene.updateMatrixWorld(true);
+        camera.updateMatrixWorld(true);
+        return {
+          tier: getTier(stage.clientWidth),
+          width: stage.clientWidth,
+          height: stage.clientHeight,
+          settled,
+          droplet: projectObjectBounds(dropletMesh),
+          main: projectObjectBounds(mainCard.group),
+          focus: projectObjectBounds(focusCard.group),
+          note: projectObjectBounds(noteCard.group),
+        };
+      },
+    };
+  }
 
   if (import.meta.env.DEV) {
     (window as unknown as Record<string, unknown>).d3Motion = {
