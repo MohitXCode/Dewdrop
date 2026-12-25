@@ -6,7 +6,11 @@ Welcome to the Dewdrop documentation hub. Guides are organized by audience below
 
 - [Getting Started](./getting-started.md) — First steps, tray controls, and keyboard shortcuts.
 - [Installation](./installation.md) — Installing and removing Dewdrop on Windows.
-- [Configuration](./configuration.md) — Themes, opacity, always-on-top, and window persistence.
+- [Configuration](./configuration.md) — Themes, opacity, window modes, and persistence.
+- [Multiple Widgets](./multiple-widgets.md) · [Sticky Notes](./sticky-notes.md) · [Task Attachments](./task-attachments.md)
+- [Desktop Mode](./desktop-mode.md) · [Click-through Mode](./click-through.md) · [Focus Mode](./focus-mode.md) · [Time Tracking](./time-tracking.md) · [Productivity Insights](./productivity-insights.md)
+- [Custom Backgrounds](./custom-backgrounds.md) · [Personalization Library](./personalization-library.md) · [Theme Sharing](./theme-sharing.md)
+- [Release Notes (v0.4.0)](./release-notes-v0.4.0.md) · [Known Limitations](./known-limitations.md)
 - [Troubleshooting](./troubleshooting.md) — Common issues and how to resolve them.
 - [FAQ](./faq.md) — Answers to frequently asked questions.
 - [Privacy Policy](../PRIVACY.md) — How Dewdrop handles local data.
