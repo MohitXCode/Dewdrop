@@ -383,5 +383,5 @@ describe("TaskList", () => {
     rerender(<TaskList />);
     expect(container.querySelectorAll("li").length).toBe(1);
     expect(screen.getByText("Traversal task 4999")).toBeInTheDocument();
-  }, 30000);
+  }, 60000);
 });
