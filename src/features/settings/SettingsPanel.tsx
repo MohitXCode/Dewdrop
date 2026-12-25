@@ -19,6 +19,7 @@ import { NotesManagerSection } from "@/features/notes/NotesManagerSection";
 import { TagManager } from "@/features/tags/TagManager";
 import { WidgetManagerSection } from "@/features/widgets/WidgetManagerSection";
 import { BrandMark } from "@/components/ui/BrandMark";
+import packageJson from "../../../package.json";
 import type {
   NotificationDiagnostics,
   NotificationPermissionState,
@@ -1583,7 +1584,9 @@ export function SettingsPanel() {
               <div className="min-w-0 flex-1">
                 <div className="flex items-center justify-between">
                   <span className="font-semibold text-[var(--text-primary)]">Dewdrop</span>
-                  <span className="tabular-nums text-[var(--text-secondary)]">v0.1.0</span>
+                  <span className="tabular-nums text-[var(--text-secondary)]">
+                    v{packageJson.version}
+                  </span>
                 </div>
                 <p className="text-[11px] text-[var(--text-muted)]">
                   A little clarity for your day.

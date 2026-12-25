@@ -1,7 +1,5 @@
 # Dewdrop v0.4.0 — The Desktop Workspace Update
 
-> **Draft Release Notes (Pre-Release Candidate)** — Prepared for `v0.4.0`. Do not publish until final release approval.
-
 Dewdrop `v0.4.0` transforms Dewdrop from a single desktop to-do widget into a calm, customizable local-first desktop workspace—adding multiple independent widgets, Sticky Notes, task links and file attachments, Desktop Mode, Click-through Mode, Custom Backgrounds, Image Studio, and a Personalization Library with portable `.dewtheme` sharing.
 
 ---
@@ -54,9 +52,9 @@ Before upgrading from `v0.1.x`, `v0.2.0`, or `v0.3.0`, export a JSON backup via 
 
 ### Windows Installation
 
-1. Download `Dewdrop_0.4.0_x64-setup.exe` (recommended NSIS installer) or `Dewdrop_0.4.0_x64_en-US.msi` from the release assets.
-2. Verify the SHA-256 checksum against `checksums.txt`.
-3. Run the installer. _(Note: Current beta installers are unsigned and may display a Windows SmartScreen prompt; click **More info → Run anyway** only after verifying the SHA-256 checksum.)_
+1. Download `Dewdrop_0.4.0_x64-setup.exe` (recommended NSIS installer) or `Dewdrop_0.4.0_x64_en-US.msi` (alternative MSI installer) from the release assets below.
+2. Verify the file integrity against `checksums.txt` (in PowerShell: `Get-FileHash .\Dewdrop_0.4.0_x64-setup.exe -Algorithm SHA256`). Checksum verification confirms the download matches the published release asset without corruption or transit tampering; it does not by itself establish Authenticode publisher identity.
+3. Run the installer. _(Disclosure: Current beta installers are unsigned (`NotSigned`) and may display a Windows SmartScreen prompt; click **More info → Run anyway** only if you downloaded directly from the official GitHub Release and verified the SHA-256 checksum.)_
 
 ---
 

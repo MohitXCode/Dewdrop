@@ -4,6 +4,8 @@ import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it } from "vitest";
 import { TitleBar } from "@/components/layout/TitleBar";
+import { SettingsPanel } from "@/features/settings/SettingsPanel";
+import packageJson from "../../package.json";
 import { TaskComposer } from "@/features/tasks/TaskComposer";
 import { TaskItem } from "@/features/tasks/TaskItem";
 import { appStore } from "@/stores/useAppStore";
@@ -42,6 +44,13 @@ describe("Phase 34C accessibility & design-system compliance", () => {
     render(<TitleBar />);
     const header = document.querySelector("header");
     expect(header).toHaveClass("flex-wrap");
+  });
+
+  it("displays the current package.json version in Settings About", async () => {
+    const user = userEvent.setup();
+    render(<SettingsPanel />);
+    await user.click(screen.getByRole("tab", { name: "About" }));
+    expect(screen.getByText(`v${packageJson.version}`)).toBeInTheDocument();
   });
 
   it("exposes accessible names, ARIA states, and Escape dismissal on TitleBar menus", async () => {
