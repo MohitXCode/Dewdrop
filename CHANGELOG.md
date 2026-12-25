@@ -28,6 +28,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- **Responsive UI Consistency Across Compact Windows:** Kept `TitleBar` single-row with smart list-title truncation at `280px`, reserved non-overlapping flex space for `TaskItem` hover/focus actions, added `@container/note` formatting overflow and `Convert to task` label/scroll clearance on Sticky Notes (`220×200` / `280×280`), switched Settings navigation to a single-row horizontally scrollable tab strip, improved custom HEX input and disabled `Apply` contrast, tightened Quick Capture `#tag` pill and autocomplete spacing, and added viewport-aware flipping/clamping to context and window-mode menus.
+
 - **Live Tracked-Time Synchronization & Duration Precision:** Fixed stale task-row and Insights totals after Focus completions, skips, ends, and atomic timer switches, and preserved `1m 30s`-style sub-10-minute precision in `formatDurationCompact`.
 - **Sticky Note Recovery & Validation:** Added strict versioned document validation and non-destructive plain-text/legacy recovery (`parseNoteDocumentWithRecovery`, `recoverLegacyProseMirrorDoc`) without silently discarding malformed blocks.
 - **Data Settings Error Visibility & Attachment Undo:** Surfaced backup errors directly inside **Settings → Data**, extracted structured Tauri error messages in `TaskAttachmentsPanel`, and restored `task_attachments` atomically on task delete + Undo.
@@ -77,6 +79,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- **Responsive UI Consistency Across Compact Windows:** Kept `TitleBar` single-row with smart list-title truncation at `280px`, reserved non-overlapping flex space for `TaskItem` hover/focus actions, added `@container/note` formatting overflow and `Convert to task` label/scroll clearance on Sticky Notes (`220×200` / `280×280`), switched Settings navigation to a single-row horizontally scrollable tab strip, improved custom HEX input and disabled `Apply` contrast, tightened Quick Capture `#tag` pill and autocomplete spacing, and added viewport-aware flipping/clamping to context and window-mode menus.
+
 - Hardened Focus Mode reliability: partial unique index (`idx_focus_sessions_single_active`) enforcing a single active session in SQLite, atomic elapsed/paused duration preservation on session replacement/cancellation, bounded exponential backoff on timer worker DB errors, atomic `start_session_if_idle` for automatic transitions (completion and skip) so a newer manual session is never cancelled, long-break progression derived strictly from genuinely completed focus sessions (skipping focus sessions never advances toward a long break), restart cycle-progress recovery from completed focus sessions only, backup import active-session normalization, shared monotonic frontend countdown anchor across remounts, out-of-order push event rejection, same-task reopen, and replacement confirmation UI.
 - Extended `.github/workflows/installer-smoke-test.yml` upgrade matrix to cover `v0.2.0 -> current` for both NSIS and MSI installers.
 
@@ -98,6 +102,8 @@ Maintenance pre-release fixing Windows installer/uninstaller icon embedding and 
 
 ### Fixed
 
+- **Responsive UI Consistency Across Compact Windows:** Kept `TitleBar` single-row with smart list-title truncation at `280px`, reserved non-overlapping flex space for `TaskItem` hover/focus actions, added `@container/note` formatting overflow and `Convert to task` label/scroll clearance on Sticky Notes (`220×200` / `280×280`), switched Settings navigation to a single-row horizontally scrollable tab strip, improved custom HEX input and disabled `Apply` contrast, tightened Quick Capture `#tag` pill and autocomplete spacing, and added viewport-aware flipping/clamping to context and window-mode menus.
+
 - Embed the official multi-resolution Dewdrop `icon.ico` into the Windows NSIS setup EXE (`bundle.windows.nsis.installerIcon`) and uninstaller (`bundle.windows.nsis.uninstallerIcon`).
 - Add Dewdrop-branded native NSIS wizard header (`150×57` BMP) and sidebar (`164×314` BMP) artwork.
 - Add `32×32` PNG favicon fallback and `180×180` Apple touch icon to the official website.
@@ -108,6 +114,8 @@ Maintenance pre-release fixing Windows installer/uninstaller icon embedding and 
 Maintenance pre-release focused on high-DPI window sizing, Light-mode and custom accent contrast, and global shortcut conflict reporting.
 
 ### Fixed
+
+- **Responsive UI Consistency Across Compact Windows:** Kept `TitleBar` single-row with smart list-title truncation at `280px`, reserved non-overlapping flex space for `TaskItem` hover/focus actions, added `@container/note` formatting overflow and `Convert to task` label/scroll clearance on Sticky Notes (`220×200` / `280×280`), switched Settings navigation to a single-row horizontally scrollable tab strip, improved custom HEX input and disabled `Apply` contrast, tightened Quick Capture `#tag` pill and autocomplete spacing, and added viewport-aware flipping/clamping to context and window-mode menus.
 
 - Restore window dimensions in logical pixels (`LogicalSize`) with automatic scale-factor conversion from `v0.1.0` physical bounds, launch-monitor scale fallback when `rememberPosition` is disabled, and mixed-DPI / disconnected-monitor support.
 - Improve Light theme contrast in `tokens.css` (`#467A6B` default Evergreen accent, `#5C626B` muted text, `#5E646D` completed text, and accessible priority colors) and ensure custom accent derivation (`deriveCustomAccentTokens`) maintains `>= 4.5:1` foreground contrast across all RGB and grayscale values with `#000000` fallback.
@@ -136,6 +144,8 @@ Initial public beta release for Windows 10 and Windows 11 (x64).
 - Vitest, React Testing Library, and Rust unit/integration test suites covering migrations, backups, lists, priorities, due dates, reminders, recurrence, smart parsing, search, smart views, and theme utilities.
 
 ### Fixed
+
+- **Responsive UI Consistency Across Compact Windows:** Kept `TitleBar` single-row with smart list-title truncation at `280px`, reserved non-overlapping flex space for `TaskItem` hover/focus actions, added `@container/note` formatting overflow and `Convert to task` label/scroll clearance on Sticky Notes (`220×200` / `280×280`), switched Settings navigation to a single-row horizontally scrollable tab strip, improved custom HEX input and disabled `Apply` contrast, tightened Quick Capture `#tag` pill and autocomplete spacing, and added viewport-aware flipping/clamping to context and window-mode menus.
 
 - Compact task row layout at 280px–320px widths so task titles use full row width with metadata below and overlay hover/focus actions.
 - Context menu max-height scrolling so bottom actions stay accessible at compact widget heights.
