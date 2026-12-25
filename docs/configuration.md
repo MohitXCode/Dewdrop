@@ -6,7 +6,7 @@ Dewdrop stores preferences locally in SQLite and requires no manual configuratio
 
 | Setting                        | Options / Range                              | Default              | Persistence                                                          |
 | ------------------------------ | -------------------------------------------- | -------------------- | -------------------------------------------------------------------- |
-| `listTitle`                    | 1–40 characters                              | `"Today"`            | Saved in `dewdrop.db` (`preferences` table)                          |
+| `listTitle`                    | 1–40 characters                              | `"Inbox"`            | Saved in `dewdrop.db` (`preferences` table)                          |
 | `theme`                        | `system`, `light`, `dark`                    | `system`             | Saved in `dewdrop.db`                                                |
 | `accentColor`                  | `sage`, `sky`, `sand`, `slate`               | `sage`               | Applied via `data-accent` on `:root`                                 |
 | `backgroundConfig`             | `Default`/`Solid`/`Gradient`/`Glass`/`Image` | `null` (`Default`)   | Global custom background (`preferences`); overridden per widget/note |
@@ -37,12 +37,12 @@ Dewdrop stores preferences locally in SQLite and requires no manual configuratio
 | `missedReminderBehavior`       | `notifyOnce`, `skip`                         | `"notifyOnce"`       | Behavior when a reminder was missed while exited/asleep              |
 | `showTaskTitleInNotifications` | `true` / `false`                             | `true`               | Shows or hides task titles in Windows toast previews                 |
 | `smartParsingEnabled`          | `true` / `false`                             | `true`               | Enables local natural-language date/time/recurrence parsing          |
-| `focusDurationMinutes`         | `1–180`                                      | `25`                 | Default Pomodoro focus duration (unreleased `v0.3.0`)                |
-| `shortBreakMinutes`            | `1–60`                                       | `5`                  | Default Pomodoro short break duration (unreleased `v0.3.0`)          |
-| `longBreakMinutes`             | `1–90`                                       | `15`                 | Default Pomodoro long break duration (unreleased `v0.3.0`)           |
-| `sessionsBeforeLongBreak`      | `1–12`                                       | `4`                  | Completed focus sessions before long break (`v0.3.0`)                |
-| `focusAutoStartBreaks`         | `true` / `false`                             | `false`              | Auto-start breaks after focus completion (`v0.3.0`)                  |
-| `focusAutoStartNext`           | `true` / `false`                             | `false`              | Auto-start next focus after break completion (`v0.3.0`)              |
+| `focusDurationMinutes`         | `1–180`                                      | `25`                 | Default Pomodoro focus duration                                      |
+| `shortBreakMinutes`            | `1–60`                                       | `5`                  | Default Pomodoro short break duration                                |
+| `longBreakMinutes`             | `1–90`                                       | `15`                 | Default Pomodoro long break duration                                 |
+| `sessionsBeforeLongBreak`      | `1–12`                                       | `4`                  | Completed focus sessions before long break                           |
+| `focusAutoStartBreaks`         | `true` / `false`                             | `false`              | Auto-start breaks after focus completion                             |
+| `focusAutoStartNext`           | `true` / `false`                             | `false`              | Auto-start next focus after break completion                         |
 | `focusNotificationsEnabled`    | `true` / `false`                             | `true`               | Native Windows notifications on phase completion (`v0.3.0`)          |
 | `focusSoundEnabled`            | `true` / `false`                             | `true`               | Sound toggle for Focus Mode notifications (`v0.3.0`)                 |
 | `showTrackedTimeOnTasks`       | `true` / `false`                             | `true`               | Shows subtle tracked-time pill on task rows (`v0.3.0`)               |
