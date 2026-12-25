@@ -10,10 +10,13 @@ updates:
           - "*"
         exclude-patterns:
           - "typescript"
-    # Temporary: ignore TypeScript major upgrades (7.x) until typescript-eslint supports TS 7.
-    # Security updates remain enabled; remove this ignore once typescript-eslint supports TS 7.x.
+          - "@types/node"
+    # Temporary: ignore TypeScript 7.x until typescript-eslint supports TS 7, and keep @types/node on 24.x to match Node 24 CI/dev.
+    # Security updates remain enabled; remove once typescript-eslint supports TS 7 / CI upgrades to Node 26.
     ignore:
       - dependency-name: "typescript"
+        update-types: ["version-update:semver-major"]
+      - dependency-name: "@types/node"
         update-types: ["version-update:semver-major"]
     open-pull-requests-limit: 5
 
@@ -25,6 +28,13 @@ updates:
       website-dependencies:
         patterns:
           - "*"
+        exclude-patterns:
+          - "typescript"
+    # Temporary: ignore TypeScript 7.x in /website until astro check supports TypeScript 7.0+.
+    # Security updates remain enabled.
+    ignore:
+      - dependency-name: "typescript"
+        update-types: ["version-update:semver-major"]
     open-pull-requests-limit: 5
 
   - package-ecosystem: "cargo"
