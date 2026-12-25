@@ -32,51 +32,72 @@ export const SITE = {
   releaseMsiSize: "3.84 MiB",
 } as const;
 
-export const WHATS_NEW_ITEMS = [
+export const WHATS_NEW_FEATURED = [
   {
+    id: "widgets",
+    eyebrow: "Workspace",
     title: "Multiple Desktop Widgets",
     summary:
-      "Run independent task widgets side by side, each pinned to its own list or Smart View with separate bounds and appearance.",
+      "Keep separate widgets open side by side for Inbox, Work, or Personal—each with its own size, position, window mode, and appearance.",
+    image: "screenshots/work-widget.webp",
+    alt: "Dewdrop Work list desktop widget showing weekly priorities and tasks",
+    width: 318,
+    height: 431,
   },
   {
+    id: "notes",
+    eyebrow: "Capture",
     title: "Sticky Notes",
     summary:
-      "Lightweight formatted notes with bold, italic, checklists, 10 color presets, autosave, and one-click task conversion.",
+      "Jot down quick thoughts, formatted lists, and interactive checklists in 10 calm color presets. Your notes save automatically and convert into tasks in one click.",
+    image: "screenshots/sticky-note.webp",
+    alt: "Dewdrop Sticky Note titled Design inspiration with formatted text and checklist",
+    width: 278,
+    height: 241,
   },
+  {
+    id: "library",
+    eyebrow: "Personalize",
+    title: "Personalization & Image Studio",
+    summary:
+      "Browse 12 curated themes, save favorites, switch entire workspace looks, or import your own PNG, JPG, or WebP background with automatic readability adjustments.",
+    image: "screenshots/library.webp",
+    alt: "Dewdrop Personalization Library showing curated themes and saved workspaces",
+    width: 318,
+    height: 411,
+  },
+] as const;
+
+export const WHATS_NEW_SUPPORTING = [
   {
     title: "Task Links & Attachments",
     summary:
-      "Attach website URLs, local files, and folders by reference—original files are never copied, moved, or deleted.",
+      "Attach website links, local files, and folders by reference—your original files are never copied or moved.",
   },
   {
     title: "Desktop Mode",
     summary:
-      "Pin widgets or notes directly onto your desktop layer behind normal application windows using supported Win32 APIs.",
+      "Keep widgets behind your open apps on your desktop wallpaper so they stay visible without getting in the way.",
   },
   {
     title: "Click-through Mode",
     summary:
-      "Let mouse clicks pass through any widget or note, with first-time confirmation, tray recovery, and emergency shortcut.",
+      "Let mouse clicks pass straight through any widget or note, with instant recovery from the system tray or shortcut.",
   },
   {
     title: "Custom Backgrounds",
     summary:
-      "Style individual widgets with Default, Solid, Gradient, or Glass backgrounds and background-only opacity.",
+      "Style any widget with Solid, Gradient, or Glass surfaces and background-only opacity so text stays crisp.",
   },
   {
     title: "Image Studio",
     summary:
-      "Import local PNG, JPG, or WebP images (EXIF-stripped) with drag framing, blur, color tuning, and Auto Readability scrims.",
-  },
-  {
-    title: "Personalization Library",
-    summary:
-      "Browse All Themes, Favorites, Recent, and 6 starter Workspaces with snapshot Restore Previous and Copy/Paste appearance.",
+      "Crop, pan, blur, and tint your own desktop images while automatically improving text readability.",
   },
   {
     title: "Portable Theme Sharing",
     summary:
-      "Export and import self-contained .dewtheme files with conflict preview—keeping your tasks and personal paths private.",
+      "Share your favorite look as a self-contained .dewtheme file—without sharing tasks or personal file paths.",
   },
 ] as const;
 
