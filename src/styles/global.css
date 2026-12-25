@@ -162,9 +162,14 @@ body,
     outline-offset: 2px;
   }
 
-  [aria-selected="true"],
-  [aria-checked="true"],
+  [role="tab"][aria-selected="true"],
+  [role="radio"][aria-checked="true"],
+  [role="checkbox"][aria-checked="true"],
   [aria-pressed="true"] {
+    forced-color-adjust: none;
+    background-color: Highlight !important;
+    color: HighlightText !important;
+    border-color: Highlight !important;
     outline: 1px solid Highlight;
   }
 

@@ -337,15 +337,15 @@
     --surface-canvas-rgb: 0, 0, 0;
     --surface-row: Canvas;
     --surface-elevated: Canvas;
-    --surface-hover: Highlight;
+    --surface-hover: ButtonFace;
     --surface-toast: Canvas;
     --text-primary: CanvasText;
     --text-secondary: CanvasText;
     --text-muted: CanvasText;
     --text-completed: GrayText;
     --text-toast: CanvasText;
-    --accent-primary: Highlight;
-    --accent-contrast: HighlightText;
+    --accent-primary: ButtonFace;
+    --accent-contrast: ButtonText;
     --border-subtle: ButtonText;
     --border-strong: ButtonText;
     --danger-soft: Canvas;

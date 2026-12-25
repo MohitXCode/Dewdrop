@@ -252,7 +252,7 @@ export function TitleBar() {
     <header
       data-tauri-drag-region
       onMouseDown={handleMouseDown}
-      className="relative flex items-center justify-between gap-1.5 px-3 pt-3.5 pb-2"
+      className="relative flex flex-wrap items-center justify-between gap-1.5 px-3 pt-3.5 pb-2"
     >
       <div className="relative flex min-w-0 items-center gap-2" ref={dropdownRef}>
         <span
