@@ -64,9 +64,7 @@ fn sanitize_preferences(mut prefs: AppPreferences) -> AppPreferences {
         prefs.opacity = prefs.opacity.clamp(MIN_OPACITY, MAX_OPACITY);
     }
 
-    prefs.settings_window_width = prefs
-        .settings_window_width
-        .clamp(SETTINGS_MIN_WIDTH, 3840);
+    prefs.settings_window_width = prefs.settings_window_width.clamp(SETTINGS_MIN_WIDTH, 3840);
     prefs.settings_window_height = prefs
         .settings_window_height
         .clamp(SETTINGS_MIN_HEIGHT, 2160);

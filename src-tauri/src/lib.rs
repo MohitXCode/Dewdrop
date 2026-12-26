@@ -1692,7 +1692,11 @@ fn recover_interactive_settings_impl(app: &AppHandle, db: &Database) -> AppResul
         open_widget_window(app, &updated)?;
     }
     let _ = app.emit("dewdrop://widgets-changed", ());
-    let _ = open_settings_window(app, Some(models::widget::MAIN_WIDGET_ID.into()), Some("widgets".into()));
+    let _ = open_settings_window(
+        app,
+        Some(models::widget::MAIN_WIDGET_ID.into()),
+        Some("widgets".into()),
+    );
     Ok(())
 }
 
@@ -2226,7 +2230,11 @@ fn setup_tray(app: &AppHandle) -> tauri::Result<()> {
                 }
             }
             TRAY_MENU_WIDGETS_MANAGE => {
-                let _ = open_settings_window(app, Some(models::widget::MAIN_WIDGET_ID.into()), Some("widgets".into()));
+                let _ = open_settings_window(
+                    app,
+                    Some(models::widget::MAIN_WIDGET_ID.into()),
+                    Some("widgets".into()),
+                );
             }
             TRAY_MENU_NOTES_NEW => {
                 let db = app.state::<Database>();
@@ -2245,7 +2253,11 @@ fn setup_tray(app: &AppHandle) -> tauri::Result<()> {
                 }
             }
             TRAY_MENU_NOTES_MANAGE => {
-                let _ = open_settings_window(app, Some(models::widget::MAIN_WIDGET_ID.into()), Some("notes".into()));
+                let _ = open_settings_window(
+                    app,
+                    Some(models::widget::MAIN_WIDGET_ID.into()),
+                    Some("notes".into()),
+                );
             }
             TRAY_MENU_NOTES_SHOW_ALL => {
                 let db = app.state::<Database>();
@@ -2606,20 +2618,17 @@ pub fn open_settings_window(
         url.push_str(&encode_query_component(sec));
     }
 
-    let mut builder = tauri::WebviewWindowBuilder::new(
-        app,
-        SETTINGS_LABEL,
-        tauri::WebviewUrl::App(url.into()),
-    )
-    .title("Dewdrop — Settings")
-    .inner_size(width, height)
-    .min_inner_size(
-        f64::from(models::preferences::SETTINGS_MIN_WIDTH),
-        f64::from(models::preferences::SETTINGS_MIN_HEIGHT),
-    )
-    .resizable(true)
-    .decorations(true)
-    .always_on_top(false);
+    let mut builder =
+        tauri::WebviewWindowBuilder::new(app, SETTINGS_LABEL, tauri::WebviewUrl::App(url.into()))
+            .title("Dewdrop — Settings")
+            .inner_size(width, height)
+            .min_inner_size(
+                f64::from(models::preferences::SETTINGS_MIN_WIDTH),
+                f64::from(models::preferences::SETTINGS_MIN_HEIGHT),
+            )
+            .resizable(true)
+            .decorations(true)
+            .always_on_top(false);
 
     let mut positioned = false;
     if let (Some(x), Some(y)) = (prefs.settings_window_x, prefs.settings_window_y) {
@@ -2660,7 +2669,9 @@ pub fn open_settings_window(
             let is_min = window_clone.is_minimized().unwrap_or(false);
             if !is_max && !is_min {
                 let scale = window_clone.scale_factor().unwrap_or(1.0);
-                if let (Ok(size), Ok(pos)) = (window_clone.inner_size(), window_clone.outer_position()) {
+                if let (Ok(size), Ok(pos)) =
+                    (window_clone.inner_size(), window_clone.outer_position())
+                {
                     let logical_w = physical_to_logical(
                         size.width,
                         scale,
