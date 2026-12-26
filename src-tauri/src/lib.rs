@@ -2718,26 +2718,23 @@ pub fn open_onboarding_window(app: &AppHandle, replay: bool) -> AppResult<()> {
         "index.html?view=onboarding"
     };
 
-    let window = tauri::WebviewWindowBuilder::new(
-        app,
-        ONBOARDING_LABEL,
-        tauri::WebviewUrl::App(url.into()),
-    )
-    .title("Welcome to Dewdrop")
-    .inner_size(
-        f64::from(models::onboarding::ONBOARDING_DEFAULT_WIDTH),
-        f64::from(models::onboarding::ONBOARDING_DEFAULT_HEIGHT),
-    )
-    .min_inner_size(
-        f64::from(models::onboarding::ONBOARDING_MIN_WIDTH),
-        f64::from(models::onboarding::ONBOARDING_MIN_HEIGHT),
-    )
-    .resizable(true)
-    .decorations(true)
-    .always_on_top(false)
-    .center()
-    .build()
-    .map_err(|err| AppError::Window(format!("Failed to open onboarding window: {err}")))?;
+    let window =
+        tauri::WebviewWindowBuilder::new(app, ONBOARDING_LABEL, tauri::WebviewUrl::App(url.into()))
+            .title("Welcome to Dewdrop")
+            .inner_size(
+                f64::from(models::onboarding::ONBOARDING_DEFAULT_WIDTH),
+                f64::from(models::onboarding::ONBOARDING_DEFAULT_HEIGHT),
+            )
+            .min_inner_size(
+                f64::from(models::onboarding::ONBOARDING_MIN_WIDTH),
+                f64::from(models::onboarding::ONBOARDING_MIN_HEIGHT),
+            )
+            .resizable(true)
+            .decorations(true)
+            .always_on_top(false)
+            .center()
+            .build()
+            .map_err(|err| AppError::Window(format!("Failed to open onboarding window: {err}")))?;
 
     let app_handle = app.clone();
     window.on_window_event(move |event| {
@@ -3110,7 +3107,9 @@ pub fn run() {
                 let should_onboard = app
                     .handle()
                     .try_state::<Database>()
-                    .and_then(|db_state| services::onboarding_service::get_onboarding_state(&db_state).ok())
+                    .and_then(|db_state| {
+                        services::onboarding_service::get_onboarding_state(&db_state).ok()
+                    })
                     .is_some_and(|s| s.status == models::onboarding::OnboardingStatus::Pending);
 
                 if should_onboard {

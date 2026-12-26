@@ -68,11 +68,10 @@ fn has_existing_user_data(conn: &Connection) -> AppResult<bool> {
         return Ok(true);
     }
 
-    let has_notes: bool = conn.query_row(
-        "SELECT EXISTS(SELECT 1 FROM sticky_notes)",
-        [],
-        |row| row.get(0),
-    )?;
+    let has_notes: bool =
+        conn.query_row("SELECT EXISTS(SELECT 1 FROM sticky_notes)", [], |row| {
+            row.get(0)
+        })?;
     if has_notes {
         return Ok(true);
     }
@@ -88,10 +87,7 @@ fn has_existing_user_data(conn: &Connection) -> AppResult<bool> {
 /// Seeds the initial onboarding state when absent.
 /// Existing databases (any prior migration or existing user data) are marked `Completed`
 /// so upgrading users are never forced through onboarding.
-pub fn seed_initial_state_in_conn(
-    conn: &Connection,
-    had_prior_migrations: bool,
-) -> AppResult<()> {
+pub fn seed_initial_state_in_conn(conn: &Connection, had_prior_migrations: bool) -> AppResult<()> {
     let exists: bool = conn.query_row(
         "SELECT EXISTS(SELECT 1 FROM preferences WHERE key = ?1)",
         [ONBOARDING_KEY],
@@ -161,8 +157,7 @@ pub fn complete_onboarding(
                 }
             }
             updated_prefs = Some(preferences_service::update_preferences_conn(
-                &tx,
-                pref_input,
+                &tx, pref_input,
             )?);
         } else if !input.replay {
             let current_prefs = preferences_service::get_preferences_conn(&tx)?;
