@@ -118,7 +118,7 @@ export const SETTINGS_SEARCH_ITEMS: SettingsSearchItem[] = [
     title: "Remember window size",
     description: "Restore widget width and height across restarts",
     keywords: ["dimensions", "width", "height", "resize"],
-    anchorId: "setting-remember-size",
+    anchorId: "setting-remember-position",
   },
   {
     id: "general-lock-position",
@@ -126,7 +126,7 @@ export const SETTINGS_SEARCH_ITEMS: SettingsSearchItem[] = [
     title: "Lock widget position & size",
     description: "Prevent accidental dragging or resizing of the widget",
     keywords: ["pin", "freeze", "lock", "drag", "resize"],
-    anchorId: "setting-lock-position",
+    anchorId: "setting-remember-position",
   },
   {
     id: "general-restore-click-through",
@@ -134,7 +134,7 @@ export const SETTINGS_SEARCH_ITEMS: SettingsSearchItem[] = [
     title: "Restore click-through on startup",
     description: "Re-enable click-through mode when Dewdrop launches",
     keywords: ["ghost", "transparent", "passthrough", "desktop"],
-    anchorId: "setting-restore-click-through",
+    anchorId: "setting-launch-at-startup",
   },
   {
     id: "general-reset-bounds",
@@ -142,7 +142,7 @@ export const SETTINGS_SEARCH_ITEMS: SettingsSearchItem[] = [
     title: "Reset widget size & position",
     description: "Return the main widget to its default 320×420 centered bounds",
     keywords: ["center", "offscreen", "monitor", "reset"],
-    anchorId: "setting-reset-bounds",
+    anchorId: "setting-launch-at-startup",
   },
   // Appearance
   {
@@ -215,7 +215,7 @@ export const SETTINGS_SEARCH_ITEMS: SettingsSearchItem[] = [
     title: "Task density",
     description: "Compact, Comfortable, or Spacious task row spacing",
     keywords: ["spacing", "compact", "comfortable", "spacious", "padding"],
-    anchorId: "setting-task-density",
+    anchorId: "setting-typography",
   },
   {
     id: "appearance-reduce-motion",
@@ -240,7 +240,7 @@ export const SETTINGS_SEARCH_ITEMS: SettingsSearchItem[] = [
     title: "Image Studio",
     description: "Crop, position, blur, and adjust contrast on custom background images",
     keywords: ["crop", "zoom", "photo", "image", "studio", "readability"],
-    anchorId: "setting-image-studio",
+    anchorId: "setting-backgrounds-main",
   },
   {
     id: "backgrounds-library",
@@ -274,7 +274,7 @@ export const SETTINGS_SEARCH_ITEMS: SettingsSearchItem[] = [
     title: "Default Sticky Note style & startup",
     description: "Default note color, theme, font size, opacity, always on top, and tray titles",
     keywords: ["note color", "note theme", "restore notes", "tray"],
-    anchorId: "setting-notes-defaults",
+    anchorId: "setting-notes-manager",
   },
   // Tasks
   {
@@ -292,7 +292,7 @@ export const SETTINGS_SEARCH_ITEMS: SettingsSearchItem[] = [
     title: "Smart parsing & #hashtags",
     description: "Detect natural-language dates, priorities, and #tags while typing",
     keywords: ["nlp", "date", "hashtag", "tags", "subtasks", "auto-complete"],
-    anchorId: "setting-tasks-smart",
+    anchorId: "setting-tasks-behavior",
   },
   {
     id: "tasks-tags",
@@ -300,7 +300,7 @@ export const SETTINGS_SEARCH_ITEMS: SettingsSearchItem[] = [
     title: "Tag Manager",
     description: "Create, rename, recolor, and delete task tags",
     keywords: ["labels", "tags", "color"],
-    anchorId: "setting-tasks-tags",
+    anchorId: "setting-tasks-behavior",
   },
   // Focus & Time
   {
@@ -325,7 +325,7 @@ export const SETTINGS_SEARCH_ITEMS: SettingsSearchItem[] = [
     section: "reminders",
     title: "Task reminders & sounds",
     description: "Enable reminders, sound, default time, quiet hours, and missed behavior",
-    keywords: ["alarm", "notification", "sound", "quiet hours", "privacy"],
+    keywords: ["alarm", "notification", "notifications", "sound", "quiet hours", "privacy"],
     anchorId: "setting-reminders-main",
   },
   {
@@ -334,17 +334,17 @@ export const SETTINGS_SEARCH_ITEMS: SettingsSearchItem[] = [
     title: "Windows Notification Diagnostics",
     description: "Check OS permission status, send test notification, or open Windows Settings",
     keywords: ["test notification", "toast", "windows settings", "permission"],
-    anchorId: "setting-reminders-diagnostics",
+    anchorId: "setting-reminders-main",
   },
   // Shortcuts
   {
     id: "shortcuts-global",
-    section: "shortcuts",
+    section: "general",
     title: "Global & Quick Capture hotkeys",
     description:
       "Customize Show/Hide, Quick Capture, New Note, and Click-Through recovery shortcuts",
-    keywords: ["hotkey", "keybinding", "quick capture", "ctrl", "shift"],
-    anchorId: "setting-shortcuts-global",
+    keywords: ["hotkey", "keybinding", "quick capture", "ctrl", "shift", "shortcut"],
+    anchorId: "setting-launch-at-startup",
   },
   {
     id: "shortcuts-reference",

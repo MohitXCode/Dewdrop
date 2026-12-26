@@ -267,6 +267,8 @@ export function createAppStore(adapter: DewdropAdapter = getDewdropAdapter()) {
     preferences: 0,
   };
   const openingWidgetListIds = new Set<string>();
+  let prefWriteSeq = 0;
+  let widgetWriteSeq = 0;
   return createStore<AppState>((set, get) => ({
     lists: [],
     tasks: [],
@@ -1121,8 +1123,12 @@ export function createAppStore(adapter: DewdropAdapter = getDewdropAdapter()) {
     },
 
     async updatePreferences(input: UpdatePreferencesInput) {
+      const seq = ++prefWriteSeq;
       try {
         const updated = await adapter.updatePreferences(input);
+        if (seq !== prefWriteSeq) {
+          return;
+        }
         const effective = resolveEffectivePreferences(updated, get().activeWidget);
         applyVisualPreferences(effective);
         const shortcutChanged =
@@ -1175,6 +1181,7 @@ export function createAppStore(adapter: DewdropAdapter = getDewdropAdapter()) {
     },
 
     async updateWidget(input: UpdateWidgetInput) {
+      const seq = ++widgetWriteSeq;
       try {
         let updated: DesktopWidget | null = null;
         if (isTauriRuntime()) {
@@ -1185,6 +1192,9 @@ export function createAppStore(adapter: DewdropAdapter = getDewdropAdapter()) {
             updated = {
               ...currentActive,
               ...(input.name !== undefined ? { name: input.name } : {}),
+              ...(input.alwaysOnTop !== undefined ? { alwaysOnTop: input.alwaysOnTop } : {}),
+              ...(input.windowMode !== undefined ? { windowMode: input.windowMode } : {}),
+              ...(input.showCompleted !== undefined ? { showCompleted: input.showCompleted } : {}),
               ...(input.clearThemeOverride
                 ? { themeOverride: null }
                 : input.themeOverride !== undefined
@@ -1208,6 +1218,9 @@ export function createAppStore(adapter: DewdropAdapter = getDewdropAdapter()) {
               updatedAt: Date.now(),
             };
           }
+        }
+        if (seq !== widgetWriteSeq) {
+          return;
         }
         const currentActive = get().activeWidget;
         if (updated && currentActive && currentActive.id === updated.id) {

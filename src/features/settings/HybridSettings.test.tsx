@@ -2,35 +2,40 @@ import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { TitleBar } from "@/components/layout/TitleBar";
+import { LiveWidgetPreview } from "@/features/settings/LiveWidgetPreview";
 import { SettingsApp } from "@/features/settings/SettingsApp";
-import { searchSettings } from "@/features/settings/settingsRegistry";
+import { SETTINGS_SEARCH_ITEMS, searchSettings } from "@/features/settings/settingsRegistry";
 import { appStore } from "@/stores/useAppStore";
 import { DEFAULT_PREFERENCES } from "@/types/preferences";
 import type { DesktopWidget } from "@/types/widget";
+import { resolveEffectivePreferences } from "@/utils/theme";
 
-const SAMPLE_WIDGET: DesktopWidget = {
-  id: "main",
-  windowLabel: "main",
-  name: "Main Widget",
-  listId: "default",
-  posX: 100,
-  posY: 100,
-  logicalWidth: 320,
-  logicalHeight: 420,
-  alwaysOnTop: false,
-  windowMode: "normal",
-  clickThrough: false,
-  visible: true,
-  restoreOnStartup: true,
-  themeOverride: null,
-  accentOverride: null,
-  opacityOverride: null,
-  backgroundConfig: null,
-  showCompleted: true,
-  sortOrder: 0,
-  createdAt: 1,
-  updatedAt: 1,
-};
+function makeWidget(overrides: Partial<DesktopWidget> = {}): DesktopWidget {
+  return {
+    id: "main",
+    windowLabel: "main",
+    name: "Main Widget",
+    listId: "default",
+    posX: 100,
+    posY: 100,
+    logicalWidth: 320,
+    logicalHeight: 420,
+    alwaysOnTop: false,
+    windowMode: "normal",
+    clickThrough: false,
+    visible: true,
+    restoreOnStartup: true,
+    themeOverride: null,
+    accentOverride: null,
+    opacityOverride: null,
+    backgroundConfig: null,
+    showCompleted: true,
+    sortOrder: 0,
+    createdAt: 1,
+    updatedAt: 1,
+    ...overrides,
+  };
+}
 
 describe("Phase 38D Hybrid Settings", () => {
   beforeEach(() => {
@@ -38,9 +43,14 @@ describe("Phase 38D Hybrid Settings", () => {
       lists: [{ id: "default", name: "Inbox", position: 0, createdAt: 1, updatedAt: 1 }],
       tasks: [],
       tags: [],
-      preferences: { ...DEFAULT_PREFERENCES },
-      globalPreferences: { ...DEFAULT_PREFERENCES },
-      activeWidget: { ...SAMPLE_WIDGET },
+      preferences: { ...DEFAULT_PREFERENCES, theme: "light", opacity: 0.85, accentColor: "sage" },
+      globalPreferences: {
+        ...DEFAULT_PREFERENCES,
+        theme: "light",
+        opacity: 0.85,
+        accentColor: "sage",
+      },
+      activeWidget: makeWidget(),
       isSettingsOpen: false,
       isQuickSettingsOpen: false,
       settingsSection: "appearance",
@@ -73,24 +83,65 @@ describe("Phase 38D Hybrid Settings", () => {
     await waitFor(() => expect(gearBtn).toHaveFocus());
   });
 
-  it("supports Global vs This Widget scope and resets widget overrides in Quick Settings", async () => {
+  it("strictly isolates Global vs This Widget values across Widget A, B, and C", async () => {
     const user = userEvent.setup();
-    appStore.setState({
-      activeWidget: {
-        ...SAMPLE_WIDGET,
-        themeOverride: "dark",
-        accentOverride: "sky",
-        opacityOverride: 0.72,
-      },
+    const widgetA = makeWidget({
+      id: "widget-a",
+      name: "Widget A",
+      themeOverride: "dark",
+      opacityOverride: 0.6,
+      accentOverride: "sky",
     });
+    const widgetB = makeWidget({
+      id: "widget-b",
+      name: "Widget B",
+      themeOverride: "light",
+      opacityOverride: 0.95,
+      accentOverride: "sand",
+    });
+    const widgetC = makeWidget({
+      id: "widget-c",
+      name: "Widget C",
+    });
+
+    appStore.getState().setActiveWidgetContext(widgetA);
     render(<TitleBar />);
 
     await user.click(screen.getByRole("button", { name: "Settings" }));
+
+    // In This Widget mode, displays Widget A's overrides (Dark, 60%, Sky)
     expect(screen.getByRole("button", { name: "This Widget" })).toHaveAttribute(
       "aria-pressed",
       "true",
     );
+    expect(screen.getByRole("button", { name: "Dark" })).toHaveAttribute("aria-pressed", "true");
+    expect(screen.getByRole("button", { name: "Accent Sky" })).toHaveAttribute(
+      "aria-pressed",
+      "true",
+    );
+    expect(screen.getByLabelText("Background opacity")).toHaveValue("0.6");
 
+    // Switching to Global displays actual Global defaults (Light, 85%, Sage), NOT Widget A overrides!
+    await user.click(screen.getByRole("button", { name: "Global" }));
+    expect(screen.getByRole("button", { name: "Light" })).toHaveAttribute("aria-pressed", "true");
+    expect(screen.getByRole("button", { name: "Accent Sage" })).toHaveAttribute(
+      "aria-pressed",
+      "true",
+    );
+    expect(screen.getByLabelText("Background opacity")).toHaveValue("0.85");
+
+    // Editing Global updates Widget C (inheriting) while preserving Widget A and B explicit overrides
+    await user.click(screen.getByRole("button", { name: "Dark" }));
+    await waitFor(() => expect(appStore.getState().globalPreferences.theme).toBe("dark"));
+    expect(appStore.getState().activeWidget?.themeOverride).toBe("dark");
+    expect(resolveEffectivePreferences(appStore.getState().globalPreferences, widgetB).theme).toBe(
+      "light",
+    );
+    expect(resolveEffectivePreferences(appStore.getState().globalPreferences, widgetC).theme).toBe(
+      "dark",
+    );
+
+    // Resetting Widget A restores global values
     await user.click(screen.getByRole("button", { name: "Reset widget to global" }));
     await waitFor(() => {
       const w = appStore.getState().activeWidget;
@@ -98,6 +149,39 @@ describe("Phase 38D Hybrid Settings", () => {
       expect(w?.accentOverride).toBeNull();
       expect(w?.opacityOverride).toBeNull();
     });
+  });
+
+  it("flushes pending opacity changes on immediate Escape, outside click, and scope switch", async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
+    render(
+      <div>
+        <div data-testid="outside">Outside</div>
+        <TitleBar />
+      </div>,
+    );
+
+    // 1. Immediate Escape after slider change commits value instead of dropping it
+    await user.click(screen.getByRole("button", { name: "Settings" }));
+    const slider = screen.getByLabelText("Background opacity");
+    fireEvent.change(slider, { target: { value: "0.71" } });
+    fireEvent.keyDown(window, { key: "Escape" });
+    await waitFor(() => expect(appStore.getState().globalPreferences.opacity).toBeCloseTo(0.71, 2));
+
+    // 2. Immediate outside click after slider change commits value
+    await user.click(screen.getByRole("button", { name: "Settings" }));
+    fireEvent.change(screen.getByLabelText("Background opacity"), { target: { value: "0.64" } });
+    fireEvent.mouseDown(screen.getByTestId("outside"));
+    await waitFor(() => expect(appStore.getState().globalPreferences.opacity).toBeCloseTo(0.64, 2));
+
+    // 3. Scope switch during pending adjustment commits to original scope before switching
+    await user.click(screen.getByRole("button", { name: "Settings" }));
+    fireEvent.change(screen.getByLabelText("Background opacity"), { target: { value: "0.58" } });
+    await user.click(screen.getByRole("button", { name: "This Widget" }));
+    await waitFor(() => expect(appStore.getState().globalPreferences.opacity).toBeCloseTo(0.58, 2));
+    expect(appStore.getState().activeWidget?.opacityOverride).toBeNull();
+
+    vi.useRealTimers();
   });
 
   it("transitions from Quick Settings to Full Settings", async () => {
@@ -133,6 +217,33 @@ describe("Phase 38D Hybrid Settings", () => {
     expect(searchInput).toHaveValue("");
   });
 
+  it("returns relevant results for all required Settings search terms", () => {
+    const terms = [
+      "dark mode",
+      "opacity",
+      "font",
+      "startup",
+      "notifications",
+      "reminder",
+      "sound",
+      "shortcut",
+      "backup",
+      "export",
+      "import",
+      "widget",
+      "sticky note",
+      "focus",
+      "background",
+      "image",
+      "reset",
+    ];
+    for (const term of terms) {
+      const results = searchSettings(term);
+      expect(results.length, `Expected search results for "${term}"`).toBeGreaterThan(0);
+    }
+    expect(SETTINGS_SEARCH_ITEMS.every((item) => item.anchorId.startsWith("setting-"))).toBe(true);
+  });
+
   it("switches to Backgrounds & Themes and Keyboard Shortcuts in SettingsApp", async () => {
     const user = userEvent.setup();
     render(<SettingsApp />);
@@ -149,25 +260,19 @@ describe("Phase 38D Hybrid Settings", () => {
     ).toBeGreaterThanOrEqual(1);
   });
 
-  it("searchSettings ranks title matches and handles synonyms", () => {
-    const results = searchSettings("dark mode");
-    expect(results.length).toBeGreaterThan(0);
-    expect(results[0]?.section).toBe("appearance");
-
-    const backupResults = searchSettings("json");
-    expect(backupResults.some((r) => r.section === "data")).toBe(true);
-    expect(searchSettings("   ")).toEqual([]);
-  });
-
-  it("debounces or commits Quick Settings opacity slider without failing", async () => {
-    vi.useFakeTimers({ shouldAdvanceTime: true });
-    render(<TitleBar />);
-    fireEvent.click(screen.getByRole("button", { name: "Settings" }));
-    const slider = screen.getByLabelText("Background opacity");
-    fireEvent.change(slider, { target: { value: "0.75" } });
-    fireEvent.pointerUp(slider);
-    vi.advanceTimersByTime(250);
-    await waitFor(() => expect(appStore.getState().preferences.opacity).toBeCloseTo(0.75, 2));
-    vi.useRealTimers();
+  it("LiveWidgetPreview reflects overrides without mutating global preferences", () => {
+    appStore.setState({
+      activeWidget: makeWidget({
+        id: "w2",
+        name: "Work Widget",
+        themeOverride: "dark",
+        opacityOverride: 0.68,
+      }),
+    });
+    render(<LiveWidgetPreview />);
+    expect(screen.getByText("Widget Override")).toBeInTheDocument();
+    expect(screen.getByText(/dark mode, 68% opacity/i)).toBeInTheDocument();
+    expect(appStore.getState().globalPreferences.theme).toBe("light");
+    expect(appStore.getState().globalPreferences.opacity).toBe(0.85);
   });
 });

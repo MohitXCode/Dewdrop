@@ -161,6 +161,8 @@ export function SettingsPanel({ embedded = false }: { embedded?: boolean }) {
   const openQuickCapture = useAppStore((state) => state.openQuickCapture);
   const lists = useAppStore((state) => state.lists);
   const updatePreferences = useAppStore((state) => state.updatePreferences);
+  const updateWidget = useAppStore((state) => state.updateWidget);
+  const setSettingsHighlightId = useAppStore((state) => state.setSettingsHighlightId);
   const resetAppearance = useAppStore((state) => state.resetAppearance);
   const resetFocusPreferences = useAppStore((state) => state.resetFocusPreferences);
   const resetTimeTrackingPreferences = useAppStore((state) => state.resetTimeTrackingPreferences);
@@ -177,6 +179,34 @@ export function SettingsPanel({ embedded = false }: { embedded?: boolean }) {
     (state) => state.openSystemNotificationSettings,
   );
   const sendTestNotification = useAppStore((state) => state.sendTestNotification);
+
+  const [appearanceScopeOverride, setAppearanceScopeOverride] = useState<
+    "global" | "widget" | null
+  >(null);
+  const hasWidgetAppearanceOverrides = Boolean(
+    activeWidget &&
+    (activeWidget.themeOverride !== null ||
+      activeWidget.accentOverride !== null ||
+      activeWidget.opacityOverride !== null ||
+      activeWidget.backgroundConfig !== null),
+  );
+  const appearanceScope =
+    appearanceScopeOverride ?? (hasWidgetAppearanceOverrides ? "widget" : "global");
+  const isWidgetAppearanceScope = appearanceScope === "widget" && activeWidget !== null;
+  const scopedThemeMode: ThemeMode = isWidgetAppearanceScope
+    ? ((activeWidget.themeOverride as ThemeMode | null) ?? globalPreferences.theme)
+    : globalPreferences.theme;
+  const scopedAccentValue: string = isWidgetAppearanceScope
+    ? (activeWidget.accentOverride ??
+      globalPreferences.customAccentColor ??
+      globalPreferences.accentColor)
+    : (globalPreferences.customAccentColor ?? globalPreferences.accentColor);
+  const scopedOpacity: number =
+    isWidgetAppearanceScope &&
+    activeWidget.opacityOverride !== null &&
+    activeWidget.opacityOverride !== undefined
+      ? activeWidget.opacityOverride
+      : globalPreferences.opacity;
 
   const [isCapturingShortcut, setIsCapturingShortcut] = useState(false);
   const [isCategoryMenuOpen, setIsCategoryMenuOpen] = useState(false);
@@ -273,7 +303,11 @@ export function SettingsPanel({ embedded = false }: { embedded?: boolean }) {
   const applyCustomHex = (raw: string) => {
     if (!raw.trim()) {
       setHexError(null);
-      void updatePreferences({ clearCustomAccentColor: true });
+      if (isWidgetAppearanceScope && activeWidget) {
+        void updateWidget({ id: activeWidget.id, clearAccentOverride: true });
+      } else {
+        void updatePreferences({ clearCustomAccentColor: true });
+      }
       return;
     }
     const normalized = normalizeHexColor(raw);
@@ -282,7 +316,11 @@ export function SettingsPanel({ embedded = false }: { embedded?: boolean }) {
       return;
     }
     setHexError(null);
-    void updatePreferences({ customAccentColor: normalized });
+    if (isWidgetAppearanceScope && activeWidget) {
+      void updateWidget({ id: activeWidget.id, accentOverride: normalized });
+    } else {
+      void updatePreferences({ customAccentColor: normalized });
+    }
   };
 
   const activeTabIndex = Math.max(
@@ -451,14 +489,79 @@ export function SettingsPanel({ embedded = false }: { embedded?: boolean }) {
       <div className="dewdrop-scroll flex-1 space-y-3 overflow-x-hidden overflow-y-auto px-4 py-3">
         {settingsSection === "appearance" && (
           <div role="tabpanel" aria-label="Appearance settings" className="space-y-3">
+            {activeWidget && (
+              <div
+                id="setting-appearance-scope"
+                className="dewdrop-surface flex flex-wrap items-center justify-between gap-2 p-2.5"
+              >
+                <div className="flex items-center gap-2">
+                  <span className="text-[11.5px] font-medium text-[var(--text-secondary)]">
+                    Editing scope:
+                  </span>
+                  <div
+                    className="inline-flex rounded-[var(--radius-sm)] bg-[var(--surface-hover)] p-0.5"
+                    role="group"
+                    aria-label="Appearance editing scope"
+                  >
+                    <button
+                      type="button"
+                      aria-pressed={!isWidgetAppearanceScope}
+                      onClick={() => setAppearanceScopeOverride("global")}
+                      className={`dewdrop-focus rounded px-2.5 py-1 text-[11px] font-medium transition-colors ${
+                        !isWidgetAppearanceScope
+                          ? "bg-[var(--surface-elevated)] text-[var(--text-primary)] shadow-xs"
+                          : "text-[var(--text-muted)] hover:text-[var(--text-primary)]"
+                      }`}
+                    >
+                      Global defaults
+                    </button>
+                    <button
+                      type="button"
+                      aria-pressed={isWidgetAppearanceScope}
+                      onClick={() => setAppearanceScopeOverride("widget")}
+                      className={`dewdrop-focus rounded px-2.5 py-1 text-[11px] font-medium transition-colors ${
+                        isWidgetAppearanceScope
+                          ? "bg-[var(--surface-elevated)] text-[var(--text-primary)] shadow-xs"
+                          : "text-[var(--text-muted)] hover:text-[var(--text-primary)]"
+                      }`}
+                    >
+                      {activeWidget.name}
+                    </button>
+                  </div>
+                </div>
+                {hasWidgetAppearanceOverrides && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      void updateWidget({
+                        id: activeWidget.id,
+                        clearThemeOverride: true,
+                        clearAccentOverride: true,
+                        clearOpacityOverride: true,
+                        clearBackgroundConfig: true,
+                      });
+                      setAppearanceScopeOverride("global");
+                    }}
+                    className="dewdrop-focus inline-flex items-center gap-1 rounded-[var(--radius-sm)] border border-[var(--border-strong)] px-2 py-1 text-[11px] text-[var(--text-secondary)] hover:bg-[var(--surface-hover)] hover:text-[var(--text-primary)]"
+                  >
+                    <RotateCcw className="h-3 w-3" aria-hidden="true" />
+                    <span>Reset widget overrides</span>
+                  </button>
+                )}
+              </div>
+            )}
+
             {/* Theme Presets */}
             <div id="setting-theme-preset" className="dewdrop-surface space-y-2 p-3">
-              <span className="block text-[11px] font-semibold uppercase tracking-wider text-[var(--text-muted)]">
-                Theme preset
-              </span>
+              <div className="flex items-center justify-between">
+                <span className="block text-[11px] font-semibold uppercase tracking-wider text-[var(--text-muted)]">
+                  Theme preset
+                </span>
+                <span className="text-[10px] text-[var(--text-muted)]">Global</span>
+              </div>
               <div className="grid grid-cols-2 gap-1.5">
                 {THEME_PRESETS.map((preset) => {
-                  const selected = preferences.themePreset === preset.value;
+                  const selected = globalPreferences.themePreset === preset.value;
                   return (
                     <button
                       key={preset.value}
@@ -490,19 +593,26 @@ export function SettingsPanel({ embedded = false }: { embedded?: boolean }) {
               </div>
 
               <div
+                id="setting-theme-mode"
                 className="grid grid-cols-3 gap-1.5 pt-1"
                 role="radiogroup"
                 aria-label="Theme mode"
               >
                 {THEME_OPTIONS.map((option) => {
-                  const selected = preferences.theme === option.value;
+                  const selected = scopedThemeMode === option.value;
                   return (
                     <button
                       key={option.value}
                       type="button"
                       role="radio"
                       aria-checked={selected}
-                      onClick={() => void updatePreferences({ theme: option.value })}
+                      onClick={() => {
+                        if (isWidgetAppearanceScope && activeWidget) {
+                          void updateWidget({ id: activeWidget.id, themeOverride: option.value });
+                        } else {
+                          void updatePreferences({ theme: option.value });
+                        }
+                      }}
                       className={`dewdrop-focus rounded-[var(--radius-sm)] px-2 py-1.5 text-[11.5px] font-medium transition-colors ${
                         selected
                           ? "bg-[var(--accent-primary)] text-[var(--accent-contrast)]"
@@ -541,14 +651,28 @@ export function SettingsPanel({ embedded = false }: { embedded?: boolean }) {
               <div className="flex shrink-0 items-center gap-1.5">
                 <button
                   type="button"
-                  onClick={() => setIsLibrarySubpage(true)}
+                  onClick={() => {
+                    if (embedded) {
+                      setSettingsHighlightId("setting-personalization-library");
+                      setSettingsSection("backgrounds");
+                    } else {
+                      setIsLibrarySubpage(true);
+                    }
+                  }}
                   className="dewdrop-focus inline-flex shrink-0 items-center gap-1 rounded-[var(--radius-sm)] bg-[var(--surface-hover)] px-2 py-1 text-[11.5px] font-medium text-[var(--text-primary)] hover:opacity-90"
                 >
                   <span>Library</span>
                 </button>
                 <button
                   type="button"
-                  onClick={() => setIsBackgroundSubpage(true)}
+                  onClick={() => {
+                    if (embedded) {
+                      setSettingsHighlightId("setting-backgrounds-main");
+                      setSettingsSection("backgrounds");
+                    } else {
+                      setIsBackgroundSubpage(true);
+                    }
+                  }}
                   className="dewdrop-focus inline-flex shrink-0 items-center gap-1 rounded-[var(--radius-sm)] bg-[var(--accent-primary)] px-2.5 py-1 text-[11.5px] font-medium text-[var(--accent-contrast)] hover:opacity-90"
                 >
                   <span>Customize</span>
@@ -558,15 +682,21 @@ export function SettingsPanel({ embedded = false }: { embedded?: boolean }) {
             </div>
 
             {/* Colors */}
-            <div className="dewdrop-surface space-y-2.5 p-3">
+            <div id="setting-accent-color" className="dewdrop-surface space-y-2.5 p-3">
               <div className="flex items-center justify-between">
-                <span className="text-[12px] font-medium text-[var(--text-primary)]">
-                  Accent color
-                </span>
+                <div className="flex items-center gap-2">
+                  <span className="text-[12px] font-medium text-[var(--text-primary)]">
+                    Accent color
+                  </span>
+                  {isWidgetAppearanceScope && (
+                    <span className="text-[10px] text-[var(--text-muted)]">
+                      {activeWidget.accentOverride ? "Override" : "Inherited"}
+                    </span>
+                  )}
+                </div>
                 <div className="flex items-center gap-1.5">
                   {ACCENT_OPTIONS.map((accent) => {
-                    const selected =
-                      !preferences.customAccentColor && preferences.accentColor === accent.value;
+                    const selected = scopedAccentValue === accent.value;
                     return (
                       <button
                         key={accent.value}
@@ -576,10 +706,17 @@ export function SettingsPanel({ embedded = false }: { embedded?: boolean }) {
                         onClick={() => {
                           setHexDraft("");
                           setHexError(null);
-                          void updatePreferences({
-                            accentColor: accent.value,
-                            clearCustomAccentColor: true,
-                          });
+                          if (isWidgetAppearanceScope && activeWidget) {
+                            void updateWidget({
+                              id: activeWidget.id,
+                              accentOverride: accent.value,
+                            });
+                          } else {
+                            void updatePreferences({
+                              accentColor: accent.value,
+                              clearCustomAccentColor: true,
+                            });
+                          }
                         }}
                         style={{ backgroundColor: accent.swatch }}
                         className={`dewdrop-focus flex h-5 w-5 items-center justify-center rounded-full transition-transform ${
@@ -629,12 +766,17 @@ export function SettingsPanel({ embedded = false }: { embedded?: boolean }) {
                   }}
                   className="dewdrop-focus min-w-0 flex-1 rounded-[var(--radius-sm)] border border-[var(--border-strong)] bg-[var(--surface-elevated)] px-2 py-1 font-mono text-[11.5px] text-[var(--text-primary)] placeholder:text-[var(--text-muted)] selection:bg-[var(--accent-soft)] selection:text-[var(--text-primary)]"
                 />
-                {preferences.customAccentColor && (
+                {((isWidgetAppearanceScope && activeWidget?.accentOverride?.startsWith("#")) ||
+                  (!isWidgetAppearanceScope && globalPreferences.customAccentColor)) && (
                   <button
                     type="button"
                     onClick={() => {
                       setHexDraft("");
-                      void updatePreferences({ clearCustomAccentColor: true });
+                      if (isWidgetAppearanceScope && activeWidget) {
+                        void updateWidget({ id: activeWidget.id, clearAccentOverride: true });
+                      } else {
+                        void updatePreferences({ clearCustomAccentColor: true });
+                      }
                     }}
                     className="dewdrop-focus rounded px-2 py-1 text-[11px] text-[var(--text-secondary)] hover:bg-[var(--surface-hover)]"
                   >
@@ -650,7 +792,7 @@ export function SettingsPanel({ embedded = false }: { embedded?: boolean }) {
             </div>
 
             {/* Transparency & Material */}
-            <div className="dewdrop-surface space-y-2.5 p-3">
+            <div id="setting-surface-material" className="dewdrop-surface space-y-2.5 p-3">
               <div
                 className="grid grid-cols-3 gap-1"
                 role="radiogroup"
@@ -677,15 +819,25 @@ export function SettingsPanel({ embedded = false }: { embedded?: boolean }) {
                 })}
               </div>
 
-              <div>
+              <div id="setting-opacity">
                 <div className="mb-1 flex items-center justify-between text-[12px]">
-                  <label htmlFor="opacity-slider" className="text-[var(--text-primary)]">
-                    Background opacity
-                  </label>
+                  <div className="flex items-center gap-2">
+                    <label htmlFor="opacity-slider" className="text-[var(--text-primary)]">
+                      Background opacity
+                    </label>
+                    {isWidgetAppearanceScope && (
+                      <span className="text-[10px] text-[var(--text-muted)]">
+                        {activeWidget.opacityOverride !== null &&
+                        activeWidget.opacityOverride !== undefined
+                          ? "Override"
+                          : "Inherited"}
+                      </span>
+                    )}
+                  </div>
                   <span className="tabular-nums text-[var(--text-secondary)]">
-                    {preferences.backgroundMaterial === "solid"
+                    {globalPreferences.backgroundMaterial === "solid"
                       ? "100%"
-                      : `${Math.round(preferences.opacity * 100)}%`}
+                      : `${Math.round(scopedOpacity * 100)}%`}
                   </span>
                 </div>
                 <input
@@ -694,16 +846,21 @@ export function SettingsPanel({ embedded = false }: { embedded?: boolean }) {
                   min={45}
                   max={100}
                   step={1}
-                  disabled={preferences.backgroundMaterial === "solid"}
-                  value={Math.round(preferences.opacity * 100)}
-                  onChange={(event) =>
-                    void updatePreferences({ opacity: Number(event.target.value) / 100 })
-                  }
+                  disabled={globalPreferences.backgroundMaterial === "solid"}
+                  value={Math.round(scopedOpacity * 100)}
+                  onChange={(event) => {
+                    const next = Number(event.target.value) / 100;
+                    if (isWidgetAppearanceScope && activeWidget) {
+                      void updateWidget({ id: activeWidget.id, opacityOverride: next });
+                    } else {
+                      void updatePreferences({ opacity: next });
+                    }
+                  }}
                   className="dewdrop-focus w-full accent-[var(--accent-primary)] disabled:opacity-45"
                 />
               </div>
 
-              <div className="flex items-center justify-between gap-2">
+              <div id="setting-corner-radius" className="flex items-center justify-between gap-2">
                 <span className="text-[12px] text-[var(--text-primary)]">Corner radius</span>
                 <div className="flex gap-1">
                   {RADIUS_OPTIONS.map((r) => (
@@ -726,7 +883,7 @@ export function SettingsPanel({ embedded = false }: { embedded?: boolean }) {
             </div>
 
             {/* Typography & Density */}
-            <div className="dewdrop-surface space-y-2.5 p-3">
+            <div id="setting-typography" className="dewdrop-surface space-y-2.5 p-3">
               <div className="flex items-center justify-between gap-2">
                 <label
                   htmlFor="font-family-select"
@@ -792,11 +949,13 @@ export function SettingsPanel({ embedded = false }: { embedded?: boolean }) {
                 </div>
               </div>
 
-              <SettingToggle
-                label="Reduce motion"
-                checked={preferences.reduceMotion}
-                onChange={(checked) => void updatePreferences({ reduceMotion: checked })}
-              />
+              <div id="setting-reduce-motion">
+                <SettingToggle
+                  label="Reduce motion"
+                  checked={globalPreferences.reduceMotion}
+                  onChange={(checked) => void updatePreferences({ reduceMotion: checked })}
+                />
+              </div>
             </div>
 
             <button
@@ -815,8 +974,13 @@ export function SettingsPanel({ embedded = false }: { embedded?: boolean }) {
         )}
 
         {settingsSection === "general" && (
-          <div role="tabpanel" aria-label="General settings" className="space-y-3">
-            <div className="dewdrop-surface space-y-1 p-3">
+          <div
+            id="setting-launch-at-startup"
+            role="tabpanel"
+            aria-label="General settings"
+            className="space-y-3"
+          >
+            <div id="setting-remember-position" className="dewdrop-surface space-y-1 p-3">
               <SettingToggle
                 label="Always on top"
                 checked={preferences.alwaysOnTop}
@@ -1058,7 +1222,12 @@ export function SettingsPanel({ embedded = false }: { embedded?: boolean }) {
         )}
 
         {settingsSection === "tasks" && (
-          <div role="tabpanel" aria-label="Task settings" className="dewdrop-surface space-y-1 p-3">
+          <div
+            id="setting-tasks-behavior"
+            role="tabpanel"
+            aria-label="Task settings"
+            className="dewdrop-surface space-y-1 p-3"
+          >
             <SettingToggle
               label="Show completed tasks"
               checked={preferences.showCompleted}
@@ -1119,6 +1288,7 @@ export function SettingsPanel({ embedded = false }: { embedded?: boolean }) {
 
         {settingsSection === "reminders" && (
           <div
+            id="setting-reminders-main"
             role="tabpanel"
             aria-label="Reminder settings"
             className="dewdrop-surface space-y-2 p-3"
@@ -1357,6 +1527,7 @@ export function SettingsPanel({ embedded = false }: { embedded?: boolean }) {
 
         {settingsSection === "focus" && (
           <div
+            id="setting-focus-intervals"
             role="tabpanel"
             aria-label="Focus settings"
             className="dewdrop-surface space-y-2.5 p-3"
@@ -1522,6 +1693,7 @@ export function SettingsPanel({ embedded = false }: { embedded?: boolean }) {
 
         {settingsSection === "data" && (
           <div
+            id="setting-data-backup"
             role="tabpanel"
             aria-label="Data and backup settings"
             className="dewdrop-surface space-y-2 p-3"
@@ -1675,11 +1847,20 @@ export function SettingsPanel({ embedded = false }: { embedded?: boolean }) {
           </div>
         )}
 
-        {settingsSection === "widgets" && <WidgetManagerSection />}
-        {settingsSection === "notes" && <NotesManagerSection />}
+        {settingsSection === "widgets" && (
+          <div id="setting-widgets-manager">
+            <WidgetManagerSection />
+          </div>
+        )}
+        {settingsSection === "notes" && (
+          <div id="setting-notes-manager">
+            <NotesManagerSection />
+          </div>
+        )}
 
         {settingsSection === "about" && (
           <div
+            id="setting-about-dewdrop"
             role="tabpanel"
             aria-label="About Dewdrop"
             className="dewdrop-surface space-y-2 p-3.5 text-[12px]"

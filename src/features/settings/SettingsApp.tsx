@@ -128,7 +128,15 @@ export function SettingsApp() {
           void appStore.getState().refreshActiveWidget();
           void invoke<DesktopWidget[]>("list_widgets")
             .then((list) => {
-              if (!cancelled) setWidgets(list);
+              if (cancelled) return;
+              setWidgets(list);
+              const currId = appStore.getState().activeWidget?.id;
+              if (currId && !list.some((w) => w.id === currId)) {
+                const fallback = list.find((w) => w.id === "main") ?? list[0];
+                if (fallback) {
+                  appStore.getState().setActiveWidgetContext(fallback);
+                }
+              }
             })
             .catch(() => {});
         }
@@ -180,7 +188,7 @@ export function SettingsApp() {
     const timer = window.setTimeout(() => {
       const el = document.getElementById(settingsHighlightId);
       if (el) {
-        el.scrollIntoView({ behavior: "smooth", block: "center" });
+        el.scrollIntoView?.({ behavior: "smooth", block: "center" });
         el.setAttribute("data-highlighted", "true");
         window.setTimeout(() => el.removeAttribute("data-highlighted"), 1800);
       }
@@ -239,7 +247,7 @@ export function SettingsApp() {
       {/* Sidebar */}
       <aside
         aria-label="Settings navigation"
-        className="flex w-[224px] shrink-0 flex-col border-r border-[var(--border-subtle)] bg-[var(--surface-elevated)]/70"
+        className="flex w-[188px] shrink-0 flex-col border-r border-[var(--border-subtle)] bg-[var(--surface-elevated)]/70 min-[820px]:w-[224px]"
       >
         <div className="flex items-center gap-2 border-b border-[var(--border-subtle)] px-3.5 py-3">
           <BrandMark size={18} />

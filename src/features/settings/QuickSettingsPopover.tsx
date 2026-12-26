@@ -1,5 +1,5 @@
-import { useEffect, useRef, useState, type RefObject } from "react";
-import { ExternalLink, Layers, Monitor, Moon, Pin, RotateCcw, Sun, X } from "lucide-react";
+import { useCallback, useEffect, useRef, useState, type RefObject } from "react";
+import { Check, ExternalLink, Layers, Monitor, Moon, Pin, RotateCcw, Sun, X } from "lucide-react";
 import { useAppStore } from "@/stores/useAppStore";
 import type { AccentColor, ThemeMode } from "@/types/preferences";
 import type { WindowMode } from "@/types/widget";
@@ -24,6 +24,12 @@ const WINDOW_MODES: { id: WindowMode; label: string; icon: typeof Monitor }[] = 
   { id: "desktop", label: "Desktop", icon: Layers },
 ];
 
+interface PendingOpacityCommit {
+  value: number;
+  isWidgetScope: boolean;
+  widgetId: string | null;
+}
+
 interface QuickSettingsPopoverProps {
   triggerRef: RefObject<HTMLButtonElement | null>;
 }
@@ -44,6 +50,7 @@ export function QuickSettingsPopover({ triggerRef }: QuickSettingsPopoverProps) 
   const panelRef = useRef<HTMLDivElement>(null);
   const closeBtnRef = useRef<HTMLButtonElement>(null);
   const opacityTimerRef = useRef<number | null>(null);
+  const pendingOpacityRef = useRef<PendingOpacityCommit | null>(null);
 
   const hasWidgetOverrides = Boolean(
     activeWidget &&
@@ -54,18 +61,38 @@ export function QuickSettingsPopover({ triggerRef }: QuickSettingsPopoverProps) 
   );
 
   const scope = scopeOverride ?? (hasWidgetOverrides ? "widget" : "global");
+  const isWidgetScope = scope === "widget" && activeWidget !== null;
 
   const effectiveOpacity =
-    scope === "widget" &&
-    activeWidget?.opacityOverride !== null &&
-    activeWidget?.opacityOverride !== undefined
+    isWidgetScope &&
+    activeWidget.opacityOverride !== null &&
+    activeWidget.opacityOverride !== undefined
       ? activeWidget.opacityOverride
-      : preferences.opacity;
+      : globalPreferences.opacity;
 
   const liveOpacity = draggingOpacity ?? effectiveOpacity;
 
+  const flushPendingOpacity = useCallback(() => {
+    if (opacityTimerRef.current !== null) {
+      window.clearTimeout(opacityTimerRef.current);
+      opacityTimerRef.current = null;
+    }
+    const pending = pendingOpacityRef.current;
+    if (!pending) return;
+    pendingOpacityRef.current = null;
+    setDraggingOpacity(null);
+    if (pending.isWidgetScope && pending.widgetId) {
+      void updateWidget({ id: pending.widgetId, opacityOverride: pending.value });
+    } else {
+      void updatePreferences({ opacity: pending.value });
+    }
+  }, [updatePreferences, updateWidget]);
+
   useEffect(() => {
-    if (!isOpen) return;
+    if (!isOpen) {
+      flushPendingOpacity();
+      return;
+    }
 
     const rafId = window.requestAnimationFrame(() => {
       closeBtnRef.current?.focus();
@@ -75,6 +102,7 @@ export function QuickSettingsPopover({ triggerRef }: QuickSettingsPopoverProps) 
       if (event.key === "Escape") {
         event.preventDefault();
         event.stopPropagation();
+        flushPendingOpacity();
         closeQuickSettings();
         window.requestAnimationFrame(() => {
           triggerRef.current?.focus();
@@ -85,6 +113,7 @@ export function QuickSettingsPopover({ triggerRef }: QuickSettingsPopoverProps) 
     const handlePointerDown = (event: MouseEvent) => {
       const target = event.target as Node | null;
       if (target && !panelRef.current?.contains(target) && !triggerRef.current?.contains(target)) {
+        flushPendingOpacity();
         closeQuickSettings();
       }
     };
@@ -95,28 +124,33 @@ export function QuickSettingsPopover({ triggerRef }: QuickSettingsPopoverProps) 
       window.cancelAnimationFrame(rafId);
       window.removeEventListener("keydown", handleKeyDown, true);
       document.removeEventListener("mousedown", handlePointerDown);
-      if (opacityTimerRef.current !== null) {
-        window.clearTimeout(opacityTimerRef.current);
-        opacityTimerRef.current = null;
-      }
+      flushPendingOpacity();
     };
-  }, [isOpen, closeQuickSettings, triggerRef]);
+  }, [isOpen, closeQuickSettings, triggerRef, flushPendingOpacity]);
 
   if (!isOpen) {
     return null;
   }
 
-  const isWidgetScope = scope === "widget" && activeWidget !== null;
-  const activeTheme: ThemeMode =
-    isWidgetScope && activeWidget.themeOverride
-      ? (activeWidget.themeOverride as ThemeMode)
-      : preferences.theme;
-  const activeAccent: string =
-    isWidgetScope && activeWidget.accentOverride
-      ? activeWidget.accentOverride
-      : (preferences.customAccentColor ?? preferences.accentColor);
+  const activeTheme: ThemeMode = isWidgetScope
+    ? ((activeWidget.themeOverride as ThemeMode | null) ?? globalPreferences.theme)
+    : globalPreferences.theme;
+
+  const activeAccent: string = isWidgetScope
+    ? (activeWidget.accentOverride ??
+      globalPreferences.customAccentColor ??
+      globalPreferences.accentColor)
+    : (globalPreferences.customAccentColor ?? globalPreferences.accentColor);
+
   const currentWindowMode: WindowMode =
     activeWidget?.windowMode ?? (preferences.alwaysOnTop ? "always_on_top" : "normal");
+
+  const themeIsOverridden = isWidgetScope && activeWidget.themeOverride !== null;
+  const accentIsOverridden = isWidgetScope && activeWidget.accentOverride !== null;
+  const opacityIsOverridden =
+    isWidgetScope &&
+    activeWidget.opacityOverride !== null &&
+    activeWidget.opacityOverride !== undefined;
 
   const handleThemeChange = (mode: ThemeMode) => {
     if (isWidgetScope && activeWidget) {
@@ -137,7 +171,10 @@ export function QuickSettingsPopover({ triggerRef }: QuickSettingsPopoverProps) 
   const applyOpacityVisualOnly = (nextOpacity: number) => {
     setDraggingOpacity(nextOpacity);
     const previewPrefs = resolveEffectivePreferences(
-      { ...globalPreferences, opacity: isWidgetScope ? globalPreferences.opacity : nextOpacity },
+      {
+        ...globalPreferences,
+        opacity: isWidgetScope ? globalPreferences.opacity : nextOpacity,
+      },
       isWidgetScope && activeWidget
         ? { ...activeWidget, opacityOverride: nextOpacity }
         : activeWidget,
@@ -145,21 +182,28 @@ export function QuickSettingsPopover({ triggerRef }: QuickSettingsPopoverProps) 
     applyVisualPreferences(previewPrefs);
   };
 
-  const commitOpacity = (nextOpacity: number) => {
+  const scheduleOpacityCommit = (nextOpacity: number) => {
+    pendingOpacityRef.current = {
+      value: nextOpacity,
+      isWidgetScope,
+      widgetId: activeWidget?.id ?? null,
+    };
     if (opacityTimerRef.current !== null) {
       window.clearTimeout(opacityTimerRef.current);
-      opacityTimerRef.current = null;
     }
-    setDraggingOpacity(null);
-    if (isWidgetScope && activeWidget) {
-      void updateWidget({ id: activeWidget.id, opacityOverride: nextOpacity });
-    } else {
-      void updatePreferences({ opacity: nextOpacity });
-    }
+    opacityTimerRef.current = window.setTimeout(() => {
+      flushPendingOpacity();
+    }, 180);
   };
 
   const handleResetWidgetOverrides = () => {
     if (!activeWidget) return;
+    if (opacityTimerRef.current !== null) {
+      window.clearTimeout(opacityTimerRef.current);
+      opacityTimerRef.current = null;
+    }
+    pendingOpacityRef.current = null;
+    setDraggingOpacity(null);
     void updateWidget({
       id: activeWidget.id,
       clearThemeOverride: true,
@@ -176,13 +220,14 @@ export function QuickSettingsPopover({ triggerRef }: QuickSettingsPopoverProps) 
       role="dialog"
       aria-label="Quick Settings"
       aria-modal="false"
-      className="dewdrop-panel-enter absolute top-11 right-2 left-2 z-50 ml-auto max-h-[calc(100vh-52px)] w-auto max-w-[292px] overflow-y-auto rounded-[var(--radius-lg)] border border-[var(--border-strong)] bg-[rgb(var(--surface-canvas-rgb))]/95 p-2.5 text-[var(--text-primary)] shadow-2xl backdrop-blur-md"
+      className="dewdrop-panel-enter dewdrop-scroll absolute top-11 right-2 left-2 z-50 ml-auto flex max-h-[calc(100vh-52px)] w-auto max-w-[292px] flex-col overflow-y-auto rounded-[var(--radius-lg)] border border-[var(--border-strong)] bg-[rgb(var(--surface-canvas-rgb))]/95 px-2.5 pt-2.5 pb-0 text-[var(--text-primary)] shadow-2xl backdrop-blur-md"
     >
       <div className="mb-2 flex items-center justify-between gap-2 border-b border-[var(--border-subtle)] pb-1.5">
         <div className="flex min-w-0 items-center gap-1.5">
-          <span className="text-[12px] font-semibold">Quick Settings</span>
+          <span className="shrink-0 text-[12px] font-semibold">Quick Settings</span>
           <span
-            className={`rounded-full px-1.5 py-0.5 text-[9.5px] font-semibold ${
+            title={isWidgetScope ? activeWidget?.name || "This widget" : "Global defaults"}
+            className={`max-w-[120px] truncate rounded-full px-1.5 py-0.5 text-[9.5px] font-semibold ${
               isWidgetScope
                 ? "bg-[var(--accent-soft)] text-[var(--accent-primary)]"
                 : "bg-[var(--surface-hover)] text-[var(--text-secondary)]"
@@ -196,6 +241,7 @@ export function QuickSettingsPopover({ triggerRef }: QuickSettingsPopoverProps) 
           type="button"
           aria-label="Close Quick Settings"
           onClick={() => {
+            flushPendingOpacity();
             closeQuickSettings();
             window.requestAnimationFrame(() => triggerRef.current?.focus());
           }}
@@ -212,10 +258,10 @@ export function QuickSettingsPopover({ triggerRef }: QuickSettingsPopoverProps) 
               type="button"
               aria-pressed={!isWidgetScope}
               onClick={() => {
+                flushPendingOpacity();
                 setScopeOverride("global");
-                setDraggingOpacity(null);
               }}
-              className={`dewdrop-focus rounded px-2 py-1 text-[10.5px] font-medium transition-colors ${
+              className={`dewdrop-focus h-6 rounded px-2 text-[10.5px] font-medium transition-colors ${
                 !isWidgetScope
                   ? "bg-[var(--surface-elevated)] text-[var(--text-primary)] shadow-xs"
                   : "text-[var(--text-muted)] hover:text-[var(--text-primary)]"
@@ -227,10 +273,10 @@ export function QuickSettingsPopover({ triggerRef }: QuickSettingsPopoverProps) 
               type="button"
               aria-pressed={isWidgetScope}
               onClick={() => {
+                flushPendingOpacity();
                 setScopeOverride("widget");
-                setDraggingOpacity(null);
               }}
-              className={`dewdrop-focus rounded px-2 py-1 text-[10.5px] font-medium transition-colors ${
+              className={`dewdrop-focus h-6 rounded px-2 text-[10.5px] font-medium transition-colors ${
                 isWidgetScope
                   ? "bg-[var(--surface-elevated)] text-[var(--text-primary)] shadow-xs"
                   : "text-[var(--text-muted)] hover:text-[var(--text-primary)]"
@@ -253,11 +299,18 @@ export function QuickSettingsPopover({ triggerRef }: QuickSettingsPopoverProps) 
         </div>
       )}
 
-      <div className="space-y-2.5">
+      <div className="space-y-2">
         <div>
-          <span className="mb-1 block text-[10.5px] font-medium text-[var(--text-secondary)]">
-            Appearance
-          </span>
+          <div className="mb-1 flex items-center justify-between">
+            <span className="text-[10.5px] font-medium text-[var(--text-secondary)]">
+              Appearance
+            </span>
+            {isWidgetScope && (
+              <span className="text-[9.5px] text-[var(--text-muted)]">
+                {themeIsOverridden ? "Override" : "Inherited"}
+              </span>
+            )}
+          </div>
           <div className="grid grid-cols-3 gap-1" role="group" aria-label="Appearance mode">
             {THEME_MODES.map((opt) => {
               const Icon = opt.icon;
@@ -268,7 +321,7 @@ export function QuickSettingsPopover({ triggerRef }: QuickSettingsPopoverProps) 
                   type="button"
                   aria-pressed={selected}
                   onClick={() => handleThemeChange(opt.id)}
-                  className={`dewdrop-focus flex items-center justify-center gap-1 rounded-[var(--radius-sm)] border px-1.5 py-1 text-[11px] font-medium transition-colors ${
+                  className={`dewdrop-focus flex h-7 items-center justify-center gap-1 rounded-[var(--radius-sm)] border px-1.5 text-[11px] font-medium transition-colors ${
                     selected
                       ? "border-[var(--accent-primary)] bg-[var(--accent-soft)] text-[var(--accent-primary)]"
                       : "border-[var(--border-subtle)] bg-[var(--surface-hover)]/40 text-[var(--text-secondary)] hover:bg-[var(--surface-hover)]"
@@ -283,7 +336,14 @@ export function QuickSettingsPopover({ triggerRef }: QuickSettingsPopoverProps) 
         </div>
 
         <div className="flex items-center justify-between gap-2">
-          <span className="text-[10.5px] font-medium text-[var(--text-secondary)]">Accent</span>
+          <div className="flex items-center gap-1.5">
+            <span className="text-[10.5px] font-medium text-[var(--text-secondary)]">Accent</span>
+            {isWidgetScope && (
+              <span className="text-[9.5px] text-[var(--text-muted)]">
+                {accentIsOverridden ? "Override" : "Inherited"}
+              </span>
+            )}
+          </div>
           <div className="flex items-center gap-1.5" role="group" aria-label="Accent color">
             {ACCENT_SWATCHES.map((swatch) => {
               const selected = activeAccent === swatch.id;
@@ -294,24 +354,42 @@ export function QuickSettingsPopover({ triggerRef }: QuickSettingsPopoverProps) 
                   aria-label={`Accent ${swatch.label}`}
                   aria-pressed={selected}
                   onClick={() => handleAccentChange(swatch.id)}
-                  className={`dewdrop-focus h-5 w-5 rounded-full border-2 transition-transform ${
+                  className={`dewdrop-focus flex h-5 w-5 items-center justify-center rounded-full border-2 transition-transform ${
                     selected ? "scale-110 border-[var(--text-primary)]" : "border-transparent"
                   }`}
                   style={{ backgroundColor: swatch.color }}
-                />
+                >
+                  {selected && (
+                    <Check className="h-2.5 w-2.5 text-white" strokeWidth={3} aria-hidden="true" />
+                  )}
+                </button>
               );
             })}
+            {activeAccent.startsWith("#") && (
+              <span
+                title={`Custom HEX: ${activeAccent}`}
+                className="inline-block h-4 w-4 rounded-full border border-[var(--text-primary)]"
+                style={{ backgroundColor: activeAccent }}
+              />
+            )}
           </div>
         </div>
 
         <div>
           <div className="mb-1 flex items-center justify-between text-[10.5px]">
-            <label
-              htmlFor="quick-settings-opacity"
-              className="font-medium text-[var(--text-secondary)]"
-            >
-              Background opacity
-            </label>
+            <div className="flex items-center gap-1.5">
+              <label
+                htmlFor="quick-settings-opacity"
+                className="font-medium text-[var(--text-secondary)]"
+              >
+                Background opacity
+              </label>
+              {isWidgetScope && (
+                <span className="text-[9.5px] text-[var(--text-muted)]">
+                  {opacityIsOverridden ? "Override" : "Inherited"}
+                </span>
+              )}
+            </div>
             <span className="tabular-nums text-[var(--text-muted)]">
               {Math.round(liveOpacity * 100)}%
             </span>
@@ -326,15 +404,10 @@ export function QuickSettingsPopover({ triggerRef }: QuickSettingsPopoverProps) 
             onChange={(e) => {
               const val = Number.parseFloat(e.target.value);
               applyOpacityVisualOnly(val);
-              if (opacityTimerRef.current !== null) {
-                window.clearTimeout(opacityTimerRef.current);
-              }
-              opacityTimerRef.current = window.setTimeout(() => commitOpacity(val), 180);
+              scheduleOpacityCommit(val);
             }}
-            onPointerUp={(e) => {
-              const val = Number.parseFloat((e.target as HTMLInputElement).value);
-              commitOpacity(val);
-            }}
+            onPointerUp={flushPendingOpacity}
+            onBlur={flushPendingOpacity}
             className="dewdrop-focus h-1.5 w-full cursor-pointer accent-[var(--accent-primary)]"
           />
         </div>
@@ -353,7 +426,7 @@ export function QuickSettingsPopover({ triggerRef }: QuickSettingsPopoverProps) 
                   type="button"
                   aria-pressed={selected}
                   onClick={() => void setWindowMode(opt.id)}
-                  className={`dewdrop-focus flex items-center justify-center gap-1 rounded-[var(--radius-sm)] border px-1.5 py-1 text-[10.5px] font-medium transition-colors ${
+                  className={`dewdrop-focus flex h-7 items-center justify-center gap-1 rounded-[var(--radius-sm)] border px-1.5 text-[10.5px] font-medium transition-colors ${
                     selected
                       ? "border-[var(--accent-primary)] bg-[var(--accent-soft)] text-[var(--accent-primary)]"
                       : "border-[var(--border-subtle)] bg-[var(--surface-hover)]/40 text-[var(--text-secondary)] hover:bg-[var(--surface-hover)]"
@@ -368,13 +441,14 @@ export function QuickSettingsPopover({ triggerRef }: QuickSettingsPopoverProps) 
         </div>
       </div>
 
-      <div className="mt-2.5 border-t border-[var(--border-subtle)] pt-2">
+      <div className="sticky bottom-0 -mx-2.5 mt-2 border-t border-[var(--border-subtle)] bg-[rgb(var(--surface-canvas-rgb))]/95 px-2.5 py-2 backdrop-blur-md">
         <button
           type="button"
           onClick={() => {
+            flushPendingOpacity();
             void openFullSettings();
           }}
-          className="dewdrop-focus flex w-full items-center justify-center gap-1.5 rounded-[var(--radius-md)] bg-[var(--accent-primary)] px-2.5 py-1.5 text-[11.5px] font-medium text-[var(--accent-contrast)] transition-opacity hover:opacity-95"
+          className="dewdrop-focus flex h-7 w-full items-center justify-center gap-1.5 rounded-[var(--radius-md)] bg-[var(--accent-primary)] px-2.5 text-[11.5px] font-medium text-[var(--accent-contrast)] transition-opacity hover:opacity-95"
         >
           <span>Open Full Settings</span>
           <ExternalLink className="h-3.5 w-3.5" aria-hidden="true" />
