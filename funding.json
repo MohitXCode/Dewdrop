@@ -22,16 +22,8 @@
       "repositoryUrl": {
         "url": "https://github.com/MohitXCode/Dewdrop"
       },
-      "licenses": [
-        "spdx:MIT"
-      ],
-      "tags": [
-        "windows",
-        "productivity",
-        "offline-first",
-        "tauri",
-        "rust"
-      ]
+      "licenses": ["spdx:MIT"],
+      "tags": ["windows", "productivity", "offline-first", "tauri", "rust"]
     }
   ],
   "funding": {
@@ -51,9 +43,7 @@
         "amount": 50000,
         "currency": "INR",
         "frequency": "one-time",
-        "channels": [
-          "contact"
-        ]
+        "channels": ["contact"]
       }
     ]
   }
