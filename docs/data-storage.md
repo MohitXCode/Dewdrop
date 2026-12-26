@@ -14,7 +14,11 @@ SQLite runs with `PRAGMA foreign_keys = ON`, `PRAGMA journal_mode = WAL`, `PRAGM
 
 > In browser-only preview mode (`pnpm dev` outside Tauri), data is stored in `window.localStorage` under `dewdrop.preview.*` keys.
 
-## Current Schema (Migrations `001`–`015`)
+## Current Schema (Migrations `001`–`017`)
+
+### `preferences.onboarding_state` (`017_onboarding_state.sql`)
+
+Tracks first-time onboarding lifecycle (`status`: `'pending' | 'completed' | 'skipped'`, `version`, `completed_at`, `updated_at`) under `preferences` key `'onboarding_state'`. On initialization, existing databases with prior migrations or user data are automatically seeded as `'completed'` so upgrading users are never forced through onboarding; restored backups likewise ensure `'onboarding_state'` is never left `'pending'`.
 
 ### `desktop_widgets.background_config_json`, `sticky_notes.background_config_json`, & `background_assets` (`014_widget_backgrounds.sql`)
 
