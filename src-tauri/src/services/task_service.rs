@@ -1429,14 +1429,22 @@ mod tests {
             .expect("restore completed");
         }
 
-        let victim = list_tasks(&db).expect("list").into_iter().find(|t| t.id == ids[10]).expect("victim");
+        let victim = list_tasks(&db)
+            .expect("list")
+            .into_iter()
+            .find(|t| t.id == ids[10])
+            .expect("victim");
         delete_task(&db, &victim.id).expect("delete");
         restore_task_full(&db, victim, vec![], vec![], vec![]).expect("undo delete");
 
         let conn = db.lock().expect("lock");
-        let integrity: String = conn.query_row("PRAGMA integrity_check", [], |r| r.get(0)).expect("integrity");
+        let integrity: String = conn
+            .query_row("PRAGMA integrity_check", [], |r| r.get(0))
+            .expect("integrity");
         assert_eq!(integrity, "ok");
-        let quick: String = conn.query_row("PRAGMA quick_check", [], |r| r.get(0)).expect("quick");
+        let quick: String = conn
+            .query_row("PRAGMA quick_check", [], |r| r.get(0))
+            .expect("quick");
         assert_eq!(quick, "ok");
         let mut fk_stmt = conn.prepare("PRAGMA foreign_key_check").expect("fk");
         let fk_count = fk_stmt.query_map([], |_| Ok(())).expect("fk map").count();
