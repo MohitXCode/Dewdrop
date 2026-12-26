@@ -14,17 +14,23 @@ import {
   Check,
   CheckCircle2,
   ChevronDown,
+  Clock,
   ExternalLink,
   Inbox,
+  Keyboard,
   Layers,
+  LayoutGrid,
   List,
   MoreVertical,
   Pencil,
   Plus,
+  Search,
   Settings,
+  StickyNote,
   Timer,
   Trash2,
   X,
+  Zap,
 } from "lucide-react";
 import { invoke } from "@tauri-apps/api/core";
 import { WindowModeMenu } from "@/components/layout/WindowModeMenu";
@@ -110,6 +116,15 @@ export function TitleBar() {
   const lockPosition = useAppStore((state) => state.preferences.lockPosition);
   const showTaskCount = useAppStore((state) => state.preferences.showTaskCount);
   const isSettingsOpen = useAppStore((state) => state.isSettingsOpen);
+  const quickCaptureEnabled = useAppStore((state) => state.preferences.quickCaptureEnabled);
+  const quickCaptureShortcut = useAppStore((state) => state.preferences.quickCaptureShortcut);
+  const newNoteShortcutEnabled = useAppStore((state) => state.preferences.newNoteShortcutEnabled);
+  const newNoteShortcut = useAppStore((state) => state.preferences.newNoteShortcut);
+  const trayCloseExplained = useAppStore((state) => state.preferences.trayCloseExplained);
+  const updatePreferences = useAppStore((state) => state.updatePreferences);
+  const [isCreatingNote, setIsCreatingNote] = useState(false);
+  const [showTrayNotice, setShowTrayNotice] = useState(false);
+  const trayNoticeTimerRef = useRef<number | null>(null);
 
   const activeList = lists.find((l) => l.id === selectedListId) ?? lists[0];
   const activeListName = activeList?.name ?? "Inbox";
@@ -199,8 +214,87 @@ export function TitleBar() {
     return () => {
       document.removeEventListener("mousedown", handlePointerDown);
       document.removeEventListener("keydown", handleEscape);
+      if (trayNoticeTimerRef.current !== null) {
+        window.clearTimeout(trayNoticeTimerRef.current);
+      }
     };
   }, [isDropdownOpen, isMoreOpen]);
+
+  const handleMoreKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
+    if (!moreRef.current) return;
+    const items = Array.from(
+      moreRef.current.querySelectorAll<HTMLButtonElement>('[role="menuitem"]:not([disabled])'),
+    );
+    if (items.length === 0) return;
+    const idx = items.indexOf(document.activeElement as HTMLButtonElement);
+    if (event.key === "ArrowDown") {
+      event.preventDefault();
+      const next = items[(idx + 1) % items.length];
+      next?.focus();
+      next?.scrollIntoView?.({ block: "nearest" });
+    } else if (event.key === "ArrowUp") {
+      event.preventDefault();
+      const prev = items[(idx - 1 + items.length) % items.length];
+      prev?.focus();
+      prev?.scrollIntoView?.({ block: "nearest" });
+    } else if (event.key === "Home") {
+      event.preventDefault();
+      items[0]?.focus();
+    } else if (event.key === "End") {
+      event.preventDefault();
+      items[items.length - 1]?.focus();
+    }
+  };
+
+  const handleCreateStickyNote = async () => {
+    if (isCreatingNote) return;
+    setOpenMenu(null);
+    if (!isTauriRuntime()) return;
+    setIsCreatingNote(true);
+    try {
+      await invoke("create_note", { input: { visible: true } });
+      appStore.setState({ error: null });
+    } catch (err) {
+      appStore.setState({
+        error: err instanceof Error ? err.message : "Could not create Sticky Note.",
+      });
+    } finally {
+      setIsCreatingNote(false);
+    }
+  };
+
+  const handleOpenTimeHistory = () => {
+    setOpenMenu(null);
+    const state = appStore.getState();
+    const targetId =
+      state.stopwatchState.taskId ??
+      state.focusState.taskId ??
+      state.tasks.find((t) => t.listId === activeListId && !t.completed)?.id ??
+      state.tasks[0]?.id;
+    if (targetId) {
+      void state.openTimeHistory(targetId);
+    } else if (isTauriRuntime()) {
+      void invoke("open_insights_window");
+    }
+  };
+
+  const handleCloseToTray = () => {
+    if (!trayCloseExplained && !showTrayNotice) {
+      setShowTrayNotice(true);
+      void updatePreferences({ trayCloseExplained: true });
+      trayNoticeTimerRef.current = window.setTimeout(() => {
+        setShowTrayNotice(false);
+        void hideWindow();
+      }, 1800);
+      return;
+    }
+    if (trayNoticeTimerRef.current !== null) {
+      window.clearTimeout(trayNoticeTimerRef.current);
+      trayNoticeTimerRef.current = null;
+    }
+    setShowTrayNotice(false);
+    void hideWindow();
+  };
 
   const handleMouseDown = (event: MouseEvent<HTMLDivElement>) => {
     if (event.button !== 0 || editingListId !== null || lockPosition) {
@@ -531,8 +625,69 @@ export function TitleBar() {
             <div
               role="menu"
               aria-label="More actions"
-              className="dewdrop-panel-enter absolute top-8 right-0 z-30 w-44 rounded-[var(--radius-md)] border border-[var(--border-subtle)] bg-[var(--surface-toast)] p-1 text-[var(--text-toast)] shadow-xl backdrop-blur-md"
+              onKeyDown={handleMoreKeyDown}
+              className="dewdrop-panel-enter dewdrop-scroll absolute top-8 right-0 z-30 max-h-[calc(100vh-52px)] w-56 max-w-[calc(100vw-16px)] overflow-y-auto rounded-[var(--radius-md)] border border-[var(--border-subtle)] bg-[var(--surface-toast)] p-1.5 text-[var(--text-toast)] shadow-xl backdrop-blur-md max-[310px]:-right-11"
             >
+              <div className="px-2 pt-0.5 pb-1 text-[10px] font-semibold uppercase tracking-wider opacity-55">
+                Capture &amp; Search
+              </div>
+              <button
+                type="button"
+                role="menuitem"
+                onClick={() => {
+                  setOpenMenu(null);
+                  appStore.getState().openSearch();
+                }}
+                className="dewdrop-focus flex w-full items-center justify-between gap-2 rounded-[var(--radius-sm)] px-2 py-1.5 text-left text-xs hover:bg-white/10"
+              >
+                <span className="flex items-center gap-2">
+                  <Search className="h-3.5 w-3.5 shrink-0 opacity-80" aria-hidden="true" />
+                  <span>Search tasks</span>
+                </span>
+                <kbd className="text-[10px] opacity-60">Ctrl+F</kbd>
+              </button>
+              <button
+                type="button"
+                role="menuitem"
+                title={
+                  quickCaptureEnabled
+                    ? `Open Quick Capture (${quickCaptureShortcut})`
+                    : "Quick Capture shortcut is disabled in Settings"
+                }
+                onClick={() => {
+                  setOpenMenu(null);
+                  void appStore.getState().openQuickCapture();
+                }}
+                className="dewdrop-focus flex w-full items-center justify-between gap-2 rounded-[var(--radius-sm)] px-2 py-1.5 text-left text-xs hover:bg-white/10"
+              >
+                <span className="flex items-center gap-2">
+                  <Zap className="h-3.5 w-3.5 shrink-0 opacity-80" aria-hidden="true" />
+                  <span>Quick Capture</span>
+                </span>
+                <kbd className="text-[10px] opacity-60">
+                  {quickCaptureEnabled ? quickCaptureShortcut : "Off"}
+                </kbd>
+              </button>
+              <button
+                type="button"
+                role="menuitem"
+                disabled={isCreatingNote}
+                onClick={() => void handleCreateStickyNote()}
+                className="dewdrop-focus flex w-full items-center justify-between gap-2 rounded-[var(--radius-sm)] px-2 py-1.5 text-left text-xs hover:bg-white/10 disabled:opacity-50"
+              >
+                <span className="flex items-center gap-2">
+                  <StickyNote className="h-3.5 w-3.5 shrink-0 opacity-80" aria-hidden="true" />
+                  <span>New Sticky Note</span>
+                </span>
+                {newNoteShortcutEnabled && newNoteShortcut && (
+                  <kbd className="text-[10px] opacity-60">{newNoteShortcut}</kbd>
+                )}
+              </button>
+
+              <div className="my-1 border-t border-white/10" role="separator" />
+              <div className="px-2 pt-0.5 pb-1 text-[10px] font-semibold uppercase tracking-wider opacity-55">
+                Productivity
+              </div>
               <button
                 type="button"
                 role="menuitem"
@@ -550,6 +705,15 @@ export function TitleBar() {
               <button
                 type="button"
                 role="menuitem"
+                onClick={handleOpenTimeHistory}
+                className="dewdrop-focus flex w-full items-center gap-2 rounded-[var(--radius-sm)] px-2 py-1.5 text-left text-xs hover:bg-white/10"
+              >
+                <Clock className="h-3.5 w-3.5 shrink-0 opacity-80" aria-hidden="true" />
+                <span>Time History</span>
+              </button>
+              <button
+                type="button"
+                role="menuitem"
                 onClick={() => {
                   setOpenMenu(null);
                   if (isTauriRuntime()) {
@@ -560,6 +724,35 @@ export function TitleBar() {
               >
                 <BarChart3 className="h-3.5 w-3.5 shrink-0 opacity-80" aria-hidden="true" />
                 <span>Productivity Insights</span>
+              </button>
+
+              <div className="my-1 border-t border-white/10" role="separator" />
+              <div className="px-2 pt-0.5 pb-1 text-[10px] font-semibold uppercase tracking-wider opacity-55">
+                Workspace
+              </div>
+              <button
+                type="button"
+                role="menuitem"
+                onClick={() => {
+                  setOpenMenu(null);
+                  appStore.getState().openSettingsSection("widgets");
+                }}
+                className="dewdrop-focus flex w-full items-center gap-2 rounded-[var(--radius-sm)] px-2 py-1.5 text-left text-xs hover:bg-white/10"
+              >
+                <LayoutGrid className="h-3.5 w-3.5 shrink-0 opacity-80" aria-hidden="true" />
+                <span>Manage Widgets</span>
+              </button>
+              <button
+                type="button"
+                role="menuitem"
+                onClick={() => {
+                  setOpenMenu(null);
+                  appStore.getState().openSettingsSection("notes");
+                }}
+                className="dewdrop-focus flex w-full items-center gap-2 rounded-[var(--radius-sm)] px-2 py-1.5 text-left text-xs hover:bg-white/10"
+              >
+                <StickyNote className="h-3.5 w-3.5 shrink-0 opacity-80" aria-hidden="true" />
+                <span>Manage Notes</span>
               </button>
               <div className="min-[305px]:hidden">
                 <button
@@ -575,6 +768,23 @@ export function TitleBar() {
                   <span>Settings</span>
                 </button>
               </div>
+
+              <div className="my-1 border-t border-white/10" role="separator" />
+              <div className="px-2 pt-0.5 pb-1 text-[10px] font-semibold uppercase tracking-wider opacity-55">
+                Help
+              </div>
+              <button
+                type="button"
+                role="menuitem"
+                onClick={() => {
+                  setOpenMenu(null);
+                  appStore.getState().openShortcuts();
+                }}
+                className="dewdrop-focus flex w-full items-center gap-2 rounded-[var(--radius-sm)] px-2 py-1.5 text-left text-xs hover:bg-white/10"
+              >
+                <Keyboard className="h-3.5 w-3.5 shrink-0 opacity-80" aria-hidden="true" />
+                <span>Keyboard Shortcuts</span>
+              </button>
             </div>
           )}
         </div>
@@ -608,12 +818,21 @@ export function TitleBar() {
 
         <IconButton
           label="Close widget to tray"
-          onClick={() => void hideWindow()}
+          onClick={handleCloseToTray}
           className="hover:bg-[var(--danger-soft)] hover:text-[var(--danger-text)]"
         >
           <X className="h-3.5 w-3.5" aria-hidden="true" />
         </IconButton>
       </div>
+      {showTrayNotice && (
+        <div
+          role="status"
+          aria-live="polite"
+          className="dewdrop-panel-enter absolute top-11 right-2.5 z-40 max-w-[240px] rounded-[var(--radius-md)] border border-[var(--border-subtle)] bg-[var(--surface-toast)] px-2.5 py-2 text-[11px] leading-snug text-[var(--text-toast)] shadow-xl"
+        >
+          Dewdrop stays in the system tray. Right-click the tray icon to reopen or quit.
+        </div>
+      )}
     </header>
   );
 }

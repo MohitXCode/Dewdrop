@@ -363,6 +363,7 @@ export function WidgetManagerSection() {
                   <div className="flex shrink-0 items-center gap-0.5">
                     <button
                       type="button"
+                      title="Bring to front"
                       aria-label={`Bring ${w.name} to front`}
                       onClick={() => void callAction("show_widget", { id: w.id })}
                       className="dewdrop-focus rounded p-1 text-[var(--text-secondary)] hover:bg-[var(--surface-hover)] hover:text-[var(--text-primary)]"
@@ -371,6 +372,7 @@ export function WidgetManagerSection() {
                     </button>
                     <button
                       type="button"
+                      title="Rename widget"
                       aria-label={`Rename ${w.name}`}
                       onClick={() => {
                         setRenameDraft(w.name);
@@ -382,6 +384,7 @@ export function WidgetManagerSection() {
                     </button>
                     <button
                       type="button"
+                      title={w.visible ? "Hide widget" : "Show widget"}
                       aria-label={w.visible ? `Hide ${w.name}` : `Show ${w.name}`}
                       onClick={() =>
                         void callAction(w.visible ? "hide_widget" : "show_widget", { id: w.id })
@@ -396,6 +399,7 @@ export function WidgetManagerSection() {
                     </button>
                     <button
                       type="button"
+                      title="Duplicate widget"
                       aria-label={`Duplicate ${w.name}`}
                       onClick={() => void callAction("duplicate_widget", { id: w.id })}
                       className="dewdrop-focus rounded p-1 text-[var(--text-secondary)] hover:bg-[var(--surface-hover)] hover:text-[var(--text-primary)]"
@@ -404,6 +408,7 @@ export function WidgetManagerSection() {
                     </button>
                     <button
                       type="button"
+                      title="Reset window position and size"
                       aria-label={`Reset position for ${w.name}`}
                       onClick={() => void callAction("reset_widget_position", { id: w.id })}
                       className="dewdrop-focus rounded p-1 text-[var(--text-secondary)] hover:bg-[var(--surface-hover)] hover:text-[var(--text-primary)]"

@@ -280,6 +280,7 @@ export function TaskComposer() {
           onKeyDown={handleKeyDown}
           onBlur={() => setAcQuery(null)}
           maxLength={280}
+          aria-label="New task title"
           placeholder="Add a task..."
           className="dewdrop-focus w-full rounded bg-transparent text-[length:var(--font-size-task)] text-[var(--text-primary)] placeholder:text-[var(--text-muted)]"
         />

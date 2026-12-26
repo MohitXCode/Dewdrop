@@ -107,6 +107,10 @@ export function TaskList() {
   const lastDeletedTask = useAppStore((state) => state.lastDeletedTask);
   const lastDeletedSubtask = useAppStore((state) => state.lastDeletedSubtask);
   const clearError = useAppStore((state) => state.clearError);
+  const emptyGuidanceDismissed = useAppStore(
+    (state) => state.preferences.emptyGuidanceDismissed ?? false,
+  );
+  const updatePreferences = useAppStore((state) => state.updatePreferences);
   const currentViewKey = `${selectedListId}|${activeSmartView ?? ""}|${isSearchOpen ? 1 : 0}|${searchQuery}|${searchFilter}`;
   const [renderState, setRenderState] = useState<{ viewKey: string; limit: number }>({
     viewKey: currentViewKey,
@@ -426,6 +430,34 @@ export function TaskList() {
                   Open Inbox
                 </button>
               )}
+              {!isSearchOpen &&
+                !activeSmartView &&
+                selectedListId === "default" &&
+                !emptyGuidanceDismissed && (
+                  <div className="dewdrop-surface mx-auto mt-3 max-w-[250px] space-y-1.5 p-2.5 text-left">
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="text-[10.5px] font-semibold uppercase tracking-wider text-[var(--text-muted)]">
+                        Quick tips
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() => void updatePreferences({ emptyGuidanceDismissed: true })}
+                        className="dewdrop-focus rounded px-1.5 py-0.5 text-[10.5px] font-medium text-[var(--text-secondary)] hover:bg-[var(--surface-hover)] hover:text-[var(--text-primary)]"
+                      >
+                        Dismiss
+                      </button>
+                    </div>
+                    <p className="text-[11px] leading-snug text-[var(--text-secondary)]">
+                      Try adding a task like:
+                    </p>
+                    <code className="block rounded bg-[var(--surface-hover)] px-2 py-1 font-mono text-[10.5px] text-[var(--text-primary)]">
+                      Review proposal tomorrow !high #work
+                    </code>
+                    <p className="text-[10.5px] leading-snug text-[var(--text-muted)]">
+                      Press Ctrl+F to search · Notes &amp; Focus in ⋮
+                    </p>
+                  </div>
+                )}
             </div>
           </div>
         ) : (

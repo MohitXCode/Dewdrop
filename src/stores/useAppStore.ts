@@ -87,6 +87,7 @@ export interface AppState {
   widgetHydrationError: string | null;
   isSettingsOpen: boolean;
   isFocusOpen: boolean;
+  isShortcutsOpen: boolean;
   focusState: FocusTimerSnapshot;
   focusStateReceivedAt: number;
   pendingFocusReplacement: StartFocusInput | null;
@@ -180,6 +181,9 @@ export interface AppState {
   refreshActiveWidget: () => Promise<void>;
   resetAppearance: () => Promise<void>;
   setSettingsSection: (section: SettingsSection) => void;
+  openSettingsSection: (section: SettingsSection) => void;
+  openShortcuts: () => void;
+  closeShortcuts: () => void;
   getNotificationPermissionState: () => Promise<NotificationPermissionState>;
   getNotificationDiagnostics: () => Promise<NotificationDiagnostics>;
   openSystemNotificationSettings: () => Promise<void>;
@@ -271,6 +275,7 @@ export function createAppStore(adapter: DewdropAdapter = getDewdropAdapter()) {
     widgetHydrationError: null,
     isSettingsOpen: false,
     isFocusOpen: false,
+    isShortcutsOpen: false,
     focusState: { ...DEFAULT_FOCUS_SNAPSHOT },
     focusStateReceivedAt: 0,
     pendingFocusReplacement: null,
@@ -1539,12 +1544,34 @@ export function createAppStore(adapter: DewdropAdapter = getDewdropAdapter()) {
       set((state) => ({
         isSettingsOpen: !state.isSettingsOpen,
         isFocusOpen: false,
+        isShortcutsOpen: false,
         draftBackgroundPreview: state.isSettingsOpen ? null : state.draftBackgroundPreview,
       }));
     },
 
+    openSettingsSection(section: SettingsSection) {
+      set({
+        isSettingsOpen: true,
+        isFocusOpen: false,
+        isShortcutsOpen: false,
+        settingsSection: section,
+      });
+    },
+
+    openShortcuts() {
+      set({
+        isShortcutsOpen: true,
+        isSettingsOpen: false,
+        isFocusOpen: false,
+      });
+    },
+
+    closeShortcuts() {
+      set({ isShortcutsOpen: false });
+    },
+
     openFocus() {
-      set({ isFocusOpen: true, isSettingsOpen: false });
+      set({ isFocusOpen: true, isSettingsOpen: false, isShortcutsOpen: false });
       void get().refreshFocusState();
     },
 
