@@ -1692,11 +1692,7 @@ fn recover_interactive_settings_impl(app: &AppHandle, db: &Database) -> AppResul
         open_widget_window(app, &updated)?;
     }
     let _ = app.emit("dewdrop://widgets-changed", ());
-    let _ = app.emit_to(
-        models::widget::MAIN_WIDGET_LABEL,
-        "dewdrop://open-settings-section",
-        serde_json::json!({ "section": "widgets" }),
-    );
+    let _ = open_settings_window(app, Some(models::widget::MAIN_WIDGET_ID.into()), Some("widgets".into()));
     Ok(())
 }
 
@@ -2230,11 +2226,7 @@ fn setup_tray(app: &AppHandle) -> tauri::Result<()> {
                 }
             }
             TRAY_MENU_WIDGETS_MANAGE => {
-                reveal_main_window(app, false);
-                let _ = app.emit(
-                    "dewdrop://open-settings-section",
-                    serde_json::json!({ "section": "widgets" }),
-                );
+                let _ = open_settings_window(app, Some(models::widget::MAIN_WIDGET_ID.into()), Some("widgets".into()));
             }
             TRAY_MENU_NOTES_NEW => {
                 let db = app.state::<Database>();
@@ -2253,11 +2245,7 @@ fn setup_tray(app: &AppHandle) -> tauri::Result<()> {
                 }
             }
             TRAY_MENU_NOTES_MANAGE => {
-                reveal_main_window(app, false);
-                let _ = app.emit(
-                    "dewdrop://open-settings-section",
-                    serde_json::json!({ "section": "notes" }),
-                );
+                let _ = open_settings_window(app, Some(models::widget::MAIN_WIDGET_ID.into()), Some("notes".into()));
             }
             TRAY_MENU_NOTES_SHOW_ALL => {
                 let db = app.state::<Database>();
@@ -2545,6 +2533,161 @@ pub fn open_widget_window(
     if !widget.window_mode.is_desktop() {
         let _ = window.set_focus();
     }
+    Ok(())
+}
+
+fn encode_query_component(value: &str) -> String {
+    let mut out = String::with_capacity(value.len());
+    for byte in value.bytes() {
+        match byte {
+            b'A'..=b'Z' | b'a'..=b'z' | b'0'..=b'9' | b'-' | b'_' | b'.' | b'~' => {
+                out.push(byte as char);
+            }
+            _ => {
+                out.push_str(&format!("%{:02X}", byte));
+            }
+        }
+    }
+    out
+}
+
+pub const SETTINGS_LABEL: &str = "settings";
+
+pub fn open_settings_window(
+    app: &AppHandle,
+    widget_id: Option<String>,
+    section: Option<String>,
+) -> AppResult<()> {
+    let resolved_widget = widget_id
+        .as_deref()
+        .map(str::trim)
+        .filter(|s| !s.is_empty())
+        .unwrap_or(models::widget::MAIN_WIDGET_ID)
+        .to_string();
+    let resolved_section = section
+        .as_deref()
+        .map(str::trim)
+        .filter(|s| !s.is_empty())
+        .map(ToOwned::to_owned);
+
+    if let Some(existing) = app.get_webview_window(SETTINGS_LABEL) {
+        let _ = existing.show();
+        let _ = existing.unminimize();
+        let _ = existing.set_focus();
+        let _ = existing.emit(
+            "dewdrop://settings-context",
+            serde_json::json!({
+                "widgetId": resolved_widget,
+                "section": resolved_section,
+            }),
+        );
+        return Ok(());
+    }
+
+    let db = app.state::<Database>();
+    let prefs = preferences_service::get_preferences(&db).unwrap_or_default();
+    let width = f64::from(
+        prefs
+            .settings_window_width
+            .max(models::preferences::SETTINGS_MIN_WIDTH),
+    );
+    let height = f64::from(
+        prefs
+            .settings_window_height
+            .max(models::preferences::SETTINGS_MIN_HEIGHT),
+    );
+
+    let mut url = format!(
+        "index.html?view=settings&widgetId={}",
+        encode_query_component(&resolved_widget)
+    );
+    if let Some(ref sec) = resolved_section {
+        url.push_str("&section=");
+        url.push_str(&encode_query_component(sec));
+    }
+
+    let mut builder = tauri::WebviewWindowBuilder::new(
+        app,
+        SETTINGS_LABEL,
+        tauri::WebviewUrl::App(url.into()),
+    )
+    .title("Dewdrop — Settings")
+    .inner_size(width, height)
+    .min_inner_size(
+        f64::from(models::preferences::SETTINGS_MIN_WIDTH),
+        f64::from(models::preferences::SETTINGS_MIN_HEIGHT),
+    )
+    .resizable(true)
+    .decorations(true)
+    .always_on_top(false);
+
+    let mut positioned = false;
+    if let (Some(x), Some(y)) = (prefs.settings_window_x, prefs.settings_window_y) {
+        let monitors: Vec<MonitorRect> = app
+            .available_monitors()
+            .unwrap_or_default()
+            .into_iter()
+            .map(|m| MonitorRect {
+                x: m.position().x,
+                y: m.position().y,
+                width: m.size().width as i32,
+                height: m.size().height as i32,
+                scale_factor: m.scale_factor(),
+            })
+            .collect();
+        if let Some(monitor) = find_monitor_for_point(x, y, &monitors) {
+            let max_x = monitor.x.saturating_add(monitor.width).saturating_sub(240);
+            let max_y = monitor.y.saturating_add(monitor.height).saturating_sub(160);
+            let safe_x = x.clamp(monitor.x, max_x.max(monitor.x));
+            let safe_y = y.clamp(monitor.y, max_y.max(monitor.y));
+            builder = builder.position(f64::from(safe_x), f64::from(safe_y));
+            positioned = true;
+        }
+    }
+    if !positioned {
+        builder = builder.center();
+    }
+
+    let window = builder
+        .build()
+        .map_err(|err| AppError::Window(format!("Failed to open Settings window: {err}")))?;
+
+    let app_handle = app.clone();
+    let window_clone = window.clone();
+    window.on_window_event(move |event| {
+        if let tauri::WindowEvent::CloseRequested { .. } = event {
+            let is_max = window_clone.is_maximized().unwrap_or(false);
+            let is_min = window_clone.is_minimized().unwrap_or(false);
+            if !is_max && !is_min {
+                let scale = window_clone.scale_factor().unwrap_or(1.0);
+                if let (Ok(size), Ok(pos)) = (window_clone.inner_size(), window_clone.outer_position()) {
+                    let logical_w = physical_to_logical(
+                        size.width,
+                        scale,
+                        models::preferences::SETTINGS_MIN_WIDTH,
+                    );
+                    let logical_h = physical_to_logical(
+                        size.height,
+                        scale,
+                        models::preferences::SETTINGS_MIN_HEIGHT,
+                    );
+                    let db = app_handle.state::<Database>();
+                    let _ = preferences_service::update_preferences(
+                        &db,
+                        models::preferences::UpdatePreferencesInput {
+                            settings_window_x: Some(pos.x),
+                            settings_window_y: Some(pos.y),
+                            settings_window_width: Some(logical_w),
+                            settings_window_height: Some(logical_h),
+                            ..Default::default()
+                        },
+                    );
+                }
+            }
+        }
+    });
+
+    let _ = window.set_focus();
     Ok(())
 }
 
@@ -2902,6 +3045,7 @@ pub fn run() {
             commands::insights::get_insights_report,
             commands::insights::export_insights_csv,
             commands::insights::open_insights_window,
+            commands::window::open_settings_window,
             commands::widgets::list_widgets,
             commands::widgets::get_widget,
             commands::widgets::create_widget,

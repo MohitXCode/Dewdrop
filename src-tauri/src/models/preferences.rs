@@ -6,6 +6,10 @@ pub const MIN_WINDOW_WIDTH: u32 = 280;
 pub const MIN_WINDOW_HEIGHT: u32 = 340;
 pub const DEFAULT_WINDOW_WIDTH: u32 = 320;
 pub const DEFAULT_WINDOW_HEIGHT: u32 = 420;
+pub const SETTINGS_MIN_WIDTH: u32 = 680;
+pub const SETTINGS_MIN_HEIGHT: u32 = 480;
+pub const SETTINGS_DEFAULT_WIDTH: u32 = 960;
+pub const SETTINGS_DEFAULT_HEIGHT: u32 = 680;
 pub const WINDOW_BOUNDS_FORMAT_LOGICAL: u32 = 1;
 pub const MIN_OPACITY: f64 = 0.45;
 pub const MAX_OPACITY: f64 = 1.0;
@@ -211,6 +215,14 @@ pub struct AppPreferences {
     pub window_height: u32,
     #[serde(default)]
     pub window_bounds_version: u32,
+    #[serde(default)]
+    pub settings_window_x: Option<i32>,
+    #[serde(default)]
+    pub settings_window_y: Option<i32>,
+    #[serde(default = "default_settings_window_width")]
+    pub settings_window_width: u32,
+    #[serde(default = "default_settings_window_height")]
+    pub settings_window_height: u32,
     #[serde(default = "default_note_color")]
     pub default_note_color: String,
     #[serde(default = "default_note_theme")]
@@ -249,6 +261,14 @@ pub struct AppPreferences {
 
 fn default_click_through_recovery_shortcut() -> String {
     DEFAULT_CLICK_THROUGH_RECOVERY_SHORTCUT.to_string()
+}
+
+fn default_settings_window_width() -> u32 {
+    SETTINGS_DEFAULT_WIDTH
+}
+
+fn default_settings_window_height() -> u32 {
+    SETTINGS_DEFAULT_HEIGHT
 }
 
 fn default_note_color() -> String {
@@ -375,6 +395,10 @@ impl Default for AppPreferences {
             window_width: DEFAULT_WINDOW_WIDTH,
             window_height: DEFAULT_WINDOW_HEIGHT,
             window_bounds_version: WINDOW_BOUNDS_FORMAT_LOGICAL,
+            settings_window_x: None,
+            settings_window_y: None,
+            settings_window_width: SETTINGS_DEFAULT_WIDTH,
+            settings_window_height: SETTINGS_DEFAULT_HEIGHT,
             default_note_color: default_note_color(),
             default_note_theme: default_note_theme(),
             default_note_font_size: default_note_font_size(),
@@ -466,6 +490,10 @@ pub struct UpdatePreferencesInput {
     pub window_width: Option<u32>,
     pub window_height: Option<u32>,
     pub window_bounds_version: Option<u32>,
+    pub settings_window_x: Option<i32>,
+    pub settings_window_y: Option<i32>,
+    pub settings_window_width: Option<u32>,
+    pub settings_window_height: Option<u32>,
     pub default_note_color: Option<String>,
     pub default_note_theme: Option<String>,
     pub default_note_font_size: Option<String>,

@@ -7,7 +7,7 @@ use crate::models::error::{AppError, AppResult};
 use crate::models::preferences::{
     AppPreferences, UpdatePreferencesInput, DEFAULT_GLOBAL_SHORTCUT, DEFAULT_LIST_ID,
     DEFAULT_LIST_TITLE, DEFAULT_QUICK_CAPTURE_SHORTCUT, MAX_LIST_TITLE_CHARS, MAX_OPACITY,
-    MIN_OPACITY, MIN_WINDOW_HEIGHT, MIN_WINDOW_WIDTH,
+    MIN_OPACITY, MIN_WINDOW_HEIGHT, MIN_WINDOW_WIDTH, SETTINGS_MIN_HEIGHT, SETTINGS_MIN_WIDTH,
 };
 
 const PREFERENCES_KEY: &str = "app_preferences";
@@ -63,6 +63,13 @@ fn sanitize_preferences(mut prefs: AppPreferences) -> AppPreferences {
     } else {
         prefs.opacity = prefs.opacity.clamp(MIN_OPACITY, MAX_OPACITY);
     }
+
+    prefs.settings_window_width = prefs
+        .settings_window_width
+        .clamp(SETTINGS_MIN_WIDTH, 3840);
+    prefs.settings_window_height = prefs
+        .settings_window_height
+        .clamp(SETTINGS_MIN_HEIGHT, 2160);
 
     let trimmed_title = prefs.list_title.trim();
     if trimmed_title.is_empty() {
@@ -538,6 +545,18 @@ pub fn update_preferences(
     if let Some(window_bounds_version) = input.window_bounds_version {
         current.window_bounds_version = window_bounds_version;
     }
+    if let Some(x) = input.settings_window_x {
+        current.settings_window_x = Some(x);
+    }
+    if let Some(y) = input.settings_window_y {
+        current.settings_window_y = Some(y);
+    }
+    if let Some(width) = input.settings_window_width {
+        current.settings_window_width = width;
+    }
+    if let Some(height) = input.settings_window_height {
+        current.settings_window_height = height;
+    }
 
     let now = now_unix_millis()?;
     let conn = db.lock()?;
@@ -647,5 +666,25 @@ mod tests {
             )
             .expect("row still exists");
         assert_eq!(raw, "{not valid json");
+    }
+
+    #[test]
+    fn persists_and_clamps_settings_window_bounds() {
+        let db = Database::open_in_memory().expect("in-memory DB");
+        let updated = update_preferences(
+            &db,
+            UpdatePreferencesInput {
+                settings_window_x: Some(120),
+                settings_window_y: Some(80),
+                settings_window_width: Some(300),
+                settings_window_height: Some(5000),
+                ..Default::default()
+            },
+        )
+        .expect("update settings bounds");
+        assert_eq!(updated.settings_window_x, Some(120));
+        assert_eq!(updated.settings_window_y, Some(80));
+        assert_eq!(updated.settings_window_width, SETTINGS_MIN_WIDTH);
+        assert_eq!(updated.settings_window_height, 2160);
     }
 }
