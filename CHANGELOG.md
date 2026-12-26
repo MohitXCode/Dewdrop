@@ -7,6 +7,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- **Feature Discoverability & UX Improvements (Phase 38C.5):**
+  - Redesigned the `TitleBar` `More actions` menu into a 4-group feature launcher (**Capture & Search**, **Productivity**, **Workspace**, **Help**) with Lucide icons, right-aligned dynamic shortcut hints, `ArrowUp`/`ArrowDown`/`Home`/`End`/`Escape` keyboard navigation, and direct launchers for `Search tasks`, `Quick Capture`, `New Sticky Note`, `Focus Mode`, `Time History`, `Productivity Insights`, `Manage Widgets`, `Manage Notes`, and `Keyboard Shortcuts`.
+  - Added a searchable, categorized `KeyboardShortcutsPanel` (`General`, `Task management`, `Search and filtering`, `Quick Capture`, `Sticky Notes`, `Focus and time tracking`, `Window management`, `Click-through recovery`) that reflects live user shortcut preferences (`emptyGuidanceDismissed` and `trayCloseExplained` persisted in `AppPreferences`).
+  - Added a dismissible `Quick tips` card in the empty Inbox state (`TaskList`), a one-time close-to-tray confirmation toast on first window close (`TitleBar`), an idle linked-task `<select>` in `FocusModeView`, descriptive tooltips on `WidgetManagerSection` action buttons, `aria-label="New task title"` on `TaskComposer`, and a backup path-reference note in `SettingsPanel` → `Data`.
+
 ### Fixed
 
 - **Responsive UI Consistency Across Compact Windows (Phase 38B):**

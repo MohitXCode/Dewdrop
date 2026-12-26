@@ -5,6 +5,7 @@ import { TitleBar } from "@/components/layout/TitleBar";
 import { TaskAttachmentsPanel } from "@/features/attachments/TaskAttachmentsPanel";
 import { CompactFocusBar } from "@/features/focus/CompactFocusBar";
 import { FocusModeView } from "@/features/focus/FocusModeView";
+import { KeyboardShortcutsPanel } from "@/features/help/KeyboardShortcutsPanel";
 import { SettingsPanel } from "@/features/settings/SettingsPanel";
 import { SearchBar } from "@/features/tasks/SearchBar";
 import { TaskComposer } from "@/features/tasks/TaskComposer";
@@ -22,6 +23,7 @@ export function App() {
   const initialize = useAppStore((state) => state.initialize);
   const isSettingsOpen = useAppStore((state) => state.isSettingsOpen);
   const isFocusOpen = useAppStore((state) => state.isFocusOpen);
+  const isShortcutsOpen = useAppStore((state) => state.isShortcutsOpen);
   const timeHistoryTaskId = useAppStore((state) => state.timeHistoryTaskId);
   const attachmentsTaskId = useAppStore((state) => state.attachmentsTaskId);
   const toggleSettings = useAppStore((state) => state.toggleSettings);
@@ -277,6 +279,8 @@ export function App() {
         <TitleBar />
         {isSettingsOpen ? (
           <SettingsPanel />
+        ) : isShortcutsOpen ? (
+          <KeyboardShortcutsPanel />
         ) : isFocusOpen ? (
           <FocusModeView />
         ) : timeHistoryTaskId ? (

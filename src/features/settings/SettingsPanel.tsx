@@ -1536,6 +1536,10 @@ export function SettingsPanel() {
                 personal photos).
               </span>
             </label>
+            <p className="px-1 text-[10.5px] leading-snug text-[var(--text-muted)]">
+              Local file and folder attachments are stored as path references only and are not
+              copied into backups.
+            </p>
             <div className="grid grid-cols-2 gap-1.5">
               <button
                 type="button"

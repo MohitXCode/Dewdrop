@@ -1376,4 +1376,78 @@ mod tests {
         assert_eq!(restored_atts[0].id, att.id);
         assert_eq!(restored_atts[0].target, "https://example.com/undo-test");
     }
+
+    #[test]
+    fn stress_1000_tasks_reorder_move_delete_preserves_index_integrity() {
+        let db = Database::open_in_memory().expect("db");
+        let work_list = crate::services::list_service::create_list(
+            &db,
+            crate::models::list::CreateListInput {
+                name: "Work".into(),
+            },
+        )
+        .expect("work");
+
+        let mut ids = Vec::with_capacity(1000);
+        for i in 0..1000 {
+            let t = create_task(
+                &db,
+                CreateTaskInput {
+                    title: format!("Stress task {i}"),
+                    ..Default::default()
+                },
+            )
+            .expect("create");
+            ids.push(t.id);
+        }
+
+        // Reorder in reverse
+        let mut reversed = ids.clone();
+        reversed.reverse();
+        reorder_tasks(&db, Some("default"), reversed).expect("reorder");
+
+        // Move subset to Work, toggle completion, delete & restore
+        for id in ids.iter().take(50) {
+            move_task_to_list(&db, id, &work_list.id).expect("move");
+            update_task(
+                &db,
+                UpdateTaskInput {
+                    id: id.clone(),
+                    completed: Some(true),
+                    ..Default::default()
+                },
+            )
+            .expect("complete");
+            update_task(
+                &db,
+                UpdateTaskInput {
+                    id: id.clone(),
+                    completed: Some(false),
+                    ..Default::default()
+                },
+            )
+            .expect("restore completed");
+        }
+
+        let victim = list_tasks(&db)
+            .expect("list")
+            .into_iter()
+            .find(|t| t.id == ids[10])
+            .expect("victim");
+        delete_task(&db, &victim.id).expect("delete");
+        restore_task_full(&db, victim, vec![], vec![], vec![]).expect("undo delete");
+
+        let conn = db.lock().expect("lock");
+        let integrity: String = conn
+            .query_row("PRAGMA integrity_check", [], |r| r.get(0))
+            .expect("integrity");
+        assert_eq!(integrity, "ok");
+        let quick: String = conn
+            .query_row("PRAGMA quick_check", [], |r| r.get(0))
+            .expect("quick");
+        assert_eq!(quick, "ok");
+        let mut fk_stmt = conn.prepare("PRAGMA foreign_key_check").expect("fk");
+        let fk_count = fk_stmt.query_map([], |_| Ok(())).expect("fk map").count();
+        assert_eq!(fk_count, 0);
+    }
 }

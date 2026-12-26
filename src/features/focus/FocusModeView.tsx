@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import { ArrowLeft, Pause, Play, RotateCcw, SkipForward, Square } from "lucide-react";
 import { useDisplayRemainingMs } from "@/features/focus/useDisplayRemainingMs";
 import { useAppStore } from "@/stores/useAppStore";
@@ -19,6 +19,9 @@ export function FocusModeView() {
   const restartFocus = useAppStore((s) => s.restartFocus);
   const skipFocus = useAppStore((s) => s.skipFocus);
   const endFocus = useAppStore((s) => s.endFocus);
+  const tasks = useAppStore((s) => s.tasks);
+  const openTasks = useMemo(() => tasks.filter((t) => !t.completed), [tasks]);
+  const [selectedTaskId, setSelectedTaskId] = useState<string>("");
   const [confirmEnd, setConfirmEnd] = useState(false);
 
   const remainingMs = useDisplayRemainingMs();
@@ -27,6 +30,10 @@ export function FocusModeView() {
       ? Math.min(1, Math.max(0, 1 - remainingMs / focusState.plannedDurationMs))
       : 0;
   const dashOffset = RING_CIRCUMFERENCE * (1 - progress);
+  const effectiveSelectedTaskId = openTasks.some((t) => t.id === selectedTaskId)
+    ? selectedTaskId
+    : "";
+
   const isRunning = focusState.status === "running";
   const isPaused = focusState.status === "paused";
   const isActive = isRunning || isPaused;
@@ -107,16 +114,34 @@ export function FocusModeView() {
           </div>
         </div>
 
-        {/* Active task title or subtle prompt */}
+        {/* Active task title or idle task selector */}
         {focusState.taskTitle ? (
           <p className="line-clamp-2 max-w-[240px] shrink-0 text-center text-[12px] font-medium leading-snug text-[var(--text-secondary)]">
             {focusState.taskTitle}
           </p>
+        ) : !isActive && focusState.sessionType === "focus" && openTasks.length > 0 ? (
+          <div className="flex w-full max-w-[220px] shrink-0 items-center justify-center">
+            <select
+              aria-label="Link focus session to task"
+              value={effectiveSelectedTaskId}
+              onChange={(e) => setSelectedTaskId(e.target.value)}
+              className="dewdrop-focus w-full truncate rounded-[var(--radius-sm)] border border-[var(--border-subtle)] bg-[var(--surface-elevated)] px-2 py-1 text-[11px] text-[var(--text-secondary)]"
+            >
+              <option value="">Standalone session (optional task)</option>
+              {openTasks.map((t) => (
+                <option key={t.id} value={t.id}>
+                  {t.title}
+                </option>
+              ))}
+            </select>
+          </div>
         ) : (
           <p className="shrink-0 text-[11.5px] text-[var(--text-muted)]">
-            {focusState.lastCompletedType
-              ? `${getFocusTypeLabel(focusState.lastCompletedType)} complete`
-              : "Standalone session"}
+            {focusState.sessionType !== "focus"
+              ? `${getFocusTypeLabel(focusState.sessionType)} · not tracked to tasks`
+              : focusState.lastCompletedType
+                ? `${getFocusTypeLabel(focusState.lastCompletedType)} complete`
+                : "Standalone session"}
           </p>
         )}
 
@@ -212,7 +237,12 @@ export function FocusModeView() {
               onClick={() => {
                 if (isRunning) void pauseFocus();
                 else if (isPaused) void resumeFocus();
-                else void startFocus();
+                else {
+                  const chosen = openTasks.find((t) => t.id === effectiveSelectedTaskId);
+                  void startFocus(
+                    chosen ? { taskId: chosen.id, taskTitle: chosen.title } : undefined,
+                  );
+                }
               }}
               aria-label={
                 isRunning
