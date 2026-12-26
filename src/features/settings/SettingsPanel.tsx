@@ -25,6 +25,7 @@ import type {
   NotificationDiagnostics,
   NotificationPermissionState,
 } from "@/services/dewdropService";
+import { getDewdropAdapter } from "@/services/dewdropService";
 import { appStore, useAppStore, type SettingsSection } from "@/stores/useAppStore";
 import type { BackupPreview } from "@/types/backup";
 import type {
@@ -1885,6 +1886,24 @@ export function SettingsPanel({ embedded = false }: { embedded?: boolean }) {
               <p className="text-[11px] text-[var(--text-muted)]">
                 Built with Tauri v2, Rust, React, TypeScript &amp; SQLite.
               </p>
+            </div>
+            <div
+              id="setting-replay-onboarding"
+              className="flex items-center justify-between gap-2 border-t border-[var(--border-subtle)] pt-2.5"
+            >
+              <div>
+                <div className="font-medium text-[var(--text-primary)]">Welcome tour</div>
+                <p className="text-[11px] text-[var(--text-muted)]">
+                  Revisit the introduction without changing your tasks or notes.
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => void getDewdropAdapter().openOnboardingWindow(true)}
+                className="dewdrop-surface shrink-0 rounded-[var(--radius-sm)] px-2.5 py-1.5 text-[11.5px] font-medium text-[var(--text-primary)] transition-colors hover:bg-[var(--surface-hover)]"
+              >
+                Replay introduction
+              </button>
             </div>
           </div>
         )}

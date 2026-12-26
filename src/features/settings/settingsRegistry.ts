@@ -372,6 +372,14 @@ export const SETTINGS_SEARCH_ITEMS: SettingsSearchItem[] = [
     keywords: ["version", "privacy", "offline", "sqlite", "license"],
     anchorId: "setting-about-dewdrop",
   },
+  {
+    id: "replay-onboarding",
+    section: "about",
+    title: "Replay introduction",
+    description: "Revisit the Dewdrop onboarding walkthrough without modifying existing data",
+    keywords: ["onboarding", "welcome", "tour", "intro", "replay", "getting started"],
+    anchorId: "setting-replay-onboarding",
+  },
 ];
 
 export function searchSettings(query: string): SettingsSearchItem[] {

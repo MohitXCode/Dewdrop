@@ -2,6 +2,10 @@
 
 Dewdrop is a compact, frameless desktop to-do widget designed to stay out of your way until you need it.
 
+## First-Time Welcome Tour
+
+On a fresh installation, Dewdrop opens a brief, optional 5-step welcome tour (`720 x 520`) introducing appearance personalization, natural-language task parsing, Quick Capture, and Sticky Notes. You can skip setup at any time or replay it later from **Settings -> About Dewdrop -> Replay introduction** without modifying existing tasks or notes.
+
 ## Basic Usage
 
 - **Move the widget:** Drag anywhere along the top header bar.
