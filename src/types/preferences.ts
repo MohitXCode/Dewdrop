@@ -77,6 +77,10 @@ export interface AppPreferences {
   windowWidth: number;
   windowHeight: number;
   windowBoundsVersion?: number;
+  settingsWindowX?: number | null;
+  settingsWindowY?: number | null;
+  settingsWindowWidth?: number;
+  settingsWindowHeight?: number;
   defaultNoteColor?: string;
   defaultNoteTheme?: "system" | "light" | "dark";
   defaultNoteFontSize?: "sm" | "md" | "lg";
@@ -173,6 +177,10 @@ export interface UpdatePreferencesInput {
   windowWidth?: number;
   windowHeight?: number;
   windowBoundsVersion?: number;
+  settingsWindowX?: number | null;
+  settingsWindowY?: number | null;
+  settingsWindowWidth?: number;
+  settingsWindowHeight?: number;
   defaultNoteColor?: string;
   defaultNoteTheme?: "system" | "light" | "dark";
   defaultNoteFontSize?: "sm" | "md" | "lg";
@@ -258,6 +266,10 @@ export const DEFAULT_PREFERENCES: AppPreferences = {
   windowY: null,
   windowWidth: 320,
   windowHeight: 420,
+  settingsWindowX: null,
+  settingsWindowY: null,
+  settingsWindowWidth: 960,
+  settingsWindowHeight: 680,
   defaultNoteColor: "sage",
   defaultNoteTheme: "system",
   defaultNoteFontSize: "md",

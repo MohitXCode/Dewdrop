@@ -130,6 +130,15 @@ body,
   outline-offset: 2px;
 }
 
+[data-highlighted="true"] {
+  outline: 2px solid var(--accent-primary);
+  outline-offset: 2px;
+  box-shadow: 0 0 0 4px var(--accent-soft);
+  transition:
+    box-shadow 200ms ease,
+    outline-color 200ms ease;
+}
+
 @media (forced-colors: active) {
   .dewdrop-shell,
   [data-bg-mode] {

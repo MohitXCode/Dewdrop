@@ -116,6 +116,7 @@ function createMemoryAdapter(): DewdropAdapter {
     async getPreferences() {
       return { ...prefs };
     },
+    async openSettingsWindow() {},
     async updatePreferences(input) {
       prefs = { ...prefs, ...input };
       return { ...prefs };

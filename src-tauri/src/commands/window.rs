@@ -23,3 +23,12 @@ pub fn hide_quick_capture(app: AppHandle, restore_focus: Option<bool>) -> AppRes
 pub fn set_quick_capture_height(app: AppHandle, height: f64) -> AppResult<()> {
     crate::set_quick_capture_height(&app, height)
 }
+
+#[tauri::command]
+pub async fn open_settings_window(
+    app: AppHandle,
+    widget_id: Option<String>,
+    section: Option<String>,
+) -> AppResult<()> {
+    crate::open_settings_window(&app, widget_id, section)
+}

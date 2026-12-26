@@ -35,7 +35,7 @@ import {
   type TimeEntry,
   type UpdateTimeEntryInput,
 } from "@/types/timeTracking";
-import type { DesktopWidget, WindowMode } from "@/types/widget";
+import type { DesktopWidget, UpdateWidgetInput, WindowMode } from "@/types/widget";
 import { applyVisualPreferences, resolveEffectivePreferences } from "@/utils/theme";
 
 function getUrlWidgetId(): string {
@@ -60,6 +60,7 @@ export interface AddTaskOptions {
 
 export type SettingsSection =
   | "appearance"
+  | "backgrounds"
   | "general"
   | "widgets"
   | "notes"
@@ -67,6 +68,7 @@ export type SettingsSection =
   | "reminders"
   | "focus"
   | "time"
+  | "shortcuts"
   | "data"
   | "about";
 
@@ -86,6 +88,8 @@ export interface AppState {
   error: string | null;
   widgetHydrationError: string | null;
   isSettingsOpen: boolean;
+  isQuickSettingsOpen: boolean;
+  settingsHighlightId: string | null;
   isFocusOpen: boolean;
   isShortcutsOpen: boolean;
   focusState: FocusTimerSnapshot;
@@ -171,6 +175,8 @@ export interface AppState {
   reorderTaskIds: (orderedIds: string[]) => Promise<void>;
   updatePreferences: (input: UpdatePreferencesInput) => Promise<void>;
   togglePin: () => Promise<void>;
+  setActiveWidgetContext: (widget: DesktopWidget) => void;
+  updateWidget: (input: UpdateWidgetInput) => Promise<void>;
   setWindowMode: (mode: WindowMode) => Promise<void>;
   setClickThrough: (enabled: boolean) => Promise<void>;
   retryGlobalShortcut: () => Promise<void>;
@@ -189,6 +195,11 @@ export interface AppState {
   openSystemNotificationSettings: () => Promise<void>;
   sendTestNotification: () => Promise<void>;
   toggleSettings: () => void;
+  openQuickSettings: () => void;
+  closeQuickSettings: () => void;
+  toggleQuickSettings: () => void;
+  openFullSettings: (section?: SettingsSection, highlightId?: string | null) => Promise<void>;
+  setSettingsHighlightId: (id: string | null) => void;
   openFocus: () => void;
   closeFocus: () => void;
   receiveFocusEvent: (snapshot: FocusTimerSnapshot) => void;
@@ -256,6 +267,8 @@ export function createAppStore(adapter: DewdropAdapter = getDewdropAdapter()) {
     preferences: 0,
   };
   const openingWidgetListIds = new Set<string>();
+  let prefWriteSeq = 0;
+  let widgetWriteSeq = 0;
   return createStore<AppState>((set, get) => ({
     lists: [],
     tasks: [],
@@ -274,6 +287,8 @@ export function createAppStore(adapter: DewdropAdapter = getDewdropAdapter()) {
     error: null,
     widgetHydrationError: null,
     isSettingsOpen: false,
+    isQuickSettingsOpen: false,
+    settingsHighlightId: null,
     isFocusOpen: false,
     isShortcutsOpen: false,
     focusState: { ...DEFAULT_FOCUS_SNAPSHOT },
@@ -1108,8 +1123,12 @@ export function createAppStore(adapter: DewdropAdapter = getDewdropAdapter()) {
     },
 
     async updatePreferences(input: UpdatePreferencesInput) {
+      const seq = ++prefWriteSeq;
       try {
         const updated = await adapter.updatePreferences(input);
+        if (seq !== prefWriteSeq) {
+          return;
+        }
         const effective = resolveEffectivePreferences(updated, get().activeWidget);
         applyVisualPreferences(effective);
         const shortcutChanged =
@@ -1149,6 +1168,71 @@ export function createAppStore(adapter: DewdropAdapter = getDewdropAdapter()) {
     async togglePin() {
       const current = get().preferences.alwaysOnTop;
       await get().setWindowMode(current ? "normal" : "always_on_top");
+    },
+
+    setActiveWidgetContext(widget: DesktopWidget) {
+      const globalPrefs = get().globalPreferences;
+      const effective = resolveEffectivePreferences(globalPrefs, widget);
+      applyVisualPreferences(effective);
+      set({
+        activeWidget: widget,
+        preferences: effective,
+      });
+    },
+
+    async updateWidget(input: UpdateWidgetInput) {
+      const seq = ++widgetWriteSeq;
+      try {
+        let updated: DesktopWidget | null = null;
+        if (isTauriRuntime()) {
+          updated = await invoke<DesktopWidget>("update_widget", { input });
+        } else {
+          const currentActive = get().activeWidget;
+          if (currentActive && currentActive.id === input.id) {
+            updated = {
+              ...currentActive,
+              ...(input.name !== undefined ? { name: input.name } : {}),
+              ...(input.alwaysOnTop !== undefined ? { alwaysOnTop: input.alwaysOnTop } : {}),
+              ...(input.windowMode !== undefined ? { windowMode: input.windowMode } : {}),
+              ...(input.showCompleted !== undefined ? { showCompleted: input.showCompleted } : {}),
+              ...(input.clearThemeOverride
+                ? { themeOverride: null }
+                : input.themeOverride !== undefined
+                  ? { themeOverride: input.themeOverride }
+                  : {}),
+              ...(input.clearAccentOverride
+                ? { accentOverride: null }
+                : input.accentOverride !== undefined
+                  ? { accentOverride: input.accentOverride }
+                  : {}),
+              ...(input.clearOpacityOverride
+                ? { opacityOverride: null }
+                : input.opacityOverride !== undefined
+                  ? { opacityOverride: input.opacityOverride }
+                  : {}),
+              ...(input.clearBackgroundConfig
+                ? { backgroundConfig: null }
+                : input.backgroundConfig !== undefined
+                  ? { backgroundConfig: input.backgroundConfig }
+                  : {}),
+              updatedAt: Date.now(),
+            };
+          }
+        }
+        if (seq !== widgetWriteSeq) {
+          return;
+        }
+        const currentActive = get().activeWidget;
+        if (updated && currentActive && currentActive.id === updated.id) {
+          const effective = resolveEffectivePreferences(get().globalPreferences, updated);
+          applyVisualPreferences(effective);
+          set({ activeWidget: updated, preferences: effective, error: null });
+        } else {
+          set({ error: null });
+        }
+      } catch (err) {
+        set({ error: getErrorMessage(err) });
+      }
     },
 
     async setWindowMode(mode: WindowMode) {
@@ -1543,19 +1627,65 @@ export function createAppStore(adapter: DewdropAdapter = getDewdropAdapter()) {
     toggleSettings() {
       set((state) => ({
         isSettingsOpen: !state.isSettingsOpen,
+        isQuickSettingsOpen: false,
         isFocusOpen: false,
         isShortcutsOpen: false,
         draftBackgroundPreview: state.isSettingsOpen ? null : state.draftBackgroundPreview,
       }));
     },
 
+    openQuickSettings() {
+      set({
+        isQuickSettingsOpen: true,
+        isShortcutsOpen: false,
+      });
+    },
+
+    closeQuickSettings() {
+      set({ isQuickSettingsOpen: false });
+    },
+
+    toggleQuickSettings() {
+      set((state) => ({
+        isQuickSettingsOpen: !state.isQuickSettingsOpen,
+        isShortcutsOpen: false,
+      }));
+    },
+
+    setSettingsHighlightId(id: string | null) {
+      set({ settingsHighlightId: id });
+    },
+
+    async openFullSettings(section?: SettingsSection, highlightId?: string | null) {
+      const targetSection = section ?? get().settingsSection;
+      set({
+        isQuickSettingsOpen: false,
+        isFocusOpen: false,
+        isShortcutsOpen: false,
+        settingsSection: targetSection,
+        settingsHighlightId: highlightId ?? null,
+      });
+      if (isTauriRuntime()) {
+        const widgetId = get().activeWidget?.id ?? getUrlWidgetId();
+        await adapter.openSettingsWindow(widgetId, targetSection);
+      } else {
+        set({ isSettingsOpen: true });
+      }
+    },
+
     openSettingsSection(section: SettingsSection) {
       set({
-        isSettingsOpen: true,
+        isQuickSettingsOpen: false,
         isFocusOpen: false,
         isShortcutsOpen: false,
         settingsSection: section,
       });
+      if (isTauriRuntime()) {
+        const widgetId = get().activeWidget?.id ?? getUrlWidgetId();
+        void adapter.openSettingsWindow(widgetId, section);
+      } else {
+        set({ isSettingsOpen: true });
+      }
     },
 
     openShortcuts() {

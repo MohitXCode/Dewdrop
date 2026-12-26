@@ -109,8 +109,10 @@ describe("Dewdrop widget workflow", () => {
     await user.click(screen.getByRole("button", { name: "Clear completed (1)" }));
     expect(screen.queryByText("Draft release notes")).not.toBeInTheDocument();
 
-    // Open Settings and adjust theme + accent + navigate sections
+    // Open Quick Settings, then Full Settings and adjust theme + accent + navigate sections
     await user.click(screen.getByRole("button", { name: "Settings" }));
+    expect(screen.getByRole("dialog", { name: "Quick Settings" })).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Open Full Settings" }));
     expect(screen.getByRole("heading", { name: "Settings" })).toBeInTheDocument();
     await user.click(screen.getByRole("radio", { name: "Dark" }));
     expect(document.documentElement.dataset.theme).toBe("dark");

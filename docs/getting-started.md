@@ -25,7 +25,7 @@ Dewdrop is a compact, frameless desktop to-do widget designed to stay out of you
 | `Ctrl+Shift+N`        | Create a new Sticky Note (when enabled)         |
 | `Ctrl+Shift+L`        | Emergency Click-through recovery (when enabled) |
 | `Ctrl+N` / `Ctrl+F`   | Focus the new task input / cross-list search    |
-| `Ctrl+,`              | Toggle the Settings panel                       |
+| `Ctrl+,`              | Open the dedicated Full Settings window         |
 | `Alt+Up` / `Alt+Down` | Move the focused task up or down                |
 | `Enter`               | Submit new task or save inline edit             |
 | `Escape`              | Clear input focus or cancel inline edit         |
