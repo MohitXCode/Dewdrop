@@ -268,7 +268,8 @@ export function SettingsApp() {
             />
             <input
               ref={searchInputRef}
-              type="search"
+              type="text"
+              role="searchbox"
               aria-label="Search settings"
               placeholder="Search settings (Ctrl+K)"
               value={searchQuery}
