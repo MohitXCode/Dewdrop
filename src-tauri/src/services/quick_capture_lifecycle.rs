@@ -332,9 +332,10 @@ mod tests {
             state.mark_open_started();
             let last_gen = state.mark_hidden();
             let fired_clone = Arc::clone(&fired);
-            let scheduled = state.schedule_cleanup(last_gen, Duration::from_millis(35), move |_| {
-                fired_clone.fetch_add(1, Ordering::SeqCst);
-            });
+            let scheduled =
+                state.schedule_cleanup(last_gen, Duration::from_millis(35), move |_| {
+                    fired_clone.fetch_add(1, Ordering::SeqCst);
+                });
             assert!(scheduled);
             assert!(state.is_worker_started());
         }
@@ -359,9 +360,11 @@ mod tests {
         state.mark_open_started();
         let g1 = state.mark_hidden();
         let fired_clone = Arc::clone(&fired);
-        assert!(state.schedule_cleanup(g1, Duration::from_millis(45), move |_| {
-            fired_clone.fetch_add(1, Ordering::SeqCst);
-        }));
+        assert!(
+            state.schedule_cleanup(g1, Duration::from_millis(45), move |_| {
+                fired_clone.fetch_add(1, Ordering::SeqCst);
+            })
+        );
         assert!(state.has_pending_deadline());
 
         // Reopen before the 45ms deadline expires -> must cancel immediately.
@@ -377,9 +380,11 @@ mod tests {
         // Hide again -> schedules a fresh cleanup that does fire.
         let g2 = state.mark_hidden();
         let fired_clone2 = Arc::clone(&fired);
-        assert!(state.schedule_cleanup(g2, Duration::from_millis(25), move |_| {
-            fired_clone2.fetch_add(1, Ordering::SeqCst);
-        }));
+        assert!(
+            state.schedule_cleanup(g2, Duration::from_millis(25), move |_| {
+                fired_clone2.fetch_add(1, Ordering::SeqCst);
+            })
+        );
         std::thread::sleep(Duration::from_millis(80));
         assert_eq!(fired.load(Ordering::SeqCst), 1);
     }
@@ -394,9 +399,11 @@ mod tests {
         state.mark_open_started();
         let g1 = state.mark_hidden();
         let fired_clone = Arc::clone(&fired);
-        assert!(state.schedule_cleanup(g1, Duration::from_secs(5), move |_| {
-            fired_clone.fetch_add(1, Ordering::SeqCst);
-        }));
+        assert!(
+            state.schedule_cleanup(g1, Duration::from_secs(5), move |_| {
+                fired_clone.fetch_add(1, Ordering::SeqCst);
+            })
+        );
         assert!(state.is_worker_started());
         assert!(state.has_pending_deadline());
 
