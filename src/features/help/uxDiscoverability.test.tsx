@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { render, screen } from "@testing-library/react";
+import { fireEvent, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { TitleBar } from "@/components/layout/TitleBar";
 import { KeyboardShortcutsPanel } from "@/features/help/KeyboardShortcutsPanel";
@@ -134,5 +134,59 @@ describe("Phase 38C.5 UX & feature discoverability", () => {
     appStore.setState({ settingsSection: "data" });
     render(<SettingsPanel />);
     expect(screen.getByText(/stored as path references only/i)).toBeInTheDocument();
+  });
+
+  it("hides Focus Mode task selector during break sessions", () => {
+    const prevFocus = appStore.getState().focusState;
+    appStore.setState({
+      tasks: [
+        {
+          id: "t1",
+          listId: "default",
+          title: "Write architecture notes",
+          completed: false,
+          priority: "none",
+          dueDate: null,
+          reminderAt: null,
+          reminderFiredAt: null,
+          recurrenceRule: null,
+          recurrenceSeriesId: null,
+          position: 0,
+          createdAt: 1,
+          updatedAt: 1,
+        },
+      ],
+      focusState: {
+        ...prevFocus,
+        status: "idle",
+        sessionType: "longBreak",
+      },
+    });
+    render(<FocusModeView />);
+    expect(screen.queryByLabelText("Link focus session to task")).not.toBeInTheDocument();
+    expect(screen.getByText(/Long break · not tracked to tasks/i)).toBeInTheDocument();
+  });
+
+  it("cancels pending tray hide if user refocuses during the 1.8s delay", () => {
+    vi.useFakeTimers();
+    try {
+      const hideWindow = vi.fn().mockResolvedValue(undefined);
+      const updatePreferences = vi.fn().mockResolvedValue(undefined);
+      appStore.setState({
+        preferences: { ...DEFAULT_PREFERENCES, trayCloseExplained: false },
+        hideWindow,
+        updatePreferences,
+      });
+      render(<TitleBar />);
+      const closeBtn = screen.getByRole("button", { name: "Close widget to tray" });
+      fireEvent.click(closeBtn);
+      expect(hideWindow).not.toHaveBeenCalled();
+
+      window.dispatchEvent(new Event("focus"));
+      vi.advanceTimersByTime(2000);
+      expect(hideWindow).not.toHaveBeenCalled();
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });

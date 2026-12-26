@@ -30,6 +30,10 @@ export function FocusModeView() {
       ? Math.min(1, Math.max(0, 1 - remainingMs / focusState.plannedDurationMs))
       : 0;
   const dashOffset = RING_CIRCUMFERENCE * (1 - progress);
+  const effectiveSelectedTaskId = openTasks.some((t) => t.id === selectedTaskId)
+    ? selectedTaskId
+    : "";
+
   const isRunning = focusState.status === "running";
   const isPaused = focusState.status === "paused";
   const isActive = isRunning || isPaused;
@@ -115,11 +119,11 @@ export function FocusModeView() {
           <p className="line-clamp-2 max-w-[240px] shrink-0 text-center text-[12px] font-medium leading-snug text-[var(--text-secondary)]">
             {focusState.taskTitle}
           </p>
-        ) : !isActive && openTasks.length > 0 ? (
+        ) : !isActive && focusState.sessionType === "focus" && openTasks.length > 0 ? (
           <div className="flex w-full max-w-[220px] shrink-0 items-center justify-center">
             <select
               aria-label="Link focus session to task"
-              value={selectedTaskId}
+              value={effectiveSelectedTaskId}
               onChange={(e) => setSelectedTaskId(e.target.value)}
               className="dewdrop-focus w-full truncate rounded-[var(--radius-sm)] border border-[var(--border-subtle)] bg-[var(--surface-elevated)] px-2 py-1 text-[11px] text-[var(--text-secondary)]"
             >
@@ -133,9 +137,11 @@ export function FocusModeView() {
           </div>
         ) : (
           <p className="shrink-0 text-[11.5px] text-[var(--text-muted)]">
-            {focusState.lastCompletedType
-              ? `${getFocusTypeLabel(focusState.lastCompletedType)} complete`
-              : "Standalone session"}
+            {focusState.sessionType !== "focus"
+              ? `${getFocusTypeLabel(focusState.sessionType)} · not tracked to tasks`
+              : focusState.lastCompletedType
+                ? `${getFocusTypeLabel(focusState.lastCompletedType)} complete`
+                : "Standalone session"}
           </p>
         )}
 
@@ -232,7 +238,7 @@ export function FocusModeView() {
                 if (isRunning) void pauseFocus();
                 else if (isPaused) void resumeFocus();
                 else {
-                  const chosen = openTasks.find((t) => t.id === selectedTaskId);
+                  const chosen = openTasks.find((t) => t.id === effectiveSelectedTaskId);
                   void startFocus(
                     chosen ? { taskId: chosen.id, taskTitle: chosen.title } : undefined,
                   );

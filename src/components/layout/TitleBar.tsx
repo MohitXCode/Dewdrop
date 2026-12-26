@@ -214,11 +214,38 @@ export function TitleBar() {
     return () => {
       document.removeEventListener("mousedown", handlePointerDown);
       document.removeEventListener("keydown", handleEscape);
+    };
+  }, [isDropdownOpen, isMoreOpen]);
+
+  useEffect(() => {
+    if (!showTrayNotice) return;
+    const cancelPendingHide = () => {
+      if (trayNoticeTimerRef.current !== null) {
+        window.clearTimeout(trayNoticeTimerRef.current);
+        trayNoticeTimerRef.current = null;
+      }
+      setShowTrayNotice(false);
+    };
+    const handleInteract = (event: globalThis.MouseEvent) => {
+      const target = event.target as HTMLElement | null;
+      if (target?.closest('[aria-label="Hide widget to tray"]')) return;
+      cancelPendingHide();
+    };
+    document.addEventListener("pointerdown", handleInteract);
+    window.addEventListener("focus", cancelPendingHide);
+    return () => {
+      document.removeEventListener("pointerdown", handleInteract);
+      window.removeEventListener("focus", cancelPendingHide);
+    };
+  }, [showTrayNotice]);
+
+  useEffect(() => {
+    return () => {
       if (trayNoticeTimerRef.current !== null) {
         window.clearTimeout(trayNoticeTimerRef.current);
       }
     };
-  }, [isDropdownOpen, isMoreOpen]);
+  }, []);
 
   const handleMoreKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
     if (!moreRef.current) return;
