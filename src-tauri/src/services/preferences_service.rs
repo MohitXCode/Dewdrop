@@ -443,6 +443,12 @@ pub fn update_preferences(
     if let Some(v) = input.show_estimate_progress {
         current.show_estimate_progress = v;
     }
+    if let Some(v) = input.empty_guidance_dismissed {
+        current.empty_guidance_dismissed = v;
+    }
+    if let Some(v) = input.tray_close_explained {
+        current.tray_close_explained = v;
+    }
     if let Some(v) = input.include_focus_in_time_totals {
         current.include_focus_in_time_totals = v;
     }

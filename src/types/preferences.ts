@@ -93,6 +93,8 @@ export interface AppPreferences {
   clickThroughRecoveryShortcut?: string;
   backgroundConfig?: BackgroundConfig | null;
   clearBackgroundConfig?: boolean;
+  emptyGuidanceDismissed?: boolean;
+  trayCloseExplained?: boolean;
 }
 
 export interface GlobalShortcutStatus {
@@ -187,6 +189,8 @@ export interface UpdatePreferencesInput {
   clickThroughRecoveryShortcut?: string;
   backgroundConfig?: BackgroundConfig | null;
   clearBackgroundConfig?: boolean;
+  emptyGuidanceDismissed?: boolean;
+  trayCloseExplained?: boolean;
 }
 
 export const DEFAULT_PREFERENCES: AppPreferences = {
@@ -269,4 +273,6 @@ export const DEFAULT_PREFERENCES: AppPreferences = {
   clickThroughRecoveryShortcutEnabled: false,
   clickThroughRecoveryShortcut: "Ctrl+Shift+L",
   backgroundConfig: null,
+  emptyGuidanceDismissed: false,
+  trayCloseExplained: false,
 };

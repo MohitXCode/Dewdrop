@@ -241,6 +241,10 @@ pub struct AppPreferences {
     pub click_through_recovery_shortcut: String,
     #[serde(default)]
     pub background_config: Option<BackgroundConfig>,
+    #[serde(default)]
+    pub empty_guidance_dismissed: bool,
+    #[serde(default)]
+    pub tray_close_explained: bool,
 }
 
 fn default_click_through_recovery_shortcut() -> String {
@@ -386,6 +390,8 @@ impl Default for AppPreferences {
             click_through_recovery_shortcut_enabled: false,
             click_through_recovery_shortcut: default_click_through_recovery_shortcut(),
             background_config: None,
+            empty_guidance_dismissed: false,
+            tray_close_explained: false,
         }
     }
 }
@@ -476,4 +482,6 @@ pub struct UpdatePreferencesInput {
     pub click_through_recovery_shortcut: Option<String>,
     pub background_config: Option<BackgroundConfig>,
     pub clear_background_config: Option<bool>,
+    pub empty_guidance_dismissed: Option<bool>,
+    pub tray_close_explained: Option<bool>,
 }
