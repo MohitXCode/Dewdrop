@@ -117,6 +117,16 @@ function createMemoryAdapter(): DewdropAdapter {
       return { ...prefs };
     },
     async openSettingsWindow() {},
+    async getOnboardingState() {
+      return { status: "completed", version: 1, completedAt: 1, updatedAt: 1 };
+    },
+    async completeOnboarding() {
+      return { status: "completed", version: 1, completedAt: 1, updatedAt: 1 };
+    },
+    async skipOnboarding() {
+      return { status: "skipped", version: 1, completedAt: null, updatedAt: 1 };
+    },
+    async openOnboardingWindow() {},
     async updatePreferences(input) {
       prefs = { ...prefs, ...input };
       return { ...prefs };

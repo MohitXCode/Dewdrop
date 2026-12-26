@@ -8,6 +8,7 @@ import {
   type StartFocusInput,
 } from "@/types/focus";
 import type { CreateListInput, RenameListInput, TaskListModel } from "@/types/list";
+import type { CompleteOnboardingInput, OnboardingState } from "@/types/onboarding";
 import {
   DEFAULT_PREFERENCES,
   type AppPreferences,
@@ -95,6 +96,10 @@ export interface DewdropAdapter {
   sendTestNotification(): Promise<void>;
   hideWindow(): Promise<void>;
   openSettingsWindow(widgetId?: string, section?: string): Promise<void>;
+  getOnboardingState(): Promise<OnboardingState>;
+  completeOnboarding(input: CompleteOnboardingInput): Promise<OnboardingState>;
+  skipOnboarding(replay?: boolean): Promise<OnboardingState>;
+  openOnboardingWindow(replay?: boolean): Promise<void>;
   openQuickCapture(): Promise<void>;
   hideQuickCapture(restoreFocus?: boolean): Promise<void>;
   setQuickCaptureHeight(height: number): Promise<void>;
@@ -805,6 +810,51 @@ function createLocalPreviewAdapter(): DewdropAdapter {
     async sendTestNotification() {},
     async hideWindow() {},
     async openSettingsWindow() {},
+    async getOnboardingState() {
+      try {
+        const raw = localStorage.getItem("dewdrop.preview.onboarding");
+        if (raw) return JSON.parse(raw) as OnboardingState;
+      } catch {
+        // ignore storage errors in preview mode
+      }
+      return { status: "completed", version: 1, completedAt: Date.now(), updatedAt: Date.now() };
+    },
+    async completeOnboarding(input) {
+      if (input.applyPreferences && input.preferences) {
+        await this.updatePreferences(input.preferences);
+      }
+      const next: OnboardingState = {
+        status: "completed",
+        version: 1,
+        completedAt: Date.now(),
+        updatedAt: Date.now(),
+      };
+      try {
+        localStorage.setItem("dewdrop.preview.onboarding", JSON.stringify(next));
+      } catch {
+        // ignore storage errors in preview mode
+      }
+      return next;
+    },
+    async skipOnboarding(replay = false) {
+      const current = await this.getOnboardingState();
+      if (replay && current.status !== "pending") {
+        return current;
+      }
+      const next: OnboardingState = {
+        status: "skipped",
+        version: 1,
+        completedAt: null,
+        updatedAt: Date.now(),
+      };
+      try {
+        localStorage.setItem("dewdrop.preview.onboarding", JSON.stringify(next));
+      } catch {
+        // ignore storage errors in preview mode
+      }
+      return next;
+    },
+    async openOnboardingWindow() {},
     async startWindowDrag() {},
     async exportBackupJson() {
       return "dewdrop-backup.json";
@@ -1030,6 +1080,12 @@ const tauriAdapter: DewdropAdapter = {
       widgetId: widgetId ?? null,
       section: section ?? null,
     });
+  },
+  getOnboardingState: () => invoke<OnboardingState>("get_onboarding_state"),
+  completeOnboarding: (input) => invoke<OnboardingState>("complete_onboarding", { input }),
+  skipOnboarding: (replay = false) => invoke<OnboardingState>("skip_onboarding", { replay }),
+  openOnboardingWindow: async (replay = true) => {
+    await invoke("open_onboarding_window", { replay });
   },
   openQuickCapture: async () => {
     await invoke("open_quick_capture");

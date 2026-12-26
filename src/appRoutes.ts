@@ -5,3 +5,4 @@ export const QuickCaptureApp = lazy(() => import("@/features/quick-capture/Quick
 export const InsightsApp = lazy(() => import("@/features/insights/InsightsApp"));
 export const StickyNoteApp = lazy(() => import("@/features/notes/StickyNoteApp"));
 export const SettingsApp = lazy(() => import("@/features/settings/SettingsApp"));
+export const OnboardingApp = lazy(() => import("@/features/onboarding/OnboardingApp"));

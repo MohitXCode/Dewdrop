@@ -1,12 +1,20 @@
 import { StrictMode, Suspense } from "react";
 import { createRoot } from "react-dom/client";
-import { App, InsightsApp, QuickCaptureApp, SettingsApp, StickyNoteApp } from "@/appRoutes";
+import {
+  App,
+  InsightsApp,
+  OnboardingApp,
+  QuickCaptureApp,
+  SettingsApp,
+  StickyNoteApp,
+} from "@/appRoutes";
 import "@/styles/global.css";
 
 const isQuickCapture = window.location.search.includes("view=quick-capture");
 const isInsights = window.location.search.includes("view=insights");
 const isNote = window.location.search.includes("view=note");
 const isSettings = window.location.search.includes("view=settings");
+const isOnboarding = window.location.search.includes("view=onboarding");
 if (isQuickCapture || isNote) {
   document.documentElement.style.overflow = "hidden";
   document.body.style.overflow = "hidden";
@@ -29,6 +37,8 @@ createRoot(rootElement).render(
         <StickyNoteApp />
       ) : isSettings ? (
         <SettingsApp />
+      ) : isOnboarding ? (
+        <OnboardingApp />
       ) : (
         <App />
       )}
