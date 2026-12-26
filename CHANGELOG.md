@@ -9,6 +9,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- **Hybrid Quick Settings & Dedicated Full Settings Window (Phase 38D):**
+  - Added an in-widget **Quick Settings** popover (`QuickSettingsPopover`) triggered by the header gear icon with **Global vs This Widget** scope toggle, **System / Light / Dark** appearance mode, accent swatches, live-previewed background opacity slider with committed SQLite persistence, window mode switcher (**Normal / On Top / Desktop**), override reset, `Escape` focus restoration, and **Open Full Settings** launcher.
+  - Added a dedicated, resizable, singleton native **Settings** window (`?view=settings`, default `960×680`, minimum `680×480`) with safe monitor-clamped bounds persistence (`settingsWindowX`, `settingsWindowY`, `settingsWindowWidth`, `settingsWindowHeight`), grouped sidebar navigation (**General**, **Workspace**, **Productivity**, **System**), local searchable preferences (`Ctrl+K` with keyboard navigation and scroll-to-highlight), interactive **Live Widget Preview** with per-widget context switching, flat **Backgrounds & Image Studio / Personalization Library** tabs, unified **Focus & Time**, and **Keyboard Shortcuts** view.
+  - Added `src/features/settings/HybridSettings.test.tsx` and Rust bounds persistence tests in `preferences_service.rs`.
+
 - **Feature Discoverability & UX Improvements (Phase 38C.5):**
   - Redesigned the `TitleBar` `More actions` menu into a 4-group feature launcher (**Capture & Search**, **Productivity**, **Workspace**, **Help**) with Lucide icons, right-aligned dynamic shortcut hints, `ArrowUp`/`ArrowDown`/`Home`/`End`/`Escape` keyboard navigation, and direct launchers for `Search tasks`, `Quick Capture`, `New Sticky Note`, `Focus Mode`, `Time History`, `Productivity Insights`, `Manage Widgets`, `Manage Notes`, and `Keyboard Shortcuts`.
   - Added a searchable, categorized `KeyboardShortcutsPanel` (`General`, `Task management`, `Search and filtering`, `Quick Capture`, `Sticky Notes`, `Focus and time tracking`, `Window management`, `Click-through recovery`) that reflects live user shortcut preferences (`emptyGuidanceDismissed` and `trayCloseExplained` persisted in `AppPreferences`).

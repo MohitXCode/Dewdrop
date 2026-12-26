@@ -124,7 +124,7 @@ describe("Phase 34C accessibility & design-system compliance", () => {
     const settingsBtn = screen.getByRole("button", { name: "Settings" });
     await user.click(settingsBtn);
     expect(screen.queryByRole("menu", { name: "Window mode" })).not.toBeInTheDocument();
-    expect(appStore.getState().isSettingsOpen).toBe(true);
+    expect(appStore.getState().isQuickSettingsOpen).toBe(true);
   });
 
   it("exposes accessible Edit task title input and cancels cleanly on Escape", async () => {

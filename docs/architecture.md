@@ -20,8 +20,8 @@ flowchart LR
 
 The frontend lives in `src/` and is intentionally thin:
 
-- **Components (`src/components/`, `src/features/`):** Presentational and feature components built with semantic HTML and centralized CSS tokens.
-- **State (`src/stores/useAppStore.ts`):** A single Zustand store holds `tasks`, `preferences`, `isLoading`, `error`, and `isSettingsOpen`. Components subscribe to minimal slices.
+- **Components (`src/components/`, `src/features/`):** Presentational and feature components built with semantic HTML and centralized CSS tokens, including the in-widget `QuickSettingsPopover` and dedicated `SettingsApp` window (`?view=settings`).
+- **State (`src/stores/useAppStore.ts`):** A single Zustand store holds `tasks`, `preferences`, `isLoading`, `error`, `isQuickSettingsOpen`, and `isSettingsOpen`, synchronized across windows via `dewdrop://data-changed`, `dewdrop://widgets-changed`, and `dewdrop://settings-context`. Components subscribe to minimal slices.
 - **Service boundary (`src/services/dewdropService.ts`):** Abstracts Tauri `invoke` calls behind `DewdropAdapter`. When running outside Tauri (e.g., `pnpm dev` in a browser or Vitest), it switches automatically to a `localStorage` adapter so UI workflows remain testable without the native shell.
 
 ## Rust Backend Architecture
