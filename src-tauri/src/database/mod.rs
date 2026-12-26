@@ -92,6 +92,11 @@ const MIGRATIONS: &[Migration] = &[
         name: "016_rename_default_list_to_inbox",
         sql: include_str!("../../migrations/016_rename_default_list_to_inbox.sql"),
     },
+    Migration {
+        version: 17,
+        name: "017_onboarding_state",
+        sql: include_str!("../../migrations/017_onboarding_state.sql"),
+    },
 ];
 
 pub struct Database {
@@ -139,8 +144,22 @@ impl Database {
             ",
         )?;
 
+        let had_prior_migrations: bool = conn.query_row(
+            "SELECT EXISTS(SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'schema_migrations')",
+            [],
+            |row| row.get(0),
+        )? && conn.query_row(
+            "SELECT EXISTS(SELECT 1 FROM schema_migrations)",
+            [],
+            |row| row.get(0),
+        )?;
+
         Self::apply_migrations(&mut conn, MIGRATIONS)?;
         Self::sync_legacy_list_title(&conn)?;
+        crate::services::onboarding_service::seed_initial_state_in_conn(
+            &conn,
+            had_prior_migrations,
+        )?;
         Ok(())
     }
 

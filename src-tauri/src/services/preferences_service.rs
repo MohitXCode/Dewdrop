@@ -194,7 +194,15 @@ pub fn update_preferences(
     db: &Database,
     input: UpdatePreferencesInput,
 ) -> AppResult<AppPreferences> {
-    let mut current = get_preferences(db)?;
+    let conn = db.lock()?;
+    update_preferences_conn(&conn, input)
+}
+
+pub(crate) fn update_preferences_conn(
+    conn: &rusqlite::Connection,
+    input: UpdatePreferencesInput,
+) -> AppResult<AppPreferences> {
+    let mut current = get_preferences_conn(conn)?;
 
     if let Some(theme) = input.theme {
         current.theme = theme;
@@ -557,8 +565,7 @@ pub fn update_preferences(
     }
 
     let now = now_unix_millis()?;
-    let conn = db.lock()?;
-    write_preferences_conn(&conn, current, now)
+    write_preferences_conn(conn, current, now)
 }
 
 #[cfg(test)]

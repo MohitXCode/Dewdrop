@@ -2702,6 +2702,66 @@ pub fn open_settings_window(
     Ok(())
 }
 
+pub const ONBOARDING_LABEL: &str = "onboarding";
+
+pub fn open_onboarding_window(app: &AppHandle, replay: bool) -> AppResult<()> {
+    if let Some(existing) = app.get_webview_window(ONBOARDING_LABEL) {
+        let _ = existing.show();
+        let _ = existing.unminimize();
+        let _ = existing.set_focus();
+        return Ok(());
+    }
+
+    let url = if replay {
+        "index.html?view=onboarding&replay=1"
+    } else {
+        "index.html?view=onboarding"
+    };
+
+    let window = tauri::WebviewWindowBuilder::new(
+        app,
+        ONBOARDING_LABEL,
+        tauri::WebviewUrl::App(url.into()),
+    )
+    .title("Welcome to Dewdrop")
+    .inner_size(
+        f64::from(models::onboarding::ONBOARDING_DEFAULT_WIDTH),
+        f64::from(models::onboarding::ONBOARDING_DEFAULT_HEIGHT),
+    )
+    .min_inner_size(
+        f64::from(models::onboarding::ONBOARDING_MIN_WIDTH),
+        f64::from(models::onboarding::ONBOARDING_MIN_HEIGHT),
+    )
+    .resizable(true)
+    .decorations(true)
+    .always_on_top(false)
+    .center()
+    .build()
+    .map_err(|err| AppError::Window(format!("Failed to open onboarding window: {err}")))?;
+
+    let app_handle = app.clone();
+    window.on_window_event(move |event| {
+        if let tauri::WindowEvent::CloseRequested { .. } = event {
+            if let Some(main_win) = app_handle.get_webview_window(models::widget::MAIN_WIDGET_LABEL)
+            {
+                if !main_win.is_visible().unwrap_or(true) {
+                    reveal_main_window(&app_handle, true);
+                }
+            }
+        }
+    });
+
+    let _ = window.set_focus();
+    Ok(())
+}
+
+pub fn finish_onboarding_window(app: &AppHandle) {
+    reveal_main_window(app, true);
+    if let Some(existing) = app.get_webview_window(ONBOARDING_LABEL) {
+        let _ = existing.close();
+    }
+}
+
 pub fn open_insights_window(app: &AppHandle) -> AppResult<()> {
     if let Some(existing) = app.get_webview_window(INSIGHTS_LABEL) {
         let _ = existing.show();
@@ -2899,7 +2959,13 @@ pub fn run() {
     #[cfg(any(target_os = "macos", windows, target_os = "linux"))]
     {
         builder = builder.plugin(tauri_plugin_single_instance::init(|app, _args, _cwd| {
-            reveal_main_window(app, true);
+            if let Some(onboarding_win) = app.get_webview_window(ONBOARDING_LABEL) {
+                let _ = onboarding_win.show();
+                let _ = onboarding_win.unminimize();
+                let _ = onboarding_win.set_focus();
+            } else {
+                reveal_main_window(app, true);
+            }
         }));
         builder = builder.plugin(tauri_plugin_global_shortcut::Builder::new().build());
     }
@@ -3037,6 +3103,26 @@ pub fn run() {
                     }
                 }
             }
+
+            let is_background_startup =
+                std::env::args().any(|a| a == "--minimized" || a == "--autostart");
+            if !is_background_startup {
+                let should_onboard = app
+                    .handle()
+                    .try_state::<Database>()
+                    .and_then(|db_state| services::onboarding_service::get_onboarding_state(&db_state).ok())
+                    .is_some_and(|s| s.status == models::onboarding::OnboardingStatus::Pending);
+
+                if should_onboard {
+                    if open_onboarding_window(app.handle(), false).is_err() {
+                        reveal_main_window(app.handle(), true);
+                    }
+                } else if let Some(main_win) =
+                    app.get_webview_window(models::widget::MAIN_WIDGET_LABEL)
+                {
+                    let _ = main_win.show();
+                }
+            }
             Ok(())
         })
         .on_window_event(handle_window_event)
@@ -3057,6 +3143,10 @@ pub fn run() {
             commands::insights::export_insights_csv,
             commands::insights::open_insights_window,
             commands::window::open_settings_window,
+            commands::onboarding::get_onboarding_state,
+            commands::onboarding::complete_onboarding,
+            commands::onboarding::skip_onboarding,
+            commands::onboarding::open_onboarding_window,
             commands::widgets::list_widgets,
             commands::widgets::get_widget,
             commands::widgets::create_widget,

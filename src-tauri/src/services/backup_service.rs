@@ -1520,6 +1520,7 @@ pub fn import_backup_from_str_with_assets(
         }
     };
 
+    crate::services::onboarding_service::ensure_backup_restore_onboarding_state_conn(&tx)?;
     tx.commit()?;
     drop(conn);
 
