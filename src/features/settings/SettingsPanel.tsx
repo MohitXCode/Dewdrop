@@ -146,7 +146,7 @@ function SettingToggle({ label, checked, onChange }: SettingToggleProps) {
   );
 }
 
-export function SettingsPanel() {
+export function SettingsPanel({ embedded = false }: { embedded?: boolean }) {
   const preferences = useAppStore((state) => state.preferences);
   const globalPreferences = useAppStore((state) => state.globalPreferences);
   const activeWidget = useAppStore((state) => state.activeWidget);
@@ -342,116 +342,117 @@ export function SettingsPanel() {
       aria-label="Settings"
       className="@container/settings dewdrop-panel-enter flex min-h-0 flex-1 flex-col overflow-hidden"
     >
-      {/* Header + Adaptive Category Navigation */}
-      <div className="border-b border-[var(--border-subtle)] px-4 pt-1 pb-2">
-        <div className="flex items-center justify-between pb-2">
-          <button
-            type="button"
-            onClick={toggleSettings}
-            className="dewdrop-focus inline-flex items-center gap-1.5 rounded-[var(--radius-sm)] px-2 py-1 text-[12.5px] font-medium text-[var(--text-secondary)] transition-colors duration-[var(--motion-hover)] hover:bg-[var(--surface-hover)] hover:text-[var(--text-primary)]"
-          >
-            <ArrowLeft className="h-3.5 w-3.5" aria-hidden="true" />
-            Back
-          </button>
-          <h2 className="text-[13px] font-semibold text-[var(--text-primary)]">Settings</h2>
-          <span className="w-12" aria-hidden="true" />
-        </div>
-
-        {/* Compact (<400px): Active category selector with clean 2-column popover */}
-        <div ref={categoryMenuRef} className="relative @[400px]/settings:hidden">
-          <button
-            ref={categoryButtonRef}
-            type="button"
-            aria-label={`Settings category: ${activeTabLabel}`}
-            aria-haspopup="listbox"
-            aria-expanded={isCategoryMenuOpen}
-            onClick={() => setIsCategoryMenuOpen((v) => !v)}
-            className="dewdrop-focus flex w-full items-center justify-between gap-2 rounded-[var(--radius-sm)] border border-[var(--border-strong)] bg-[var(--surface-elevated)] px-2.5 py-1.5 text-[12px] font-medium text-[var(--text-primary)] transition-colors hover:bg-[var(--surface-hover)]"
-          >
-            <span className="flex items-center gap-2 truncate">
-              <span className="h-2 w-2 shrink-0 rounded-full bg-[var(--accent-primary)]" />
-              <span className="truncate">{activeTabLabel}</span>
-            </span>
-            <span className="flex shrink-0 items-center gap-1.5 text-[10.5px] tabular-nums text-[var(--text-muted)]">
-              <span>
-                {activeTabIndex + 1}/{SETTINGS_TABS.length}
-              </span>
-              <ChevronDown
-                className={`h-3.5 w-3.5 transition-transform duration-[var(--motion-hover)] ${
-                  isCategoryMenuOpen ? "rotate-180" : ""
-                }`}
-                aria-hidden="true"
-              />
-            </span>
-          </button>
-
-          {isCategoryMenuOpen && (
-            <div
-              role="listbox"
-              aria-label="Settings categories"
-              className="dewdrop-panel-enter absolute top-full right-0 left-0 z-30 mt-1 grid grid-cols-2 gap-1 rounded-[var(--radius-md)] border border-[var(--border-subtle)] bg-[var(--surface-toast)] p-1.5 text-[var(--text-toast)] shadow-xl backdrop-blur-md"
+      {!embedded && (
+        <div className="border-b border-[var(--border-subtle)] px-4 pt-1 pb-2">
+          <div className="flex items-center justify-between pb-2">
+            <button
+              type="button"
+              onClick={toggleSettings}
+              className="dewdrop-focus inline-flex items-center gap-1.5 rounded-[var(--radius-sm)] px-2 py-1 text-[12.5px] font-medium text-[var(--text-secondary)] transition-colors duration-[var(--motion-hover)] hover:bg-[var(--surface-hover)] hover:text-[var(--text-primary)]"
             >
-              {SETTINGS_TABS.map((tab) => {
-                const active = settingsSection === tab.id;
-                return (
-                  <button
-                    key={tab.id}
-                    type="button"
-                    role="option"
-                    aria-selected={active}
-                    onClick={() => {
-                      setSettingsSection(tab.id);
-                      setIsCategoryMenuOpen(false);
-                      categoryButtonRef.current?.focus();
-                    }}
-                    className={`dewdrop-focus flex items-center justify-between gap-1.5 rounded-[var(--radius-sm)] px-2 py-1.5 text-left text-[11.5px] font-medium transition-colors ${
-                      active
-                        ? "bg-[var(--accent-primary)] text-[var(--accent-contrast)]"
-                        : "hover:bg-white/10"
-                    }`}
-                  >
-                    <span className="truncate">{tab.label}</span>
-                    {active && <Check className="h-3 w-3 shrink-0" aria-hidden="true" />}
-                  </button>
-                );
-              })}
-            </div>
-          )}
-        </div>
+              <ArrowLeft className="h-3.5 w-3.5" aria-hidden="true" />
+              Back
+            </button>
+            <h2 className="text-[13px] font-semibold text-[var(--text-primary)]">Settings</h2>
+            <span className="w-12" aria-hidden="true" />
+          </div>
 
-        {/* Wide (>=400px): Multi-tab pill strip without horizontal scrollbar */}
-        <div
-          role="tablist"
-          aria-label="Settings sections"
-          className="hidden flex-wrap gap-1 @[400px]/settings:flex"
-        >
-          {SETTINGS_TABS.map((tab) => {
-            const active = settingsSection === tab.id;
-            return (
-              <button
-                key={tab.id}
-                type="button"
-                role="tab"
-                aria-selected={active}
-                onClick={() => setSettingsSection(tab.id)}
-                className={`dewdrop-focus rounded-full px-2.5 py-0.5 text-[11px] font-medium transition-colors duration-[var(--motion-hover)] ${
-                  active
-                    ? "bg-[var(--accent-primary)] text-[var(--accent-contrast)]"
-                    : "bg-[var(--surface-hover)] text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
-                }`}
+          {/* Compact (<400px): Active category selector with clean 2-column popover */}
+          <div ref={categoryMenuRef} className="relative @[400px]/settings:hidden">
+            <button
+              ref={categoryButtonRef}
+              type="button"
+              aria-label={`Settings category: ${activeTabLabel}`}
+              aria-haspopup="listbox"
+              aria-expanded={isCategoryMenuOpen}
+              onClick={() => setIsCategoryMenuOpen((v) => !v)}
+              className="dewdrop-focus flex w-full items-center justify-between gap-2 rounded-[var(--radius-sm)] border border-[var(--border-strong)] bg-[var(--surface-elevated)] px-2.5 py-1.5 text-[12px] font-medium text-[var(--text-primary)] transition-colors hover:bg-[var(--surface-hover)]"
+            >
+              <span className="flex items-center gap-2 truncate">
+                <span className="h-2 w-2 shrink-0 rounded-full bg-[var(--accent-primary)]" />
+                <span className="truncate">{activeTabLabel}</span>
+              </span>
+              <span className="flex shrink-0 items-center gap-1.5 text-[10.5px] tabular-nums text-[var(--text-muted)]">
+                <span>
+                  {activeTabIndex + 1}/{SETTINGS_TABS.length}
+                </span>
+                <ChevronDown
+                  className={`h-3.5 w-3.5 transition-transform duration-[var(--motion-hover)] ${
+                    isCategoryMenuOpen ? "rotate-180" : ""
+                  }`}
+                  aria-hidden="true"
+                />
+              </span>
+            </button>
+
+            {isCategoryMenuOpen && (
+              <div
+                role="listbox"
+                aria-label="Settings categories"
+                className="dewdrop-panel-enter absolute top-full right-0 left-0 z-30 mt-1 grid grid-cols-2 gap-1 rounded-[var(--radius-md)] border border-[var(--border-subtle)] bg-[var(--surface-toast)] p-1.5 text-[var(--text-toast)] shadow-xl backdrop-blur-md"
               >
-                {tab.label}
-              </button>
-            );
-          })}
+                {SETTINGS_TABS.map((tab) => {
+                  const active = settingsSection === tab.id;
+                  return (
+                    <button
+                      key={tab.id}
+                      type="button"
+                      role="option"
+                      aria-selected={active}
+                      onClick={() => {
+                        setSettingsSection(tab.id);
+                        setIsCategoryMenuOpen(false);
+                        categoryButtonRef.current?.focus();
+                      }}
+                      className={`dewdrop-focus flex items-center justify-between gap-1.5 rounded-[var(--radius-sm)] px-2 py-1.5 text-left text-[11.5px] font-medium transition-colors ${
+                        active
+                          ? "bg-[var(--accent-primary)] text-[var(--accent-contrast)]"
+                          : "hover:bg-white/10"
+                      }`}
+                    >
+                      <span className="truncate">{tab.label}</span>
+                      {active && <Check className="h-3 w-3 shrink-0" aria-hidden="true" />}
+                    </button>
+                  );
+                })}
+              </div>
+            )}
+          </div>
+
+          {/* Wide (>=400px): Multi-tab pill strip without horizontal scrollbar */}
+          <div
+            role="tablist"
+            aria-label="Settings sections"
+            className="hidden flex-wrap gap-1 @[400px]/settings:flex"
+          >
+            {SETTINGS_TABS.map((tab) => {
+              const active = settingsSection === tab.id;
+              return (
+                <button
+                  key={tab.id}
+                  type="button"
+                  role="tab"
+                  aria-selected={active}
+                  onClick={() => setSettingsSection(tab.id)}
+                  className={`dewdrop-focus rounded-full px-2.5 py-0.5 text-[11px] font-medium transition-colors duration-[var(--motion-hover)] ${
+                    active
+                      ? "bg-[var(--accent-primary)] text-[var(--accent-contrast)]"
+                      : "bg-[var(--surface-hover)] text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
+                  }`}
+                >
+                  {tab.label}
+                </button>
+              );
+            })}
+          </div>
         </div>
-      </div>
+      )}
 
       <div className="dewdrop-scroll flex-1 space-y-3 overflow-x-hidden overflow-y-auto px-4 py-3">
         {settingsSection === "appearance" && (
           <div role="tabpanel" aria-label="Appearance settings" className="space-y-3">
             {/* Theme Presets */}
-            <div className="dewdrop-surface space-y-2 p-3">
+            <div id="setting-theme-preset" className="dewdrop-surface space-y-2 p-3">
               <span className="block text-[11px] font-semibold uppercase tracking-wider text-[var(--text-muted)]">
                 Theme preset
               </span>
@@ -1470,8 +1471,9 @@ export function SettingsPanel() {
           </div>
         )}
 
-        {settingsSection === "time" && (
+        {(settingsSection === "time" || (embedded && settingsSection === "focus")) && (
           <div
+            id="setting-time-tracking"
             role="tabpanel"
             aria-label="Time tracking settings"
             className="dewdrop-surface space-y-2 p-3"

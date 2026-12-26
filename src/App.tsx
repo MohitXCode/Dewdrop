@@ -26,7 +26,6 @@ export function App() {
   const isShortcutsOpen = useAppStore((state) => state.isShortcutsOpen);
   const timeHistoryTaskId = useAppStore((state) => state.timeHistoryTaskId);
   const attachmentsTaskId = useAppStore((state) => state.attachmentsTaskId);
-  const toggleSettings = useAppStore((state) => state.toggleSettings);
   const preferences = useAppStore((state) => state.preferences);
   const globalPreferences = useAppStore((state) => state.globalPreferences);
   const activeWidget = useAppStore((state) => state.activeWidget);
@@ -61,12 +60,12 @@ export function App() {
     const handleKeyDown = (event: KeyboardEvent) => {
       if ((event.ctrlKey || event.metaKey) && event.key === ",") {
         event.preventDefault();
-        toggleSettings();
+        void appStore.getState().openFullSettings();
       }
     };
     window.addEventListener("keydown", handleKeyDown);
     return () => window.removeEventListener("keydown", handleKeyDown);
-  }, [toggleSettings]);
+  }, []);
 
   useEffect(() => {
     if (!isTauriRuntime()) {

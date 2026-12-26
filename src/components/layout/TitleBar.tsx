@@ -36,6 +36,7 @@ import { invoke } from "@tauri-apps/api/core";
 import { WindowModeMenu } from "@/components/layout/WindowModeMenu";
 import { BrandMark } from "@/components/ui/BrandMark";
 import { IconButton } from "@/components/ui/IconButton";
+import { QuickSettingsPopover } from "@/features/settings/QuickSettingsPopover";
 import { isTauriRuntime } from "@/services/dewdropService";
 import { appStore, useAppStore, type SmartViewId } from "@/stores/useAppStore";
 import { formatLocalIsoDate } from "@/utils/dates";
@@ -116,6 +117,7 @@ export function TitleBar() {
   const lockPosition = useAppStore((state) => state.preferences.lockPosition);
   const showTaskCount = useAppStore((state) => state.preferences.showTaskCount);
   const isSettingsOpen = useAppStore((state) => state.isSettingsOpen);
+  const isQuickSettingsOpen = useAppStore((state) => state.isQuickSettingsOpen);
   const quickCaptureEnabled = useAppStore((state) => state.preferences.quickCaptureEnabled);
   const quickCaptureShortcut = useAppStore((state) => state.preferences.quickCaptureShortcut);
   const newNoteShortcutEnabled = useAppStore((state) => state.preferences.newNoteShortcutEnabled);
@@ -149,7 +151,9 @@ export function TitleBar() {
   const deleteList = useAppStore((state) => state.deleteList);
   const setWindowMode = useAppStore((state) => state.setWindowMode);
   const setClickThrough = useAppStore((state) => state.setClickThrough);
-  const toggleSettings = useAppStore((state) => state.toggleSettings);
+  const toggleQuickSettings = useAppStore((state) => state.toggleQuickSettings);
+  const closeQuickSettings = useAppStore((state) => state.closeQuickSettings);
+  const openFullSettings = useAppStore((state) => state.openFullSettings);
   const hideWindow = useAppStore((state) => state.hideWindow);
   const startWindowDrag = useAppStore((state) => state.startWindowDrag);
 
@@ -164,6 +168,7 @@ export function TitleBar() {
 
   const dropdownRef = useRef<HTMLDivElement>(null);
   const moreRef = useRef<HTMLDivElement>(null);
+  const settingsButtonRef = useRef<HTMLButtonElement>(null);
   const lastSyncedTitleRef = useRef<string | null>(null);
 
   useEffect(() => {
@@ -762,7 +767,7 @@ export function TitleBar() {
                 role="menuitem"
                 onClick={() => {
                   setOpenMenu(null);
-                  appStore.getState().openSettingsSection("widgets");
+                  void openFullSettings("widgets");
                 }}
                 className="dewdrop-focus flex w-full items-center gap-2 rounded-[var(--radius-sm)] px-2 py-1.5 text-left text-xs hover:bg-white/10"
               >
@@ -774,7 +779,7 @@ export function TitleBar() {
                 role="menuitem"
                 onClick={() => {
                   setOpenMenu(null);
-                  appStore.getState().openSettingsSection("notes");
+                  void openFullSettings("notes");
                 }}
                 className="dewdrop-focus flex w-full items-center gap-2 rounded-[var(--radius-sm)] px-2 py-1.5 text-left text-xs hover:bg-white/10"
               >
@@ -787,14 +792,26 @@ export function TitleBar() {
                   role="menuitem"
                   onClick={() => {
                     setOpenMenu(null);
-                    toggleSettings();
+                    toggleQuickSettings();
                   }}
                   className="dewdrop-focus flex w-full items-center gap-2 rounded-[var(--radius-sm)] px-2 py-1.5 text-left text-xs hover:bg-white/10"
                 >
                   <Settings className="h-3.5 w-3.5 shrink-0 opacity-80" aria-hidden="true" />
-                  <span>Settings</span>
+                  <span>Quick Settings</span>
                 </button>
               </div>
+              <button
+                type="button"
+                role="menuitem"
+                onClick={() => {
+                  setOpenMenu(null);
+                  void openFullSettings();
+                }}
+                className="dewdrop-focus flex w-full items-center gap-2 rounded-[var(--radius-sm)] px-2 py-1.5 text-left text-xs hover:bg-white/10"
+              >
+                <ExternalLink className="h-3.5 w-3.5 shrink-0 opacity-80" aria-hidden="true" />
+                <span>Settings</span>
+              </button>
 
               <div className="my-1 border-t border-white/10" role="separator" />
               <div className="px-2 pt-0.5 pb-1 text-[10px] font-semibold uppercase tracking-wider opacity-55">
@@ -819,7 +836,10 @@ export function TitleBar() {
         <WindowModeMenu
           mode={windowMode}
           open={isWindowModeOpen}
-          onOpenChange={(next) => setOpenMenu(next ? "windowMode" : null)}
+          onOpenChange={(next) => {
+            if (next) closeQuickSettings();
+            setOpenMenu(next ? "windowMode" : null);
+          }}
           onChange={(m) => void setWindowMode(m)}
           clickThrough={activeClickThrough}
           onToggleClickThrough={(enabled) => void setClickThrough(enabled)}
@@ -831,12 +851,13 @@ export function TitleBar() {
 
         <span className="hidden min-[305px]:inline-flex">
           <IconButton
+            ref={settingsButtonRef}
             label="Settings"
-            active={isSettingsOpen}
-            aria-expanded={isSettingsOpen}
+            active={isQuickSettingsOpen}
+            aria-expanded={isQuickSettingsOpen}
             onClick={() => {
               setOpenMenu(null);
-              toggleSettings();
+              toggleQuickSettings();
             }}
           >
             <Settings className="h-3.5 w-3.5" aria-hidden="true" />
@@ -860,6 +881,7 @@ export function TitleBar() {
           Dewdrop stays in the system tray. Right-click the tray icon to reopen or quit.
         </div>
       )}
+      <QuickSettingsPopover triggerRef={settingsButtonRef} />
     </header>
   );
 }

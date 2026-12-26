@@ -94,6 +94,7 @@ export interface DewdropAdapter {
   openSystemNotificationSettings(): Promise<void>;
   sendTestNotification(): Promise<void>;
   hideWindow(): Promise<void>;
+  openSettingsWindow(widgetId?: string, section?: string): Promise<void>;
   openQuickCapture(): Promise<void>;
   hideQuickCapture(restoreFocus?: boolean): Promise<void>;
   setQuickCaptureHeight(height: number): Promise<void>;
@@ -803,6 +804,7 @@ function createLocalPreviewAdapter(): DewdropAdapter {
     },
     async sendTestNotification() {},
     async hideWindow() {},
+    async openSettingsWindow() {},
     async startWindowDrag() {},
     async exportBackupJson() {
       return "dewdrop-backup.json";
@@ -1022,6 +1024,12 @@ const tauriAdapter: DewdropAdapter = {
   },
   hideWindow: async () => {
     await invoke("hide_window");
+  },
+  openSettingsWindow: async (widgetId, section) => {
+    await invoke("open_settings_window", {
+      widgetId: widgetId ?? null,
+      section: section ?? null,
+    });
   },
   openQuickCapture: async () => {
     await invoke("open_quick_capture");
