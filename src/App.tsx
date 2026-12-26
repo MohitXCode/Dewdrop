@@ -1,23 +1,105 @@
-import { useEffect, useState } from "react";
+import { Component, lazy, Suspense, useEffect, useState, type ReactNode } from "react";
 import { listen } from "@tauri-apps/api/event";
 import { BackgroundLayer } from "@/components/layout/BackgroundLayer";
 import { TitleBar } from "@/components/layout/TitleBar";
-import { TaskAttachmentsPanel } from "@/features/attachments/TaskAttachmentsPanel";
 import { CompactFocusBar } from "@/features/focus/CompactFocusBar";
-import { FocusModeView } from "@/features/focus/FocusModeView";
-import { KeyboardShortcutsPanel } from "@/features/help/KeyboardShortcutsPanel";
-import { SettingsPanel } from "@/features/settings/SettingsPanel";
 import { SearchBar } from "@/features/tasks/SearchBar";
 import { TaskComposer } from "@/features/tasks/TaskComposer";
 import { TaskList } from "@/features/tasks/TaskList";
 import { CompactTrackingBar } from "@/features/time-tracking/CompactTrackingBar";
-import { TimeHistoryPanel } from "@/features/time-tracking/TimeHistoryPanel";
 import { isTauriRuntime } from "@/services/dewdropService";
 import { appStore, useAppStore } from "@/stores/useAppStore";
 import type { FocusTimerSnapshot } from "@/types/focus";
 import type { GlobalShortcutStatus } from "@/types/preferences";
 import type { ActiveStopwatchSnapshot } from "@/types/timeTracking";
 import { applyVisualPreferences } from "@/utils/theme";
+
+const SettingsPanel = lazy(() =>
+  import("@/features/settings/SettingsPanel").then((m) => ({ default: m.SettingsPanel })),
+);
+const KeyboardShortcutsPanel = lazy(() =>
+  import("@/features/help/KeyboardShortcutsPanel").then((m) => ({
+    default: m.KeyboardShortcutsPanel,
+  })),
+);
+const FocusModeView = lazy(() =>
+  import("@/features/focus/FocusModeView").then((m) => ({ default: m.FocusModeView })),
+);
+const TimeHistoryPanel = lazy(() =>
+  import("@/features/time-tracking/TimeHistoryPanel").then((m) => ({
+    default: m.TimeHistoryPanel,
+  })),
+);
+const TaskAttachmentsPanel = lazy(() =>
+  import("@/features/attachments/TaskAttachmentsPanel").then((m) => ({
+    default: m.TaskAttachmentsPanel,
+  })),
+);
+
+interface PanelBoundaryProps {
+  onBack: () => void;
+  children: ReactNode;
+}
+
+interface PanelBoundaryState {
+  hasError: boolean;
+}
+
+class DeferredPanelBoundary extends Component<PanelBoundaryProps, PanelBoundaryState> {
+  state: PanelBoundaryState = { hasError: false };
+
+  static getDerivedStateFromError(): PanelBoundaryState {
+    return { hasError: true };
+  }
+
+  render() {
+    if (this.state.hasError) {
+      return (
+        <div
+          role="alert"
+          className="flex flex-1 flex-col items-center justify-center gap-2 p-5 text-center"
+        >
+          <p className="text-[12.5px] font-medium text-[var(--text-primary)]">
+            Could not load this view
+          </p>
+          <div className="flex items-center gap-2 pt-1">
+            <button
+              type="button"
+              onClick={() => this.setState({ hasError: false })}
+              className="dewdrop-focus rounded-[var(--radius-sm)] bg-[var(--accent-primary)] px-3 py-1.5 text-[11.5px] font-medium text-[var(--accent-contrast)] hover:opacity-90"
+            >
+              Retry
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                this.setState({ hasError: false });
+                this.props.onBack();
+              }}
+              className="dewdrop-focus rounded-[var(--radius-sm)] bg-[var(--surface-hover)] px-3 py-1.5 text-[11.5px] font-medium text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
+            >
+              Back to tasks
+            </button>
+          </div>
+        </div>
+      );
+    }
+    return this.props.children;
+  }
+}
+
+function DeferredPanelFallback() {
+  return (
+    <div
+      role="status"
+      aria-live="polite"
+      aria-label="Loading view"
+      className="flex flex-1 items-center justify-center p-5 text-[12px] text-[var(--text-muted)]"
+    >
+      Loading…
+    </div>
+  );
+}
 
 export function App() {
   const initialize = useAppStore((state) => state.initialize);
@@ -276,16 +358,36 @@ export function App() {
     >
       <main className="flex h-full w-full flex-col overflow-hidden">
         <TitleBar />
-        {isSettingsOpen ? (
-          <SettingsPanel />
-        ) : isShortcutsOpen ? (
-          <KeyboardShortcutsPanel />
-        ) : isFocusOpen ? (
-          <FocusModeView />
-        ) : timeHistoryTaskId ? (
-          <TimeHistoryPanel />
-        ) : attachmentsTaskId ? (
-          <TaskAttachmentsPanel />
+        {isSettingsOpen ||
+        isShortcutsOpen ||
+        isFocusOpen ||
+        timeHistoryTaskId ||
+        attachmentsTaskId ? (
+          <DeferredPanelBoundary
+            onBack={() =>
+              appStore.setState({
+                isSettingsOpen: false,
+                isShortcutsOpen: false,
+                isFocusOpen: false,
+                timeHistoryTaskId: null,
+                attachmentsTaskId: null,
+              })
+            }
+          >
+            <Suspense fallback={<DeferredPanelFallback />}>
+              {isSettingsOpen ? (
+                <SettingsPanel />
+              ) : isShortcutsOpen ? (
+                <KeyboardShortcutsPanel />
+              ) : isFocusOpen ? (
+                <FocusModeView />
+              ) : timeHistoryTaskId ? (
+                <TimeHistoryPanel />
+              ) : (
+                <TaskAttachmentsPanel />
+              )}
+            </Suspense>
+          </DeferredPanelBoundary>
         ) : (
           <>
             {flushWarning && (
