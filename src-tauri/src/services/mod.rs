@@ -7,6 +7,7 @@ pub mod list_service;
 pub mod note_service;
 pub mod onboarding_service;
 pub mod preferences_service;
+pub mod quick_capture_lifecycle;
 pub mod recurrence_service;
 pub mod reminder_scheduler;
 pub mod subtask_service;

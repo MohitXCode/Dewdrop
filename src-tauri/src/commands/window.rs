@@ -1,6 +1,9 @@
-use tauri::{AppHandle, WebviewWindow};
+use tauri::{AppHandle, State, WebviewWindow};
 
 use crate::models::error::{AppError, AppResult};
+use crate::services::quick_capture_lifecycle::{
+    QuickCaptureDraftSnapshot, QuickCaptureLifecycleState,
+};
 
 #[tauri::command]
 pub fn hide_window(window: WebviewWindow) -> AppResult<()> {
@@ -22,6 +25,26 @@ pub fn hide_quick_capture(app: AppHandle, restore_focus: Option<bool>) -> AppRes
 #[tauri::command]
 pub fn set_quick_capture_height(app: AppHandle, height: f64) -> AppResult<()> {
     crate::set_quick_capture_height(&app, height)
+}
+
+#[tauri::command]
+pub fn get_quick_capture_draft(
+    lifecycle: State<'_, QuickCaptureLifecycleState>,
+) -> Option<QuickCaptureDraftSnapshot> {
+    lifecycle.get_draft()
+}
+
+#[tauri::command]
+pub fn set_quick_capture_draft(
+    lifecycle: State<'_, QuickCaptureLifecycleState>,
+    draft: Option<QuickCaptureDraftSnapshot>,
+) {
+    lifecycle.set_draft(draft);
+}
+
+#[tauri::command]
+pub fn set_quick_capture_busy(lifecycle: State<'_, QuickCaptureLifecycleState>, busy: bool) {
+    lifecycle.set_busy(busy);
 }
 
 #[tauri::command]

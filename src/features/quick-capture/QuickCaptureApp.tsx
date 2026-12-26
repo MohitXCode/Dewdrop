@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type KeyboardEvent } from "react";
+import { invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
 import { Bell, Calendar, Check, CornerDownLeft, Flag, Hash, Repeat, X } from "lucide-react";
 import { BrandMark } from "@/components/ui/BrandMark";
@@ -13,6 +14,21 @@ import { getActiveHashtagQuery, parseHashtags } from "@/utils/hashtagParse";
 import { parsePriorityShortcut, PRIORITY_DISPLAY_META } from "@/utils/priorityParse";
 import { parseSmartTaskInput } from "@/utils/smartParse";
 import { applyVisualPreferences } from "@/utils/theme";
+
+interface QuickCaptureDraftSnapshot {
+  text: string;
+  selectedListId: string;
+  manualPriority: TaskPriority | null;
+  keepOriginal: boolean;
+  dismissedDue: boolean;
+  dismissedReminder: boolean;
+  dismissedRecurrence: boolean;
+  dismissedPriority: boolean;
+  dismissedTags: string[];
+  pendingSubmissionId: string | null;
+  hasRestoredDraft: boolean;
+  error: string | null;
+}
 
 const PRIORITIES: { value: TaskPriority; label: string }[] = [
   { value: "none", label: "None" },
@@ -104,21 +120,47 @@ export function QuickCaptureApp() {
     let active = true;
     void (async () => {
       try {
-        const [loadedLists, loadedTags, loadedPrefs] = await Promise.all([
+        const [loadedLists, loadedTags, loadedPrefs, savedDraft] = await Promise.all([
           adapter.listLists(),
           adapter.listTags(),
           adapter.getPreferences(),
+          isTauriRuntime()
+            ? invoke<QuickCaptureDraftSnapshot | null>("get_quick_capture_draft").catch(() => null)
+            : Promise.resolve(null),
         ]);
         if (!active) return;
         applyVisualPreferences(loadedPrefs);
         setPrefs(loadedPrefs);
         setLists(loadedLists);
         setTags(loadedTags);
-        setSelectedListId((current) =>
-          current && loadedLists.some((l) => l.id === current)
-            ? current
-            : resolveDestinationListId(loadedLists, loadedPrefs),
-        );
+        const hasPendingRetry = Boolean(savedDraft?.pendingSubmissionId && savedDraft?.error);
+        if (savedDraft && (loadedPrefs.quickCapturePreserveDraft || hasPendingRetry)) {
+          setText(savedDraft.text);
+          setSelectedListId(
+            savedDraft.selectedListId && loadedLists.some((l) => l.id === savedDraft.selectedListId)
+              ? savedDraft.selectedListId
+              : resolveDestinationListId(loadedLists, loadedPrefs),
+          );
+          setManualPriority(savedDraft.manualPriority);
+          setKeepOriginal(savedDraft.keepOriginal);
+          setDismissedDue(savedDraft.dismissedDue);
+          setDismissedReminder(savedDraft.dismissedReminder);
+          setDismissedRecurrence(savedDraft.dismissedRecurrence);
+          setDismissedPriority(savedDraft.dismissedPriority);
+          setDismissedTags(savedDraft.dismissedTags);
+          pendingSubmissionIdRef.current = savedDraft.pendingSubmissionId;
+          setHasRestoredDraft(savedDraft.hasRestoredDraft || savedDraft.text.trim().length > 0);
+          setError(savedDraft.error);
+        } else {
+          if (savedDraft && isTauriRuntime()) {
+            void invoke("set_quick_capture_draft", { draft: null }).catch(() => {});
+          }
+          setSelectedListId((current) =>
+            current && loadedLists.some((l) => l.id === current)
+              ? current
+              : resolveDestinationListId(loadedLists, loadedPrefs),
+          );
+        }
       } catch {
         // Keep defaults if initial load fails.
       }
@@ -254,6 +296,43 @@ export function QuickCaptureApp() {
       : null;
   const effectivePriority: TaskPriority = manualPriority ?? parsedPriority ?? "none";
 
+  useEffect(() => {
+    if (!isTauriRuntime()) return;
+    const hasPendingRetry = Boolean(pendingSubmissionIdRef.current && error);
+    const shouldKeep =
+      text.trim().length > 0 && (prefs.quickCapturePreserveDraft || hasPendingRetry);
+    const draft: QuickCaptureDraftSnapshot | null = shouldKeep
+      ? {
+          text,
+          selectedListId,
+          manualPriority,
+          keepOriginal,
+          dismissedDue,
+          dismissedReminder,
+          dismissedRecurrence,
+          dismissedPriority,
+          dismissedTags,
+          pendingSubmissionId: pendingSubmissionIdRef.current,
+          hasRestoredDraft,
+          error,
+        }
+      : null;
+    void invoke("set_quick_capture_draft", { draft }).catch(() => {});
+  }, [
+    text,
+    selectedListId,
+    manualPriority,
+    keepOriginal,
+    dismissedDue,
+    dismissedReminder,
+    dismissedRecurrence,
+    dismissedPriority,
+    dismissedTags,
+    hasRestoredDraft,
+    error,
+    prefs.quickCapturePreserveDraft,
+  ]);
+
   const resetDraft = useCallback(() => {
     setText("");
     setKeepOriginal(false);
@@ -270,6 +349,9 @@ export function QuickCaptureApp() {
     setWindowError(null);
     setHasRestoredDraft(false);
     pendingSubmissionIdRef.current = null;
+    if (isTauriRuntime()) {
+      void invoke("set_quick_capture_draft", { draft: null }).catch(() => {});
+    }
   }, []);
 
   const dismiss = useCallback(() => {
@@ -348,6 +430,9 @@ export function QuickCaptureApp() {
       setWindowError(null);
 
       // Step 1: Persistence (failure preserves the entire draft & idempotency ID for safe retry).
+      if (isTauriRuntime()) {
+        void invoke("set_quick_capture_busy", { busy: true }).catch(() => {});
+      }
       try {
         await adapter.createTask({
           id: requestId,
@@ -365,6 +450,10 @@ export function QuickCaptureApp() {
           setError(err instanceof Error ? err.message : "Could not save task. Please retry.");
         }
         return;
+      } finally {
+        if (isTauriRuntime()) {
+          void invoke("set_quick_capture_busy", { busy: false }).catch(() => {});
+        }
       }
 
       // Task is durably persisted: clear draft and idempotency ID immediately so retries cannot duplicate.
