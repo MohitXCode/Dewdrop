@@ -10,7 +10,7 @@ pub fn hide_window(window: WebviewWindow) -> AppResult<()> {
 }
 
 #[tauri::command]
-pub fn open_quick_capture(app: AppHandle) -> AppResult<()> {
+pub async fn open_quick_capture(app: AppHandle) -> AppResult<()> {
     crate::show_quick_capture(&app)
 }
 
