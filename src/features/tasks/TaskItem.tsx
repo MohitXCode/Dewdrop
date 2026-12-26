@@ -178,7 +178,7 @@ export const TaskItem = memo(function TaskItem({
         tabIndex={0}
         aria-keyshortcuts="Alt+ArrowUp Alt+ArrowDown Control+Enter"
         aria-label={`Task: ${task.title}${task.completed ? ", completed" : ""}`}
-        className={`dewdrop-row dewdrop-focus group relative flex items-start gap-2.5 pr-2 pl-3 ${
+        className={`dewdrop-row dewdrop-focus group relative flex items-start gap-1.5 pr-1 pl-2.5 ${
           animateEntry ? "dewdrop-task-enter" : ""
         } ${isDragging ? "opacity-45" : "opacity-100"} ${
           isDropTarget || isHighlighted
@@ -259,7 +259,6 @@ export const TaskItem = memo(function TaskItem({
           <div className="min-w-0 flex-1">
             <span
               onDoubleClick={startEditing}
-              title="Double-click to edit"
               className={`block min-w-0 cursor-text break-words [overflow-wrap:anywhere] text-[length:var(--font-size-task)] leading-[1.45] transition-colors duration-[var(--motion-standard)] ${
                 task.completed
                   ? "text-[var(--text-completed)] line-through"
@@ -276,7 +275,7 @@ export const TaskItem = memo(function TaskItem({
               (showTrackedTime && liveTrackedMs > 0) ||
               attachmentCount > 0 ||
               (showTags && taskTags.length > 0)) && (
-              <div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1">
+              <div className="mt-1 flex flex-wrap items-center gap-x-1.5 gap-y-1">
                 {task.priority !== "none" && (
                   <span
                     aria-label={PRIORITY_BADGE[task.priority].label}
@@ -411,7 +410,7 @@ export const TaskItem = memo(function TaskItem({
         )}
 
         {!isEditing && (
-          <div className="pointer-events-none absolute top-1.5 right-1.5 flex items-center gap-0.5 rounded-[var(--radius-sm)] bg-[var(--surface-elevated)]/95 px-0.5 opacity-0 shadow-xs transition-opacity duration-[var(--motion-hover)] group-focus-within:pointer-events-auto group-focus-within:opacity-100 group-hover:pointer-events-auto group-hover:opacity-100">
+          <div className="flex shrink-0 items-center self-start rounded-[var(--radius-sm)] opacity-0 transition-opacity duration-[var(--motion-hover)] group-focus-within:opacity-100 group-hover:opacity-100 focus-within:opacity-100">
             <IconButton
               label={`Task actions for "${task.title}"`}
               aria-haspopup="menu"

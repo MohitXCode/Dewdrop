@@ -21,7 +21,7 @@ export function TagAutocomplete({ options, highlightedIndex, onSelect }: TagAuto
       role="listbox"
       aria-label="Tag suggestions"
       style={{ backgroundColor: "rgb(var(--surface-canvas-rgb))" }}
-      className="dewdrop-panel-enter mt-1.5 max-h-40 overflow-y-auto rounded-[var(--radius-md)] border border-[var(--border-subtle)] p-1 shadow-[0_12px_32px_rgba(0,0,0,0.18)]"
+      className="dewdrop-panel-enter mt-1.5 max-h-40 overflow-y-auto rounded-[var(--radius-md)] border border-[var(--border-strong)] p-1 shadow-[0_12px_32px_rgba(0,0,0,0.18)]"
     >
       {options.map((opt, idx) => {
         const active = idx === highlightedIndex;

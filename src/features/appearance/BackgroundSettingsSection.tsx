@@ -968,7 +968,7 @@ export function BackgroundSettingsSection({
           type="button"
           disabled={saving || Boolean(hexError) || !isDirty}
           onClick={() => void handleApply()}
-          className="dewdrop-focus rounded-[var(--radius-sm)] bg-[var(--accent-primary)] px-2.5 py-1 text-[11px] font-medium text-[var(--accent-contrast)] hover:opacity-90 disabled:opacity-45"
+          className="dewdrop-focus rounded-[var(--radius-sm)] bg-[var(--accent-primary)] px-2.5 py-1 text-[11px] font-medium text-[var(--accent-contrast)] hover:opacity-90 disabled:cursor-not-allowed disabled:border disabled:border-[var(--border-strong)] disabled:bg-[var(--surface-hover)] disabled:text-[var(--text-secondary)] disabled:opacity-100"
         >
           {saving ? "Saving…" : "Apply"}
         </button>

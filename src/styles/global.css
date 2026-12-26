@@ -107,6 +107,24 @@ body,
   border-radius: 999px;
 }
 
+.dewdrop-scroll-x {
+  scrollbar-width: thin;
+  scrollbar-color: var(--border-strong) transparent;
+}
+
+.dewdrop-scroll-x::-webkit-scrollbar {
+  height: 3px;
+}
+
+.dewdrop-scroll-x::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+.dewdrop-scroll-x::-webkit-scrollbar-thumb {
+  background: var(--border-strong);
+  border-radius: 999px;
+}
+
 .dewdrop-focus:focus-visible {
   outline: 2px solid var(--accent-primary);
   outline-offset: 2px;

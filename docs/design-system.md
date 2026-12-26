@@ -65,3 +65,11 @@ In addition, **Custom Widget Backgrounds** (`docs/custom-backgrounds.md`) adds 1
 - **Timing tokens:** `--motion-hover: 120ms`, `--motion-standard: 180ms`, `--motion-panel: 220ms`, `--motion-ease: cubic-bezier(0.22, 1, 0.36, 1)`.
 - **Animations:** CSS-only transitions for checkbox completion, row insertion (`dewdrop-task-in`), panel switches (`dewdrop-panel-in`), theme updates, and drag targets—no continuous background loops.
 - **Accessibility media queries:** `@media (prefers-reduced-motion: reduce)` clamps all animation and transition durations; `@media (prefers-contrast: more)` raises border opacity; `@media (forced-colors: active)` maps surfaces, text, borders, disabled states, and focus rings to Windows system colors (`Canvas`, `CanvasText`, `ButtonText`, `GrayText`, `Highlight`, `HighlightText`) while suppressing custom image/gradient layers. See [docs/accessibility.md](accessibility.md).
+
+## Responsive Layout & Compact Window Conventions
+
+- **Single-Row Header (`TitleBar`):** Uses `flex-nowrap` with `min-w-0 flex-1 truncate` on the active list/Smart View heading (plus full-title `title` tooltip) so `280px` minimum-width widgets keep all header actions on one row without shrinking hit targets.
+- **Non-Overlapping Row Actions (`TaskItem`):** Reserves a `shrink-0` flex slot for contextual `[⋯ 🗑]` actions on hover/focus (`group-hover` / `group-focus-within`) so task titles wrap cleanly without overlapping or jumping.
+- **Sticky Note Compact Overflow (`@container/note`):** At `220×200`, the note title truncates cleanly with ellipsis, secondary formatting controls (`Underline`, `Strikethrough`, `Numbered list`) collapse into a `More formatting` menu below `250px`, and `Convert to task` resets scroll top with `space-y-1.5` label clearance so focus rings never clip.
+- **Compact Settings Strip (`.dewdrop-scroll-x`):** The 10-section Settings `tablist` stays on a single horizontally scrollable row (`flex-nowrap overflow-x-auto`) with `scrollIntoView` on selection.
+- **Viewport-Aware Menus:** `TaskContextMenu`, `WindowModeMenu`, and the `TitleBar` list selector clamp to viewport bounds (`max-h-[calc(100vh-16px)]`, `max-w-[calc(100vw-16px)]`), flip above triggers when bottom space is constrained, and scroll focused items into view.

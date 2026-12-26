@@ -12,6 +12,7 @@ import {
   Italic,
   List,
   ListOrdered,
+  MoreHorizontal,
   MoreVertical,
   Palette,
   Plus,
@@ -89,6 +90,7 @@ export default function StickyNoteApp() {
   const [noteImageBusy, setNoteImageBusy] = useState(false);
   const [noteImageError, setNoteImageError] = useState<string | null>(null);
   const [showMore, setShowMore] = useState(false);
+  const [showMoreFormatting, setShowMoreFormatting] = useState(false);
   const [lists, setLists] = useState<TaskListModel[]>([]);
   const [convertText, setConvertText] = useState<string | null>(null);
   const [convertListId, setConvertListId] = useState<string>("");
@@ -118,6 +120,14 @@ export default function StickyNoteApp() {
   });
 
   const revRef = useRef<number>(1);
+  const prevConvertOpenRef = useRef(false);
+  useEffect(() => {
+    const isOpen = convertText !== null;
+    if (isOpen && !prevConvertOpenRef.current && convertBodyRef.current) {
+      convertBodyRef.current.scrollTop = 0;
+    }
+    prevConvertOpenRef.current = isOpen;
+  }, [convertText]);
   const composingRef = useRef(false);
   const noteRef = useRef<StickyNote | null>(null);
   const latestRef = useRef<{ title: string; doc: NoteDocument }>({
@@ -534,7 +544,7 @@ export default function StickyNoteApp() {
       }}
     >
       <main
-        className="flex h-full w-full flex-col overflow-hidden"
+        className="@container/note flex h-full w-full flex-col overflow-hidden"
         style={
           hasCustomBg
             ? { color: "var(--text-primary)" }
@@ -551,7 +561,7 @@ export default function StickyNoteApp() {
             if (e.button !== 0 || (e.target as HTMLElement).closest("button, input")) return;
             if (isTauriRuntime()) void getCurrentWindow().startDragging();
           }}
-          className="relative flex items-center gap-1.5 px-2.5 pt-2.5 pb-1.5"
+          className="relative flex items-center gap-1 px-2 pt-2 pb-1.5"
           style={{ borderBottom: `1px solid ${palette.border}` }}
         >
           <StickyNoteIcon className="h-3.5 w-3.5 shrink-0" style={{ color: palette.accent }} />
@@ -559,6 +569,7 @@ export default function StickyNoteApp() {
             type="text"
             aria-label="Note title"
             placeholder="Untitled note"
+            title={title || "Untitled note"}
             value={title}
             onChange={(e) => {
               const val = e.target.value;
@@ -567,7 +578,7 @@ export default function StickyNoteApp() {
             }}
             onBlur={() => void flushSave()}
             maxLength={120}
-            className="dewdrop-focus min-w-0 flex-1 rounded bg-transparent px-1 text-[13px] font-semibold placeholder:opacity-50"
+            className="dewdrop-focus min-w-0 flex-1 truncate rounded bg-transparent px-1 text-[13px] font-semibold placeholder:opacity-50"
           />
           <WindowModeMenu
             mode={note.windowMode ?? (note.alwaysOnTop ? "always_on_top" : "normal")}
@@ -594,8 +605,9 @@ export default function StickyNoteApp() {
             onClick={() => {
               setShowColors((v) => !v);
               setShowMore(false);
+              setShowMoreFormatting(false);
             }}
-            className="rounded p-1"
+            className="dewdrop-focus rounded p-1 hover:opacity-80"
             style={{ color: palette.muted }}
           >
             <Palette className="h-3.5 w-3.5" />
@@ -606,8 +618,9 @@ export default function StickyNoteApp() {
             onClick={() => {
               setShowMore((v) => !v);
               setShowColors(false);
+              setShowMoreFormatting(false);
             }}
-            className="rounded p-1"
+            className="dewdrop-focus rounded p-1 hover:opacity-80"
             style={{ color: palette.muted }}
           >
             <MoreVertical className="h-3.5 w-3.5" />
@@ -616,7 +629,7 @@ export default function StickyNoteApp() {
             type="button"
             aria-label="Close note"
             onClick={() => void handleClose()}
-            className="rounded p-1"
+            className="dewdrop-focus rounded p-1 hover:opacity-80"
             style={{ color: palette.muted }}
           >
             <X className="h-3.5 w-3.5" />
@@ -1163,7 +1176,7 @@ export default function StickyNoteApp() {
             role="dialog"
             aria-modal="true"
             aria-label="Convert to task"
-            className="absolute inset-0 z-30 flex flex-col text-xs backdrop-blur-sm"
+            className="absolute inset-0 z-40 flex flex-col text-xs backdrop-blur-sm"
             style={{
               backgroundColor: palette.bg,
               color: palette.fg,
@@ -1193,7 +1206,7 @@ export default function StickyNoteApp() {
 
             <div
               ref={convertBodyRef}
-              className="dewdrop-scroll min-h-0 flex-1 space-y-2.5 overflow-y-auto px-3 py-2.5"
+              className="dewdrop-scroll min-h-0 flex-1 space-y-2 overflow-y-auto px-3 pt-3 pb-2.5"
             >
               {lastConverted &&
                 lastConverted.signature ===
@@ -1225,8 +1238,8 @@ export default function StickyNoteApp() {
                 </p>
               )}
 
-              <label className="block space-y-1">
-                <span className="text-[10.5px] font-medium" style={{ color: palette.muted }}>
+              <label className="block space-y-1.5">
+                <span className="block text-[10.5px] font-medium" style={{ color: palette.muted }}>
                   Task title
                 </span>
                 <input
@@ -1395,15 +1408,15 @@ export default function StickyNoteApp() {
         )}
 
         <footer
-          className="flex items-center justify-between gap-1 px-2.5 py-1.5 text-[10.5px]"
+          className="relative flex items-center justify-between gap-1 px-2.5 py-1.5 text-[10.5px]"
           style={{ borderTop: `1px solid ${palette.border}`, color: palette.muted }}
         >
-          <div className="flex items-center gap-0.5">
+          <div className="flex min-w-0 items-center gap-0.5">
             <button
               type="button"
               aria-label="Bold"
               onClick={() => toggleActiveSpanStyle("bold")}
-              className="rounded p-1 hover:opacity-80"
+              className="dewdrop-focus inline-flex h-6 w-6 items-center justify-center rounded hover:opacity-80"
             >
               <Bold className="h-3 w-3" />
             </button>
@@ -1411,7 +1424,7 @@ export default function StickyNoteApp() {
               type="button"
               aria-label="Italic"
               onClick={() => toggleActiveSpanStyle("italic")}
-              className="rounded p-1 hover:opacity-80"
+              className="dewdrop-focus inline-flex h-6 w-6 items-center justify-center rounded hover:opacity-80"
             >
               <Italic className="h-3 w-3" />
             </button>
@@ -1419,7 +1432,7 @@ export default function StickyNoteApp() {
               type="button"
               aria-label="Underline"
               onClick={() => toggleActiveSpanStyle("underline")}
-              className="rounded p-1 hover:opacity-80"
+              className="dewdrop-focus hidden h-6 w-6 items-center justify-center rounded hover:opacity-80 @[250px]/note:inline-flex"
             >
               <Underline className="h-3 w-3" />
             </button>
@@ -1427,7 +1440,7 @@ export default function StickyNoteApp() {
               type="button"
               aria-label="Strikethrough"
               onClick={() => toggleActiveSpanStyle("strike")}
-              className="rounded p-1 hover:opacity-80"
+              className="dewdrop-focus hidden h-6 w-6 items-center justify-center rounded hover:opacity-80 @[250px]/note:inline-flex"
             >
               <Strikethrough className="h-3 w-3" />
             </button>
@@ -1435,7 +1448,7 @@ export default function StickyNoteApp() {
               type="button"
               aria-label="Add bullet item"
               onClick={() => addBlock("bullet", activeBlockId)}
-              className="rounded p-1 hover:opacity-80"
+              className="dewdrop-focus inline-flex h-6 w-6 items-center justify-center rounded hover:opacity-80"
             >
               <List className="h-3 w-3" />
             </button>
@@ -1443,7 +1456,7 @@ export default function StickyNoteApp() {
               type="button"
               aria-label="Add numbered item"
               onClick={() => addBlock("numbered", activeBlockId)}
-              className="rounded p-1 hover:opacity-80"
+              className="dewdrop-focus hidden h-6 w-6 items-center justify-center rounded hover:opacity-80 @[250px]/note:inline-flex"
             >
               <ListOrdered className="h-3 w-3" />
             </button>
@@ -1451,11 +1464,76 @@ export default function StickyNoteApp() {
               type="button"
               aria-label="Add checklist item"
               onClick={() => addBlock("checklist", activeBlockId)}
-              className="rounded p-1 hover:opacity-80"
+              className="dewdrop-focus inline-flex h-6 w-6 items-center justify-center rounded hover:opacity-80"
             >
               <CheckSquare className="h-3 w-3" />
             </button>
+            <button
+              type="button"
+              aria-label="More formatting"
+              aria-expanded={showMoreFormatting}
+              aria-haspopup="menu"
+              onClick={() => setShowMoreFormatting((v) => !v)}
+              className="dewdrop-focus inline-flex h-6 w-6 items-center justify-center rounded hover:opacity-80 @[250px]/note:hidden"
+            >
+              <MoreHorizontal className="h-3 w-3" />
+            </button>
           </div>
+          {showMoreFormatting && (
+            <div
+              role="menu"
+              aria-label="More formatting options"
+              onKeyDown={(e) => {
+                if (e.key === "Escape") {
+                  e.preventDefault();
+                  setShowMoreFormatting(false);
+                }
+              }}
+              className="absolute bottom-8 left-2 z-30 flex items-center gap-0.5 rounded-[var(--radius-sm)] border p-1 shadow-lg backdrop-blur-md @[250px]/note:hidden"
+              style={{
+                backgroundColor: hasCustomBg ? "var(--surface-elevated)" : palette.bg,
+                borderColor: hasCustomBg ? "var(--border-subtle)" : palette.border,
+                color: hasCustomBg ? "var(--text-primary)" : palette.fg,
+              }}
+            >
+              <button
+                type="button"
+                role="menuitem"
+                aria-label="Underline"
+                onClick={() => {
+                  toggleActiveSpanStyle("underline");
+                  setShowMoreFormatting(false);
+                }}
+                className="dewdrop-focus inline-flex h-6 w-6 items-center justify-center rounded hover:opacity-80"
+              >
+                <Underline className="h-3 w-3" />
+              </button>
+              <button
+                type="button"
+                role="menuitem"
+                aria-label="Strikethrough"
+                onClick={() => {
+                  toggleActiveSpanStyle("strike");
+                  setShowMoreFormatting(false);
+                }}
+                className="dewdrop-focus inline-flex h-6 w-6 items-center justify-center rounded hover:opacity-80"
+              >
+                <Strikethrough className="h-3 w-3" />
+              </button>
+              <button
+                type="button"
+                role="menuitem"
+                aria-label="Add numbered item"
+                onClick={() => {
+                  addBlock("numbered", activeBlockId);
+                  setShowMoreFormatting(false);
+                }}
+                className="dewdrop-focus inline-flex h-6 w-6 items-center justify-center rounded hover:opacity-80"
+              >
+                <ListOrdered className="h-3 w-3" />
+              </button>
+            </div>
+          )}
           <div className="shrink-0">
             {saveState === "error" ? (
               <button

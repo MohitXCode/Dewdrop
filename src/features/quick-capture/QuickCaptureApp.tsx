@@ -520,8 +520,8 @@ export function QuickCaptureApp() {
     >
       <div
         ref={cardRef}
-        style={{ backgroundColor: "rgba(var(--surface-canvas-rgb), 0.95)" }}
-        className="dewdrop-panel-enter w-full max-w-[600px] rounded-[20px] border border-[var(--border-subtle)] p-4 shadow-[0_18px_48px_rgba(0,0,0,0.22)] backdrop-blur-2xl"
+        style={{ backgroundColor: "rgba(var(--surface-canvas-rgb), 0.97)" }}
+        className="dewdrop-panel-enter w-full max-w-[600px] rounded-[20px] border border-[var(--border-strong)] p-4 shadow-[0_18px_48px_rgba(0,0,0,0.24)] backdrop-blur-2xl backdrop-saturate-150"
       >
         {/* Top Row: Brand mark + large input + close */}
         <div className="flex items-center gap-3">
@@ -585,7 +585,7 @@ export function QuickCaptureApp() {
 
         {/* Inline autocomplete list flows cleanly below input without overlapping chips/footer */}
         {acQuery !== null && autocompleteOptions.length > 0 && (
-          <div className="pl-8">
+          <div className="mt-1.5 mb-1 pr-9 pl-8">
             <TagAutocomplete
               options={autocompleteOptions}
               highlightedIndex={acIndex}
@@ -661,8 +661,10 @@ export function QuickCaptureApp() {
                   aria-label={`Remove tag ${name}`}
                   className="inline-flex items-center gap-1 rounded-full bg-[var(--surface-hover)] px-2 py-0.5 text-[11px] font-medium text-[var(--text-primary)] hover:opacity-80"
                 >
-                  <Hash className="h-3 w-3" aria-hidden="true" />
-                  {name}
+                  <span className="inline-flex items-center gap-0.5">
+                    <Hash className="h-2.5 w-2.5" aria-hidden="true" />
+                    <span>{name}</span>
+                  </span>
                   {!isExisting && (
                     <span className="text-[10px] text-[var(--text-muted)]">(new)</span>
                   )}
