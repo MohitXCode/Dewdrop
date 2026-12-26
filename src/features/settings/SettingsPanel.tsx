@@ -39,6 +39,7 @@ import type {
   ThemePreset,
 } from "@/types/preferences";
 import { normalizeHexColor } from "@/utils/theme";
+import { settingsStrings } from "./settingsStrings";
 
 function formatKeyCombo(event: KeyboardEvent<HTMLInputElement>): string | null {
   const modifiers: string[] = [];
@@ -57,73 +58,73 @@ function formatKeyCombo(event: KeyboardEvent<HTMLInputElement>): string | null {
 }
 
 const SETTINGS_TABS: { id: SettingsSection; label: string }[] = [
-  { id: "appearance", label: "Appearance" },
-  { id: "general", label: "General" },
-  { id: "widgets", label: "Widgets" },
-  { id: "notes", label: "Notes" },
-  { id: "tasks", label: "Tasks" },
-  { id: "reminders", label: "Reminders" },
-  { id: "focus", label: "Focus" },
-  { id: "time", label: "Time" },
-  { id: "data", label: "Data" },
-  { id: "about", label: "About" },
+  { id: "appearance", label: settingsStrings.tabs.appearance },
+  { id: "general", label: settingsStrings.tabs.general },
+  { id: "widgets", label: settingsStrings.tabs.widgets },
+  { id: "notes", label: settingsStrings.tabs.notes },
+  { id: "tasks", label: settingsStrings.tabs.tasks },
+  { id: "reminders", label: settingsStrings.tabs.reminders },
+  { id: "focus", label: settingsStrings.tabs.focus },
+  { id: "time", label: settingsStrings.tabs.time },
+  { id: "data", label: settingsStrings.tabs.data },
+  { id: "about", label: settingsStrings.tabs.about },
 ];
 
 const THEME_PRESETS: { value: ThemePreset; label: string; swatch: string }[] = [
-  { value: "dewdrop", label: "Dewdrop", swatch: "#638B80" },
-  { value: "midnight", label: "Midnight", swatch: "#3B66B0" },
-  { value: "lavender", label: "Lavender", swatch: "#7658A6" },
-  { value: "ocean", label: "Ocean", swatch: "#25788F" },
-  { value: "forest", label: "Forest", swatch: "#3F7A54" },
-  { value: "rose", label: "Rose", swatch: "#A84E68" },
-  { value: "sand", label: "Sand", swatch: "#8C6B3F" },
-  { value: "graphite", label: "Graphite", swatch: "#4C525C" },
+  { value: "dewdrop", label: settingsStrings.themePresets.dewdrop, swatch: "#638B80" },
+  { value: "midnight", label: settingsStrings.themePresets.midnight, swatch: "#3B66B0" },
+  { value: "lavender", label: settingsStrings.themePresets.lavender, swatch: "#7658A6" },
+  { value: "ocean", label: settingsStrings.themePresets.ocean, swatch: "#25788F" },
+  { value: "forest", label: settingsStrings.themePresets.forest, swatch: "#3F7A54" },
+  { value: "rose", label: settingsStrings.themePresets.rose, swatch: "#A84E68" },
+  { value: "sand", label: settingsStrings.themePresets.sand, swatch: "#8C6B3F" },
+  { value: "graphite", label: settingsStrings.themePresets.graphite, swatch: "#4C525C" },
 ];
 
 const THEME_OPTIONS: { value: ThemeMode; label: string }[] = [
-  { value: "system", label: "System" },
-  { value: "light", label: "Light" },
-  { value: "dark", label: "Dark" },
+  { value: "system", label: settingsStrings.themeModes.system },
+  { value: "light", label: settingsStrings.themeModes.light },
+  { value: "dark", label: settingsStrings.themeModes.dark },
 ];
 
 const ACCENT_OPTIONS: { value: AccentColor; label: string; swatch: string }[] = [
-  { value: "sage", label: "Sage", swatch: "#638B80" },
-  { value: "sky", label: "Sky", swatch: "#4B7F9E" },
-  { value: "sand", label: "Sand", swatch: "#8C704B" },
-  { value: "slate", label: "Slate", swatch: "#596370" },
+  { value: "sage", label: settingsStrings.accentColors.sage, swatch: "#638B80" },
+  { value: "sky", label: settingsStrings.accentColors.sky, swatch: "#4B7F9E" },
+  { value: "sand", label: settingsStrings.accentColors.sand, swatch: "#8C704B" },
+  { value: "slate", label: settingsStrings.accentColors.slate, swatch: "#596370" },
 ];
 
 const MATERIAL_OPTIONS: { value: BackgroundMaterial; label: string }[] = [
-  { value: "frosted", label: "Frosted" },
-  { value: "translucent", label: "Glass" },
-  { value: "solid", label: "Solid" },
+  { value: "frosted", label: settingsStrings.materials.frosted },
+  { value: "translucent", label: settingsStrings.materials.glass },
+  { value: "solid", label: settingsStrings.materials.solid },
 ];
 
 const RADIUS_OPTIONS: { value: CornerRadiusPreset; label: string }[] = [
-  { value: "sharp", label: "Sharp" },
-  { value: "rounded", label: "Rounded" },
-  { value: "pill", label: "Pill" },
+  { value: "sharp", label: settingsStrings.radii.sharp },
+  { value: "rounded", label: settingsStrings.radii.rounded },
+  { value: "pill", label: settingsStrings.radii.pill },
 ];
 
 const FONT_OPTIONS: { value: FontFamilyPreset; label: string }[] = [
-  { value: "system", label: "System default" },
-  { value: "segoeUi", label: "Segoe UI" },
-  { value: "segoeUiVariable", label: "Segoe UI Variable" },
-  { value: "inter", label: "Inter" },
-  { value: "mono", label: "Monospace" },
+  { value: "system", label: settingsStrings.fonts.systemDefault },
+  { value: "segoeUi", label: settingsStrings.fonts.segoeUi },
+  { value: "segoeUiVariable", label: settingsStrings.fonts.segoeUiVariable },
+  { value: "inter", label: settingsStrings.fonts.inter },
+  { value: "mono", label: settingsStrings.fonts.monospace },
 ];
 
 const FONT_SIZE_OPTIONS: { value: FontSizePreset; label: string }[] = [
-  { value: "small", label: "Small" },
-  { value: "default", label: "Default" },
-  { value: "large", label: "Large" },
-  { value: "extraLarge", label: "XL" },
+  { value: "small", label: settingsStrings.fontSizes.small },
+  { value: "default", label: settingsStrings.fontSizes.default },
+  { value: "large", label: settingsStrings.fontSizes.large },
+  { value: "extraLarge", label: settingsStrings.fontSizes.xl },
 ];
 
 const DENSITY_OPTIONS: { value: TaskDensity; label: string }[] = [
-  { value: "compact", label: "Compact" },
-  { value: "comfortable", label: "Comfortable" },
-  { value: "spacious", label: "Spacious" },
+  { value: "compact", label: settingsStrings.densities.compact },
+  { value: "comfortable", label: settingsStrings.densities.comfortable },
+  { value: "spacious", label: settingsStrings.densities.spacious },
 ];
 
 interface SettingToggleProps {
@@ -278,7 +279,7 @@ export function SettingsPanel() {
     }
     const normalized = normalizeHexColor(raw);
     if (!normalized) {
-      setHexError("Enter a valid #RRGGBB color.");
+      setHexError(settingsStrings.appearance.invalidAccentHex);
       return;
     }
     setHexError(null);
@@ -289,7 +290,7 @@ export function SettingsPanel() {
     0,
     SETTINGS_TABS.findIndex((t) => t.id === settingsSection),
   );
-  const activeTabLabel = SETTINGS_TABS[activeTabIndex]?.label ?? "Appearance";
+  const activeTabLabel = SETTINGS_TABS[activeTabIndex]?.label ?? settingsStrings.tabs.appearance;
 
   useEffect(() => {
     if (!isCategoryMenuOpen) return;
@@ -339,7 +340,7 @@ export function SettingsPanel() {
 
   return (
     <section
-      aria-label="Settings"
+      aria-label={settingsStrings.navigation.settings}
       className="@container/settings dewdrop-panel-enter flex min-h-0 flex-1 flex-col overflow-hidden"
     >
       {/* Header + Adaptive Category Navigation */}
@@ -351,9 +352,11 @@ export function SettingsPanel() {
             className="dewdrop-focus inline-flex items-center gap-1.5 rounded-[var(--radius-sm)] px-2 py-1 text-[12.5px] font-medium text-[var(--text-secondary)] transition-colors duration-[var(--motion-hover)] hover:bg-[var(--surface-hover)] hover:text-[var(--text-primary)]"
           >
             <ArrowLeft className="h-3.5 w-3.5" aria-hidden="true" />
-            Back
+            {settingsStrings.navigation.back}
           </button>
-          <h2 className="text-[13px] font-semibold text-[var(--text-primary)]">Settings</h2>
+          <h2 className="text-[13px] font-semibold text-[var(--text-primary)]">
+            {settingsStrings.navigation.settings}
+          </h2>
           <span className="w-12" aria-hidden="true" />
         </div>
 
@@ -362,7 +365,7 @@ export function SettingsPanel() {
           <button
             ref={categoryButtonRef}
             type="button"
-            aria-label={`Settings category: ${activeTabLabel}`}
+            aria-label={settingsStrings.navigation.category(activeTabLabel)}
             aria-haspopup="listbox"
             aria-expanded={isCategoryMenuOpen}
             onClick={() => setIsCategoryMenuOpen((v) => !v)}
@@ -388,7 +391,7 @@ export function SettingsPanel() {
           {isCategoryMenuOpen && (
             <div
               role="listbox"
-              aria-label="Settings categories"
+              aria-label={settingsStrings.navigation.settingsCategories}
               className="dewdrop-panel-enter absolute top-full right-0 left-0 z-30 mt-1 grid grid-cols-2 gap-1 rounded-[var(--radius-md)] border border-[var(--border-subtle)] bg-[var(--surface-toast)] p-1.5 text-[var(--text-toast)] shadow-xl backdrop-blur-md"
             >
               {SETTINGS_TABS.map((tab) => {
@@ -422,7 +425,7 @@ export function SettingsPanel() {
         {/* Wide (>=400px): Multi-tab pill strip without horizontal scrollbar */}
         <div
           role="tablist"
-          aria-label="Settings sections"
+          aria-label={settingsStrings.navigation.settingsSections}
           className="hidden flex-wrap gap-1 @[400px]/settings:flex"
         >
           {SETTINGS_TABS.map((tab) => {
@@ -449,11 +452,15 @@ export function SettingsPanel() {
 
       <div className="dewdrop-scroll flex-1 space-y-3 overflow-x-hidden overflow-y-auto px-4 py-3">
         {settingsSection === "appearance" && (
-          <div role="tabpanel" aria-label="Appearance settings" className="space-y-3">
+          <div
+            role="tabpanel"
+            aria-label={settingsStrings.appearance.appearanceSettings}
+            className="space-y-3"
+          >
             {/* Theme Presets */}
             <div className="dewdrop-surface space-y-2 p-3">
               <span className="block text-[11px] font-semibold uppercase tracking-wider text-[var(--text-muted)]">
-                Theme preset
+                {settingsStrings.appearance.themePreset}
               </span>
               <div className="grid grid-cols-2 gap-1.5">
                 {THEME_PRESETS.map((preset) => {
@@ -491,7 +498,7 @@ export function SettingsPanel() {
               <div
                 className="grid grid-cols-3 gap-1.5 pt-1"
                 role="radiogroup"
-                aria-label="Theme mode"
+                aria-label={settingsStrings.appearance.themeMode}
               >
                 {THEME_OPTIONS.map((option) => {
                   const selected = preferences.theme === option.value;
@@ -519,7 +526,7 @@ export function SettingsPanel() {
             <div className="dewdrop-surface flex items-center justify-between gap-2 p-3">
               <div className="min-w-0 flex-1">
                 <span className="block text-[12px] font-medium text-[var(--text-primary)]">
-                  Custom background
+                  {settingsStrings.appearance.customBackground}
                 </span>
                 <span className="block truncate text-[11px] text-[var(--text-muted)]">
                   {(() => {
@@ -530,10 +537,10 @@ export function SettingsPanel() {
                       ? preset.label
                       : effectiveBg && effectiveBg.mode !== "default"
                         ? effectiveBg.mode
-                        : "Default";
+                        : settingsStrings.appearance.defaultBackground;
                     return activeWidget?.backgroundConfig
-                      ? `Custom (${label})`
-                      : `Inherits global (${label})`;
+                      ? settingsStrings.appearance.customBackgroundDescription(label)
+                      : settingsStrings.appearance.inheritedBackgroundDescription(label);
                   })()}
                 </span>
               </div>
@@ -543,14 +550,14 @@ export function SettingsPanel() {
                   onClick={() => setIsLibrarySubpage(true)}
                   className="dewdrop-focus inline-flex shrink-0 items-center gap-1 rounded-[var(--radius-sm)] bg-[var(--surface-hover)] px-2 py-1 text-[11.5px] font-medium text-[var(--text-primary)] hover:opacity-90"
                 >
-                  <span>Library</span>
+                  <span>{settingsStrings.appearance.library}</span>
                 </button>
                 <button
                   type="button"
                   onClick={() => setIsBackgroundSubpage(true)}
                   className="dewdrop-focus inline-flex shrink-0 items-center gap-1 rounded-[var(--radius-sm)] bg-[var(--accent-primary)] px-2.5 py-1 text-[11.5px] font-medium text-[var(--accent-contrast)] hover:opacity-90"
                 >
-                  <span>Customize</span>
+                  <span>{settingsStrings.appearance.customize}</span>
                   <ChevronRight className="h-3.5 w-3.5" aria-hidden="true" />
                 </button>
               </div>
@@ -560,7 +567,7 @@ export function SettingsPanel() {
             <div className="dewdrop-surface space-y-2.5 p-3">
               <div className="flex items-center justify-between">
                 <span className="text-[12px] font-medium text-[var(--text-primary)]">
-                  Accent color
+                  {settingsStrings.appearance.accentColor}
                 </span>
                 <div className="flex items-center gap-1.5">
                   {ACCENT_OPTIONS.map((accent) => {
@@ -570,7 +577,7 @@ export function SettingsPanel() {
                       <button
                         key={accent.value}
                         type="button"
-                        aria-label={`${accent.label} accent`}
+                        aria-label={settingsStrings.appearance.accentLabel(accent.label)}
                         aria-pressed={selected}
                         onClick={() => {
                           setHexDraft("");
@@ -602,7 +609,7 @@ export function SettingsPanel() {
 
               <div className="flex items-center gap-2">
                 <input
-                  aria-label="Custom accent color picker"
+                  aria-label={settingsStrings.appearance.customAccentColorPicker}
                   type="color"
                   value={normalizeHexColor(hexDraft) ?? "#638B80"}
                   onChange={(event) => {
@@ -613,9 +620,9 @@ export function SettingsPanel() {
                   className="dewdrop-focus h-7 w-8 shrink-0 cursor-pointer rounded border border-[var(--border-strong)] bg-transparent p-0.5"
                 />
                 <input
-                  aria-label="Custom accent hex code"
+                  aria-label={settingsStrings.appearance.customAccentHexCode}
                   type="text"
-                  placeholder="#638B80"
+                  placeholder={settingsStrings.appearance.accentHexPlaceholder}
                   maxLength={7}
                   value={hexDraft}
                   onChange={(event) => setHexDraft(event.target.value)}
@@ -637,7 +644,7 @@ export function SettingsPanel() {
                     }}
                     className="dewdrop-focus rounded px-2 py-1 text-[11px] text-[var(--text-secondary)] hover:bg-[var(--surface-hover)]"
                   >
-                    Reset
+                    {settingsStrings.appearance.reset}
                   </button>
                 )}
               </div>
@@ -653,7 +660,7 @@ export function SettingsPanel() {
               <div
                 className="grid grid-cols-3 gap-1"
                 role="radiogroup"
-                aria-label="Background material"
+                aria-label={settingsStrings.appearance.backgroundMaterial}
               >
                 {MATERIAL_OPTIONS.map((mat) => {
                   const selected = preferences.backgroundMaterial === mat.value;
@@ -679,7 +686,7 @@ export function SettingsPanel() {
               <div>
                 <div className="mb-1 flex items-center justify-between text-[12px]">
                   <label htmlFor="opacity-slider" className="text-[var(--text-primary)]">
-                    Background opacity
+                    {settingsStrings.appearance.backgroundOpacity}
                   </label>
                   <span className="tabular-nums text-[var(--text-secondary)]">
                     {preferences.backgroundMaterial === "solid"
@@ -703,7 +710,9 @@ export function SettingsPanel() {
               </div>
 
               <div className="flex items-center justify-between gap-2">
-                <span className="text-[12px] text-[var(--text-primary)]">Corner radius</span>
+                <span className="text-[12px] text-[var(--text-primary)]">
+                  {settingsStrings.appearance.cornerRadius}
+                </span>
                 <div className="flex gap-1">
                   {RADIUS_OPTIONS.map((r) => (
                     <button
@@ -731,7 +740,7 @@ export function SettingsPanel() {
                   htmlFor="font-family-select"
                   className="text-[12px] text-[var(--text-primary)]"
                 >
-                  Font
+                  {settingsStrings.appearance.font}
                 </label>
                 <select
                   id="font-family-select"
@@ -750,7 +759,9 @@ export function SettingsPanel() {
               </div>
 
               <div className="flex items-center justify-between gap-2">
-                <span className="text-[12px] text-[var(--text-primary)]">Font size</span>
+                <span className="text-[12px] text-[var(--text-primary)]">
+                  {settingsStrings.appearance.fontSize}
+                </span>
                 <div className="flex gap-1">
                   {FONT_SIZE_OPTIONS.map((fs) => (
                     <button
@@ -771,7 +782,9 @@ export function SettingsPanel() {
               </div>
 
               <div className="flex items-center justify-between gap-2">
-                <span className="text-[12px] text-[var(--text-primary)]">Density</span>
+                <span className="text-[12px] text-[var(--text-primary)]">
+                  {settingsStrings.appearance.density}
+                </span>
                 <div className="flex gap-1">
                   {DENSITY_OPTIONS.map((d) => (
                     <button
@@ -792,7 +805,7 @@ export function SettingsPanel() {
               </div>
 
               <SettingToggle
-                label="Reduce motion"
+                label={settingsStrings.appearance.reduceMotion}
                 checked={preferences.reduceMotion}
                 onChange={(checked) => void updatePreferences({ reduceMotion: checked })}
               />
@@ -808,51 +821,55 @@ export function SettingsPanel() {
               className="dewdrop-focus flex w-full items-center justify-center gap-1.5 rounded-[var(--radius-sm)] border border-[var(--border-subtle)] px-3 py-1.5 text-[11.5px] font-medium text-[var(--text-secondary)] hover:bg-[var(--surface-hover)] hover:text-[var(--text-primary)]"
             >
               <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
-              Reset appearance to defaults
+              {settingsStrings.appearance.resetAppearanceToDefaults}
             </button>
           </div>
         )}
 
         {settingsSection === "general" && (
-          <div role="tabpanel" aria-label="General settings" className="space-y-3">
+          <div
+            role="tabpanel"
+            aria-label={settingsStrings.general.generalSettings}
+            className="space-y-3"
+          >
             <div className="dewdrop-surface space-y-1 p-3">
               <SettingToggle
-                label="Always on top"
+                label={settingsStrings.general.alwaysOnTop}
                 checked={preferences.alwaysOnTop}
                 onChange={(checked) => void updatePreferences({ alwaysOnTop: checked })}
               />
               <SettingToggle
-                label="Launch at startup"
+                label={settingsStrings.general.launchAtStartup}
                 checked={preferences.launchAtStartup}
                 onChange={(checked) => void updatePreferences({ launchAtStartup: checked })}
               />
               <SettingToggle
-                label="Remember window position"
+                label={settingsStrings.general.rememberWindowPosition}
                 checked={preferences.rememberPosition}
                 onChange={(checked) => void updatePreferences({ rememberPosition: checked })}
               />
               <SettingToggle
-                label="Remember window size"
+                label={settingsStrings.general.rememberWindowSize}
                 checked={preferences.rememberSize}
                 onChange={(checked) => void updatePreferences({ rememberSize: checked })}
               />
               <SettingToggle
-                label="Lock widget position"
+                label={settingsStrings.general.lockWidgetPosition}
                 checked={preferences.lockPosition}
                 onChange={(checked) => void updatePreferences({ lockPosition: checked })}
               />
               <SettingToggle
-                label="Lock widget size"
+                label={settingsStrings.general.lockWidgetSize}
                 checked={preferences.lockSize}
                 onChange={(checked) => void updatePreferences({ lockSize: checked })}
               />
               <SettingToggle
-                label="Auto-focus task input when opened"
+                label={settingsStrings.general.autoFocusTaskInputWhenOpened}
                 checked={preferences.autoFocusComposer}
                 onChange={(checked) => void updatePreferences({ autoFocusComposer: checked })}
               />
               <SettingToggle
-                label="Show remaining task count"
+                label={settingsStrings.general.showRemainingTaskCount}
                 checked={preferences.showTaskCount}
                 onChange={(checked) => void updatePreferences({ showTaskCount: checked })}
               />
@@ -860,7 +877,9 @@ export function SettingsPanel() {
 
             <div className="dewdrop-surface space-y-1.5 p-3">
               <div className="flex items-center justify-between gap-2">
-                <span className="text-[11px] font-medium text-[var(--text-muted)]">Status</span>
+                <span className="text-[11px] font-medium text-[var(--text-muted)]">
+                  {settingsStrings.general.status}
+                </span>
                 <span
                   className={`text-[11px] font-medium ${
                     !preferences.globalShortcutEnabled
@@ -871,26 +890,30 @@ export function SettingsPanel() {
                   }`}
                 >
                   {!preferences.globalShortcutEnabled
-                    ? "Disabled"
+                    ? settingsStrings.general.disabled
                     : shortcutStatus?.registered === false
                       ? shortcutStatus.conflict
-                        ? "Conflict"
-                        : "Not registered"
-                      : "Registered"}
+                        ? settingsStrings.general.conflict
+                        : settingsStrings.general.notRegistered
+                      : settingsStrings.general.registered}
                 </span>
               </div>
               <SettingToggle
-                label="Global summon shortcut"
+                label={settingsStrings.general.globalSummonShortcut}
                 checked={preferences.globalShortcutEnabled}
                 onChange={(checked) => void updatePreferences({ globalShortcutEnabled: checked })}
               />
               {preferences.globalShortcutEnabled && (
                 <div className="flex items-center gap-1.5">
                   <input
-                    aria-label="Global keyboard shortcut"
+                    aria-label={settingsStrings.general.globalKeyboardShortcut}
                     type="text"
                     readOnly
-                    value={isCapturingShortcut ? "Press shortcut..." : preferences.globalShortcut}
+                    value={
+                      isCapturingShortcut
+                        ? settingsStrings.general.pressShortcut
+                        : preferences.globalShortcut
+                    }
                     onFocus={() => setIsCapturingShortcut(true)}
                     onBlur={() => setIsCapturingShortcut(false)}
                     onKeyDown={handleShortcutKeyDown}
@@ -902,13 +925,13 @@ export function SettingsPanel() {
                       onClick={() => void retryGlobalShortcut()}
                       className="dewdrop-focus shrink-0 rounded-[var(--radius-sm)] border border-[var(--border-subtle)] px-2 py-1 text-[11px] font-medium text-[var(--text-primary)] hover:bg-[var(--surface-hover)]"
                     >
-                      Retry
+                      {settingsStrings.general.retry}
                     </button>
                   )}
                   <button
                     type="button"
-                    aria-label="Reset global shortcut"
-                    title="Reset to Ctrl+Shift+Space"
+                    aria-label={settingsStrings.general.resetGlobalShortcut}
+                    title={settingsStrings.general.resetGlobalShortcutTitle}
                     onClick={() => void updatePreferences({ globalShortcut: "Ctrl+Shift+Space" })}
                     className="dewdrop-focus inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-[var(--radius-sm)] text-[var(--text-muted)] hover:bg-[var(--surface-hover)] hover:text-[var(--text-primary)]"
                   >
@@ -934,7 +957,7 @@ export function SettingsPanel() {
             <div className="dewdrop-surface space-y-2 p-3">
               <div className="flex items-center justify-between gap-2">
                 <span className="text-[11px] font-semibold uppercase tracking-wider text-[var(--text-muted)]">
-                  Quick Capture
+                  {settingsStrings.general.quickCapture}
                 </span>
                 <span
                   className={`text-[11px] font-medium ${
@@ -946,27 +969,29 @@ export function SettingsPanel() {
                   }`}
                 >
                   {!preferences.quickCaptureEnabled
-                    ? "Disabled"
+                    ? settingsStrings.general.disabled
                     : quickCaptureShortcutStatus?.registered === false
                       ? quickCaptureShortcutStatus.conflict
-                        ? "Conflict"
-                        : "Not registered"
-                      : "Registered"}
+                        ? settingsStrings.general.conflict
+                        : settingsStrings.general.notRegistered
+                      : settingsStrings.general.registered}
                 </span>
               </div>
               <SettingToggle
-                label="Quick Capture shortcut"
+                label={settingsStrings.general.quickCaptureShortcut}
                 checked={preferences.quickCaptureEnabled}
                 onChange={(checked) => void updatePreferences({ quickCaptureEnabled: checked })}
               />
               {preferences.quickCaptureEnabled && (
                 <div className="flex items-center gap-1.5">
                   <input
-                    aria-label="Quick Capture keyboard shortcut"
+                    aria-label={settingsStrings.general.quickCaptureKeyboardShortcut}
                     type="text"
                     readOnly
                     value={
-                      isCapturingQcShortcut ? "Press shortcut..." : preferences.quickCaptureShortcut
+                      isCapturingQcShortcut
+                        ? settingsStrings.general.pressShortcut
+                        : preferences.quickCaptureShortcut
                     }
                     onFocus={() => setIsCapturingQcShortcut(true)}
                     onBlur={() => setIsCapturingQcShortcut(false)}
@@ -979,13 +1004,13 @@ export function SettingsPanel() {
                       onClick={() => void retryQuickCaptureShortcut()}
                       className="dewdrop-focus shrink-0 rounded-[var(--radius-sm)] border border-[var(--border-subtle)] px-2 py-1 text-[11px] font-medium text-[var(--text-primary)] hover:bg-[var(--surface-hover)]"
                     >
-                      Retry
+                      {settingsStrings.general.retry}
                     </button>
                   )}
                   <button
                     type="button"
-                    aria-label="Reset Quick Capture shortcut"
-                    title="Reset to Ctrl+Shift+A"
+                    aria-label={settingsStrings.general.resetQuickCaptureShortcut}
+                    title={settingsStrings.general.resetQuickCaptureShortcutTitle}
                     onClick={() => void updatePreferences({ quickCaptureShortcut: "Ctrl+Shift+A" })}
                     className="dewdrop-focus inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-[var(--radius-sm)] text-[var(--text-muted)] hover:bg-[var(--surface-hover)] hover:text-[var(--text-primary)]"
                   >
@@ -1004,7 +1029,7 @@ export function SettingsPanel() {
 
               <div className="flex items-center justify-between gap-2 pt-0.5">
                 <label htmlFor="qc-default-list" className="text-[12px] text-[var(--text-primary)]">
-                  Default list
+                  {settingsStrings.general.defaultList}
                 </label>
                 <select
                   id="qc-default-list"
@@ -1018,7 +1043,7 @@ export function SettingsPanel() {
                   }
                   className="dewdrop-focus max-w-[140px] rounded-[var(--radius-sm)] border border-[var(--border-subtle)] bg-[var(--surface-hover)] px-2 py-1 text-[11.5px] text-[var(--text-primary)]"
                 >
-                  <option value="">Active list</option>
+                  <option value="">{settingsStrings.general.activeList}</option>
                   {lists.map((l) => (
                     <option key={l.id} value={l.id}>
                       {l.name}
@@ -1027,19 +1052,19 @@ export function SettingsPanel() {
                 </select>
               </div>
               <SettingToggle
-                label="Remember last selected list"
+                label={settingsStrings.general.rememberLastSelectedList}
                 checked={preferences.quickCaptureRememberLastList}
                 onChange={(checked) =>
                   void updatePreferences({ quickCaptureRememberLastList: checked })
                 }
               />
               <SettingToggle
-                label="Keep open after saving"
+                label={settingsStrings.general.keepOpenAfterSaving}
                 checked={preferences.quickCaptureKeepOpen}
                 onChange={(checked) => void updatePreferences({ quickCaptureKeepOpen: checked })}
               />
               <SettingToggle
-                label="Preserve unsaved draft"
+                label={settingsStrings.general.preserveUnsavedDraft}
                 checked={preferences.quickCapturePreserveDraft}
                 onChange={(checked) =>
                   void updatePreferences({ quickCapturePreserveDraft: checked })
@@ -1050,45 +1075,49 @@ export function SettingsPanel() {
                 onClick={() => void openQuickCapture()}
                 className="dewdrop-focus w-full rounded-[var(--radius-sm)] border border-[var(--border-subtle)] px-2.5 py-1.5 text-[11.5px] font-medium text-[var(--text-primary)] hover:bg-[var(--surface-hover)]"
               >
-                Test Quick Capture
+                {settingsStrings.general.testQuickCapture}
               </button>
             </div>
           </div>
         )}
 
         {settingsSection === "tasks" && (
-          <div role="tabpanel" aria-label="Task settings" className="dewdrop-surface space-y-1 p-3">
+          <div
+            role="tabpanel"
+            aria-label={settingsStrings.tasks.taskSettings}
+            className="dewdrop-surface space-y-1 p-3"
+          >
             <SettingToggle
-              label="Show completed tasks"
+              label={settingsStrings.tasks.showCompletedTasks}
               checked={preferences.showCompleted}
               onChange={(checked) => void updatePreferences({ showCompleted: checked })}
             />
             <SettingToggle
-              label="Move completed tasks to bottom"
+              label={settingsStrings.tasks.moveCompletedTasksToBottom}
               checked={preferences.moveCompletedToBottom}
               onChange={(checked) => void updatePreferences({ moveCompletedToBottom: checked })}
             />
             <SettingToggle
-              label="Sort tasks by priority"
+              label={settingsStrings.tasks.sortTasksByPriority}
               checked={preferences.sortByPriority}
               onChange={(checked) => void updatePreferences({ sortByPriority: checked })}
             />
             <SettingToggle
-              label="Smart date parsing"
+              label={settingsStrings.tasks.smartDateParsing}
               checked={preferences.smartParsingEnabled}
               onChange={(checked) => void updatePreferences({ smartParsingEnabled: checked })}
             />
             <div className="border-t border-[var(--border-subtle)] pt-2">
               <p className="mb-1 text-[10.5px] font-semibold uppercase tracking-wider text-[var(--text-muted)]">
-                Subtasks
+                {settingsStrings.tasks.subtasks}
               </p>
               <SettingToggle
-                label="Show progress bars"
+                label={settingsStrings.tasks.showProgressBars}
                 checked={preferences.showSubtaskProgress}
                 onChange={(checked) => void updatePreferences({ showSubtaskProgress: checked })}
               />
               <SettingToggle
-                label="Automatically complete parent tasks"
+                label={settingsStrings.tasks.automaticallyCompleteParentTasks}
                 checked={preferences.autoCompleteParentOnSubtasks}
                 onChange={(checked) =>
                   void updatePreferences({ autoCompleteParentOnSubtasks: checked })
@@ -1097,15 +1126,15 @@ export function SettingsPanel() {
             </div>
             <div className="border-t border-[var(--border-subtle)] pt-2">
               <p className="mb-1 text-[10.5px] font-semibold uppercase tracking-wider text-[var(--text-muted)]">
-                Tags
+                {settingsStrings.tasks.tags}
               </p>
               <SettingToggle
-                label="Recognize hashtags while typing"
+                label={settingsStrings.tasks.recognizeHashtagsWhileTyping}
                 checked={preferences.smartHashtagsEnabled}
                 onChange={(checked) => void updatePreferences({ smartHashtagsEnabled: checked })}
               />
               <SettingToggle
-                label="Show tags on task rows"
+                label={settingsStrings.tasks.showTagsOnTaskRows}
                 checked={preferences.showTagsOnTasks}
                 onChange={(checked) => void updatePreferences({ showTagsOnTasks: checked })}
               />
@@ -1119,11 +1148,11 @@ export function SettingsPanel() {
         {settingsSection === "reminders" && (
           <div
             role="tabpanel"
-            aria-label="Reminder settings"
+            aria-label={settingsStrings.reminders.reminderSettings}
             className="dewdrop-surface space-y-2 p-3"
           >
             <SettingToggle
-              label="Enable reminders"
+              label={settingsStrings.reminders.enableReminders}
               checked={preferences.remindersEnabled}
               onChange={(checked) => void updatePreferences({ remindersEnabled: checked })}
             />
@@ -1133,7 +1162,7 @@ export function SettingsPanel() {
                 htmlFor="default-reminder-time"
                 className="text-[12.5px] text-[var(--text-primary)]"
               >
-                Default reminder time
+                {settingsStrings.reminders.defaultReminderTime}
               </label>
               <input
                 id="default-reminder-time"
@@ -1149,13 +1178,13 @@ export function SettingsPanel() {
             </div>
 
             <SettingToggle
-              label="Notification sound"
+              label={settingsStrings.reminders.notificationSound}
               checked={preferences.reminderSoundEnabled}
               onChange={(checked) => void updatePreferences({ reminderSoundEnabled: checked })}
             />
 
             <SettingToggle
-              label="Quiet hours"
+              label={settingsStrings.reminders.quietHours}
               checked={preferences.quietHoursEnabled}
               onChange={(checked) => void updatePreferences({ quietHoursEnabled: checked })}
             />
@@ -1163,7 +1192,7 @@ export function SettingsPanel() {
             {preferences.quietHoursEnabled && (
               <div className="flex items-center justify-between gap-2 pl-2 text-[11.5px] text-[var(--text-secondary)]">
                 <input
-                  aria-label="Quiet hours start"
+                  aria-label={settingsStrings.reminders.quietHoursStart}
                   type="time"
                   value={preferences.quietHoursStart}
                   onChange={(event) => {
@@ -1173,9 +1202,9 @@ export function SettingsPanel() {
                   }}
                   className="dewdrop-focus rounded-[var(--radius-sm)] border border-[var(--border-subtle)] bg-[var(--surface-hover)] px-2 py-0.5 text-[11.5px] text-[var(--text-primary)]"
                 />
-                <span>to</span>
+                <span>{settingsStrings.reminders.to}</span>
                 <input
-                  aria-label="Quiet hours end"
+                  aria-label={settingsStrings.reminders.quietHoursEnd}
                   type="time"
                   value={preferences.quietHoursEnd}
                   onChange={(event) => {
@@ -1193,7 +1222,7 @@ export function SettingsPanel() {
                 htmlFor="missed-reminder-select"
                 className="text-[12.5px] text-[var(--text-primary)]"
               >
-                Missed reminders
+                {settingsStrings.reminders.missedReminders}
               </label>
               <select
                 id="missed-reminder-select"
@@ -1205,13 +1234,13 @@ export function SettingsPanel() {
                 }
                 className="dewdrop-focus rounded-[var(--radius-sm)] border border-[var(--border-subtle)] bg-[var(--surface-hover)] px-2 py-1 text-[11.5px] text-[var(--text-primary)]"
               >
-                <option value="notifyOnce">Notify once</option>
-                <option value="skip">Skip missed</option>
+                <option value="notifyOnce">{settingsStrings.reminders.notifyOnce}</option>
+                <option value="skip">{settingsStrings.reminders.skipMissed}</option>
               </select>
             </div>
 
             <SettingToggle
-              label="Show task titles in notifications"
+              label={settingsStrings.reminders.showTaskTitlesInNotifications}
               checked={preferences.showTaskTitleInNotifications}
               onChange={(checked) =>
                 void updatePreferences({ showTaskTitleInNotifications: checked })
@@ -1231,15 +1260,17 @@ export function SettingsPanel() {
                       aria-hidden="true"
                     />
                     <div className="space-y-0.5">
-                      <p className="font-medium">Windows notifications are disabled</p>
+                      <p className="font-medium">
+                        {settingsStrings.reminders.windowsNotificationsAreDisabled}
+                      </p>
                       <p className="text-[11px] text-[var(--text-secondary)]">
                         {notificationDiagnostics.restrictionReason === "app_disabled"
-                          ? "Per-app notifications for Dewdrop are turned off in Windows Settings. Reminders and Focus alerts may not appear until enabled."
-                          : "Reminders and Focus alerts may not appear until you enable notifications in Windows Settings."}
+                          ? settingsStrings.reminders.appNotificationsDisabledDescription
+                          : settingsStrings.reminders.globalNotificationsDisabledDescription}
                       </p>
                       {!preferences.remindersEnabled && (
                         <p className="text-[10.5px] text-[var(--text-muted)]">
-                          Dewdrop reminders are also turned off above.
+                          {settingsStrings.reminders.remindersAlsoDisabled}
                         </p>
                       )}
                     </div>
@@ -1252,16 +1283,18 @@ export function SettingsPanel() {
                   className="flex items-center justify-between gap-2 text-[11px] text-[var(--text-muted)]"
                 >
                   <span>
-                    Windows notifications:{" "}
+                    {settingsStrings.reminders.windowsNotifications}{" "}
                     <span className="font-medium text-[var(--text-secondary)]">
                       {notificationDiagnostics?.status === "available"
-                        ? "Available"
-                        : "Status unavailable"}
+                        ? settingsStrings.reminders.available
+                        : settingsStrings.reminders.statusUnavailable}
                     </span>
                     {notificationDiagnostics?.status === "available" &&
-                      " (subject to Focus Assist)"}
+                      settingsStrings.reminders.focusAssistSuffix}
                   </span>
-                  <span className="capitalize">Permission: {permissionState}</span>
+                  <span className="capitalize">
+                    {settingsStrings.reminders.permission(permissionState)}
+                  </span>
                 </div>
               )}
 
@@ -1279,14 +1312,14 @@ export function SettingsPanel() {
                           text:
                             err instanceof Error
                               ? err.message
-                              : "Could not open Windows notification settings.",
+                              : settingsStrings.reminders.openNotificationSettingsError,
                         });
                       }
                     }}
                     className="dewdrop-focus inline-flex items-center gap-1 rounded-[var(--radius-sm)] bg-[var(--accent-soft)] px-2 py-1 text-[11px] font-medium text-[var(--text-primary)] hover:opacity-90"
                   >
                     <ExternalLink className="h-3 w-3" aria-hidden="true" />
-                    Open Windows Settings
+                    {settingsStrings.reminders.openWindowsSettings}
                   </button>
                 )}
 
@@ -1301,30 +1334,32 @@ export function SettingsPanel() {
                         notificationDiagnostics?.status === "disabled"
                           ? {
                               tone: "warning",
-                              text: "Sent to Windows, but Windows notifications are currently disabled.",
+                              text: settingsStrings.reminders.notificationSentWhileDisabled,
                             }
                           : {
                               tone: "info",
-                              text: "Test notification sent to Windows (delivery depends on Focus Assist).",
+                              text: settingsStrings.reminders.testNotificationSent,
                             },
                       );
                     } catch (err) {
                       setNotificationFeedback({
                         tone: "error",
                         text:
-                          err instanceof Error ? err.message : "Failed to send test notification.",
+                          err instanceof Error
+                            ? err.message
+                            : settingsStrings.reminders.testNotificationError,
                       });
                     }
                   }}
                   className="dewdrop-focus inline-flex items-center gap-1 rounded-[var(--radius-sm)] bg-[var(--surface-hover)] px-2 py-1 text-[11px] font-medium text-[var(--text-primary)] hover:bg-[var(--accent-soft)]"
                 >
                   <Bell className="h-3 w-3" aria-hidden="true" />
-                  Send Test Notification
+                  {settingsStrings.reminders.sendTestNotification}
                 </button>
 
                 <button
                   type="button"
-                  aria-label="Refresh notification status"
+                  aria-label={settingsStrings.reminders.refreshNotificationStatus}
                   disabled={isRefreshingDiagnostics}
                   onClick={() => void refreshNotificationDiagnostics()}
                   className="dewdrop-focus inline-flex items-center gap-1 rounded-[var(--radius-sm)] bg-[var(--surface-hover)] px-2 py-1 text-[11px] text-[var(--text-secondary)] hover:text-[var(--text-primary)] disabled:opacity-50"
@@ -1333,7 +1368,7 @@ export function SettingsPanel() {
                     className={`h-3 w-3 ${isRefreshingDiagnostics ? "animate-spin" : ""}`}
                     aria-hidden="true"
                   />
-                  Refresh status
+                  {settingsStrings.reminders.refreshStatus}
                 </button>
               </div>
 
@@ -1357,14 +1392,14 @@ export function SettingsPanel() {
         {settingsSection === "focus" && (
           <div
             role="tabpanel"
-            aria-label="Focus settings"
+            aria-label={settingsStrings.focus.focusSettings}
             className="dewdrop-surface space-y-2.5 p-3"
           >
             <div className="grid grid-cols-2 gap-2">
               <label className="space-y-1 text-[11.5px] text-[var(--text-secondary)]">
-                <span>Focus (min)</span>
+                <span>{settingsStrings.focus.focusMin}</span>
                 <input
-                  aria-label="Focus duration minutes"
+                  aria-label={settingsStrings.focus.focusDurationMinutes}
                   type="number"
                   min={1}
                   max={180}
@@ -1379,9 +1414,9 @@ export function SettingsPanel() {
                 />
               </label>
               <label className="space-y-1 text-[11.5px] text-[var(--text-secondary)]">
-                <span>Short break (min)</span>
+                <span>{settingsStrings.focus.shortBreakMin}</span>
                 <input
-                  aria-label="Short break duration minutes"
+                  aria-label={settingsStrings.focus.shortBreakDurationMinutes}
                   type="number"
                   min={1}
                   max={60}
@@ -1396,9 +1431,9 @@ export function SettingsPanel() {
                 />
               </label>
               <label className="space-y-1 text-[11.5px] text-[var(--text-secondary)]">
-                <span>Long break (min)</span>
+                <span>{settingsStrings.focus.longBreakMin}</span>
                 <input
-                  aria-label="Long break duration minutes"
+                  aria-label={settingsStrings.focus.longBreakDurationMinutes}
                   type="number"
                   min={1}
                   max={90}
@@ -1413,9 +1448,9 @@ export function SettingsPanel() {
                 />
               </label>
               <label className="space-y-1 text-[11.5px] text-[var(--text-secondary)]">
-                <span>Sessions / long break</span>
+                <span>{settingsStrings.focus.sessionsLongBreak}</span>
                 <input
-                  aria-label="Sessions before long break"
+                  aria-label={settingsStrings.focus.sessionsBeforeLongBreak}
                   type="number"
                   min={1}
                   max={12}
@@ -1433,29 +1468,29 @@ export function SettingsPanel() {
 
             <div className="space-y-1 border-t border-[var(--border-subtle)] pt-2">
               <SettingToggle
-                label="Auto-start breaks"
+                label={settingsStrings.focus.autoStartBreaks}
                 checked={preferences.focusAutoStartBreaks}
                 onChange={(checked) => void updatePreferences({ focusAutoStartBreaks: checked })}
               />
               <SettingToggle
-                label="Auto-start next focus session"
+                label={settingsStrings.focus.autoStartNextFocusSession}
                 checked={preferences.focusAutoStartNext}
                 onChange={(checked) => void updatePreferences({ focusAutoStartNext: checked })}
               />
               <SettingToggle
-                label="Completion notifications"
+                label={settingsStrings.focus.completionNotifications}
                 checked={preferences.focusNotificationsEnabled}
                 onChange={(checked) =>
                   void updatePreferences({ focusNotificationsEnabled: checked })
                 }
               />
               <SettingToggle
-                label="Completion sound"
+                label={settingsStrings.focus.completionSound}
                 checked={preferences.focusSoundEnabled}
                 onChange={(checked) => void updatePreferences({ focusSoundEnabled: checked })}
               />
               <p className="text-[10.5px] text-[var(--text-muted)]">
-                Uses the Windows notification sound when completion notifications are enabled.
+                {settingsStrings.focus.completionSoundDescription}
               </p>
             </div>
 
@@ -1465,7 +1500,7 @@ export function SettingsPanel() {
               className="dewdrop-focus flex w-full items-center justify-center gap-1.5 rounded-[var(--radius-sm)] border border-[var(--border-subtle)] px-3 py-1.5 text-[11.5px] font-medium text-[var(--text-secondary)] hover:bg-[var(--surface-hover)] hover:text-[var(--text-primary)]"
             >
               <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
-              Reset focus preferences to defaults
+              {settingsStrings.focus.resetFocusPreferencesToDefaults}
             </button>
           </div>
         )}
@@ -1473,27 +1508,27 @@ export function SettingsPanel() {
         {settingsSection === "time" && (
           <div
             role="tabpanel"
-            aria-label="Time tracking settings"
+            aria-label={settingsStrings.time.timeTrackingSettings}
             className="dewdrop-surface space-y-2 p-3"
           >
             <div className="space-y-1">
               <SettingToggle
-                label="Show tracked time on task rows"
+                label={settingsStrings.time.showTrackedTimeOnTaskRows}
                 checked={preferences.showTrackedTimeOnTasks}
                 onChange={(checked) => void updatePreferences({ showTrackedTimeOnTasks: checked })}
               />
               <SettingToggle
-                label="Show task estimates"
+                label={settingsStrings.time.showTaskEstimates}
                 checked={preferences.showTaskEstimates}
                 onChange={(checked) => void updatePreferences({ showTaskEstimates: checked })}
               />
               <SettingToggle
-                label="Show estimate progress bar"
+                label={settingsStrings.time.showEstimateProgressBar}
                 checked={preferences.showEstimateProgress}
                 onChange={(checked) => void updatePreferences({ showEstimateProgress: checked })}
               />
               <SettingToggle
-                label="Include Pomodoro focus time in totals"
+                label={settingsStrings.time.includePomodoroFocusTimeInTotals}
                 checked={preferences.includeFocusInTimeTotals}
                 onChange={async (checked) => {
                   await updatePreferences({ includeFocusInTimeTotals: checked });
@@ -1501,7 +1536,7 @@ export function SettingsPanel() {
                 }}
               />
               <SettingToggle
-                label="Confirm before switching active timers"
+                label={settingsStrings.time.confirmBeforeSwitchingActiveTimers}
                 checked={preferences.confirmTimerSwitch}
                 onChange={(checked) => void updatePreferences({ confirmTimerSwitch: checked })}
               />
@@ -1513,7 +1548,7 @@ export function SettingsPanel() {
               className="dewdrop-focus flex w-full items-center justify-center gap-1.5 rounded-[var(--radius-sm)] border border-[var(--border-subtle)] px-3 py-1.5 text-[11.5px] font-medium text-[var(--text-secondary)] hover:bg-[var(--surface-hover)] hover:text-[var(--text-primary)]"
             >
               <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
-              Reset time tracking preferences
+              {settingsStrings.time.resetTimeTrackingPreferences}
             </button>
           </div>
         )}
@@ -1521,7 +1556,7 @@ export function SettingsPanel() {
         {settingsSection === "data" && (
           <div
             role="tabpanel"
-            aria-label="Data and backup settings"
+            aria-label={settingsStrings.data.dataAndBackupSettings}
             className="dewdrop-surface space-y-2 p-3"
           >
             <label className="flex cursor-pointer items-start gap-2 rounded-[var(--radius-sm)] bg-[var(--surface-row)] p-2 text-[11px]">
@@ -1532,13 +1567,11 @@ export function SettingsPanel() {
                 className="mt-0.5 h-3.5 w-3.5 shrink-0 accent-[var(--accent-primary)]"
               />
               <span className="leading-snug text-[var(--text-secondary)]">
-                Include background images in JSON backup (increases file size and may include
-                personal photos).
+                {settingsStrings.data.includeBackupImagesDescription}
               </span>
             </label>
             <p className="px-1 text-[10.5px] leading-snug text-[var(--text-muted)]">
-              Local file and folder attachments are stored as path references only and are not
-              copied into backups.
+              {settingsStrings.data.attachmentsBackupDescription}
             </p>
             <div className="grid grid-cols-2 gap-1.5">
               <button
@@ -1547,12 +1580,12 @@ export function SettingsPanel() {
                   clearError();
                   setBackupStatus(null);
                   const savedPath = await exportBackupJson(includeBackupImages);
-                  if (savedPath) setBackupStatus("Saved JSON backup.");
+                  if (savedPath) setBackupStatus(settingsStrings.data.savedJsonBackup);
                 }}
                 className="dewdrop-focus inline-flex items-center justify-center gap-1.5 rounded-[var(--radius-sm)] bg-[var(--surface-hover)] px-2 py-1.5 text-[11.5px] font-medium text-[var(--text-primary)] hover:bg-[var(--accent-soft)]"
               >
                 <Download className="h-3.5 w-3.5" aria-hidden="true" />
-                Export JSON
+                {settingsStrings.data.exportJson}
               </button>
               <button
                 type="button"
@@ -1560,12 +1593,12 @@ export function SettingsPanel() {
                   clearError();
                   setBackupStatus(null);
                   const savedPath = await exportBackupMarkdown();
-                  if (savedPath) setBackupStatus("Saved Markdown export.");
+                  if (savedPath) setBackupStatus(settingsStrings.data.savedMarkdownExport);
                 }}
                 className="dewdrop-focus inline-flex items-center justify-center gap-1.5 rounded-[var(--radius-sm)] bg-[var(--surface-hover)] px-2 py-1.5 text-[11.5px] font-medium text-[var(--text-primary)] hover:bg-[var(--accent-soft)]"
               >
                 <FileText className="h-3.5 w-3.5" aria-hidden="true" />
-                Markdown
+                {settingsStrings.data.markdown}
               </button>
             </div>
 
@@ -1582,13 +1615,13 @@ export function SettingsPanel() {
               className="dewdrop-focus flex w-full items-center justify-center gap-1.5 rounded-[var(--radius-sm)] border border-[var(--border-subtle)] px-2 py-1.5 text-[11.5px] font-medium text-[var(--text-primary)] hover:bg-[var(--surface-hover)]"
             >
               <Upload className="h-3.5 w-3.5" aria-hidden="true" />
-              Import Backup...
+              {settingsStrings.data.importBackup}
             </button>
 
             {backupPreview && (
               <div className="space-y-2 rounded-[var(--radius-sm)] border border-[var(--border-subtle)] bg-[var(--surface-hover)] p-2.5 text-[11.5px]">
                 <p className="font-medium text-[var(--text-primary)]">
-                  Preview: {backupPreview.listCount} list(s), {backupPreview.taskCount} task(s)
+                  {settingsStrings.data.preview(backupPreview.listCount, backupPreview.taskCount)}
                 </p>
                 {backupPreview.reminderCount > 0 && (
                   <label className="flex cursor-pointer items-center gap-2 text-[11px] text-[var(--text-secondary)]">
@@ -1598,7 +1631,7 @@ export function SettingsPanel() {
                       onChange={(event) => setActivateImportedReminders(event.target.checked)}
                       className="dewdrop-focus h-3.5 w-3.5 rounded accent-[var(--accent-primary)]"
                     />
-                    Activate {backupPreview.reminderCount} imported reminder(s)
+                    {settingsStrings.data.activateImportedReminders(backupPreview.reminderCount)}
                   </label>
                 )}
                 <div className="flex items-center gap-1.5">
@@ -1617,7 +1650,7 @@ export function SettingsPanel() {
                     }}
                     className="dewdrop-focus flex-1 rounded bg-[var(--accent-primary)] px-2 py-1 text-[11px] font-medium text-[var(--accent-contrast)]"
                   >
-                    Merge
+                    {settingsStrings.data.merge}
                   </button>
                   {confirmReplace ? (
                     <button
@@ -1635,7 +1668,7 @@ export function SettingsPanel() {
                       }}
                       className="dewdrop-focus flex-1 rounded bg-[var(--danger-soft)] px-2 py-1 text-[11px] font-semibold text-[var(--danger-text)]"
                     >
-                      Confirm Replace
+                      {settingsStrings.data.confirmReplace}
                     </button>
                   ) : (
                     <button
@@ -1643,7 +1676,7 @@ export function SettingsPanel() {
                       onClick={() => setConfirmReplace(true)}
                       className="dewdrop-focus flex-1 rounded border border-[var(--border-strong)] px-2 py-1 text-[11px] font-medium text-[var(--text-primary)]"
                     >
-                      Replace
+                      {settingsStrings.data.replace}
                     </button>
                   )}
                   <button
@@ -1654,7 +1687,7 @@ export function SettingsPanel() {
                     }}
                     className="dewdrop-focus rounded px-2 py-1 text-[11px] text-[var(--text-muted)]"
                   >
-                    Cancel
+                    {settingsStrings.data.cancel}
                   </button>
                 </div>
               </div>
@@ -1679,28 +1712,30 @@ export function SettingsPanel() {
         {settingsSection === "about" && (
           <div
             role="tabpanel"
-            aria-label="About Dewdrop"
+            aria-label={settingsStrings.about.aboutDewdrop}
             className="dewdrop-surface space-y-2 p-3.5 text-[12px]"
           >
             <div className="flex items-center gap-2.5">
               <BrandMark variant="gradient" size={32} />
               <div className="min-w-0 flex-1">
                 <div className="flex items-center justify-between">
-                  <span className="font-semibold text-[var(--text-primary)]">Dewdrop</span>
+                  <span className="font-semibold text-[var(--text-primary)]">
+                    {settingsStrings.about.dewdrop}
+                  </span>
                   <span className="tabular-nums text-[var(--text-secondary)]">
-                    v{packageJson.version}
+                    {settingsStrings.about.version(packageJson.version)}
                   </span>
                 </div>
                 <p className="text-[11px] text-[var(--text-muted)]">
-                  A little clarity for your day.
+                  {settingsStrings.about.tagline}
                 </p>
               </div>
             </div>
             <div className="space-y-0.5 border-t border-[var(--border-subtle)] pt-2 text-[11.5px] text-[var(--text-secondary)]">
-              <p>Repository: github.com/MohitXCode/Dewdrop</p>
-              <p>License: MIT · Copyright (c) 2026 MohitXCode</p>
+              <p>{settingsStrings.about.repository}</p>
+              <p>{settingsStrings.about.license}</p>
               <p className="text-[11px] text-[var(--text-muted)]">
-                Built with Tauri v2, Rust, React, TypeScript &amp; SQLite.
+                {settingsStrings.about.builtWith}
               </p>
             </div>
           </div>
