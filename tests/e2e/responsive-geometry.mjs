@@ -1,4 +1,4 @@
-/* global console, document, fetch, process, setTimeout, window */
+/* global console, document, fetch, getComputedStyle, process, setTimeout, window */
 import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
 import { createRequire } from "node:module";
@@ -50,38 +50,62 @@ async function main() {
     browser = await chromium.launch({ headless: true, channel: "msedge" });
     const page = await browser.newPage({ viewport: { width: 280, height: 340 } });
 
-    // 1. Main widget at 280x340 (F-01): single-row header, Inbox not truncated, no horizontal overflow
+    // 1. Main widget at 280, 300, 305, 320, 360 (F-01): single-row header, Inbox not truncated, single Settings route
     await page.goto(BASE_URL, { waitUntil: "networkidle" });
     await page.waitForSelector("header h1");
-    const headerMetrics = await page.evaluate(() => {
-      const header = document.querySelector("header");
-      const h1 = header.querySelector("h1");
-      const hr = header.getBoundingClientRect();
-      const h1r = h1.getBoundingClientRect();
-      return {
-        headerHeight: hr.height,
-        h1Text: h1.textContent?.trim(),
-        h1Truncated: h1.scrollWidth > h1.clientWidth + 1,
-        docOverflowX: document.documentElement.scrollWidth > window.innerWidth,
-        h1Right: h1r.right,
-      };
-    });
-    assert.ok(headerMetrics.headerHeight <= 52, `Header wrapped: ${headerMetrics.headerHeight}px`);
-    assert.equal(headerMetrics.docOverflowX, false, "280px widget has horizontal overflow");
-    assert.equal(
-      headerMetrics.h1Truncated,
-      false,
-      `Short title '${headerMetrics.h1Text}' truncated at 280px`,
-    );
+    for (const w of [280, 300, 305, 320, 360]) {
+      await page.setViewportSize({ width: w, height: 340 });
+      await page.waitForTimeout(80);
+      const m = await page.evaluate(() => {
+        const header = document.querySelector("header");
+        const h1 = header.querySelector("h1");
+        const hr = header.getBoundingClientRect();
+        const standaloneWrapper = header.querySelector(
+          'button[aria-label="Settings"]',
+        )?.parentElement;
+        const standaloneDisplay = standaloneWrapper
+          ? getComputedStyle(standaloneWrapper).display
+          : "none";
+        return {
+          headerHeight: hr.height,
+          h1Text: h1.textContent?.trim(),
+          h1Truncated: h1.scrollWidth > h1.clientWidth + 1,
+          docOverflowX: document.documentElement.scrollWidth > window.innerWidth,
+          standaloneDisplay,
+        };
+      });
+      assert.ok(m.headerHeight <= 52, `Header wrapped at ${w}px: ${m.headerHeight}px`);
+      assert.equal(m.docOverflowX, false, `${w}px widget has horizontal overflow`);
+      assert.equal(m.h1Truncated, false, `Short title '${m.h1Text}' truncated at ${w}px`);
+      if (w < 305) {
+        assert.equal(m.standaloneDisplay, "none", `Standalone Settings visible at ${w}px`);
+      } else {
+        assert.notEqual(m.standaloneDisplay, "none", `Standalone Settings hidden at ${w}px`);
+      }
+    }
+    await page.setViewportSize({ width: 280, height: 340 });
+    await page.getByRole("button", { name: "More actions" }).click();
+    assert.equal(await page.getByRole("menuitem", { name: "Settings" }).isVisible(), true);
+    await page.keyboard.press("Escape");
 
-    // 2. TaskItem hover stability & non-overlap at 320x420 (F-02)
+    await page.setViewportSize({ width: 320, height: 340 });
+    await page.getByRole("button", { name: "More actions" }).click();
+    assert.equal(await page.getByRole("menuitem", { name: "Settings" }).count(), 0);
+    await page.keyboard.press("Escape");
+
+    // 2. TaskItem hover stability, no repetitive title tooltip, & non-overlap at 320x420 (F-02)
     await page.setViewportSize({ width: 320, height: 420 });
     const composer = page.getByPlaceholder("Add a task...");
     await composer.fill("Review Q4 product design proposal and accessibility audit");
     await composer.press("Enter");
     const row = page.locator("li[data-task-id]").first();
     await row.waitFor();
-    const titleSpan = row.locator("span[title='Double-click to edit']");
+    const titleSpan = row.locator("span.cursor-text").first();
+    assert.equal(
+      await titleSpan.getAttribute("title"),
+      null,
+      "Task title still has repetitive title tooltip",
+    );
     const beforeRect = await titleSpan.boundingBox();
     await row.hover();
     await page.waitForTimeout(150);

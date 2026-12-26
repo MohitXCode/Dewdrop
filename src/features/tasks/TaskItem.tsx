@@ -259,7 +259,6 @@ export const TaskItem = memo(function TaskItem({
           <div className="min-w-0 flex-1">
             <span
               onDoubleClick={startEditing}
-              title="Double-click to edit"
               className={`block min-w-0 cursor-text break-words [overflow-wrap:anywhere] text-[length:var(--font-size-task)] leading-[1.45] transition-colors duration-[var(--motion-standard)] ${
                 task.completed
                   ? "text-[var(--text-completed)] line-through"

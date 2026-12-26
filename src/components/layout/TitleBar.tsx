@@ -252,7 +252,7 @@ export function TitleBar() {
     <header
       data-tauri-drag-region
       onMouseDown={handleMouseDown}
-      className="@container/header relative flex flex-nowrap items-center justify-between gap-1 px-2.5 pt-3 pb-2"
+      className="relative flex flex-nowrap items-center justify-between gap-1 px-2.5 pt-3 pb-2"
     >
       <div className="relative flex min-w-0 flex-1 items-center gap-1" ref={dropdownRef}>
         <span
@@ -561,18 +561,20 @@ export function TitleBar() {
                 <BarChart3 className="h-3.5 w-3.5 shrink-0 opacity-80" aria-hidden="true" />
                 <span>Productivity Insights</span>
               </button>
-              <button
-                type="button"
-                role="menuitem"
-                onClick={() => {
-                  setOpenMenu(null);
-                  toggleSettings();
-                }}
-                className="dewdrop-focus flex w-full items-center gap-2 rounded-[var(--radius-sm)] px-2 py-1.5 text-left text-xs hover:bg-white/10 @[305px]/header:hidden"
-              >
-                <Settings className="h-3.5 w-3.5 shrink-0 opacity-80" aria-hidden="true" />
-                <span>Settings</span>
-              </button>
+              <div className="min-[305px]:hidden">
+                <button
+                  type="button"
+                  role="menuitem"
+                  onClick={() => {
+                    setOpenMenu(null);
+                    toggleSettings();
+                  }}
+                  className="dewdrop-focus flex w-full items-center gap-2 rounded-[var(--radius-sm)] px-2 py-1.5 text-left text-xs hover:bg-white/10"
+                >
+                  <Settings className="h-3.5 w-3.5 shrink-0 opacity-80" aria-hidden="true" />
+                  <span>Settings</span>
+                </button>
+              </div>
             </div>
           )}
         </div>
@@ -590,18 +592,19 @@ export function TitleBar() {
           }
         />
 
-        <IconButton
-          label="Settings"
-          active={isSettingsOpen}
-          aria-expanded={isSettingsOpen}
-          onClick={() => {
-            setOpenMenu(null);
-            toggleSettings();
-          }}
-          className="hidden @[305px]/header:inline-flex"
-        >
-          <Settings className="h-3.5 w-3.5" aria-hidden="true" />
-        </IconButton>
+        <span className="hidden min-[305px]:inline-flex">
+          <IconButton
+            label="Settings"
+            active={isSettingsOpen}
+            aria-expanded={isSettingsOpen}
+            onClick={() => {
+              setOpenMenu(null);
+              toggleSettings();
+            }}
+          >
+            <Settings className="h-3.5 w-3.5" aria-hidden="true" />
+          </IconButton>
+        </span>
 
         <IconButton
           label="Close widget to tray"
