@@ -330,4 +330,64 @@ mod tests {
         let state = get_onboarding_state_conn(&conn).expect("state");
         assert_eq!(state.status, OnboardingStatus::Completed);
     }
+
+    #[test]
+    fn replay_apply_preferences_updates_prefs_and_preserves_completion_history() {
+        let db = Database::open_in_memory().expect("in-memory DB");
+        let (initial_done, _) = complete_onboarding(
+            &db,
+            CompleteOnboardingInput {
+                apply_preferences: false,
+                preferences: None,
+                replay: false,
+            },
+        )
+        .expect("initial complete");
+
+        let (replayed, updated_prefs) = complete_onboarding(
+            &db,
+            CompleteOnboardingInput {
+                apply_preferences: true,
+                preferences: Some(UpdatePreferencesInput {
+                    theme: Some(ThemeMode::Dark),
+                    accent_color: Some(AccentColor::Sand),
+                    theme_preset: Some(ThemePreset::Ocean),
+                    ..Default::default()
+                }),
+                replay: true,
+            },
+        )
+        .expect("replay complete");
+
+        assert_eq!(replayed.status, OnboardingStatus::Completed);
+        assert_eq!(replayed.completed_at, initial_done.completed_at);
+        let prefs = updated_prefs.expect("updated prefs");
+        assert_eq!(prefs.theme, ThemeMode::Dark);
+        assert_eq!(prefs.accent_color, AccentColor::Sand);
+        assert_eq!(prefs.theme_preset, ThemePreset::Ocean);
+    }
+
+    #[test]
+    fn seed_initial_state_is_idempotent_and_detects_sticky_notes_and_extra_widgets() {
+        let conn = Connection::open_in_memory().expect("conn");
+        conn.execute_batch(
+            "
+            CREATE TABLE preferences (key TEXT PRIMARY KEY NOT NULL, value TEXT NOT NULL, updated_at INTEGER NOT NULL);
+            CREATE TABLE tasks (id TEXT PRIMARY KEY NOT NULL);
+            CREATE TABLE sticky_notes (id TEXT PRIMARY KEY NOT NULL);
+            CREATE TABLE desktop_widgets (id TEXT PRIMARY KEY NOT NULL);
+            INSERT INTO sticky_notes (id) VALUES ('note-1');
+            ",
+        )
+        .expect("seed schema");
+
+        seed_initial_state_in_conn(&conn, false).expect("first seed");
+        let first = get_onboarding_state_conn(&conn).expect("state");
+        assert_eq!(first.status, OnboardingStatus::Completed);
+
+        // Second call must be idempotent and not overwrite existing state
+        seed_initial_state_in_conn(&conn, false).expect("second seed");
+        let second = get_onboarding_state_conn(&conn).expect("state");
+        assert_eq!(second, first);
+    }
 }

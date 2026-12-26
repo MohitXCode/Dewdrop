@@ -31,10 +31,12 @@ export default function OnboardingApp() {
 
   const [step, setStep] = useState(0);
   const [basePrefs, setBasePrefs] = useState<AppPreferences>(DEFAULT_PREFERENCES);
+  const [prefsLoaded, setPrefsLoaded] = useState(false);
   const [draftTheme, setDraftTheme] = useState<ThemeMode>(DEFAULT_PREFERENCES.theme);
   const [draftAccent, setDraftAccent] = useState<AccentColor>(DEFAULT_PREFERENCES.accentColor);
   const [draftPreset, setDraftPreset] = useState<ThemePreset>(DEFAULT_PREFERENCES.themePreset);
   const [applyOnReplay, setApplyOnReplay] = useState(false);
+  const hasEditedDraftRef = useRef(false);
 
   const [taskInput, setTaskInput] = useState("Review proposal tomorrow !high #work");
   const [demoTask, setDemoTask] = useState<DemoTaskItem | null>(null);
@@ -56,14 +58,18 @@ export default function OnboardingApp() {
         ]);
         if (!active) return;
         setBasePrefs(prefs);
-        setDraftTheme(prefs.theme);
-        setDraftAccent(prefs.accentColor);
-        setDraftPreset(prefs.themePreset);
+        if (!hasEditedDraftRef.current) {
+          setDraftTheme(prefs.theme);
+          setDraftAccent(prefs.accentColor);
+          setDraftPreset(prefs.themePreset);
+        }
         if (qcStatus?.conflict) {
           setQuickCaptureConflict(true);
         }
       } catch {
         // Fall back to defaults safely
+      } finally {
+        if (active) setPrefsLoaded(true);
       }
     })();
     return () => {
@@ -72,13 +78,35 @@ export default function OnboardingApp() {
   }, []);
 
   useEffect(() => {
-    applyVisualPreferences({
+    if (!prefsLoaded) return;
+    const effective = {
       ...basePrefs,
       theme: draftTheme,
       accentColor: draftAccent,
       themePreset: draftPreset,
-    });
-  }, [basePrefs, draftTheme, draftAccent, draftPreset]);
+    };
+    applyVisualPreferences(effective);
+    if (draftTheme !== "system" || typeof window.matchMedia !== "function") return;
+    const media = window.matchMedia("(prefers-color-scheme: dark)");
+    const handleChange = () => applyVisualPreferences(effective);
+    media.addEventListener("change", handleChange);
+    return () => media.removeEventListener("change", handleChange);
+  }, [prefsLoaded, basePrefs, draftTheme, draftAccent, draftPreset]);
+
+  const handleChangeTheme = useCallback((theme: ThemeMode) => {
+    hasEditedDraftRef.current = true;
+    setDraftTheme(theme);
+  }, []);
+
+  const handleChangeAccent = useCallback((accent: AccentColor) => {
+    hasEditedDraftRef.current = true;
+    setDraftAccent(accent);
+  }, []);
+
+  const handleChangePreset = useCallback((preset: ThemePreset) => {
+    hasEditedDraftRef.current = true;
+    setDraftPreset(preset);
+  }, []);
 
   const hasAppearanceChanges =
     draftTheme !== basePrefs.theme ||
@@ -183,9 +211,9 @@ export default function OnboardingApp() {
             theme={draftTheme}
             accent={draftAccent}
             preset={draftPreset}
-            onChangeTheme={setDraftTheme}
-            onChangeAccent={setDraftAccent}
-            onChangePreset={setDraftPreset}
+            onChangeTheme={handleChangeTheme}
+            onChangeAccent={handleChangeAccent}
+            onChangePreset={handleChangePreset}
           />
         )}
         {step === 2 && (

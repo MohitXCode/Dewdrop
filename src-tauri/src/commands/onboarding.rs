@@ -1,4 +1,4 @@
-use tauri::{AppHandle, Emitter, State};
+use tauri::{AppHandle, Manager, State};
 
 use crate::database::Database;
 use crate::models::error::AppResult;
@@ -16,11 +16,20 @@ pub fn complete_onboarding(
     db: State<'_, Database>,
     input: CompleteOnboardingInput,
 ) -> AppResult<OnboardingState> {
+    let replay = input.replay;
     let (state, updated_prefs) = onboarding_service::complete_onboarding(&db, input)?;
     if let Some(prefs) = updated_prefs {
-        let _ = app.emit("dewdrop://preferences-updated", &prefs);
+        if let Some(main_win) = app.get_webview_window(crate::models::widget::MAIN_WIDGET_LABEL) {
+            crate::apply_native_backdrop(&main_win, prefs.background_material);
+        }
+        for (label, win) in app.webview_windows() {
+            if label.starts_with("widget-") {
+                crate::apply_native_backdrop(&win, prefs.background_material);
+            }
+        }
+        crate::emit_data_changed(&app, "preferences");
     }
-    crate::finish_onboarding_window(&app);
+    crate::finish_onboarding_window(&app, replay);
     Ok(state)
 }
 
@@ -30,8 +39,9 @@ pub fn skip_onboarding(
     db: State<'_, Database>,
     replay: Option<bool>,
 ) -> AppResult<OnboardingState> {
-    let state = onboarding_service::skip_onboarding(&db, replay.unwrap_or(false))?;
-    crate::finish_onboarding_window(&app);
+    let is_replay = replay.unwrap_or(false);
+    let state = onboarding_service::skip_onboarding(&db, is_replay)?;
+    crate::finish_onboarding_window(&app, is_replay);
     Ok(state)
 }
 

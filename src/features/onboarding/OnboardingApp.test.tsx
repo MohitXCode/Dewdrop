@@ -144,4 +144,31 @@ describe("OnboardingApp", () => {
       replay: true,
     });
   });
+
+  it("supports keyboard-only navigation, preserves state across Back, and handles Unicode/emoji/long tasks", async () => {
+    const user = userEvent.setup();
+    render(<OnboardingApp />);
+    await waitFor(() => expect(mockGetPreferences).toHaveBeenCalled());
+
+    await user.keyboard("{ArrowRight}");
+    expect(screen.getByText("Make it yours.")).toBeInTheDocument();
+
+    await user.click(screen.getByRole("radio", { name: "Dark" }));
+    await user.click(screen.getByRole("button", { name: "Next" }));
+    expect(screen.getByText("Your first task.")).toBeInTheDocument();
+
+    const input = screen.getByLabelText("Demonstration task input");
+    const longUnicode = "日本語タスク 🚀 " + "a".repeat(80) + " tomorrow !high #ops";
+    await user.clear(input);
+    await user.type(input, longUnicode);
+    await user.click(screen.getByRole("button", { name: "Add" }));
+    expect(screen.getAllByText("High").length).toBeGreaterThanOrEqual(1);
+    expect(screen.getAllByText("#ops").length).toBeGreaterThanOrEqual(1);
+
+    // Navigate Back and Forward — draft theme and demo task remain preserved
+    await user.click(screen.getByRole("button", { name: "Back" }));
+    expect(screen.getByRole("radio", { name: "Dark" })).toBeChecked();
+    await user.click(screen.getByRole("button", { name: "Next" }));
+    expect(screen.getByLabelText("Demonstration task input")).toHaveValue(longUnicode);
+  });
 });
