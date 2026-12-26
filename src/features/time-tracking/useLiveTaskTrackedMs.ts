@@ -1,9 +1,5 @@
-import { useEffect, useState } from "react";
 import { useAppStore } from "@/stores/useAppStore";
-
-function monotonicNow(): number {
-  return typeof performance !== "undefined" ? performance.now() : Date.now();
-}
+import { useSecondTicker } from "@/utils/useSecondTicker";
 
 /**
  * Returns persisted tracked milliseconds plus live monotonic elapsed time for any active
@@ -51,12 +47,7 @@ export function useLiveTaskTrackedMs(taskId: string, persistedMs: number): numbe
     (swActiveForTask && swStatus === "running") ||
     (focusActiveForTask && focusStatus === "running");
 
-  const [nowMs, setNowMs] = useState<number>(() => monotonicNow());
-  useEffect(() => {
-    if (!isRunning) return;
-    const id = window.setInterval(() => setNowMs(monotonicNow()), 1000);
-    return () => window.clearInterval(id);
-  }, [isRunning]);
+  const nowMs = useSecondTicker(isRunning);
 
   let activeDeltaMs = 0;
   if (swActiveForTask) {

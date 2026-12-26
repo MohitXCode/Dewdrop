@@ -1,5 +1,5 @@
 use std::collections::HashMap;
-use std::sync::{Arc, Mutex};
+use std::sync::{Arc, Condvar, Mutex};
 use std::time::{Instant, SystemTime, UNIX_EPOCH};
 
 use rusqlite::{params, OptionalExtension};
@@ -85,6 +85,7 @@ struct RunningAnchor {
 pub struct TimeTrackingEngine {
     anchor: Arc<Mutex<Option<RunningAnchor>>>,
     uncertain_gap_ms: Arc<Mutex<Option<i64>>>,
+    checkpoint_cv: Arc<Condvar>,
 }
 
 impl TimeTrackingEngine {
@@ -92,6 +93,7 @@ impl TimeTrackingEngine {
         Self {
             anchor: Arc::new(Mutex::new(None)),
             uncertain_gap_ms: Arc::new(Mutex::new(None)),
+            checkpoint_cv: Arc::new(Condvar::new()),
         }
     }
 
@@ -102,6 +104,7 @@ impl TimeTrackingEngine {
                 base_elapsed_ms: 0,
                 started_instant: Instant::now(),
             });
+            self.checkpoint_cv.notify_all();
         }
         if let Ok(mut gap) = self.uncertain_gap_ms.lock() {
             *gap = None;
@@ -111,10 +114,16 @@ impl TimeTrackingEngine {
     pub(crate) fn apply_stopped_anchor(&self) {
         if let Ok(mut guard) = self.anchor.lock() {
             *guard = None;
+            self.checkpoint_cv.notify_all();
         }
         if let Ok(mut gap) = self.uncertain_gap_ms.lock() {
             *gap = None;
         }
+    }
+
+    #[cfg(test)]
+    pub(crate) fn is_checkpoint_active(&self) -> bool {
+        self.anchor.lock().is_ok_and(|guard| guard.is_some())
     }
 
     /// Persists confirmed elapsed time for an actively running stopwatch WITHOUT changing status.
@@ -153,10 +162,30 @@ impl TimeTrackingEngine {
                     }
                 };
                 loop {
-                    std::thread::sleep(std::time::Duration::from_secs(CHECKPOINT_INTERVAL_SECS));
-                    if let Ok(now) = now_unix_millis() {
-                        if let Err(err) = engine.checkpoint_running(&db, now) {
-                            eprintln!("Dewdrop time checkpoint error: {err}");
+                    let mut guard = match engine.anchor.lock() {
+                        Ok(g) => g,
+                        Err(poisoned) => poisoned.into_inner(),
+                    };
+                    while guard.is_none() {
+                        guard = match engine.checkpoint_cv.wait(guard) {
+                            Ok(g) => g,
+                            Err(poisoned) => poisoned.into_inner(),
+                        };
+                    }
+                    let (guard_after, timeout) = match engine.checkpoint_cv.wait_timeout(
+                        guard,
+                        std::time::Duration::from_secs(CHECKPOINT_INTERVAL_SECS),
+                    ) {
+                        Ok(res) => res,
+                        Err(poisoned) => poisoned.into_inner(),
+                    };
+                    let still_running = guard_after.is_some();
+                    drop(guard_after);
+                    if still_running && timeout.timed_out() {
+                        if let Ok(now) = now_unix_millis() {
+                            if let Err(err) = engine.checkpoint_running(&db, now) {
+                                eprintln!("Dewdrop time checkpoint error: {err}");
+                            }
                         }
                     }
                 }
@@ -363,6 +392,7 @@ impl TimeTrackingEngine {
                 base_elapsed_ms: 0,
                 started_instant: Instant::now(),
             });
+            self.checkpoint_cv.notify_all();
         }
         self.get_snapshot(db)
     }
@@ -389,6 +419,7 @@ impl TimeTrackingEngine {
         }
         if let Ok(mut guard) = self.anchor.lock() {
             *guard = None;
+            self.checkpoint_cv.notify_all();
         }
         self.get_snapshot(db)
     }
@@ -420,6 +451,7 @@ impl TimeTrackingEngine {
                 base_elapsed_ms: entry.duration_ms.max(0),
                 started_instant: Instant::now(),
             });
+            self.checkpoint_cv.notify_all();
         }
         self.get_snapshot(db)
     }
@@ -449,6 +481,7 @@ impl TimeTrackingEngine {
         }
         if let Ok(mut guard) = self.anchor.lock() {
             *guard = None;
+            self.checkpoint_cv.notify_all();
         }
         self.get_snapshot(db)
     }
@@ -1427,5 +1460,44 @@ mod tests {
         assert_eq!(rec.status, "paused");
         assert_eq!(rec.elapsed_ms, 1_800_000); // exact 30m preserved!
         assert_eq!(rec.uncertain_gap_ms, None);
+    }
+
+    #[test]
+    fn checkpoint_worker_activates_only_while_stopwatch_is_running() {
+        let db = Database::open_in_memory().expect("db");
+        let task = crate::services::task_service::create_task(
+            &db,
+            crate::models::task::CreateTaskInput {
+                id: None,
+                list_id: None,
+                title: "Focus work".into(),
+                priority: None,
+                due_date: None,
+                reminder_at: None,
+                recurrence_rule: None,
+                tag_ids: None,
+                tag_names: None,
+            },
+        )
+        .expect("task");
+        let engine = TimeTrackingEngine::new();
+        assert!(!engine.is_checkpoint_active());
+
+        engine
+            .start_stopwatch(
+                &db,
+                crate::models::time_tracking::StartStopwatchInput { task_id: task.id },
+            )
+            .expect("start");
+        assert!(engine.is_checkpoint_active());
+
+        engine.pause_stopwatch(&db).expect("pause");
+        assert!(!engine.is_checkpoint_active());
+
+        engine.resume_stopwatch(&db).expect("resume");
+        assert!(engine.is_checkpoint_active());
+
+        engine.stop_stopwatch(&db).expect("stop");
+        assert!(!engine.is_checkpoint_active());
     }
 }

@@ -1,9 +1,5 @@
-import { useEffect, useState } from "react";
 import { useAppStore } from "@/stores/useAppStore";
-
-function monotonicNow(): number {
-  return typeof performance !== "undefined" ? performance.now() : Date.now();
-}
+import { useSecondTicker } from "@/utils/useSecondTicker";
 
 export function computeDisplayRemainingMs(
   status: string,
@@ -21,17 +17,7 @@ export function computeDisplayRemainingMs(
 export function useDisplayRemainingMs(): number {
   const focusState = useAppStore((s) => s.focusState);
   const focusStateReceivedAt = useAppStore((s) => s.focusStateReceivedAt);
-  const [nowMs, setNowMs] = useState<number>(() => monotonicNow());
-
-  useEffect(() => {
-    if (focusState.status !== "running") return;
-    const id = window.setInterval(() => {
-      setNowMs(monotonicNow());
-    }, 500);
-    return () => {
-      window.clearInterval(id);
-    };
-  }, [focusState.status]);
+  const nowMs = useSecondTicker(focusState.status === "running");
 
   return computeDisplayRemainingMs(
     focusState.status,
