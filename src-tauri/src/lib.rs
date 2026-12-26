@@ -1248,30 +1248,19 @@ pub fn hide_quick_capture(app: &AppHandle, restore_focus: bool) -> AppResult<()>
         let delay_ms =
             services::quick_capture_lifecycle::QuickCaptureLifecycleState::idle_destroy_delay_ms();
         let app_handle = app.clone();
-        std::thread::Builder::new()
-            .name("dewdrop-qc-cleanup".into())
-            .spawn(move || {
-                std::thread::sleep(Duration::from_millis(delay_ms));
-                let can_destroy = app_handle
+        lifecycle.schedule_cleanup(hide_gen, Duration::from_millis(delay_ms), move |target_gen| {
+            let destroy_app = app_handle.clone();
+            let _ = app_handle.run_on_main_thread(move || {
+                let still_can_destroy = destroy_app
                     .try_state::<services::quick_capture_lifecycle::QuickCaptureLifecycleState>()
-                    .is_some_and(|l| l.can_destroy(hide_gen));
-                if !can_destroy {
-                    return;
-                }
-                let destroy_app = app_handle.clone();
-                let _ = app_handle.run_on_main_thread(move || {
-                    let still_can_destroy = destroy_app
-                        .try_state::<services::quick_capture_lifecycle::QuickCaptureLifecycleState>(
-                        )
-                        .is_some_and(|l| l.can_destroy(hide_gen));
-                    if still_can_destroy {
-                        if let Some(win) = destroy_app.get_webview_window(QUICK_CAPTURE_LABEL) {
-                            let _ = win.destroy();
-                        }
+                    .is_some_and(|l| l.can_destroy(target_gen));
+                if still_can_destroy {
+                    if let Some(win) = destroy_app.get_webview_window(QUICK_CAPTURE_LABEL) {
+                        let _ = win.destroy();
                     }
-                });
-            })
-            .ok();
+                }
+            });
+        });
     }
     Ok(())
 }
@@ -3119,6 +3108,12 @@ fn handle_window_event(window: &tauri::Window, event: &WindowEvent) {
                     {
                         let _ = sw.checkpoint_running(&db, dur.as_millis() as i64);
                     }
+                }
+                if let Some(lifecycle) = window
+                    .app_handle()
+                    .try_state::<services::quick_capture_lifecycle::QuickCaptureLifecycleState>()
+                {
+                    lifecycle.shutdown();
                 }
             }
             window.app_handle().exit(0);

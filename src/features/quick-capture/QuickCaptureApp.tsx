@@ -26,6 +26,7 @@ interface QuickCaptureDraftSnapshot {
   dismissedPriority: boolean;
   dismissedTags: string[];
   pendingSubmissionId: string | null;
+  pendingRetry?: boolean;
   hasRestoredDraft: boolean;
   error: string | null;
 }
@@ -45,10 +46,14 @@ export function QuickCaptureApp() {
   const inputRef = useRef<HTMLInputElement>(null);
   const listSelectRef = useRef<HTMLSelectElement>(null);
   const pendingSubmissionIdRef = useRef<string | null>(null);
+  const pendingRetryRef = useRef(false);
   const submittingRef = useRef(false);
   const textRef = useRef("");
-  const lastLoadAtRef = useRef(0);
+  const loadSeqRef = useRef(0);
   const mountedRef = useRef(true);
+  const hydratedRef = useRef(false);
+  const prefsLoadedRef = useRef(false);
+  const userEditedBeforeHydrationRef = useRef(false);
   const savedFeedbackTimerRef = useRef<number | null>(null);
 
   const [prefs, setPrefs] = useState<AppPreferences>({ ...DEFAULT_PREFERENCES });
@@ -70,6 +75,8 @@ export function QuickCaptureApp() {
   const [windowError, setWindowError] = useState<string | null>(null);
   const [savedFeedback, setSavedFeedback] = useState(false);
   const [hasRestoredDraft, setHasRestoredDraft] = useState(false);
+  const [pendingRetry, setPendingRetry] = useState(false);
+  const [isHydrated, setIsHydrated] = useState(false);
 
   useEffect(() => {
     textRef.current = text;
@@ -92,8 +99,7 @@ export function QuickCaptureApp() {
   }, []);
 
   const loadData = useCallback(async () => {
-    const now = Date.now();
-    lastLoadAtRef.current = now;
+    const seq = ++loadSeqRef.current;
     try {
       const [loadedLists, loadedTags, loadedPrefs] = await Promise.all([
         adapter.listLists(),
@@ -101,7 +107,8 @@ export function QuickCaptureApp() {
         adapter.getPreferences(),
       ]);
       // Discard out-of-order responses or results after unmount.
-      if (!mountedRef.current || lastLoadAtRef.current !== now) return;
+      if (!mountedRef.current || loadSeqRef.current !== seq) return;
+      prefsLoadedRef.current = true;
       applyVisualPreferences(loadedPrefs);
       setPrefs(loadedPrefs);
       setLists(loadedLists);
@@ -118,26 +125,62 @@ export function QuickCaptureApp() {
 
   useEffect(() => {
     let active = true;
+    const seq = ++loadSeqRef.current;
     void (async () => {
-      try {
-        const [loadedLists, loadedTags, loadedPrefs, savedDraft] = await Promise.all([
-          adapter.listLists(),
-          adapter.listTags(),
-          adapter.getPreferences(),
-          isTauriRuntime()
-            ? invoke<QuickCaptureDraftSnapshot | null>("get_quick_capture_draft").catch(() => null)
-            : Promise.resolve(null),
-        ]);
-        if (!active) return;
+      let draftFetchFailed = false;
+      const draftPromise = isTauriRuntime()
+        ? invoke<QuickCaptureDraftSnapshot | null>("get_quick_capture_draft").catch(() => {
+            draftFetchFailed = true;
+            return null;
+          })
+        : Promise.resolve(null);
+
+      const [listsRes, tagsRes, prefsRes, savedDraft] = await Promise.all([
+        adapter.listLists().then(
+          (value) => ({ ok: true as const, value }),
+          () => ({ ok: false as const }),
+        ),
+        adapter.listTags().then(
+          (value) => ({ ok: true as const, value }),
+          () => ({ ok: false as const }),
+        ),
+        adapter.getPreferences().then(
+          (value) => ({ ok: true as const, value }),
+          () => ({ ok: false as const }),
+        ),
+        draftPromise,
+      ]);
+      if (!active || loadSeqRef.current !== seq) return;
+
+      const loadedLists = listsRes.ok ? listsRes.value : [];
+      const loadedPrefs = prefsRes.ok ? prefsRes.value : DEFAULT_PREFERENCES;
+
+      if (prefsRes.ok) {
+        prefsLoadedRef.current = true;
         applyVisualPreferences(loadedPrefs);
         setPrefs(loadedPrefs);
+      }
+      if (listsRes.ok) {
         setLists(loadedLists);
-        setTags(loadedTags);
-        const hasPendingRetry = Boolean(savedDraft?.pendingSubmissionId && savedDraft?.error);
-        if (savedDraft && (loadedPrefs.quickCapturePreserveDraft || hasPendingRetry)) {
+      }
+      if (tagsRes.ok) {
+        setTags(tagsRes.value);
+      }
+
+      if (!userEditedBeforeHydrationRef.current) {
+        const hasPendingRetry = Boolean(
+          savedDraft?.pendingSubmissionId && (savedDraft?.pendingRetry || savedDraft?.error),
+        );
+        const shouldRestore =
+          Boolean(savedDraft) &&
+          (hasPendingRetry || !prefsRes.ok || loadedPrefs.quickCapturePreserveDraft);
+
+        if (savedDraft && shouldRestore) {
           setText(savedDraft.text);
+          textRef.current = savedDraft.text;
           setSelectedListId(
-            savedDraft.selectedListId && loadedLists.some((l) => l.id === savedDraft.selectedListId)
+            savedDraft.selectedListId &&
+              (!listsRes.ok || loadedLists.some((l) => l.id === savedDraft.selectedListId))
               ? savedDraft.selectedListId
               : resolveDestinationListId(loadedLists, loadedPrefs),
           );
@@ -149,20 +192,32 @@ export function QuickCaptureApp() {
           setDismissedPriority(savedDraft.dismissedPriority);
           setDismissedTags(savedDraft.dismissedTags);
           pendingSubmissionIdRef.current = savedDraft.pendingSubmissionId;
+          pendingRetryRef.current = hasPendingRetry;
+          setPendingRetry(hasPendingRetry);
           setHasRestoredDraft(savedDraft.hasRestoredDraft || savedDraft.text.trim().length > 0);
           setError(savedDraft.error);
         } else {
-          if (savedDraft && isTauriRuntime()) {
+          if (
+            savedDraft &&
+            prefsRes.ok &&
+            !loadedPrefs.quickCapturePreserveDraft &&
+            isTauriRuntime()
+          ) {
             void invoke("set_quick_capture_draft", { draft: null }).catch(() => {});
           }
-          setSelectedListId((current) =>
-            current && loadedLists.some((l) => l.id === current)
-              ? current
-              : resolveDestinationListId(loadedLists, loadedPrefs),
-          );
+          if (listsRes.ok) {
+            setSelectedListId((current) =>
+              current && loadedLists.some((l) => l.id === current)
+                ? current
+                : resolveDestinationListId(loadedLists, loadedPrefs),
+            );
+          }
         }
-      } catch {
-        // Keep defaults if initial load fails.
+      }
+
+      if (!draftFetchFailed) {
+        hydratedRef.current = true;
+        setIsHydrated(true);
       }
       if (active) focusInput();
     })();
@@ -189,7 +244,9 @@ export function QuickCaptureApp() {
     track(
       listen("dewdrop://quick-capture-open", () => {
         if (cancelled) return;
-        setError(null);
+        if (!pendingRetryRef.current) {
+          setError(null);
+        }
         setWindowError(null);
         setSavedFeedback(false);
         void loadData();
@@ -296,45 +353,48 @@ export function QuickCaptureApp() {
       : null;
   const effectivePriority: TaskPriority = manualPriority ?? parsedPriority ?? "none";
 
+  const buildDraftSnapshot = useCallback(
+    (overrides?: Partial<QuickCaptureDraftSnapshot>): QuickCaptureDraftSnapshot => ({
+      text,
+      selectedListId,
+      manualPriority,
+      keepOriginal,
+      dismissedDue,
+      dismissedReminder,
+      dismissedRecurrence,
+      dismissedPriority,
+      dismissedTags,
+      pendingSubmissionId: pendingSubmissionIdRef.current,
+      pendingRetry: pendingRetryRef.current,
+      hasRestoredDraft,
+      error,
+      ...overrides,
+    }),
+    [
+      text,
+      selectedListId,
+      manualPriority,
+      keepOriginal,
+      dismissedDue,
+      dismissedReminder,
+      dismissedRecurrence,
+      dismissedPriority,
+      dismissedTags,
+      hasRestoredDraft,
+      error,
+    ],
+  );
+
   useEffect(() => {
-    if (!isTauriRuntime()) return;
-    const hasPendingRetry = Boolean(pendingSubmissionIdRef.current && error);
-    const shouldKeep =
-      text.trim().length > 0 && (prefs.quickCapturePreserveDraft || hasPendingRetry);
-    const draft: QuickCaptureDraftSnapshot | null = shouldKeep
-      ? {
-          text,
-          selectedListId,
-          manualPriority,
-          keepOriginal,
-          dismissedDue,
-          dismissedReminder,
-          dismissedRecurrence,
-          dismissedPriority,
-          dismissedTags,
-          pendingSubmissionId: pendingSubmissionIdRef.current,
-          hasRestoredDraft,
-          error,
-        }
-      : null;
+    if (!isTauriRuntime() || !isHydrated) return;
+    const shouldKeep = text.trim().length > 0 && (prefs.quickCapturePreserveDraft || pendingRetry);
+    const draft: QuickCaptureDraftSnapshot | null = shouldKeep ? buildDraftSnapshot() : null;
     void invoke("set_quick_capture_draft", { draft }).catch(() => {});
-  }, [
-    text,
-    selectedListId,
-    manualPriority,
-    keepOriginal,
-    dismissedDue,
-    dismissedReminder,
-    dismissedRecurrence,
-    dismissedPriority,
-    dismissedTags,
-    hasRestoredDraft,
-    error,
-    prefs.quickCapturePreserveDraft,
-  ]);
+  }, [isHydrated, text, prefs.quickCapturePreserveDraft, pendingRetry, buildDraftSnapshot]);
 
   const resetDraft = useCallback(() => {
     setText("");
+    textRef.current = "";
     setKeepOriginal(false);
     setDismissedDue(false);
     setDismissedReminder(false);
@@ -349,6 +409,8 @@ export function QuickCaptureApp() {
     setWindowError(null);
     setHasRestoredDraft(false);
     pendingSubmissionIdRef.current = null;
+    pendingRetryRef.current = false;
+    setPendingRetry(false);
     if (isTauriRuntime()) {
       void invoke("set_quick_capture_draft", { draft: null }).catch(() => {});
     }
@@ -360,13 +422,23 @@ export function QuickCaptureApp() {
       acNavigatedRef.current = false;
       return;
     }
-    if (!prefs.quickCapturePreserveDraft) {
-      resetDraft();
-    } else if (textRef.current.trim().length > 0) {
+    if (pendingRetryRef.current) {
+      // Failed-save retry must survive dismissal regardless of quickCapturePreserveDraft.
       setHasRestoredDraft(true);
+      setWindowError(null);
+    } else if (!hydratedRef.current || !prefsLoadedRef.current) {
+      // Do not wipe a potentially unhydrated Rust draft on immediate dismissal.
+      setError(null);
+      setWindowError(null);
+    } else if (!prefs.quickCapturePreserveDraft) {
+      resetDraft();
+    } else {
+      if (textRef.current.trim().length > 0) {
+        setHasRestoredDraft(true);
+      }
+      setError(null);
+      setWindowError(null);
     }
-    setError(null);
-    setWindowError(null);
     void adapter.hideQuickCapture(true).catch((err) => {
       if (mountedRef.current) {
         setWindowError(
@@ -446,8 +518,20 @@ export function QuickCaptureApp() {
         });
       } catch (err) {
         submittingRef.current = false;
+        const message = err instanceof Error ? err.message : "Could not save task. Please retry.";
+        pendingRetryRef.current = true;
+        if (isTauriRuntime()) {
+          void invoke("set_quick_capture_draft", {
+            draft: buildDraftSnapshot({
+              pendingSubmissionId: requestId,
+              pendingRetry: true,
+              error: message,
+            }),
+          }).catch(() => {});
+        }
         if (mountedRef.current) {
-          setError(err instanceof Error ? err.message : "Could not save task. Please retry.");
+          setPendingRetry(true);
+          setError(message);
         }
         return;
       } finally {
@@ -508,6 +592,7 @@ export function QuickCaptureApp() {
       effectiveDueDate,
       effectiveReminderAt,
       effectiveRecurrence,
+      buildDraftSnapshot,
       resetDraft,
       focusInput,
     ],
@@ -525,6 +610,9 @@ export function QuickCaptureApp() {
     setAcIndex(0);
     acNavigatedRef.current = false;
     pendingSubmissionIdRef.current = null;
+    pendingRetryRef.current = false;
+    setPendingRetry(false);
+    userEditedBeforeHydrationRef.current = true;
     window.requestAnimationFrame(() => {
       if (input) {
         input.focus();
@@ -633,12 +721,20 @@ export function QuickCaptureApp() {
                 setDismissedPriority(false);
               }
               setText(next);
+              textRef.current = next;
+              userEditedBeforeHydrationRef.current = true;
               setError(null);
               setKeepOriginal(false);
               setDismissedDue(false);
               setDismissedReminder(false);
               setDismissedRecurrence(false);
               pendingSubmissionIdRef.current = null;
+              pendingRetryRef.current = false;
+              setPendingRetry(false);
+              if (!hydratedRef.current) {
+                hydratedRef.current = true;
+                setIsHydrated(true);
+              }
               const q = getActiveHashtagQuery(next, e.target.selectionStart ?? next.length);
               setAcQuery(q);
               setAcIndex(0);

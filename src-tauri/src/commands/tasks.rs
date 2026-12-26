@@ -19,6 +19,17 @@ pub fn create_task(
     scheduler: State<'_, ReminderScheduler>,
     input: CreateTaskInput,
 ) -> AppResult<Task> {
+    if app.config().identifier != "app.dewdrop.desktop" {
+        if let Ok(marker_path) = std::env::var("DEWDROP_QA_FAIL_CREATE_TASK_MARKER") {
+            let path = std::path::Path::new(&marker_path);
+            if path.exists() {
+                let _ = std::fs::remove_file(path);
+                return Err(crate::models::error::AppError::Io(std::io::Error::other(
+                    "Simulated QA task save failure",
+                )));
+            }
+        }
+    }
     let had_tags = input.tag_names.as_ref().is_some_and(|v| !v.is_empty())
         || input.tag_ids.as_ref().is_some_and(|v| !v.is_empty());
     let created = task_service::create_task(&db, input)?;

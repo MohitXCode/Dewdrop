@@ -49,4 +49,23 @@ describe("useSecondTicker", () => {
     setSpy.mockRestore();
     clearSpy.mockRestore();
   });
+
+  it("shares one interval across multiple consumers and cleans up when the last unmounts", () => {
+    const setSpy = vi.spyOn(window, "setInterval");
+    const clearSpy = vi.spyOn(window, "clearInterval");
+
+    const first = render(<TickerProbe active />);
+    const second = render(<TickerProbe active />);
+
+    expect(setSpy).toHaveBeenCalledTimes(1);
+
+    first.unmount();
+    expect(clearSpy).not.toHaveBeenCalled();
+
+    second.unmount();
+    expect(clearSpy).toHaveBeenCalledTimes(1);
+
+    setSpy.mockRestore();
+    clearSpy.mockRestore();
+  });
 });

@@ -10,17 +10,45 @@ pub fn set_webview_low_memory(window: &WebviewWindow, low: bool) {
     };
     use windows_core::Interface;
 
+    let debug_log = std::env::var("DEWDROP_QC_DEBUG_MEMORY").is_ok_and(|v| v == "1");
     let _ = window.with_webview(move |webview| {
         // SAFETY: WebView2 COM calls run on the WebView UI thread inside `with_webview`.
         unsafe {
-            if let Ok(core) = webview.controller().CoreWebView2() {
-                if let Ok(core19) = core.cast::<ICoreWebView2_19>() {
-                    let level = if low {
-                        COREWEBVIEW2_MEMORY_USAGE_TARGET_LEVEL_LOW
-                    } else {
-                        COREWEBVIEW2_MEMORY_USAGE_TARGET_LEVEL_NORMAL
-                    };
-                    let _ = core19.SetMemoryUsageTargetLevel(level);
+            match webview.controller().CoreWebView2() {
+                Ok(core) => match core.cast::<ICoreWebView2_19>() {
+                    Ok(core19) => {
+                        let level = if low {
+                            COREWEBVIEW2_MEMORY_USAGE_TARGET_LEVEL_LOW
+                        } else {
+                            COREWEBVIEW2_MEMORY_USAGE_TARGET_LEVEL_NORMAL
+                        };
+                        match core19.SetMemoryUsageTargetLevel(level) {
+                            Ok(()) => {
+                                if debug_log {
+                                    eprintln!(
+                                        "[qc-memory] ICoreWebView2_19::SetMemoryUsageTargetLevel({}) -> Ok",
+                                        if low { "LOW" } else { "NORMAL" }
+                                    );
+                                }
+                            }
+                            Err(err) => {
+                                eprintln!(
+                                    "[qc-memory] ICoreWebView2_19::SetMemoryUsageTargetLevel({}) failed: {err}",
+                                    if low { "LOW" } else { "NORMAL" }
+                                );
+                            }
+                        }
+                    }
+                    Err(err) => {
+                        if debug_log {
+                            eprintln!("[qc-memory] ICoreWebView2_19 unavailable (fallback no-op): {err}");
+                        }
+                    }
+                },
+                Err(err) => {
+                    if debug_log {
+                        eprintln!("[qc-memory] CoreWebView2() failed: {err}");
+                    }
                 }
             }
         }
