@@ -204,7 +204,7 @@ export function App() {
     const pendingScopes = new Set<string>();
     let coalesceTimer: number | null = null;
     let maxWaitTimer: number | null = null;
-    const flushExternalScopes = () => {
+    const clearPendingTimers = () => {
       if (coalesceTimer !== null) {
         window.clearTimeout(coalesceTimer);
         coalesceTimer = null;
@@ -213,7 +213,10 @@ export function App() {
         window.clearTimeout(maxWaitTimer);
         maxWaitTimer = null;
       }
-      if (cancelled || pendingScopes.size === 0 || document.hidden) return;
+    };
+    const flushExternalScopes = (force = false) => {
+      clearPendingTimers();
+      if (cancelled || pendingScopes.size === 0 || (!force && document.hidden)) return;
       const mergedScope = Array.from(pendingScopes).join("+");
       pendingScopes.clear();
       void appStore.getState().refreshFromExternalEvent(mergedScope);
@@ -228,13 +231,11 @@ export function App() {
     track(
       listen<{ wasSuspended?: boolean }>("dewdrop://main-restored", (event) => {
         if (cancelled) return;
-        if (pendingScopes.size > 0) {
-          flushExternalScopes();
-        } else if (event.payload?.wasSuspended) {
+        if (event.payload?.wasSuspended) {
+          clearPendingTimers();
+          pendingScopes.clear();
           void appStore.getState().refreshFromExternalEvent("tasks+lists+tags+preferences+time");
           void appStore.getState().refreshActiveWidget();
-        }
-        if (event.payload?.wasSuspended) {
           const adapter = getDewdropAdapter();
           void adapter
             .getFocusState()
@@ -248,6 +249,8 @@ export function App() {
               if (!cancelled) appStore.getState().receiveStopwatchEvent(snap);
             })
             .catch(() => {});
+        } else {
+          flushExternalScopes(true);
         }
       }),
     );

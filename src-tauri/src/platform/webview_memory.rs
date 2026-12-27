@@ -100,9 +100,13 @@ impl webview2_com::Microsoft::Web::WebView2::Win32::ICoreWebView2TrySuspendCompl
         error_code: windows_core::HRESULT,
         is_successful: windows_core::BOOL,
     ) -> windows_core::Result<()> {
+        let ok = error_code.is_ok() && is_successful.as_bool();
+        if std::env::var("DEWDROP_MAIN_DEBUG_MEMORY").is_ok_and(|v| v == "1") {
+            eprintln!("[webview-memory] TrySuspendCompleted(hr={error_code:?}, ok={ok})");
+        }
         let cb = self.callback.lock().ok().and_then(|mut guard| guard.take());
         if let Some(cb) = cb {
-            cb(error_code.is_ok() && is_successful.as_bool());
+            cb(ok);
         }
         Ok(())
     }

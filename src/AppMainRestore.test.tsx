@@ -79,6 +79,27 @@ describe("App main-restored reconciliation", () => {
     listeners.get("dewdrop://main-restored")?.({ payload: { wasSuspended: true } });
 
     await waitFor(() => {
+      expect(refreshSpy).toHaveBeenCalledTimes(1);
+      expect(refreshSpy).toHaveBeenCalledWith("tasks+lists+tags+preferences+time");
+      expect(refreshWidgetSpy).toHaveBeenCalledTimes(1);
+      expect(getFocusStateMock).toHaveBeenCalledTimes(1);
+      expect(getStopwatchStateMock).toHaveBeenCalledTimes(1);
+    });
+  });
+
+  it("performs complete reconciliation after suspension even when partial pendingScopes were queued", async () => {
+    render(<App />);
+    await waitFor(() => expect(listeners.has("dewdrop://data-changed")).toBe(true));
+
+    Object.defineProperty(document, "hidden", { value: true, configurable: true });
+    listeners.get("dewdrop://data-changed")?.({ payload: { scope: "preferences" } });
+    expect(refreshSpy).not.toHaveBeenCalled();
+
+    // Even if document.hidden has not flipped yet when main-restored arrives, full sync must run once.
+    listeners.get("dewdrop://main-restored")?.({ payload: { wasSuspended: true } });
+
+    await waitFor(() => {
+      expect(refreshSpy).toHaveBeenCalledTimes(1);
       expect(refreshSpy).toHaveBeenCalledWith("tasks+lists+tags+preferences+time");
       expect(refreshWidgetSpy).toHaveBeenCalledTimes(1);
       expect(getFocusStateMock).toHaveBeenCalledTimes(1);
@@ -103,5 +124,22 @@ describe("App main-restored reconciliation", () => {
     });
     expect(getFocusStateMock).not.toHaveBeenCalled();
     expect(getStopwatchStateMock).not.toHaveBeenCalled();
+  });
+
+  it("avoids duplicate IPC when visibilitychange flushes before main-restored (not suspended)", async () => {
+    render(<App />);
+    await waitFor(() => expect(listeners.has("dewdrop://data-changed")).toBe(true));
+
+    Object.defineProperty(document, "hidden", { value: true, configurable: true });
+    listeners.get("dewdrop://data-changed")?.({ payload: { scope: "tasks+tags" } });
+
+    Object.defineProperty(document, "hidden", { value: false, configurable: true });
+    document.dispatchEvent(new Event("visibilitychange"));
+    listeners.get("dewdrop://main-restored")?.({ payload: { wasSuspended: false } });
+
+    await waitFor(() => {
+      expect(refreshSpy).toHaveBeenCalledTimes(1);
+      expect(refreshSpy).toHaveBeenCalledWith("tasks+tags");
+    });
   });
 });
