@@ -9,8 +9,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
-- **Task Rendering, Search & Large-Dataset Performance (Phase 38G.2C):**
-  - **Stable subtask/tag bucket memoization (`TaskList.tsx`):** Added `buildStableSubtasksByTask` and `buildStableTagsByTask` (`reuseStableBuckets`) so single-task subtask or tag edits preserve array references for unaffected tasks and keep `React.memo(TaskItem)` effective.
+- **Multi-Widget Memory & IPC Efficiency (Phase 38G.2D):**
+  - **Window-scoped task loading (`list_tasks`, `useAppStore.ts`):** Added optional `list_id` filtering to `list_tasks` (`list_tasks_by_list` in `task_service.rs`) so secondary task widgets load only their assigned list on startup and on `dewdrop://data-changed`, hydrating all tasks on-demand when opening Search or Smart Views.
+  - **Startup IPC consolidation & cache bounds (`useAppStore.ts`, `backgroundAssetCache.ts`):** Parallelized `list_attachment_counts` into startup `Promise.all`, skipped global-only shortcut status queries on secondary widgets, and reduced per-renderer background asset LRU bounds from 12 to 3 data URLs (and readability cache from 48 to 16).
+
+- **Task Rendering, Search & Large-Dataset Performance (Phase 38G.2C / 38G.2C.5):**
+  - **Render-pure bucket memoization & hashtag/scroll fixes (`TaskList.tsx`, `TaskItem.tsx`, `SearchBar.tsx`):** Replaced module-level `lastSubtasksByTask`/`lastTagsByTask` caches with pure `useMemo` + `areTaskItemPropsEqual` shallow array comparison, fixed `#tag`-only search (`parsedSearch.strippedTitle`), and added `useLayoutEffect` task-ID anchor scroll restoration + focus restoration on search close.
   - **Pre-indexed search & guarded `TaskItem` effects (`TaskList.tsx`, `TaskItem.tsx`):** Pre-computed `lowerTitleByTaskId`, `lowerSubtasks`, `tagIdsByTask`, and `tagNamesLowerByTask` to eliminate per-keystroke `toLowerCase()` and `Set` allocations across large lists, passed `searchQuery` to `TaskItem` only when that row's title matches, and guarded `setDirtySource` effects on non-editing rows.
   - **Regression coverage (`TaskListPerformance.test.tsx`):** Added `<React.Profiler>` and 5,000-task search responsiveness tests, alongside 0–25,000 task native QA (`dewdrop-qa.exe`) and 0–10,000 task browser benchmarks.
 
