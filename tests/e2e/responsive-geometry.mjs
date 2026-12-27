@@ -85,12 +85,26 @@ async function main() {
     }
     await page.setViewportSize({ width: 280, height: 340 });
     await page.getByRole("button", { name: "More actions" }).click();
-    assert.equal(await page.getByRole("menuitem", { name: "Settings" }).isVisible(), true);
+    assert.equal(
+      await page.getByRole("menuitem", { name: "Quick Settings", exact: true }).isVisible(),
+      true,
+    );
+    assert.equal(
+      await page.getByRole("menuitem", { name: "Settings", exact: true }).isVisible(),
+      true,
+    );
     await page.keyboard.press("Escape");
 
     await page.setViewportSize({ width: 320, height: 340 });
     await page.getByRole("button", { name: "More actions" }).click();
-    assert.equal(await page.getByRole("menuitem", { name: "Settings" }).count(), 0);
+    assert.equal(
+      await page.getByRole("menuitem", { name: "Quick Settings", exact: true }).count(),
+      0,
+    );
+    assert.equal(
+      await page.getByRole("menuitem", { name: "Settings", exact: true }).isVisible(),
+      true,
+    );
     await page.keyboard.press("Escape");
 
     // 2. TaskItem hover stability, no repetitive title tooltip, & non-overlap at 320x420 (F-02)
@@ -152,7 +166,8 @@ async function main() {
     await page.keyboard.press("Escape");
 
     // 4. Settings compact category selector at 320x420 (F-05, F-06)
-    await page.getByRole("button", { name: "Settings" }).click();
+    await page.getByRole("button", { name: "More actions" }).click();
+    await page.getByRole("menuitem", { name: "Settings", exact: true }).click();
     const catBtn = page.getByRole("button", { name: /Settings category:/ });
     await catBtn.waitFor();
     const catBox = await catBtn.boundingBox();
