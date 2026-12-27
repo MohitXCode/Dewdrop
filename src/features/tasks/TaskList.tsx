@@ -12,6 +12,60 @@ const INITIAL_VISIBLE_TASKS = 120;
 
 const EMPTY_SUBTASKS: Subtask[] = [];
 const EMPTY_TAGS: Tag[] = [];
+
+let lastSubtasksByTask = new Map<string, Subtask[]>();
+let lastTagsByTask = new Map<string, Tag[]>();
+
+function reuseStableBuckets<T>(
+  prevMap: Map<string, T[]>,
+  nextMap: Map<string, T[]>,
+): Map<string, T[]> {
+  for (const [key, nextArr] of nextMap) {
+    const prevArr = prevMap.get(key);
+    if (
+      prevArr &&
+      prevArr.length === nextArr.length &&
+      prevArr.every((item, idx) => item === nextArr[idx])
+    ) {
+      nextMap.set(key, prevArr);
+    }
+  }
+  return nextMap;
+}
+
+function buildStableSubtasksByTask(subtasks: Subtask[]): Map<string, Subtask[]> {
+  const map = new Map<string, Subtask[]>();
+  for (const sub of subtasks) {
+    const bucket = map.get(sub.taskId);
+    if (bucket) bucket.push(sub);
+    else map.set(sub.taskId, [sub]);
+  }
+  const stabilized = reuseStableBuckets(lastSubtasksByTask, map);
+  lastSubtasksByTask = stabilized;
+  return stabilized;
+}
+
+function buildStableTagsByTask(tags: Tag[], taskTags: { taskId: string; tagId: string }[]) {
+  const tagById = new Map(tags.map((t) => [t.id, t]));
+  const map = new Map<string, Tag[]>();
+  for (const link of taskTags) {
+    const tag = tagById.get(link.tagId);
+    if (!tag) continue;
+    const bucket = map.get(link.taskId);
+    if (bucket) bucket.push(tag);
+    else map.set(link.taskId, [tag]);
+  }
+  const stabilized = reuseStableBuckets(lastTagsByTask, map);
+  lastTagsByTask = stabilized;
+
+  const idSets = new Map<string, Set<string>>();
+  const nameSets = new Map<string, Set<string>>();
+  for (const [taskId, list] of stabilized) {
+    idSets.set(taskId, new Set(list.map((t) => t.id)));
+    nameSets.set(taskId, new Set(list.map((t) => t.name.toLowerCase())));
+  }
+  return { tagsByTask: stabilized, tagIdsByTask: idSets, tagNamesLowerByTask: nameSets };
+}
 import { formatLocalIsoDate } from "@/utils/dates";
 
 const PRIORITY_WEIGHT: Record<Task["priority"], number> = {
@@ -133,34 +187,35 @@ export function TaskList() {
 
   const todayIso = formatLocalIsoDate(new Date());
 
-  const subtasksByTask = useMemo(() => {
-    const map = new Map<string, Subtask[]>();
-    for (const sub of subtasks) {
-      const bucket = map.get(sub.taskId);
-      if (bucket) bucket.push(sub);
-      else map.set(sub.taskId, [sub]);
-    }
-    return map;
-  }, [subtasks]);
+  const subtasksByTask = useMemo(() => buildStableSubtasksByTask(subtasks), [subtasks]);
 
-  const tagsByTask = useMemo(() => {
-    const tagById = new Map(tags.map((t) => [t.id, t]));
-    const map = new Map<string, Tag[]>();
-    for (const link of taskTags) {
-      const tag = tagById.get(link.tagId);
-      if (!tag) continue;
-      const bucket = map.get(link.taskId);
-      if (bucket) bucket.push(tag);
-      else map.set(link.taskId, [tag]);
+  const { tagsByTask, tagIdsByTask, tagNamesLowerByTask } = useMemo(
+    () => buildStableTagsByTask(tags, taskTags),
+    [tags, taskTags],
+  );
+
+  const lowerTitleByTaskId = useMemo(() => {
+    const map = new Map<string, string>();
+    for (const task of tasks) {
+      map.set(task.id, task.title.toLowerCase());
     }
     return map;
-  }, [tags, taskTags]);
+  }, [tasks]);
+
+  const lowerSubtasks = useMemo(
+    () => subtasks.map((sub) => ({ taskId: sub.taskId, lowerTitle: sub.title.toLowerCase() })),
+    [subtasks],
+  );
 
   const expandedSet = useMemo(() => new Set(expandedTaskIds), [expandedTaskIds]);
 
   const parsedSearch = useMemo(
     () => (isSearchOpen ? parseHashtags(searchQuery) : { cleanTitle: "", tags: [] }),
     [isSearchOpen, searchQuery],
+  );
+  const parsedSearchTagsLower = useMemo(
+    () => parsedSearch.tags.map((n) => n.toLowerCase()),
+    [parsedSearch.tags],
   );
   const trimmedSearchQuery = isSearchOpen
     ? (parsedSearch.tags.length > 0 ? parsedSearch.cleanTitle : searchQuery).trim().toLowerCase()
@@ -169,13 +224,13 @@ export function TaskList() {
   const subtaskMatchTaskIds = useMemo(() => {
     const set = new Set<string>();
     if (!trimmedSearchQuery) return set;
-    for (const sub of subtasks) {
-      if (sub.title.toLowerCase().includes(trimmedSearchQuery)) {
+    for (const sub of lowerSubtasks) {
+      if (sub.lowerTitle.includes(trimmedSearchQuery)) {
         set.add(sub.taskId);
       }
     }
     return set;
-  }, [subtasks, trimmedSearchQuery]);
+  }, [lowerSubtasks, trimmedSearchQuery]);
 
   const listTasks = useMemo(() => {
     if (isSearchOpen) {
@@ -185,7 +240,8 @@ export function TaskList() {
         if (searchHasSubtasksOnly && !(subtasksByTask.get(task.id)?.length ?? 0)) return false;
 
         if (searchTagIds.length > 0) {
-          const assignedIds = new Set(assigned.map((t) => t.id));
+          const assignedIds = tagIdsByTask.get(task.id);
+          if (!assignedIds) return false;
           const ok =
             searchTagMatchMode === "all"
               ? searchTagIds.every((id) => assignedIds.has(id))
@@ -193,17 +249,18 @@ export function TaskList() {
           if (!ok) return false;
         }
 
-        if (parsedSearch.tags.length > 0) {
-          const assignedNames = new Set(assigned.map((t) => t.name.toLowerCase()));
-          if (!parsedSearch.tags.every((n) => assignedNames.has(n.toLowerCase()))) return false;
+        if (parsedSearchTagsLower.length > 0) {
+          const assignedNames = tagNamesLowerByTask.get(task.id);
+          if (!assignedNames || !parsedSearchTagsLower.every((n) => assignedNames.has(n))) {
+            return false;
+          }
         }
 
-        if (
-          trimmedSearchQuery &&
-          !task.title.toLowerCase().includes(trimmedSearchQuery) &&
-          !subtaskMatchTaskIds.has(task.id)
-        ) {
-          return false;
+        if (trimmedSearchQuery) {
+          const lowerTitle = lowerTitleByTaskId.get(task.id) ?? "";
+          if (!lowerTitle.includes(trimmedSearchQuery) && !subtaskMatchTaskIds.has(task.id)) {
+            return false;
+          }
         }
         return matchesSearchFilter(task, searchFilter, todayIso);
       });
@@ -215,11 +272,14 @@ export function TaskList() {
   }, [
     tasks,
     tagsByTask,
+    tagIdsByTask,
+    tagNamesLowerByTask,
+    lowerTitleByTaskId,
     subtasksByTask,
     selectedListId,
     activeSmartView,
     isSearchOpen,
-    parsedSearch.tags,
+    parsedSearchTagsLower,
     trimmedSearchQuery,
     subtaskMatchTaskIds,
     searchFilter,
@@ -473,7 +533,12 @@ export function TaskList() {
                   isExpanded={expandedSet.has(task.id)}
                   showSubtaskProgress={showSubtaskProgress}
                   isAddingSubtask={addingSubtaskForTaskId === task.id}
-                  searchQuery={isSearchOpen ? searchQuery : ""}
+                  searchQuery={
+                    trimmedSearchQuery &&
+                    (lowerTitleByTaskId.get(task.id)?.includes(trimmedSearchQuery) ?? false)
+                      ? trimmedSearchQuery
+                      : ""
+                  }
                   hasMatchingSubtask={subtaskMatchTaskIds.has(task.id)}
                   animateEntry={animateEntries}
                   isDragging={draggingId === task.id}

@@ -90,14 +90,16 @@ export const TaskItem = memo(function TaskItem({
   const attachmentCount = useAppStore((s) => s.attachmentCounts[task.id] ?? 0);
 
   useEffect(() => {
-    appStore.getState().setDirtySource(`task-edit-${task.id}`, isEditing);
+    if (!isEditing) return;
+    appStore.getState().setDirtySource(`task-edit-${task.id}`, true);
     return () => {
       appStore.getState().setDirtySource(`task-edit-${task.id}`, false);
     };
   }, [task.id, isEditing]);
 
   useEffect(() => {
-    appStore.getState().setDirtySource(`subtask-draft-${task.id}`, isAddingSubtask);
+    if (!isAddingSubtask) return;
+    appStore.getState().setDirtySource(`subtask-draft-${task.id}`, true);
     return () => {
       appStore.getState().setDirtySource(`subtask-draft-${task.id}`, false);
     };

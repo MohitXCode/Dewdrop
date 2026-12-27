@@ -178,8 +178,11 @@ mod tests {
     use crate::database::Database;
     use crate::models::task::CreateTaskInput;
 
+    static QA_TEST_LOCK: std::sync::Mutex<()> = std::sync::Mutex::new(());
+
     #[test]
     fn production_identifier_never_triggers_qa_fault_injection() {
+        let _guard = QA_TEST_LOCK.lock().unwrap_or_else(|e| e.into_inner());
         let dir = std::env::temp_dir().join(format!("dewdrop-prod-test-{}", uuid::Uuid::new_v4()));
         std::fs::create_dir_all(&dir).unwrap();
         let marker = dir.join(QA_CREATE_TASK_FAIL_MARKER);
@@ -210,6 +213,7 @@ mod tests {
 
     #[test]
     fn qa_one_shot_flag_fails_once_and_allows_retry() {
+        let _guard = QA_TEST_LOCK.lock().unwrap_or_else(|e| e.into_inner());
         QA_FAIL_NEXT_CREATE_TASK.store(true, std::sync::atomic::Ordering::SeqCst);
 
         let first = maybe_inject_qa_create_task_failure_for(QA_APP_IDENTIFIER, None);
@@ -231,6 +235,8 @@ mod tests {
 
     #[test]
     fn qa_marker_in_isolated_dir_fails_once_and_cleans_up() {
+        let _guard = QA_TEST_LOCK.lock().unwrap_or_else(|e| e.into_inner());
+        QA_FAIL_NEXT_CREATE_TASK.store(false, std::sync::atomic::Ordering::SeqCst);
         let dir = std::env::temp_dir().join(format!("dewdrop-qa-test-{}", uuid::Uuid::new_v4()));
         std::fs::create_dir_all(&dir).unwrap();
         let marker = dir.join(QA_CREATE_TASK_FAIL_MARKER);
