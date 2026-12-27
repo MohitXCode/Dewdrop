@@ -113,7 +113,7 @@ describe("Dewdrop widget workflow", () => {
     await user.click(screen.getByRole("button", { name: "Settings" }));
     expect(screen.getByRole("dialog", { name: "Quick Settings" })).toBeInTheDocument();
     await user.click(screen.getByRole("button", { name: "Open Full Settings" }));
-    expect(screen.getByRole("heading", { name: "Settings" })).toBeInTheDocument();
+    expect(await screen.findByRole("heading", { name: "Settings" })).toBeInTheDocument();
     await user.click(screen.getByRole("radio", { name: "Dark" }));
     expect(document.documentElement.dataset.theme).toBe("dark");
     await user.click(screen.getByRole("button", { name: "Sky accent" }));

@@ -1,11 +1,7 @@
-import { useEffect, useState } from "react";
 import { Clock, Pause, Play, Square } from "lucide-react";
 import { useAppStore } from "@/stores/useAppStore";
 import { formatElapsedClock } from "@/utils/duration";
-
-function monotonicNow(): number {
-  return typeof performance !== "undefined" ? performance.now() : Date.now();
-}
+import { useSecondTicker } from "@/utils/useSecondTicker";
 
 export function CompactTrackingBar() {
   const sw = useAppStore((s) => s.stopwatchState);
@@ -18,12 +14,7 @@ export function CompactTrackingBar() {
   const confirmStopwatchSwitch = useAppStore((s) => s.confirmStopwatchSwitch);
   const cancelStopwatchSwitch = useAppStore((s) => s.cancelStopwatchSwitch);
 
-  const [nowMs, setNowMs] = useState<number>(() => monotonicNow());
-  useEffect(() => {
-    if (sw.status !== "running") return;
-    const id = window.setInterval(() => setNowMs(monotonicNow()), 500);
-    return () => window.clearInterval(id);
-  }, [sw.status]);
+  const nowMs = useSecondTicker(sw.status === "running");
 
   const elapsedMs =
     sw.status === "running" && receivedAt > 0

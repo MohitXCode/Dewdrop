@@ -1153,6 +1153,11 @@ pub fn show_quick_capture(app: &AppHandle) -> AppResult<()> {
     if let Some(prev) = app.try_state::<PreviousForegroundWindow>() {
         prev.capture();
     }
+    if let Some(lifecycle) =
+        app.try_state::<services::quick_capture_lifecycle::QuickCaptureLifecycleState>()
+    {
+        lifecycle.mark_open_started();
+    }
 
     let monitors: Vec<MonitorRect> = app
         .available_monitors()
@@ -1186,6 +1191,7 @@ pub fn show_quick_capture(app: &AppHandle) -> AppResult<()> {
     );
 
     let window = if let Some(existing) = app.get_webview_window(QUICK_CAPTURE_LABEL) {
+        platform::webview_memory::set_webview_low_memory(&existing, false);
         existing
     } else {
         tauri::WebviewWindowBuilder::new(
@@ -1223,11 +1229,43 @@ pub fn hide_quick_capture(app: &AppHandle, restore_focus: bool) -> AppResult<()>
         window
             .hide()
             .map_err(|err| AppError::Window(err.to_string()))?;
+        let is_busy_or_retry = app
+            .try_state::<services::quick_capture_lifecycle::QuickCaptureLifecycleState>()
+            .is_some_and(|l| l.is_busy_or_retry());
+        if !is_busy_or_retry {
+            platform::webview_memory::set_webview_low_memory(&window, true);
+        }
     }
     if restore_focus {
         if let Some(prev) = app.try_state::<PreviousForegroundWindow>() {
             prev.restore();
         }
+    }
+    if let Some(lifecycle) =
+        app.try_state::<services::quick_capture_lifecycle::QuickCaptureLifecycleState>()
+    {
+        let hide_gen = lifecycle.mark_hidden();
+        let delay_ms =
+            services::quick_capture_lifecycle::QuickCaptureLifecycleState::idle_destroy_delay_ms();
+        let app_handle = app.clone();
+        lifecycle.schedule_cleanup(
+            hide_gen,
+            Duration::from_millis(delay_ms),
+            move |target_gen| {
+                let destroy_app = app_handle.clone();
+                let _ = app_handle.run_on_main_thread(move || {
+                    let still_can_destroy = destroy_app
+                        .try_state::<services::quick_capture_lifecycle::QuickCaptureLifecycleState>(
+                        )
+                        .is_some_and(|l| l.can_destroy(target_gen));
+                    if still_can_destroy {
+                        if let Some(win) = destroy_app.get_webview_window(QUICK_CAPTURE_LABEL) {
+                            let _ = win.destroy();
+                        }
+                    }
+                });
+            },
+        );
     }
     Ok(())
 }
@@ -3017,6 +3055,26 @@ fn handle_window_event(window: &tauri::Window, event: &WindowEvent) {
         return;
     }
 
+    if label == QUICK_CAPTURE_LABEL {
+        match event {
+            WindowEvent::CloseRequested { api, .. } => {
+                api.prevent_close();
+                let _ = hide_quick_capture(window.app_handle(), true);
+            }
+            WindowEvent::Destroyed => {
+                if let Some(lifecycle) =
+                    window
+                        .try_state::<services::quick_capture_lifecycle::QuickCaptureLifecycleState>(
+                        )
+                {
+                    lifecycle.mark_destroyed();
+                }
+            }
+            _ => {}
+        }
+        return;
+    }
+
     if label != "main" {
         return;
     }
@@ -3055,6 +3113,14 @@ fn handle_window_event(window: &tauri::Window, event: &WindowEvent) {
                     {
                         let _ = sw.checkpoint_running(&db, dur.as_millis() as i64);
                     }
+                }
+                if let Some(lifecycle) =
+                    window
+                        .app_handle()
+                        .try_state::<services::quick_capture_lifecycle::QuickCaptureLifecycleState>(
+                        )
+                {
+                    lifecycle.shutdown();
                 }
             }
             window.app_handle().exit(0);
@@ -3112,6 +3178,7 @@ pub fn run() {
             app.manage(WidgetLifecycleLock::default());
             app.manage(OnboardingWindowState::default());
             app.manage(PreviousForegroundWindow::default());
+            app.manage(services::quick_capture_lifecycle::QuickCaptureLifecycleState::new());
             app.manage(Mutex::new(RegisteredShortcuts::default()));
 
             if let Some(window) = app.get_webview_window("main") {
@@ -3390,6 +3457,9 @@ pub fn run() {
             commands::window::open_quick_capture,
             commands::window::hide_quick_capture,
             commands::window::set_quick_capture_height,
+            commands::window::get_quick_capture_draft,
+            commands::window::set_quick_capture_draft,
+            commands::window::set_quick_capture_busy,
         ])
         .run(tauri::generate_context!())
         .expect("error while running Dewdrop");

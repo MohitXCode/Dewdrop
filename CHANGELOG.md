@@ -7,6 +7,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- **Startup & Background Efficiency Wave 1 (Phase 38G.2A):**
+  - **Lazy-loaded deferred panels in `App.tsx`:** Deferred `SettingsPanel` (`163.88 KB`), `TaskAttachmentsPanel`, `TimeHistoryPanel`, `FocusModeView`, and `KeyboardShortcutsPanel` via `React.lazy` + `Suspense` with an accessible loading fallback and `DeferredPanelBoundary` error recovery, reducing `App` initial chunk from `140.43 KB` (`31.18 KB` gzip) to `106.85 KB` (`24.97 KB` gzip).
+  - **Quick Capture resource lifecycle:** On hide, `quick-capture` immediately lowers its WebView2 memory target (`ICoreWebView2_19::SetMemoryUsageTargetLevel(LOW)`) and schedules destruction via a single bounded `Condvar` cleanup worker (`QuickCaptureLifecycleState::schedule_cleanup`) after a 120-second inactivity grace period, freeing the renderer process and ~516 handles while preserving `quickCapturePreserveDraft` state (text, list, priority, parsed metadata flags, and explicit `pendingRetry` / idempotency state) strictly in process memory, guarding against initial hydration races, active saves, failed-save retries, and rapid reopen races.
+  - **Event-driven time checkpointing & shared 1s UI ticker:** Replaced the unconditional 60-second polling loop in `dewdrop-time-checkpoint` (`time_tracking_service.rs`) with a `Condvar` that sleeps with zero wakeups when no stopwatch is running, and consolidated Focus/Stopwatch UI timers onto a shared singleton `1000 ms` `useSecondTicker` hook that pauses while `document.hidden` is true and cleans up when the last active subscriber unmounts.
+
 ### Added
 
 - **First-Time User Onboarding & Replayable Welcome Tour:**
