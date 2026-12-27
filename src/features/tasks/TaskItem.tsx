@@ -61,6 +61,37 @@ interface TaskItemProps {
   onDragEndTask: () => void;
 }
 
+function arraysShallowEqual<T>(a: readonly T[], b: readonly T[]): boolean {
+  if (a === b) return true;
+  if (a.length !== b.length) return false;
+  for (let i = 0; i < a.length; i++) {
+    if (a[i] !== b[i]) return false;
+  }
+  return true;
+}
+
+function areTaskItemPropsEqual(prev: TaskItemProps, next: TaskItemProps): boolean {
+  return (
+    prev.task === next.task &&
+    prev.showTags === next.showTags &&
+    prev.isExpanded === next.isExpanded &&
+    prev.showSubtaskProgress === next.showSubtaskProgress &&
+    prev.isAddingSubtask === next.isAddingSubtask &&
+    prev.searchQuery === next.searchQuery &&
+    prev.hasMatchingSubtask === next.hasMatchingSubtask &&
+    prev.animateEntry === next.animateEntry &&
+    prev.isDragging === next.isDragging &&
+    prev.isDropTarget === next.isDropTarget &&
+    prev.isHighlighted === next.isHighlighted &&
+    prev.onDragStartTask === next.onDragStartTask &&
+    prev.onDragOverTask === next.onDragOverTask &&
+    prev.onDropTask === next.onDropTask &&
+    prev.onDragEndTask === next.onDragEndTask &&
+    arraysShallowEqual(prev.subtasks, next.subtasks) &&
+    arraysShallowEqual(prev.taskTags, next.taskTags)
+  );
+}
+
 export const TaskItem = memo(function TaskItem({
   task,
   subtasks,
@@ -447,4 +478,4 @@ export const TaskItem = memo(function TaskItem({
       )}
     </>
   );
-});
+}, areTaskItemPropsEqual);

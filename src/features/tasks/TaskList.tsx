@@ -13,39 +13,17 @@ const INITIAL_VISIBLE_TASKS = 120;
 const EMPTY_SUBTASKS: Subtask[] = [];
 const EMPTY_TAGS: Tag[] = [];
 
-let lastSubtasksByTask = new Map<string, Subtask[]>();
-let lastTagsByTask = new Map<string, Tag[]>();
-
-function reuseStableBuckets<T>(
-  prevMap: Map<string, T[]>,
-  nextMap: Map<string, T[]>,
-): Map<string, T[]> {
-  for (const [key, nextArr] of nextMap) {
-    const prevArr = prevMap.get(key);
-    if (
-      prevArr &&
-      prevArr.length === nextArr.length &&
-      prevArr.every((item, idx) => item === nextArr[idx])
-    ) {
-      nextMap.set(key, prevArr);
-    }
-  }
-  return nextMap;
-}
-
-function buildStableSubtasksByTask(subtasks: Subtask[]): Map<string, Subtask[]> {
+function buildSubtasksByTask(subtasks: Subtask[]): Map<string, Subtask[]> {
   const map = new Map<string, Subtask[]>();
   for (const sub of subtasks) {
     const bucket = map.get(sub.taskId);
     if (bucket) bucket.push(sub);
     else map.set(sub.taskId, [sub]);
   }
-  const stabilized = reuseStableBuckets(lastSubtasksByTask, map);
-  lastSubtasksByTask = stabilized;
-  return stabilized;
+  return map;
 }
 
-function buildStableTagsByTask(tags: Tag[], taskTags: { taskId: string; tagId: string }[]) {
+function buildTagsByTask(tags: Tag[], taskTags: { taskId: string; tagId: string }[]) {
   const tagById = new Map(tags.map((t) => [t.id, t]));
   const map = new Map<string, Tag[]>();
   for (const link of taskTags) {
@@ -55,16 +33,14 @@ function buildStableTagsByTask(tags: Tag[], taskTags: { taskId: string; tagId: s
     if (bucket) bucket.push(tag);
     else map.set(link.taskId, [tag]);
   }
-  const stabilized = reuseStableBuckets(lastTagsByTask, map);
-  lastTagsByTask = stabilized;
 
   const idSets = new Map<string, Set<string>>();
   const nameSets = new Map<string, Set<string>>();
-  for (const [taskId, list] of stabilized) {
+  for (const [taskId, list] of map) {
     idSets.set(taskId, new Set(list.map((t) => t.id)));
     nameSets.set(taskId, new Set(list.map((t) => t.name.toLowerCase())));
   }
-  return { tagsByTask: stabilized, tagIdsByTask: idSets, tagNamesLowerByTask: nameSets };
+  return { tagsByTask: map, tagIdsByTask: idSets, tagNamesLowerByTask: nameSets };
 }
 import { formatLocalIsoDate } from "@/utils/dates";
 
@@ -165,13 +141,23 @@ export function TaskList() {
     (state) => state.preferences.emptyGuidanceDismissed ?? false,
   );
   const updatePreferences = useAppStore((state) => state.updatePreferences);
-  const currentViewKey = `${selectedListId}|${activeSmartView ?? ""}|${isSearchOpen ? 1 : 0}|${searchQuery}|${searchFilter}`;
-  const [renderState, setRenderState] = useState<{ viewKey: string; limit: number }>({
-    viewKey: currentViewKey,
+  const baseViewKey = `${selectedListId}|${activeSmartView ?? ""}`;
+  const searchViewKey = `${baseViewKey}|${isSearchOpen ? 1 : 0}|${searchQuery}|${searchFilter}|${searchTagIds.join(",")}|${searchTagMatchMode}|${searchUntaggedOnly ? 1 : 0}|${searchHasSubtasksOnly ? 1 : 0}`;
+  const [normalRenderState, setNormalRenderState] = useState<{ viewKey: string; limit: number }>({
+    viewKey: baseViewKey,
     limit: INITIAL_VISIBLE_TASKS,
   });
-  const renderLimit =
-    renderState.viewKey === currentViewKey ? renderState.limit : INITIAL_VISIBLE_TASKS;
+  const [searchRenderState, setSearchRenderState] = useState<{ viewKey: string; limit: number }>({
+    viewKey: searchViewKey,
+    limit: INITIAL_VISIBLE_TASKS,
+  });
+  const renderLimit = isSearchOpen
+    ? searchRenderState.viewKey === searchViewKey
+      ? searchRenderState.limit
+      : INITIAL_VISIBLE_TASKS
+    : normalRenderState.viewKey === baseViewKey
+      ? normalRenderState.limit
+      : INITIAL_VISIBLE_TASKS;
   const reorderTaskIds = useAppStore((state) => state.reorderTaskIds);
   const clearCompleted = useAppStore((state) => state.clearCompleted);
   const undoDelete = useAppStore((state) => state.undoDelete);
@@ -184,13 +170,16 @@ export function TaskList() {
   const draggingIdRef = useRef<string | null>(null);
   const tasksRef = useRef(tasks);
   const visibleTasksRef = useRef<Task[]>([]);
+  const scrollContainerRef = useRef<HTMLDivElement | null>(null);
+  const prevIsSearchOpenRef = useRef(isSearchOpen);
+  const preSearchScrollRef = useRef<{ baseViewKey: string; scrollTop: number } | null>(null);
 
   const todayIso = formatLocalIsoDate(new Date());
 
-  const subtasksByTask = useMemo(() => buildStableSubtasksByTask(subtasks), [subtasks]);
+  const subtasksByTask = useMemo(() => buildSubtasksByTask(subtasks), [subtasks]);
 
   const { tagsByTask, tagIdsByTask, tagNamesLowerByTask } = useMemo(
-    () => buildStableTagsByTask(tags, taskTags),
+    () => buildTagsByTask(tags, taskTags),
     [tags, taskTags],
   );
 
@@ -210,7 +199,8 @@ export function TaskList() {
   const expandedSet = useMemo(() => new Set(expandedTaskIds), [expandedTaskIds]);
 
   const parsedSearch = useMemo(
-    () => (isSearchOpen ? parseHashtags(searchQuery) : { cleanTitle: "", tags: [] }),
+    () =>
+      isSearchOpen ? parseHashtags(searchQuery) : { cleanTitle: "", strippedTitle: "", tags: [] },
     [isSearchOpen, searchQuery],
   );
   const parsedSearchTagsLower = useMemo(
@@ -218,7 +208,7 @@ export function TaskList() {
     [parsedSearch.tags],
   );
   const trimmedSearchQuery = isSearchOpen
-    ? (parsedSearch.tags.length > 0 ? parsedSearch.cleanTitle : searchQuery).trim().toLowerCase()
+    ? (parsedSearch.tags.length > 0 ? parsedSearch.strippedTitle : searchQuery).trim().toLowerCase()
     : "";
 
   const subtaskMatchTaskIds = useMemo(() => {
@@ -407,6 +397,31 @@ export function TaskList() {
     };
   }, [highlightedTaskId, clearHighlightedTask]);
 
+  useEffect(() => {
+    const wasSearchOpen = prevIsSearchOpenRef.current;
+    prevIsSearchOpenRef.current = isSearchOpen;
+
+    if (!wasSearchOpen && isSearchOpen) {
+      preSearchScrollRef.current = {
+        baseViewKey,
+        scrollTop: scrollContainerRef.current?.scrollTop ?? 0,
+      };
+      return;
+    }
+
+    if (wasSearchOpen && !isSearchOpen) {
+      const saved = preSearchScrollRef.current;
+      preSearchScrollRef.current = null;
+      if (saved && saved.baseViewKey === baseViewKey) {
+        window.requestAnimationFrame(() => {
+          if (scrollContainerRef.current) {
+            scrollContainerRef.current.scrollTop = saved.scrollTop;
+          }
+        });
+      }
+    }
+  }, [isSearchOpen, baseViewKey]);
+
   if (isLoading) {
     return (
       <div className="flex flex-1 items-center justify-center px-4 py-8">
@@ -424,10 +439,12 @@ export function TaskList() {
     visibleTasks.length > effectiveLimit ? visibleTasks.slice(0, effectiveLimit) : visibleTasks;
 
   const expandRenderLimit = () => {
-    setRenderState({
-      viewKey: currentViewKey,
-      limit: Math.min(visibleTasks.length, renderLimit + INITIAL_VISIBLE_TASKS),
-    });
+    const nextLimit = Math.min(visibleTasks.length, renderLimit + INITIAL_VISIBLE_TASKS);
+    if (isSearchOpen) {
+      setSearchRenderState({ viewKey: searchViewKey, limit: nextLimit });
+    } else {
+      setNormalRenderState({ viewKey: baseViewKey, limit: nextLimit });
+    }
   };
 
   const handleScroll = (e: React.UIEvent<HTMLDivElement>) => {
@@ -440,7 +457,11 @@ export function TaskList() {
 
   return (
     <div className="relative flex min-h-0 flex-1 flex-col">
-      <div className="dewdrop-scroll flex-1 overflow-y-auto px-4 pb-3" onScroll={handleScroll}>
+      <div
+        ref={scrollContainerRef}
+        className="dewdrop-scroll flex-1 overflow-y-auto px-4 pb-3"
+        onScroll={handleScroll}
+      >
         {error && (
           <div
             role="alert"
