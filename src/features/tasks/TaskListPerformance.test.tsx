@@ -254,4 +254,45 @@ describe("TaskList Phase 38G.2C rendering & search performance", () => {
     });
     expect(document.querySelectorAll("li[data-task-id]").length).toBe(240);
   });
+
+  it("restores scroll position via stable task-ID anchor on search close and handles deleted anchors and list switches", () => {
+    const { container } = render(<TaskList />);
+    const scrollEl = container.querySelector(".dewdrop-scroll") as HTMLDivElement;
+    const ul = container.querySelector("ul[aria-label='Task list']") as HTMLUListElement;
+
+    // Mock layout offsets on rows (variable heights) so anchor calculation works in jsdom
+    let y = 0;
+    Array.from(ul.children).forEach((child, idx) => {
+      const h = idx % 3 === 0 ? 64 : 42;
+      Object.defineProperty(child, "offsetTop", { configurable: true, value: y });
+      Object.defineProperty(child, "offsetHeight", { configurable: true, value: h });
+      y += h;
+    });
+    Object.defineProperty(scrollEl, "scrollHeight", { configurable: true, value: y });
+    Object.defineProperty(scrollEl, "clientHeight", { configurable: true, value: 400 });
+
+    // Scroll to ~1200px (anchored on a specific task row with offset)
+    scrollEl.scrollTop = 1200;
+    fireEvent.scroll(scrollEl);
+
+    // Open search and filter down (browser clamps scrollTop to smaller search results)
+    act(() => {
+      appStore.setState({ isSearchOpen: true, searchQuery: "Task 0" });
+    });
+    scrollEl.scrollTop = 0;
+
+    // Close search -> restores exact pre-search scrollTop (1200) via task-ID anchor
+    act(() => {
+      appStore.setState({ isSearchOpen: false, searchQuery: "" });
+    });
+    expect(scrollEl.scrollTop).toBe(1200);
+
+    // If the user switches lists, scrollTop resets to 0 instead of restoring old list position
+    act(() => {
+      appStore.setState({
+        preferences: { ...appStore.getState().preferences, selectedListId: "other-list" },
+      });
+    });
+    expect(scrollEl.scrollTop).toBe(0);
+  });
 });

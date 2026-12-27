@@ -1,4 +1,12 @@
-import { useCallback, useEffect, useMemo, useRef, useState, type DragEvent } from "react";
+import {
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+  type DragEvent,
+} from "react";
 import { X } from "lucide-react";
 import { BrandMark } from "@/components/ui/BrandMark";
 import { TaskItem } from "@/features/tasks/TaskItem";
@@ -171,8 +179,21 @@ export function TaskList() {
   const tasksRef = useRef(tasks);
   const visibleTasksRef = useRef<Task[]>([]);
   const scrollContainerRef = useRef<HTMLDivElement | null>(null);
+  const taskListRef = useRef<HTMLUListElement | null>(null);
   const prevIsSearchOpenRef = useRef(isSearchOpen);
-  const preSearchScrollRef = useRef<{ baseViewKey: string; scrollTop: number } | null>(null);
+  const prevBaseViewKeyRef = useRef(baseViewKey);
+  const lastNormalScrollRef = useRef<{
+    baseViewKey: string;
+    scrollTop: number;
+    anchorTaskId: string | null;
+    anchorOffset: number;
+  } | null>(null);
+  const preSearchScrollRef = useRef<{
+    baseViewKey: string;
+    scrollTop: number;
+    anchorTaskId: string | null;
+    anchorOffset: number;
+  } | null>(null);
 
   const todayIso = formatLocalIsoDate(new Date());
 
@@ -397,27 +418,52 @@ export function TaskList() {
     };
   }, [highlightedTaskId, clearHighlightedTask]);
 
-  useEffect(() => {
+  useLayoutEffect(() => {
+    const prevBaseViewKey = prevBaseViewKeyRef.current;
+    prevBaseViewKeyRef.current = baseViewKey;
+    if (prevBaseViewKey !== baseViewKey && !isSearchOpen) {
+      lastNormalScrollRef.current = null;
+      preSearchScrollRef.current = null;
+      if (scrollContainerRef.current) {
+        scrollContainerRef.current.scrollTop = 0;
+      }
+    }
+
     const wasSearchOpen = prevIsSearchOpenRef.current;
     prevIsSearchOpenRef.current = isSearchOpen;
 
     if (!wasSearchOpen && isSearchOpen) {
-      preSearchScrollRef.current = {
-        baseViewKey,
-        scrollTop: scrollContainerRef.current?.scrollTop ?? 0,
-      };
+      const saved = lastNormalScrollRef.current;
+      preSearchScrollRef.current =
+        saved && saved.baseViewKey === baseViewKey
+          ? saved
+          : {
+              baseViewKey,
+              scrollTop: scrollContainerRef.current?.scrollTop ?? 0,
+              anchorTaskId: null,
+              anchorOffset: 0,
+            };
       return;
     }
 
     if (wasSearchOpen && !isSearchOpen) {
       const saved = preSearchScrollRef.current;
       preSearchScrollRef.current = null;
-      if (saved && saved.baseViewKey === baseViewKey) {
-        window.requestAnimationFrame(() => {
-          if (scrollContainerRef.current) {
-            scrollContainerRef.current.scrollTop = saved.scrollTop;
+      const container = scrollContainerRef.current;
+      if (saved && saved.baseViewKey === baseViewKey && container) {
+        let targetScrollTop = saved.scrollTop;
+        if (saved.anchorTaskId) {
+          const escaped =
+            typeof CSS !== "undefined" && typeof CSS.escape === "function"
+              ? CSS.escape(saved.anchorTaskId)
+              : saved.anchorTaskId.replace(/"/g, '\\"');
+          const anchorEl = container.querySelector<HTMLElement>(`[data-task-id="${escaped}"]`);
+          if (anchorEl && (anchorEl.offsetTop > 0 || saved.scrollTop === 0)) {
+            targetScrollTop = Math.max(0, anchorEl.offsetTop + saved.anchorOffset);
           }
-        });
+        }
+        const maxScroll = Math.max(0, container.scrollHeight - container.clientHeight);
+        container.scrollTop = Math.min(targetScrollTop, maxScroll);
       }
     }
   }, [isSearchOpen, baseViewKey]);
@@ -447,9 +493,40 @@ export function TaskList() {
     }
   };
 
+  const captureScrollAnchor = (el: HTMLDivElement) => {
+    const scrollTop = el.scrollTop;
+    let anchorTaskId: string | null = null;
+    let anchorOffset = 0;
+    const ul = taskListRef.current;
+    if (ul && ul.children.length > 0 && scrollTop > 0) {
+      let lo = 0;
+      let hi = ul.children.length - 1;
+      let best = 0;
+      while (lo <= hi) {
+        const mid = (lo + hi) >> 1;
+        const child = ul.children[mid] as HTMLElement;
+        if (child.offsetTop + child.offsetHeight > scrollTop) {
+          best = mid;
+          hi = mid - 1;
+        } else {
+          lo = mid + 1;
+        }
+      }
+      const anchorEl = ul.children[best] as HTMLElement | undefined;
+      if (anchorEl) {
+        anchorTaskId = anchorEl.getAttribute("data-task-id");
+        anchorOffset = scrollTop - anchorEl.offsetTop;
+      }
+    }
+    lastNormalScrollRef.current = { baseViewKey, scrollTop, anchorTaskId, anchorOffset };
+  };
+
   const handleScroll = (e: React.UIEvent<HTMLDivElement>) => {
-    if (renderLimit >= visibleTasks.length) return;
     const el = e.currentTarget;
+    if (!isSearchOpen) {
+      captureScrollAnchor(el);
+    }
+    if (renderLimit >= visibleTasks.length) return;
     if (el.scrollHeight - el.scrollTop - el.clientHeight < 240) {
       expandRenderLimit();
     }
@@ -543,7 +620,11 @@ export function TaskList() {
           </div>
         ) : (
           <>
-            <ul aria-label="Task list" className="flex flex-col gap-[var(--task-gap)]">
+            <ul
+              ref={taskListRef}
+              aria-label="Task list"
+              className="flex flex-col gap-[var(--task-gap)]"
+            >
               {renderedTasks.map((task) => (
                 <TaskItem
                   key={task.id}

@@ -34,11 +34,17 @@ export function SearchBar() {
 
   const [showAdvanced, setShowAdvanced] = useState(false);
   const inputRef = useRef<HTMLInputElement>(null);
+  const previousFocusRef = useRef<HTMLElement | null>(null);
+  const wasSearchOpenRef = useRef(isSearchOpen);
 
   useEffect(() => {
     const handleKeyDown = (event: KeyboardEvent) => {
       if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === "f") {
         event.preventDefault();
+        if (!appStore.getState().isSearchOpen) {
+          previousFocusRef.current =
+            document.activeElement instanceof HTMLElement ? document.activeElement : null;
+        }
         openSearch();
         requestAnimationFrame(() => inputRef.current?.focus());
       } else if (event.key === "Escape" && appStore.getState().isSearchOpen) {
@@ -51,8 +57,22 @@ export function SearchBar() {
   }, [openSearch, closeSearch]);
 
   useEffect(() => {
+    const wasOpen = wasSearchOpenRef.current;
+    wasSearchOpenRef.current = isSearchOpen;
     if (isSearchOpen) {
+      if (!wasOpen && !previousFocusRef.current && document.activeElement instanceof HTMLElement) {
+        previousFocusRef.current = document.activeElement;
+      }
       inputRef.current?.focus();
+    } else if (wasOpen) {
+      const prev = previousFocusRef.current;
+      previousFocusRef.current = null;
+      if (prev && prev.isConnected) {
+        prev.focus();
+      } else {
+        const composer = document.querySelector<HTMLElement>("#new-task-input");
+        composer?.focus();
+      }
     }
   }, [isSearchOpen]);
 
