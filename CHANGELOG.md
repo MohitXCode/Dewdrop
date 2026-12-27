@@ -9,6 +9,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- **Task Rendering, Search & Large-Dataset Performance (Phase 38G.2C):**
+  - **Stable subtask/tag bucket memoization (`TaskList.tsx`):** Added `buildStableSubtasksByTask` and `buildStableTagsByTask` (`reuseStableBuckets`) so single-task subtask or tag edits preserve array references for unaffected tasks and keep `React.memo(TaskItem)` effective.
+  - **Pre-indexed search & guarded `TaskItem` effects (`TaskList.tsx`, `TaskItem.tsx`):** Pre-computed `lowerTitleByTaskId`, `lowerSubtasks`, `tagIdsByTask`, and `tagNamesLowerByTask` to eliminate per-keystroke `toLowerCase()` and `Set` allocations across large lists, passed `searchQuery` to `TaskItem` only when that row's title matches, and guarded `setDirtySource` effects on non-editing rows.
+  - **Regression coverage (`TaskListPerformance.test.tsx`):** Added `<React.Profiler>` and 5,000-task search responsiveness tests, alongside 0–25,000 task native QA (`dewdrop-qa.exe`) and 0–10,000 task browser benchmarks.
+
 - **Hidden-Window & Tray Resource Efficiency (Phase 38G.2B):**
   - **Two-stage main-widget hide lifecycle (`MainWindowLifecycleState`, `webview_memory.rs`):** When `"main"` is hidden to the system tray (via TitleBar hide, tray toggle, global shortcut, or `--minimized`/`--autostart`), Dewdrop immediately sets `ICoreWebView2Controller::SetIsVisible(false)` and `ICoreWebView2_19::SetMemoryUsageTargetLevel(LOW)`, then schedules `ICoreWebView2_3::TrySuspend` after a 60-second inactivity delay (`MAIN_WINDOW_SUSPEND_DELAY_DEFAULT_MS`) on a single generation-aware `Condvar` worker (`dewdrop-main-suspend-worker`), with safe fallback if `ICoreWebView2_3`/`ICoreWebView2_19` are unavailable.
   - **Safe restoration & state reconciliation (`reveal_main_window`, `App.tsx`):** Restoring `"main"` cancels any pending or in-flight suspension, calls `ICoreWebView2_3::Resume()`, restores `MemoryUsageTargetLevel::NORMAL` and `Controller::SetIsVisible(true)`, emits `dewdrop://main-restored`, and reconciles tasks, lists, tags, preferences, time totals, active widget, Focus Mode, and Stopwatch state while leaving visible secondary widgets untouched.

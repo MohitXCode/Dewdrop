@@ -1,4 +1,12 @@
-import { useCallback, useEffect, useMemo, useRef, useState, type DragEvent } from "react";
+import {
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+  type DragEvent,
+} from "react";
 import { X } from "lucide-react";
 import { BrandMark } from "@/components/ui/BrandMark";
 import { TaskItem } from "@/features/tasks/TaskItem";
@@ -12,6 +20,36 @@ const INITIAL_VISIBLE_TASKS = 120;
 
 const EMPTY_SUBTASKS: Subtask[] = [];
 const EMPTY_TAGS: Tag[] = [];
+
+function buildSubtasksByTask(subtasks: Subtask[]): Map<string, Subtask[]> {
+  const map = new Map<string, Subtask[]>();
+  for (const sub of subtasks) {
+    const bucket = map.get(sub.taskId);
+    if (bucket) bucket.push(sub);
+    else map.set(sub.taskId, [sub]);
+  }
+  return map;
+}
+
+function buildTagsByTask(tags: Tag[], taskTags: { taskId: string; tagId: string }[]) {
+  const tagById = new Map(tags.map((t) => [t.id, t]));
+  const map = new Map<string, Tag[]>();
+  for (const link of taskTags) {
+    const tag = tagById.get(link.tagId);
+    if (!tag) continue;
+    const bucket = map.get(link.taskId);
+    if (bucket) bucket.push(tag);
+    else map.set(link.taskId, [tag]);
+  }
+
+  const idSets = new Map<string, Set<string>>();
+  const nameSets = new Map<string, Set<string>>();
+  for (const [taskId, list] of map) {
+    idSets.set(taskId, new Set(list.map((t) => t.id)));
+    nameSets.set(taskId, new Set(list.map((t) => t.name.toLowerCase())));
+  }
+  return { tagsByTask: map, tagIdsByTask: idSets, tagNamesLowerByTask: nameSets };
+}
 import { formatLocalIsoDate } from "@/utils/dates";
 
 const PRIORITY_WEIGHT: Record<Task["priority"], number> = {
@@ -111,13 +149,23 @@ export function TaskList() {
     (state) => state.preferences.emptyGuidanceDismissed ?? false,
   );
   const updatePreferences = useAppStore((state) => state.updatePreferences);
-  const currentViewKey = `${selectedListId}|${activeSmartView ?? ""}|${isSearchOpen ? 1 : 0}|${searchQuery}|${searchFilter}`;
-  const [renderState, setRenderState] = useState<{ viewKey: string; limit: number }>({
-    viewKey: currentViewKey,
+  const baseViewKey = `${selectedListId}|${activeSmartView ?? ""}`;
+  const searchViewKey = `${baseViewKey}|${isSearchOpen ? 1 : 0}|${searchQuery}|${searchFilter}|${searchTagIds.join(",")}|${searchTagMatchMode}|${searchUntaggedOnly ? 1 : 0}|${searchHasSubtasksOnly ? 1 : 0}`;
+  const [normalRenderState, setNormalRenderState] = useState<{ viewKey: string; limit: number }>({
+    viewKey: baseViewKey,
     limit: INITIAL_VISIBLE_TASKS,
   });
-  const renderLimit =
-    renderState.viewKey === currentViewKey ? renderState.limit : INITIAL_VISIBLE_TASKS;
+  const [searchRenderState, setSearchRenderState] = useState<{ viewKey: string; limit: number }>({
+    viewKey: searchViewKey,
+    limit: INITIAL_VISIBLE_TASKS,
+  });
+  const renderLimit = isSearchOpen
+    ? searchRenderState.viewKey === searchViewKey
+      ? searchRenderState.limit
+      : INITIAL_VISIBLE_TASKS
+    : normalRenderState.viewKey === baseViewKey
+      ? normalRenderState.limit
+      : INITIAL_VISIBLE_TASKS;
   const reorderTaskIds = useAppStore((state) => state.reorderTaskIds);
   const clearCompleted = useAppStore((state) => state.clearCompleted);
   const undoDelete = useAppStore((state) => state.undoDelete);
@@ -130,52 +178,70 @@ export function TaskList() {
   const draggingIdRef = useRef<string | null>(null);
   const tasksRef = useRef(tasks);
   const visibleTasksRef = useRef<Task[]>([]);
+  const scrollContainerRef = useRef<HTMLDivElement | null>(null);
+  const taskListRef = useRef<HTMLUListElement | null>(null);
+  const prevIsSearchOpenRef = useRef(isSearchOpen);
+  const prevBaseViewKeyRef = useRef(baseViewKey);
+  const lastNormalScrollRef = useRef<{
+    baseViewKey: string;
+    scrollTop: number;
+    anchorTaskId: string | null;
+    anchorOffset: number;
+  } | null>(null);
+  const preSearchScrollRef = useRef<{
+    baseViewKey: string;
+    scrollTop: number;
+    anchorTaskId: string | null;
+    anchorOffset: number;
+  } | null>(null);
 
   const todayIso = formatLocalIsoDate(new Date());
 
-  const subtasksByTask = useMemo(() => {
-    const map = new Map<string, Subtask[]>();
-    for (const sub of subtasks) {
-      const bucket = map.get(sub.taskId);
-      if (bucket) bucket.push(sub);
-      else map.set(sub.taskId, [sub]);
-    }
-    return map;
-  }, [subtasks]);
+  const subtasksByTask = useMemo(() => buildSubtasksByTask(subtasks), [subtasks]);
 
-  const tagsByTask = useMemo(() => {
-    const tagById = new Map(tags.map((t) => [t.id, t]));
-    const map = new Map<string, Tag[]>();
-    for (const link of taskTags) {
-      const tag = tagById.get(link.tagId);
-      if (!tag) continue;
-      const bucket = map.get(link.taskId);
-      if (bucket) bucket.push(tag);
-      else map.set(link.taskId, [tag]);
+  const { tagsByTask, tagIdsByTask, tagNamesLowerByTask } = useMemo(
+    () => buildTagsByTask(tags, taskTags),
+    [tags, taskTags],
+  );
+
+  const lowerTitleByTaskId = useMemo(() => {
+    const map = new Map<string, string>();
+    for (const task of tasks) {
+      map.set(task.id, task.title.toLowerCase());
     }
     return map;
-  }, [tags, taskTags]);
+  }, [tasks]);
+
+  const lowerSubtasks = useMemo(
+    () => subtasks.map((sub) => ({ taskId: sub.taskId, lowerTitle: sub.title.toLowerCase() })),
+    [subtasks],
+  );
 
   const expandedSet = useMemo(() => new Set(expandedTaskIds), [expandedTaskIds]);
 
   const parsedSearch = useMemo(
-    () => (isSearchOpen ? parseHashtags(searchQuery) : { cleanTitle: "", tags: [] }),
+    () =>
+      isSearchOpen ? parseHashtags(searchQuery) : { cleanTitle: "", strippedTitle: "", tags: [] },
     [isSearchOpen, searchQuery],
   );
+  const parsedSearchTagsLower = useMemo(
+    () => parsedSearch.tags.map((n) => n.toLowerCase()),
+    [parsedSearch.tags],
+  );
   const trimmedSearchQuery = isSearchOpen
-    ? (parsedSearch.tags.length > 0 ? parsedSearch.cleanTitle : searchQuery).trim().toLowerCase()
+    ? (parsedSearch.tags.length > 0 ? parsedSearch.strippedTitle : searchQuery).trim().toLowerCase()
     : "";
 
   const subtaskMatchTaskIds = useMemo(() => {
     const set = new Set<string>();
     if (!trimmedSearchQuery) return set;
-    for (const sub of subtasks) {
-      if (sub.title.toLowerCase().includes(trimmedSearchQuery)) {
+    for (const sub of lowerSubtasks) {
+      if (sub.lowerTitle.includes(trimmedSearchQuery)) {
         set.add(sub.taskId);
       }
     }
     return set;
-  }, [subtasks, trimmedSearchQuery]);
+  }, [lowerSubtasks, trimmedSearchQuery]);
 
   const listTasks = useMemo(() => {
     if (isSearchOpen) {
@@ -185,7 +251,8 @@ export function TaskList() {
         if (searchHasSubtasksOnly && !(subtasksByTask.get(task.id)?.length ?? 0)) return false;
 
         if (searchTagIds.length > 0) {
-          const assignedIds = new Set(assigned.map((t) => t.id));
+          const assignedIds = tagIdsByTask.get(task.id);
+          if (!assignedIds) return false;
           const ok =
             searchTagMatchMode === "all"
               ? searchTagIds.every((id) => assignedIds.has(id))
@@ -193,17 +260,18 @@ export function TaskList() {
           if (!ok) return false;
         }
 
-        if (parsedSearch.tags.length > 0) {
-          const assignedNames = new Set(assigned.map((t) => t.name.toLowerCase()));
-          if (!parsedSearch.tags.every((n) => assignedNames.has(n.toLowerCase()))) return false;
+        if (parsedSearchTagsLower.length > 0) {
+          const assignedNames = tagNamesLowerByTask.get(task.id);
+          if (!assignedNames || !parsedSearchTagsLower.every((n) => assignedNames.has(n))) {
+            return false;
+          }
         }
 
-        if (
-          trimmedSearchQuery &&
-          !task.title.toLowerCase().includes(trimmedSearchQuery) &&
-          !subtaskMatchTaskIds.has(task.id)
-        ) {
-          return false;
+        if (trimmedSearchQuery) {
+          const lowerTitle = lowerTitleByTaskId.get(task.id) ?? "";
+          if (!lowerTitle.includes(trimmedSearchQuery) && !subtaskMatchTaskIds.has(task.id)) {
+            return false;
+          }
         }
         return matchesSearchFilter(task, searchFilter, todayIso);
       });
@@ -215,11 +283,14 @@ export function TaskList() {
   }, [
     tasks,
     tagsByTask,
+    tagIdsByTask,
+    tagNamesLowerByTask,
+    lowerTitleByTaskId,
     subtasksByTask,
     selectedListId,
     activeSmartView,
     isSearchOpen,
-    parsedSearch.tags,
+    parsedSearchTagsLower,
     trimmedSearchQuery,
     subtaskMatchTaskIds,
     searchFilter,
@@ -347,6 +418,56 @@ export function TaskList() {
     };
   }, [highlightedTaskId, clearHighlightedTask]);
 
+  useLayoutEffect(() => {
+    const prevBaseViewKey = prevBaseViewKeyRef.current;
+    prevBaseViewKeyRef.current = baseViewKey;
+    if (prevBaseViewKey !== baseViewKey && !isSearchOpen) {
+      lastNormalScrollRef.current = null;
+      preSearchScrollRef.current = null;
+      if (scrollContainerRef.current) {
+        scrollContainerRef.current.scrollTop = 0;
+      }
+    }
+
+    const wasSearchOpen = prevIsSearchOpenRef.current;
+    prevIsSearchOpenRef.current = isSearchOpen;
+
+    if (!wasSearchOpen && isSearchOpen) {
+      const saved = lastNormalScrollRef.current;
+      preSearchScrollRef.current =
+        saved && saved.baseViewKey === baseViewKey
+          ? saved
+          : {
+              baseViewKey,
+              scrollTop: scrollContainerRef.current?.scrollTop ?? 0,
+              anchorTaskId: null,
+              anchorOffset: 0,
+            };
+      return;
+    }
+
+    if (wasSearchOpen && !isSearchOpen) {
+      const saved = preSearchScrollRef.current;
+      preSearchScrollRef.current = null;
+      const container = scrollContainerRef.current;
+      if (saved && saved.baseViewKey === baseViewKey && container) {
+        let targetScrollTop = saved.scrollTop;
+        if (saved.anchorTaskId) {
+          const escaped =
+            typeof CSS !== "undefined" && typeof CSS.escape === "function"
+              ? CSS.escape(saved.anchorTaskId)
+              : saved.anchorTaskId.replace(/"/g, '\\"');
+          const anchorEl = container.querySelector<HTMLElement>(`[data-task-id="${escaped}"]`);
+          if (anchorEl && (anchorEl.offsetTop > 0 || saved.scrollTop === 0)) {
+            targetScrollTop = Math.max(0, anchorEl.offsetTop + saved.anchorOffset);
+          }
+        }
+        const maxScroll = Math.max(0, container.scrollHeight - container.clientHeight);
+        container.scrollTop = Math.min(targetScrollTop, maxScroll);
+      }
+    }
+  }, [isSearchOpen, baseViewKey]);
+
   if (isLoading) {
     return (
       <div className="flex flex-1 items-center justify-center px-4 py-8">
@@ -364,15 +485,48 @@ export function TaskList() {
     visibleTasks.length > effectiveLimit ? visibleTasks.slice(0, effectiveLimit) : visibleTasks;
 
   const expandRenderLimit = () => {
-    setRenderState({
-      viewKey: currentViewKey,
-      limit: Math.min(visibleTasks.length, renderLimit + INITIAL_VISIBLE_TASKS),
-    });
+    const nextLimit = Math.min(visibleTasks.length, renderLimit + INITIAL_VISIBLE_TASKS);
+    if (isSearchOpen) {
+      setSearchRenderState({ viewKey: searchViewKey, limit: nextLimit });
+    } else {
+      setNormalRenderState({ viewKey: baseViewKey, limit: nextLimit });
+    }
+  };
+
+  const captureScrollAnchor = (el: HTMLDivElement) => {
+    const scrollTop = el.scrollTop;
+    let anchorTaskId: string | null = null;
+    let anchorOffset = 0;
+    const ul = taskListRef.current;
+    if (ul && ul.children.length > 0 && scrollTop > 0) {
+      let lo = 0;
+      let hi = ul.children.length - 1;
+      let best = 0;
+      while (lo <= hi) {
+        const mid = (lo + hi) >> 1;
+        const child = ul.children[mid] as HTMLElement;
+        if (child.offsetTop + child.offsetHeight > scrollTop) {
+          best = mid;
+          hi = mid - 1;
+        } else {
+          lo = mid + 1;
+        }
+      }
+      const anchorEl = ul.children[best] as HTMLElement | undefined;
+      if (anchorEl) {
+        anchorTaskId = anchorEl.getAttribute("data-task-id");
+        anchorOffset = scrollTop - anchorEl.offsetTop;
+      }
+    }
+    lastNormalScrollRef.current = { baseViewKey, scrollTop, anchorTaskId, anchorOffset };
   };
 
   const handleScroll = (e: React.UIEvent<HTMLDivElement>) => {
-    if (renderLimit >= visibleTasks.length) return;
     const el = e.currentTarget;
+    if (!isSearchOpen) {
+      captureScrollAnchor(el);
+    }
+    if (renderLimit >= visibleTasks.length) return;
     if (el.scrollHeight - el.scrollTop - el.clientHeight < 240) {
       expandRenderLimit();
     }
@@ -380,7 +534,11 @@ export function TaskList() {
 
   return (
     <div className="relative flex min-h-0 flex-1 flex-col">
-      <div className="dewdrop-scroll flex-1 overflow-y-auto px-4 pb-3" onScroll={handleScroll}>
+      <div
+        ref={scrollContainerRef}
+        className="dewdrop-scroll flex-1 overflow-y-auto px-4 pb-3"
+        onScroll={handleScroll}
+      >
         {error && (
           <div
             role="alert"
@@ -462,7 +620,11 @@ export function TaskList() {
           </div>
         ) : (
           <>
-            <ul aria-label="Task list" className="flex flex-col gap-[var(--task-gap)]">
+            <ul
+              ref={taskListRef}
+              aria-label="Task list"
+              className="flex flex-col gap-[var(--task-gap)]"
+            >
               {renderedTasks.map((task) => (
                 <TaskItem
                   key={task.id}
@@ -473,7 +635,12 @@ export function TaskList() {
                   isExpanded={expandedSet.has(task.id)}
                   showSubtaskProgress={showSubtaskProgress}
                   isAddingSubtask={addingSubtaskForTaskId === task.id}
-                  searchQuery={isSearchOpen ? searchQuery : ""}
+                  searchQuery={
+                    trimmedSearchQuery &&
+                    (lowerTitleByTaskId.get(task.id)?.includes(trimmedSearchQuery) ?? false)
+                      ? trimmedSearchQuery
+                      : ""
+                  }
                   hasMatchingSubtask={subtaskMatchTaskIds.has(task.id)}
                   animateEntry={animateEntries}
                   isDragging={draggingId === task.id}
