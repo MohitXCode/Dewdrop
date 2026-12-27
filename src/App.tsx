@@ -7,7 +7,7 @@ import { SearchBar } from "@/features/tasks/SearchBar";
 import { TaskComposer } from "@/features/tasks/TaskComposer";
 import { TaskList } from "@/features/tasks/TaskList";
 import { CompactTrackingBar } from "@/features/time-tracking/CompactTrackingBar";
-import { isTauriRuntime } from "@/services/dewdropService";
+import { getDewdropAdapter, isTauriRuntime } from "@/services/dewdropService";
 import { appStore, useAppStore } from "@/stores/useAppStore";
 import type { FocusTimerSnapshot } from "@/types/focus";
 import type { GlobalShortcutStatus } from "@/types/preferences";
@@ -225,6 +225,32 @@ export function App() {
     };
     document.addEventListener("visibilitychange", handleVisibilityChange);
 
+    track(
+      listen<{ wasSuspended?: boolean }>("dewdrop://main-restored", (event) => {
+        if (cancelled) return;
+        if (pendingScopes.size > 0) {
+          flushExternalScopes();
+        } else if (event.payload?.wasSuspended) {
+          void appStore.getState().refreshFromExternalEvent("tasks+lists+tags+preferences+time");
+          void appStore.getState().refreshActiveWidget();
+        }
+        if (event.payload?.wasSuspended) {
+          const adapter = getDewdropAdapter();
+          void adapter
+            .getFocusState()
+            .then((snap) => {
+              if (!cancelled) appStore.getState().receiveFocusEvent(snap);
+            })
+            .catch(() => {});
+          void adapter
+            .getStopwatchState()
+            .then((snap) => {
+              if (!cancelled) appStore.getState().receiveStopwatchEvent(snap);
+            })
+            .catch(() => {});
+        }
+      }),
+    );
     track(
       listen<{ scope: string }>("dewdrop://data-changed", (event) => {
         if (cancelled) return;
