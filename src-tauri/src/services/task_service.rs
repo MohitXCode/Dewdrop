@@ -123,6 +123,20 @@ pub fn list_tasks(db: &Database) -> AppResult<Vec<Task>> {
     Ok(tasks)
 }
 
+pub fn list_tasks_by_list(db: &Database, list_id: &str) -> AppResult<Vec<Task>> {
+    let conn = db.lock()?;
+    let sql = format!(
+        "SELECT {TASK_COLUMNS} FROM tasks WHERE list_id = ?1 ORDER BY position ASC, created_at ASC"
+    );
+    let mut stmt = conn.prepare(&sql)?;
+    let rows = stmt.query_map([list_id], map_task_row)?;
+    let mut tasks = Vec::new();
+    for task in rows {
+        tasks.push(task?);
+    }
+    Ok(tasks)
+}
+
 pub fn create_task(db: &Database, input: CreateTaskInput) -> AppResult<Task> {
     let title = validate_title(&input.title)?;
     let list_id = input
@@ -1449,5 +1463,43 @@ mod tests {
         let mut fk_stmt = conn.prepare("PRAGMA foreign_key_check").expect("fk");
         let fk_count = fk_stmt.query_map([], |_| Ok(())).expect("fk map").count();
         assert_eq!(fk_count, 0);
+    }
+
+    #[test]
+    fn list_tasks_by_list_filters_accurately() {
+        let db = Database::open_in_memory().expect("db");
+        let work = crate::services::list_service::create_list(
+            &db,
+            crate::models::list::CreateListInput {
+                name: "Work".into(),
+            },
+        )
+        .expect("create list");
+        create_task(
+            &db,
+            CreateTaskInput {
+                list_id: Some("default".into()),
+                title: "Inbox task".into(),
+                ..Default::default()
+            },
+        )
+        .expect("create inbox");
+        create_task(
+            &db,
+            CreateTaskInput {
+                list_id: Some(work.id.clone()),
+                title: "Work task".into(),
+                ..Default::default()
+            },
+        )
+        .expect("create work");
+
+        let inbox_only = list_tasks_by_list(&db, "default").expect("inbox");
+        assert_eq!(inbox_only.len(), 1);
+        assert_eq!(inbox_only[0].title, "Inbox task");
+
+        let work_only = list_tasks_by_list(&db, &work.id).expect("work");
+        assert_eq!(work_only.len(), 1);
+        assert_eq!(work_only[0].title, "Work task");
     }
 }

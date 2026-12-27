@@ -57,7 +57,7 @@ export interface DewdropAdapter {
   createList(input: CreateListInput): Promise<TaskListModel>;
   renameList(input: RenameListInput): Promise<TaskListModel>;
   deleteList(id: string): Promise<TaskListModel[]>;
-  listTasks(): Promise<Task[]>;
+  listTasks(listId?: string): Promise<Task[]>;
   createTask(input: CreateTaskInput): Promise<Task>;
   updateTask(input: UpdateTaskInput): Promise<UpdateTaskOutcome>;
   deleteTask(id: string): Promise<void>;
@@ -248,8 +248,10 @@ function createLocalPreviewAdapter(): DewdropAdapter {
       writeTasks(readTasks().filter((t) => t.listId !== id));
       return remaining;
     },
-    async listTasks() {
-      return readTasks().sort((a, b) => a.position - b.position);
+    async listTasks(listId?: string) {
+      const all = readTasks();
+      const filtered = listId ? all.filter((t) => t.listId === listId) : all;
+      return filtered.sort((a, b) => a.position - b.position);
     },
     async createTask(input) {
       const title = input.title.trim();
@@ -1027,7 +1029,7 @@ const tauriAdapter: DewdropAdapter = {
   createList: (input) => invoke<TaskListModel>("create_list", { input }),
   renameList: (input) => invoke<TaskListModel>("rename_list", { input }),
   deleteList: (id) => invoke<TaskListModel[]>("delete_list", { id }),
-  listTasks: () => invoke<Task[]>("list_tasks"),
+  listTasks: (listId?: string) => invoke<Task[]>("list_tasks", listId ? { listId } : {}),
   createTask: (input) => invoke<Task>("create_task", { input }),
   updateTask: (input) => invoke<UpdateTaskOutcome>("update_task", { input }),
   deleteTask: async (id) => {
