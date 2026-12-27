@@ -4,6 +4,7 @@ pub mod backup_service;
 pub mod focus_service;
 pub mod insights_service;
 pub mod list_service;
+pub mod main_window_lifecycle;
 pub mod note_service;
 pub mod onboarding_service;
 pub mod preferences_service;

@@ -1,4 +1,4 @@
-use tauri::{AppHandle, State, WebviewWindow};
+use tauri::{AppHandle, Manager, State, WebviewWindow};
 
 use crate::models::error::{AppError, AppResult};
 use crate::services::quick_capture_lifecycle::{
@@ -7,6 +7,10 @@ use crate::services::quick_capture_lifecycle::{
 
 #[tauri::command]
 pub fn hide_window(window: WebviewWindow) -> AppResult<()> {
+    if window.label() == "main" {
+        crate::hide_main_window(window.app_handle());
+        return Ok(());
+    }
     window
         .hide()
         .map_err(|err| AppError::Window(err.to_string()))

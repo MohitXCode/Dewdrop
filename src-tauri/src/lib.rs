@@ -1026,11 +1026,93 @@ fn is_rect_visible_on_monitors(
     })
 }
 
-fn reveal_main_window(app: &AppHandle, focus_composer: bool) {
+pub fn hide_main_window(app: &AppHandle) {
+    let Some(window) = app.get_webview_window("main") else {
+        return;
+    };
+    let _ = window.hide();
+    platform::webview_memory::set_webview_controller_visible(&window, false);
+    platform::webview_memory::set_webview_low_memory(&window, true);
+
+    if services::main_window_lifecycle::MainWindowLifecycleState::is_suspend_disabled() {
+        if let Some(lifecycle) =
+            app.try_state::<services::main_window_lifecycle::MainWindowLifecycleState>()
+        {
+            lifecycle.mark_hidden();
+        }
+        return;
+    }
+
+    if let Some(lifecycle) =
+        app.try_state::<services::main_window_lifecycle::MainWindowLifecycleState>()
+    {
+        let hide_gen = lifecycle.mark_hidden();
+        let delay_ms =
+            services::main_window_lifecycle::MainWindowLifecycleState::suspend_delay_ms();
+        let app_handle = app.clone();
+        lifecycle.schedule_suspend(
+            hide_gen,
+            Duration::from_millis(delay_ms),
+            move |target_gen| {
+                let suspend_app = app_handle.clone();
+                let _ = app_handle.run_on_main_thread(move || {
+                    let Some(state) = suspend_app
+                        .try_state::<services::main_window_lifecycle::MainWindowLifecycleState>(
+                    ) else {
+                        return;
+                    };
+                    if !state.mark_suspend_started(target_gen) {
+                        return;
+                    }
+                    let Some(win) = suspend_app.get_webview_window("main") else {
+                        state.mark_suspend_finished(target_gen, false);
+                        return;
+                    };
+                    if win.is_visible().unwrap_or(true) {
+                        state.mark_suspend_finished(target_gen, false);
+                        return;
+                    }
+                    let complete_app = suspend_app.clone();
+                    platform::webview_memory::try_suspend_webview(&win, move |succeeded| {
+                        let finish_app = complete_app.clone();
+                        let _ = complete_app.run_on_main_thread(move || {
+                            if let Some(st) = finish_app
+                            .try_state::<services::main_window_lifecycle::MainWindowLifecycleState>(
+                            )
+                        {
+                            let kept_suspended = st.mark_suspend_finished(target_gen, succeeded);
+                            if succeeded && !kept_suspended {
+                                if let Some(w) = finish_app.get_webview_window("main") {
+                                    platform::webview_memory::resume_and_restore_webview(&w);
+                                }
+                            }
+                        }
+                        });
+                    });
+                });
+            },
+        );
+    }
+}
+
+pub fn reveal_main_window(app: &AppHandle, focus_composer: bool) {
+    let was_suspended = if let Some(lifecycle) =
+        app.try_state::<services::main_window_lifecycle::MainWindowLifecycleState>()
+    {
+        lifecycle.mark_shown().1
+    } else {
+        false
+    };
     if let Some(window) = app.get_webview_window("main") {
+        platform::webview_memory::resume_and_restore_webview(&window);
         let _ = window.unminimize();
         let _ = window.show();
         let _ = window.set_focus();
+        let _ = app.emit_to(
+            "main",
+            "dewdrop://main-restored",
+            serde_json::json!({ "wasSuspended": was_suspended }),
+        );
         if focus_composer {
             let _ = app.emit("dewdrop://focus-composer", ());
         }
@@ -1041,7 +1123,7 @@ fn toggle_main_window(app: &AppHandle) {
     if let Some(window) = app.get_webview_window("main") {
         let is_visible = window.is_visible().unwrap_or(true);
         if is_visible {
-            let _ = window.hide();
+            hide_main_window(app);
         } else {
             reveal_main_window(app, true);
         }
@@ -1053,7 +1135,7 @@ fn handle_global_shortcut_trigger(app: &AppHandle) {
         let is_visible = window.is_visible().unwrap_or(false);
         let is_focused = window.is_focused().unwrap_or(false);
         if is_visible && is_focused {
-            let _ = window.hide();
+            hide_main_window(app);
         } else {
             reveal_main_window(app, true);
         }
@@ -2524,9 +2606,13 @@ pub fn open_widget_window(
     let lifecycle_state = app.try_state::<WidgetLifecycleLock>();
     let _lifecycle_guard = lifecycle_state.as_ref().and_then(|l| l.guard.lock().ok());
     if let Some(existing) = app.get_webview_window(&widget.window_label) {
-        let _ = existing.show();
-        let _ = existing.unminimize();
-        let _ = existing.set_focus();
+        if widget.window_label == "main" {
+            reveal_main_window(app, false);
+        } else {
+            let _ = existing.show();
+            let _ = existing.unminimize();
+            let _ = existing.set_focus();
+        }
         return Ok(());
     }
     let url = format!("index.html?view=widget&widgetId={}", widget.id);
@@ -3122,6 +3208,13 @@ fn handle_window_event(window: &tauri::Window, event: &WindowEvent) {
                 {
                     lifecycle.shutdown();
                 }
+                if let Some(main_lifecycle) =
+                    window
+                        .app_handle()
+                        .try_state::<services::main_window_lifecycle::MainWindowLifecycleState>()
+                {
+                    main_lifecycle.shutdown();
+                }
             }
             window.app_handle().exit(0);
         }
@@ -3179,6 +3272,7 @@ pub fn run() {
             app.manage(OnboardingWindowState::default());
             app.manage(PreviousForegroundWindow::default());
             app.manage(services::quick_capture_lifecycle::QuickCaptureLifecycleState::new());
+            app.manage(services::main_window_lifecycle::MainWindowLifecycleState::new());
             app.manage(Mutex::new(RegisteredShortcuts::default()));
 
             if let Some(window) = app.get_webview_window("main") {
@@ -3305,6 +3399,8 @@ pub fn run() {
                 {
                     let _ = main_win.show();
                 }
+            } else {
+                hide_main_window(app.handle());
             }
             Ok(())
         })

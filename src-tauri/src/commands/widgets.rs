@@ -127,7 +127,9 @@ pub fn hide_or_destroy_widget_window(app: &AppHandle, window_label: &str) {
             .try_state::<crate::WidgetDirtyRegistry>()
             .map(|r| r.is_dirty(window_label))
             .unwrap_or(false);
-        if window_label == "main" || is_dirty {
+        if window_label == "main" {
+            crate::hide_main_window(app);
+        } else if is_dirty {
             let _ = window.hide();
         } else {
             let _ = window.destroy();
@@ -165,7 +167,11 @@ pub async fn update_widget(
         let title = crate::platform::window_title::resolve_widget_title(&app, Some(&db), &updated);
         let _ = window.set_title(&title);
         if updated.visible {
-            let _ = window.show();
+            if updated.window_label == "main" {
+                crate::reveal_main_window(&app, false);
+            } else {
+                let _ = window.show();
+            }
         } else {
             hide_or_destroy_widget_window(&app, &updated.window_label);
         }
