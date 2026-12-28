@@ -9,6 +9,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- **Final Performance Regression Audit & Async Scope Hardening (Phase 38G.3):**
+  - **Async scope race fixes (`useAppStore.ts`, `widgetStoreIsolation.test.ts`):** Added `getDesiredTaskScopeListId` and `listSelectSeq` guards so `refreshFromExternalEvent("tasks")`, `ensureAllTasksLoaded()`, `rescopeSecondaryWidgetToActiveList()`, `selectList()`, and `navigateToTask()` preserve the latest desired task scope regardless of response completion order.
+  - **Performance documentation (`docs/performance.md`, `docs/performance-testing.md`):** Documented Phase 38G architecture, measured baselines, known platform limitations, regression thresholds, and contributor profiling workflows.
+
 - **Multi-Widget Memory & IPC Efficiency (Phase 38G.2D / 38G.2D.5):**
   - **Window-scoped task loading (`list_tasks`, `useAppStore.ts`):** Added optional `list_id` filtering to `list_tasks` (`list_tasks_by_list` in `task_service.rs`) so secondary task widgets load only their assigned list on startup and on `dewdrop://data-changed`, hydrating all tasks on-demand when opening Search or Smart Views and re-scoping on close.
   - **Async hydration hardening & IPC consolidation (`useAppStore.ts`):** Added `refreshRev.tasks` versioning, in-flight `ensureAllTasksLoaded` deduplication, explicit error surfacing, parallelized `list_attachment_counts` into startup `Promise.all`, and skipped global-only shortcut status queries on secondary widgets.

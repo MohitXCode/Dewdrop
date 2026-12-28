@@ -22,6 +22,8 @@ Welcome to the Dewdrop documentation hub. Guides are organized by audience below
 - [Design System](./design-system.md) — Semantic tokens, themes, frosted-glass styling, and accessibility.
 - [Data Storage](./data-storage.md) — SQLite schema, migrations, and backup behavior.
 - [Testing](./testing.md) — Running frontend, integration, and Rust test suites.
+- [Performance Architecture & Baselines](./performance.md) — Phase 38G optimizations, measured baselines, and regression thresholds.
+- [Performance Testing & Profiling](./performance-testing.md) — Reproducible QA benchmarks, regression checks, and profiling workflows.
 - [Roadmap](./roadmap.md) — MVP scope and planned future milestones.
 - [Architecture Decision Records](./decisions/README.md) — Rationale behind key technical choices.
 
