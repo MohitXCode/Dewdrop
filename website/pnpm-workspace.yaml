@@ -1,2 +1,4 @@
 overrides:
   css-what: ">=8.1.0"
+  # Temporary until astro -> svgo -> css-select updates domutils beyond 3.x (resolves 6 GHSA advisories)
+  domutils: ">=4.1.0"
