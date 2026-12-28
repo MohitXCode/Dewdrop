@@ -1,8 +1,8 @@
 import { invoke } from "@tauri-apps/api/core";
 import { isTauriRuntime } from "@/services/dewdropService";
 
-const MAX_DATA_URL_CACHE_ENTRIES = 3;
-const MAX_READABILITY_CACHE_ENTRIES = 16;
+const MAX_DATA_URL_CACHE_ENTRIES = 12;
+const MAX_READABILITY_CACHE_ENTRIES = 48;
 const dataUrlCache = new Map<string, string>();
 const inFlightLoads = new Map<string, Promise<string | null>>();
 const readabilityCache = new Map<string, ImageReadabilityAnalysis>();

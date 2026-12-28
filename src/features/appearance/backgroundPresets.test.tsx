@@ -273,7 +273,7 @@ describe("Phase 33B image backgrounds & readability", () => {
     for (let i = 0; i < 16; i++) {
       seedBackgroundAssetCache(`lru-test-${i}`, `data:image/png;base64,test${i}`);
     }
-    expect(getBackgroundAssetCacheSize()).toBe(3);
+    expect(getBackgroundAssetCacheSize()).toBe(12);
     expect(getCachedBackgroundAssetDataUrl("lru-test-0")).toBeNull();
     expect(getCachedBackgroundAssetDataUrl("lru-test-15")).toBe("data:image/png;base64,test15");
 

@@ -9,9 +9,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
-- **Multi-Widget Memory & IPC Efficiency (Phase 38G.2D):**
-  - **Window-scoped task loading (`list_tasks`, `useAppStore.ts`):** Added optional `list_id` filtering to `list_tasks` (`list_tasks_by_list` in `task_service.rs`) so secondary task widgets load only their assigned list on startup and on `dewdrop://data-changed`, hydrating all tasks on-demand when opening Search or Smart Views.
-  - **Startup IPC consolidation & cache bounds (`useAppStore.ts`, `backgroundAssetCache.ts`):** Parallelized `list_attachment_counts` into startup `Promise.all`, skipped global-only shortcut status queries on secondary widgets, and reduced per-renderer background asset LRU bounds from 12 to 3 data URLs (and readability cache from 48 to 16).
+- **Multi-Widget Memory & IPC Efficiency (Phase 38G.2D / 38G.2D.5):**
+  - **Window-scoped task loading (`list_tasks`, `useAppStore.ts`):** Added optional `list_id` filtering to `list_tasks` (`list_tasks_by_list` in `task_service.rs`) so secondary task widgets load only their assigned list on startup and on `dewdrop://data-changed`, hydrating all tasks on-demand when opening Search or Smart Views and re-scoping on close.
+  - **Async hydration hardening & IPC consolidation (`useAppStore.ts`):** Added `refreshRev.tasks` versioning, in-flight `ensureAllTasksLoaded` deduplication, explicit error surfacing, parallelized `list_attachment_counts` into startup `Promise.all`, and skipped global-only shortcut status queries on secondary widgets.
 
 - **Task Rendering, Search & Large-Dataset Performance (Phase 38G.2C / 38G.2C.5):**
   - **Render-pure bucket memoization & hashtag/scroll fixes (`TaskList.tsx`, `TaskItem.tsx`, `SearchBar.tsx`):** Replaced module-level `lastSubtasksByTask`/`lastTagsByTask` caches with pure `useMemo` + `areTaskItemPropsEqual` shallow array comparison, fixed `#tag`-only search (`parsedSearch.strippedTitle`), and added `useLayoutEffect` task-ID anchor scroll restoration + focus restoration on search close.

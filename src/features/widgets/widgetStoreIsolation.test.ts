@@ -171,4 +171,105 @@ describe("useAppStore multi-widget isolation", () => {
     await tasksPromise;
     expect(store.getState().tasks.map((t) => t.id)).toEqual(["interleaved-task"]);
   });
+
+  it("deduplicates overlapping full-hydration requests, ignores stale results after closeSearch, and re-scopes secondary widgets", async () => {
+    const adapter = getDewdropAdapter();
+    const store = createAppStore(adapter);
+    await store.getState().initialize();
+
+    const listTasksSpy = vi.spyOn(adapter, "listTasks");
+    const inboxTask = {
+      id: "inbox-1",
+      listId: "default",
+      title: "Inbox",
+      completed: false,
+      position: 0,
+      priority: "none" as const,
+      dueDate: null,
+      reminderAt: null,
+      reminderFiredAt: null,
+      recurrenceRule: null,
+      recurrenceSeriesId: null,
+      createdAt: 1,
+      updatedAt: 1,
+    };
+    const workTask = { ...inboxTask, id: "work-1", listId: "work", title: "Work" };
+
+    // Simulate secondary widget scoped to "work"
+    store.setState({
+      activeWidget: {
+        id: "w-1",
+        windowLabel: "widget-1",
+        name: "Work Widget",
+        listId: "work",
+        posX: 0,
+        posY: 0,
+        logicalWidth: 320,
+        logicalHeight: 420,
+        alwaysOnTop: false,
+        visible: true,
+        restoreOnStartup: true,
+        themeOverride: null,
+        accentOverride: null,
+        opacityOverride: null,
+        showCompleted: true,
+        sortOrder: 1,
+        windowMode: "normal",
+        clickThrough: false,
+        backgroundConfig: null,
+        createdAt: 1,
+        updatedAt: 1,
+      },
+      tasks: [workTask],
+      tasksScopeListId: "work",
+    });
+
+    let resolveAll!: (val: Awaited<ReturnType<typeof adapter.listTasks>>) => void;
+    listTasksSpy.mockImplementationOnce(
+      () =>
+        new Promise((resolve) => {
+          resolveAll = resolve;
+        }),
+    );
+
+    // Overlapping openSearch + selectSmartView should only trigger 1 listTasks() call
+    store.getState().openSearch();
+    store.getState().selectSmartView("smart:today");
+    expect(listTasksSpy).toHaveBeenCalledTimes(1);
+
+    // Close search and smart view BEFORE hydration resolves -> stale hydration must be ignored
+    store.getState().closeSearch();
+    store.getState().selectSmartView(null);
+    resolveAll([inboxTask, workTask]);
+    await Promise.resolve();
+    await Promise.resolve();
+
+    expect(store.getState().tasksScopeListId).toBe("work");
+    expect(store.getState().tasks.map((t) => t.id)).toEqual(["work-1"]);
+
+    // Now openSearch and let hydration resolve -> then closeSearch -> re-scopes back to "work"
+    listTasksSpy.mockResolvedValueOnce([inboxTask, workTask]);
+    store.getState().openSearch();
+    await new Promise((r) => setTimeout(r, 0));
+    expect(store.getState().tasksScopeListId).toBeNull();
+    expect(store.getState().tasks.map((t) => t.id)).toEqual(["inbox-1", "work-1"]);
+
+    store.getState().closeSearch();
+    expect(store.getState().tasksScopeListId).toBe("work");
+    expect(store.getState().tasks.map((t) => t.id)).toEqual(["work-1"]);
+  });
+
+  it("surfaces full-hydration errors instead of swallowing them silently", async () => {
+    const adapter = getDewdropAdapter();
+    const store = createAppStore(adapter);
+    await store.getState().initialize();
+
+    store.setState({ tasksScopeListId: "work" });
+    vi.spyOn(adapter, "listTasks").mockRejectedValueOnce(new Error("SQLite busy"));
+
+    store.getState().openSearch();
+    await new Promise((r) => setTimeout(r, 0));
+
+    expect(store.getState().error).toContain("SQLite busy");
+  });
 });
