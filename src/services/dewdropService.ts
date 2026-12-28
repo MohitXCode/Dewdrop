@@ -107,8 +107,9 @@ export interface DewdropAdapter {
   exportBackupJson(includeBackgroundImages?: boolean): Promise<string | null>;
   exportBackupMarkdown(): Promise<string | null>;
   pickAndPreviewBackup(): Promise<BackupPreview | null>;
+  clearPendingBackupSelection(): Promise<void>;
   importBackupFile(
-    filePath: string,
+    importToken: string,
     mode: ImportMode,
     activateReminders?: boolean,
   ): Promise<ImportSummary>;
@@ -867,7 +868,8 @@ function createLocalPreviewAdapter(): DewdropAdapter {
     async pickAndPreviewBackup() {
       return null;
     },
-    async importBackupFile(_filePath, mode) {
+    async clearPendingBackupSelection() {},
+    async importBackupFile(_importToken, mode) {
       return {
         mode,
         listsImported: 0,
@@ -1103,8 +1105,9 @@ const tauriAdapter: DewdropAdapter = {
     invoke<string | null>("export_backup_json", { includeBackgroundImages }),
   exportBackupMarkdown: () => invoke<string | null>("export_backup_markdown"),
   pickAndPreviewBackup: () => invoke<BackupPreview | null>("pick_and_preview_backup"),
-  importBackupFile: (filePath, mode, activateReminders = false) =>
-    invoke<ImportSummary>("import_backup_file", { filePath, mode, activateReminders }),
+  clearPendingBackupSelection: () => invoke("clear_pending_backup_selection").then(() => undefined),
+  importBackupFile: (importToken, mode, activateReminders = false) =>
+    invoke<ImportSummary>("import_backup_file", { importToken, mode, activateReminders }),
   getFocusState: () => invoke<FocusTimerSnapshot>("get_focus_state"),
   startFocus: (input) => invoke<FocusTimerSnapshot>("start_focus", { input }),
   pauseFocus: () => invoke<FocusTimerSnapshot>("pause_focus"),

@@ -288,7 +288,8 @@ function createMemoryAdapter(): DewdropAdapter {
     async pickAndPreviewBackup() {
       return null;
     },
-    async importBackupFile(_filePath, mode) {
+    async clearPendingBackupSelection() {},
+    async importBackupFile(_importToken, mode) {
       return { mode, listsImported: 1, tasksImported: 1, recoveryBackupPath: null };
     },
     async getFocusState() {

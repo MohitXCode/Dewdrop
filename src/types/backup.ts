@@ -1,5 +1,5 @@
 export interface BackupPreview {
-  filePath: string;
+  importToken: string;
   schemaVersion: number;
   exportedAt: number;
   listCount: number;
