@@ -28,6 +28,8 @@ Measured on Windows 11 Pro (Build 26300), Intel Core i7-12700K, 32 GB RAM, WebVi
 
 ### Startup Latency (5 Trials, Median)
 
+Measured via Win32 `EnumWindows` / `IsWindowVisible` (`FirstVisibleMs`, first visible native window with a non-empty title). **Window visibility is not equivalent to full WebView2/React hydration or interactive application readiness.**
+
 | Scenario                             | Pre-38G (`0160e1e`) | Optimized (`main`) |
 | ------------------------------------ | ------------------- | ------------------ |
 | Fresh install (first visible window) | 40 ms               | 38 ms              |
@@ -38,20 +40,26 @@ Measured on Windows 11 Pro (Build 26300), Intel Core i7-12700K, 32 GB RAM, WebVi
 
 | Dataset                 | `listAllTasks` (Full Scan) | `listScopedTasks` (`idx_tasks_list_position`) | `PRAGMA integrity_check` |
 | ----------------------- | -------------------------- | --------------------------------------------- | ------------------------ |
-| 1,000 tasks (10 lists)  | 1.38 ms                    | 0.21 ms                                       | `ok` (0 FK violations)   |
-| 5,000 tasks (10 lists)  | 7.12 ms                    | 0.65 ms                                       | `ok` (0 FK violations)   |
+| 1,000 tasks (10 lists)  | 1.54 ms                    | 0.11 ms                                       | `ok` (0 FK violations)   |
+| 5,000 tasks (10 lists)  | 8.05 ms                    | 0.63 ms                                       | `ok` (0 FK violations)   |
 | 10,000 tasks (10 lists) | 14.08 ms                   | 1.12 ms                                       | `ok` (0 FK violations)   |
 | 25,000 tasks (10 lists) | 47.06 ms                   | 4.18 ms                                       | `ok` (0 FK violations)   |
 
 ### Multi-Widget Memory Scaling (5 Widgets Across Distinct Lists, 3 Trials)
 
-- **25,000 tasks / 10 lists (5 widgets):** WebView2 Private Working Set reduced from **449.36 MB** to **367.19 MB (-18.3%)**; estimated secondary widget JSON payload reduced by **-90.2%** (3,746 KB to 367 KB via `json.dumps()` over SQLite rows).
+- **25,000 tasks / 10 lists (5 widgets):** WebView2 Private Working Set reduced from **449.36 MB** to **367.19 MB (-18.3%)**; **estimated** secondary widget JSON payload reduced by **-90.2%** (3,746 KB to 367 KB, computed via standalone Python `json.dumps()` over SQLite rows rather than live Tauri IPC wire capture).
+
+### 60-Minute Stability & Measurement Caveats
+
+- **Observed memory stability vs. leak proof:** Over a 60.14-minute unattended QA run (1,000 tasks, 3 widgets, 2 sticky notes, 58 samples), `dewdrop-qa.exe` recorded 0 crashes and `Wv2PrivWsMB` decreased from 225.19 MB to 52.51 MB (reflecting OS working-set trimming/idle paging), while `TotalCommitMB` remained ~371.8 MB and `TotalHandles` rose from 4,759 to 5,609. This demonstrates observed working-set stability without OOM or crash, **not** proof of the absence of memory leaks.
+- **Automated keyboard commands vs. verified outcomes:** The Phase 38G.3 60-minute harness dispatched synthetic `SendKeys` inputs without asserting UI/DB outcomes (`VisibleWindows` rose from 6 to 7 on `SettingsOpenClose` at Cycle 3 and stayed 7). Future runs in the updated harness verify interaction outcomes explicitly.
+- **Process termination vs. graceful shutdown:** The Phase 38G.3 60-minute run ended with `Stop-Process -Force` (forced termination), not graceful shutdown. The updated harness attempts graceful shutdown (`CloseMainWindow` / `WM_CLOSE`) first before forced cleanup and checks QA-owned WebView2 child processes by recorded `(ProcessId, CreationDate)`.
 
 ### Application & Bundle Sizes
 
-- **QA Executable (`dewdrop-qa.exe`):** 8.28 MB (`main`) vs 8.23 MB (`0160e1e`)
-- **v0.4.0 Installers:** 3.00 MB (NSIS `.exe`), 4.03 MB (MSI `.msi`)
-- **Frontend `dist/`:** 1.63 MB total (480.7 KB startup core JS, 1.15 MB deferred chunks including 753.0 KB `three.module` and 163.9 KB `SettingsPanel`)
+- **QA Executable (`dewdrop-qa.exe`):** 8.28 MB decimal / 7.89 MiB (`main`) vs 8.23 MB decimal / 7.85 MiB (`0160e1e`)
+- **v0.4.0 Installers:** 3.00 MB decimal / 2.86 MiB (NSIS `.exe`), 4.03 MB decimal / 3.84 MiB (MSI `.msi`)
+- **Frontend `dist/`:** 1.63 MB decimal (1.55 MiB) total: 480.7 kB decimal (469.4 KiB) startup core JS, 1.15 MB decimal (1.09 MiB) deferred chunks including 753.0 kB (`735.3 KiB`) `three.module` and 163.9 kB (`160.1 KiB`) `SettingsPanel`
 
 ## Known Platform Limitations
 
