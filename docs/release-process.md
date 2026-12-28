@@ -37,12 +37,26 @@ Pushing a `v*.*.*` tag triggers `.github/workflows/release.yml`:
 
 Maintainers review the draft release notes, download and verify the installers, and publish manually. Releases are never auto-published without maintainer review.
 
-## Code Signing
+## Code Signing & SignPath Readiness Plan
 
-Windows code signing is not configured in the repository by default. To enable Authenticode signing later:
+Windows code signing is **not yet enabled** in the repository (`v0.4.0` pre-release installers and executables are unsigned). An application for free open-source code signing has been submitted to **SignPath Foundation** (pending external approval; do not re-apply).
 
-- Store the signing certificate or Azure Trusted Signing / HSM credentials in protected GitHub Release environment secrets (never in pull request workflows).
-- Configure `tauri.conf.json` or Tauri signing environment variables (`TAURI_SIGNING_*` / Windows `signtool` flags) only inside the protected `release.yml` workflow.
+### Planned SignPath Integration Architecture
+
+Once SignPath Foundation onboarding is approved, signing will be integrated strictly in the protected tag/manual release pipeline (`.github/workflows/release.yml`):
+
+1. **Signing Scope:**
+   - **Application Binary:** `dewdrop.exe` (before bundling or via Tauri sign hook).
+   - **NSIS Installer:** `Dewdrop_<version>_x64-setup.exe` (including uninstaller).
+   - **MSI Installer:** `Dewdrop_<version>_x64_en-US.msi`.
+2. **Protected Release Configuration & Approval:**
+   - Store SignPath organization/project/signing-policy identifiers and API token exclusively in a protected GitHub Release environment (never exposed to PR workflows, `ci.yml`, `build.yml`, or forks).
+   - Require manual maintainer approval on the protected GitHub Release environment before signing runs.
+   - Keep `pnpm dev:app`, `pnpm qa:build`, and PR `Desktop Build` artifacts **unsigned**.
+3. **Verification & Artifact Integrity:**
+   - Verify Authenticode signatures in `release.yml` using `signtool verify /pa /v` on `dewdrop.exe`, the `.exe` installer, and the `.msi` installer after signing.
+   - Compute and verify SHA-256 `checksums.txt` **after** signing so published hashes match the final signed installers.
+   - Historical unsigned releases (`v0.1.0`–`v0.4.0`) will remain unmodified.
 
 ## Rollback
 

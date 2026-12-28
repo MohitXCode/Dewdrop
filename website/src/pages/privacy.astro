@@ -52,9 +52,10 @@ const base = import.meta.env.BASE_URL.replace(/\/?$/, "/");
         <article class="doc-card" id="notifications">
           <h2>Notification privacy</h2>
           <p>
-            Native Windows reminders and Focus alerts are dispatched locally.
-            You can hide task titles from notification previews in{" "}
-            <strong>Settings → Notifications</strong> so sensitive titles do not
+            Native Windows reminders and Focus alerts are dispatched locally
+            while Dewdrop is running or minimized to the system tray. You can
+            hide task titles from notification previews in{" "}
+            <strong>Settings → Reminders</strong> so sensitive titles do not
             appear on shared screens or lock screens.
           </p>
         </article>
@@ -62,11 +63,14 @@ const base = import.meta.env.BASE_URL.replace(/\/?$/, "/");
         <article class="doc-card" id="backups">
           <h2>Backups &amp; local paths in exports</h2>
           <p>
-            JSON backups and Markdown exports are written only to the local file
-            path you choose. Note that exported backups include your local
-            attachment paths and personal task text, so store or share exported
-            files accordingly. Restoring a backup shows a preview first and
-            creates a local recovery snapshot before replacing data.
+            JSON backups and Markdown exports are unencrypted plaintext files
+            written only to the local file path you choose. Note that exported
+            backups include your local attachment paths and personal task text,
+            so store or share exported files accordingly. Restoring a backup
+            shows a preview first and creates a local recovery snapshot before
+            replacing data. Uninstalling Dewdrop removes the application
+            executable while preserving your local data folder unless you
+            delete it manually.
           </p>
         </article>
       </div>

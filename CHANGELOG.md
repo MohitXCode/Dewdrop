@@ -7,6 +7,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- **Security, Privacy & Data Protection Baseline (Phase 38H.1):**
+  - Added [docs/security-architecture.md](./docs/security-architecture.md), [docs/data-protection.md](./docs/data-protection.md), [docs/backup-and-recovery.md](./docs/backup-and-recovery.md), and [docs/security-maintenance.md](./docs/security-maintenance.md) documenting trust boundaries, Tauri v2 per-window capabilities, local data retention/encryption status, backup/recovery guarantees, dependency audit baselines, and release hygiene controls.
+
 ### Changed
 
 - **Final Performance Regression Audit & Async Scope Hardening (Phase 38G.3):**

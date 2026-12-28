@@ -42,4 +42,4 @@ Generated installers are written to `src-tauri/target/release/bundle/`.
 ## Uninstalling
 
 - **Windows:** Uninstall **Dewdrop** from **Settings > Apps > Installed apps**.
-- **User data:** Uninstalling the executable preserves your local database by default. To remove all tasks and preferences, delete `%APPDATA%\app.dewdrop.desktop\`.
+- **User data:** Uninstalling the executable preserves your local data directory (`%APPDATA%\app.dewdrop.desktop\`, including `dewdrop.db`, `backgrounds/`, `backups/`, and `EBWebView/`) by default so data is not lost on upgrades. To remove all tasks, notes, backups, and preferences, close Dewdrop and delete `%APPDATA%\app.dewdrop.desktop\`.

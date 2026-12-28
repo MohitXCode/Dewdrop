@@ -19,6 +19,10 @@ Welcome to the Dewdrop documentation hub. Guides are organized by audience below
 
 - [Development Setup](./development.md) — Installing prerequisites and running Dewdrop locally.
 - [Architecture](./architecture.md) — System design, IPC boundary, and data flow.
+- [Security Architecture](./security-architecture.md) — Trust boundaries, Tauri capabilities, CSP, and platform integration.
+- [Data Protection & Privacy](./data-protection.md) — Local data inventory, retention, uninstall behavior, and encryption status.
+- [Backup & Recovery](./backup-and-recovery.md) — Backup formats, transactional restore, legacy compatibility, and QA verification.
+- [Security Maintenance & Release Hygiene](./security-maintenance.md) — Dependency audits, Dependabot, branch protection, and release controls.
 - [Design System](./design-system.md) — Semantic tokens, themes, frosted-glass styling, and accessibility.
 - [Data Storage](./data-storage.md) — SQLite schema, migrations, and backup behavior.
 - [Testing](./testing.md) — Running frontend, integration, and Rust test suites.
