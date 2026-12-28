@@ -75,6 +75,7 @@ export type SettingsSection =
 export interface AppState {
   lists: TaskListModel[];
   tasks: Task[];
+  tasksScopeListId: string | null;
   subtasks: Subtask[];
   tags: Tag[];
   taskTags: TaskTagLink[];
@@ -269,9 +270,69 @@ export function createAppStore(adapter: DewdropAdapter = getDewdropAdapter()) {
   const openingWidgetListIds = new Set<string>();
   let prefWriteSeq = 0;
   let widgetWriteSeq = 0;
-  return createStore<AppState>((set, get) => ({
+  let listSelectSeq = 0;
+  let inFlightAllTasks: { rev: number; promise: Promise<void> } | null = null;
+
+  const getDesiredTaskScopeListId = (st: AppState): string | null => {
+    const activeWidget = st.activeWidget;
+    if (
+      activeWidget &&
+      activeWidget.windowLabel !== "main" &&
+      !st.isSearchOpen &&
+      st.activeSmartView === null
+    ) {
+      return activeWidget.listId;
+    }
+    return null;
+  };
+
+  const ensureAllTasksLoaded = (): Promise<void> => {
+    if (store.getState().tasksScopeListId === null) {
+      return Promise.resolve();
+    }
+    if (inFlightAllTasks && inFlightAllTasks.rev === refreshRev.tasks) {
+      return inFlightAllTasks.promise;
+    }
+    const targetRev = ++refreshRev.tasks;
+    const promise = adapter
+      .listTasks()
+      .then((allTasks) => {
+        const st = store.getState();
+        if (targetRev === refreshRev.tasks && getDesiredTaskScopeListId(st) === null) {
+          store.setState({ tasks: allTasks, tasksScopeListId: null });
+        }
+      })
+      .catch((error) => {
+        if (targetRev === refreshRev.tasks) {
+          store.setState({ error: getErrorMessage(error) });
+        }
+      })
+      .finally(() => {
+        if (inFlightAllTasks?.rev === targetRev) {
+          inFlightAllTasks = null;
+        }
+      });
+    inFlightAllTasks = { rev: targetRev, promise };
+    return promise;
+  };
+
+  const rescopeSecondaryWidgetToActiveList = () => {
+    const st = store.getState();
+    const desiredScope = getDesiredTaskScopeListId(st);
+    if (desiredScope !== null) {
+      // Clear in-flight full hydration handle without clobbering external refresh revisions.
+      inFlightAllTasks = null;
+      if (st.tasksScopeListId === null) {
+        const scopedTasks = st.tasks.filter((t) => t.listId === desiredScope);
+        store.setState({ tasks: scopedTasks, tasksScopeListId: desiredScope });
+      }
+    }
+  };
+
+  const store = createStore<AppState>((set, get) => ({
     lists: [],
     tasks: [],
+    tasksScopeListId: null,
     subtasks: [],
     tags: [],
     taskTags: [],
@@ -348,6 +409,13 @@ export function createAppStore(adapter: DewdropAdapter = getDewdropAdapter()) {
             return;
           }
         }
+        const isSecondaryWidget =
+          isTauriRuntime() && activeWidget !== null && activeWidget.windowLabel !== "main";
+        const initialTaskScopeListId =
+          isSecondaryWidget && activeWidget && !get().isSearchOpen && get().activeSmartView === null
+            ? activeWidget.listId
+            : null;
+        const initTaskRev = ++refreshRev.tasks;
         const [
           lists,
           tasks,
@@ -361,32 +429,35 @@ export function createAppStore(adapter: DewdropAdapter = getDewdropAdapter()) {
           focusState,
           stopwatchState,
           totalsList,
+          attachmentRows,
         ] = await Promise.all([
           adapter.listLists(),
-          adapter.listTasks(),
+          adapter.listTasks(initialTaskScopeListId ?? undefined),
           adapter.listSubtasks(),
           adapter.listTags(),
           adapter.listTaskTags(),
           adapter.getPreferences(),
-          adapter.getGlobalShortcutStatus().catch(() => null),
-          adapter.getQuickCaptureShortcutStatus().catch(() => null),
-          isTauriRuntime()
+          isSecondaryWidget
+            ? Promise.resolve(null)
+            : adapter.getGlobalShortcutStatus().catch(() => null),
+          isSecondaryWidget
+            ? Promise.resolve(null)
+            : adapter.getQuickCaptureShortcutStatus().catch(() => null),
+          isTauriRuntime() && !isSecondaryWidget
             ? invoke<GlobalShortcutStatus>("get_click_through_shortcut_status").catch(() => null)
             : Promise.resolve(null),
           adapter.getFocusState().catch(() => ({ ...DEFAULT_FOCUS_SNAPSHOT })),
           adapter.getStopwatchState().catch(() => ({ ...DEFAULT_STOPWATCH_SNAPSHOT })),
           adapter.listTaskTimeTotals().catch(() => [] as TaskTimeTotal[]),
+          isTauriRuntime()
+            ? invoke<TaskAttachmentCount[]>("list_attachment_counts").catch(
+                () => [] as TaskAttachmentCount[],
+              )
+            : Promise.resolve([] as TaskAttachmentCount[]),
         ]);
         const attachmentCounts: Record<string, number> = {};
-        if (isTauriRuntime()) {
-          try {
-            const counts = await invoke<TaskAttachmentCount[]>("list_attachment_counts");
-            for (const row of counts) {
-              attachmentCounts[row.taskId] = row.count;
-            }
-          } catch {
-            // Keep empty counts on transient read failure.
-          }
+        for (const row of attachmentRows) {
+          attachmentCounts[row.taskId] = row.count;
         }
         const taskTimeTotals: Record<string, TaskTimeTotal> = {};
         for (const row of totalsList) {
@@ -401,9 +472,11 @@ export function createAppStore(adapter: DewdropAdapter = getDewdropAdapter()) {
             ? effectivePrefs
             : { ...effectivePrefs, selectedListId: validSelected };
         applyVisualPreferences(normalizedPrefs);
-        set({
+        set((state) => ({
           lists,
-          tasks,
+          tasks: initTaskRev === refreshRev.tasks ? tasks : state.tasks,
+          tasksScopeListId:
+            initTaskRev === refreshRev.tasks ? initialTaskScopeListId : state.tasksScopeListId,
           subtasks,
           tags,
           taskTags,
@@ -420,7 +493,7 @@ export function createAppStore(adapter: DewdropAdapter = getDewdropAdapter()) {
           taskTimeTotals,
           attachmentCounts,
           isLoading: false,
-        });
+        }));
       } catch (error) {
         set({ isLoading: false, error: getErrorMessage(error) });
       }
@@ -431,16 +504,48 @@ export function createAppStore(adapter: DewdropAdapter = getDewdropAdapter()) {
       set({ activeSmartView: null });
       const activeWidget = get().activeWidget;
       if (isTauriRuntime() && activeWidget) {
+        const selectSeq = ++listSelectSeq;
         try {
           const updatedWidget = await invoke<DesktopWidget>("update_widget", {
             input: { id: activeWidget.id, listId },
           });
+          if (selectSeq !== listSelectSeq) return;
           const effective = resolveEffectivePreferences(get().globalPreferences, updatedWidget);
           applyVisualPreferences(effective);
+          const isSecondary = updatedWidget.windowLabel !== "main";
+          const currentScope = get().tasksScopeListId;
+          if (isSecondary && !get().isSearchOpen && get().activeSmartView === null) {
+            if (currentScope === null) {
+              const scopedTasks = get().tasks.filter((t) => t.listId === listId);
+              set({
+                activeWidget: updatedWidget,
+                preferences: effective,
+                tasks: scopedTasks,
+                tasksScopeListId: listId,
+                error: null,
+              });
+              return;
+            }
+            if (currentScope !== listId) {
+              const targetRev = ++refreshRev.tasks;
+              const scopedTasks = await adapter.listTasks(listId);
+              if (selectSeq !== listSelectSeq) return;
+              set((state) => ({
+                activeWidget: updatedWidget,
+                preferences: effective,
+                tasks: targetRev === refreshRev.tasks ? scopedTasks : state.tasks,
+                tasksScopeListId: targetRev === refreshRev.tasks ? listId : state.tasksScopeListId,
+                error: null,
+              }));
+              return;
+            }
+          }
           set({ activeWidget: updatedWidget, preferences: effective, error: null });
           return;
         } catch (error) {
-          set({ error: getErrorMessage(error) });
+          if (selectSeq === listSelectSeq) {
+            set({ error: getErrorMessage(error) });
+          }
           return;
         }
       }
@@ -449,6 +554,11 @@ export function createAppStore(adapter: DewdropAdapter = getDewdropAdapter()) {
 
     selectSmartView(view: SmartViewId | null) {
       set({ activeSmartView: view, isSettingsOpen: false });
+      if (view !== null) {
+        void ensureAllTasksLoaded();
+      } else {
+        rescopeSecondaryWidgetToActiveList();
+      }
     },
 
     clearHighlightedTask() {
@@ -493,12 +603,16 @@ export function createAppStore(adapter: DewdropAdapter = getDewdropAdapter()) {
 
       let targetTask = get().tasks.find((t) => t.id === taskId);
       if (!targetTask) {
+        const targetRev = ++refreshRev.tasks;
         const refreshed = await adapter.listTasks();
-        set({ tasks: refreshed });
+        if (targetRev === refreshRev.tasks) {
+          set({ tasks: refreshed, tasksScopeListId: null });
+        }
         targetTask = refreshed.find((t) => t.id === taskId);
       }
 
       if (!targetTask) {
+        rescopeSecondaryWidgetToActiveList();
         set({ highlightedTaskId: null, error: "That task was deleted." });
         return false;
       }
@@ -516,6 +630,7 @@ export function createAppStore(adapter: DewdropAdapter = getDewdropAdapter()) {
 
     openSearch() {
       set({ isSearchOpen: true, isSettingsOpen: false });
+      void ensureAllTasksLoaded();
     },
 
     closeSearch() {
@@ -527,6 +642,7 @@ export function createAppStore(adapter: DewdropAdapter = getDewdropAdapter()) {
         searchUntaggedOnly: false,
         searchHasSubtasksOnly: false,
       });
+      rescopeSecondaryWidgetToActiveList();
     },
 
     setSearchQuery(query: string) {
@@ -1439,17 +1555,29 @@ export function createAppStore(adapter: DewdropAdapter = getDewdropAdapter()) {
         const jobs: Promise<void>[] = [];
 
         if (needTasks) {
+          const requestedScopeListId = getDesiredTaskScopeListId(get());
           jobs.push(
-            adapter.listTasks().then((tasks) => {
-              if (myRev.tasks === refreshRev.tasks) {
-                const openTaskId = get().attachmentsTaskId;
-                const taskStillExists =
-                  openTaskId === null || tasks.some((task) => task.id === openTaskId);
-                set({
-                  tasks,
-                  attachmentsTaskId: taskStillExists ? openTaskId : null,
-                });
+            adapter.listTasks(requestedScopeListId ?? undefined).then((tasks) => {
+              if (myRev.tasks !== refreshRev.tasks) return;
+              const desiredScopeListId = getDesiredTaskScopeListId(get());
+              if (
+                requestedScopeListId !== desiredScopeListId &&
+                !(requestedScopeListId === null && desiredScopeListId !== null)
+              ) {
+                return;
               }
+              const nextTasks =
+                requestedScopeListId === null && desiredScopeListId !== null
+                  ? tasks.filter((t) => t.listId === desiredScopeListId)
+                  : tasks;
+              const openTaskId = get().attachmentsTaskId;
+              const taskStillExists =
+                openTaskId === null || nextTasks.some((task) => task.id === openTaskId);
+              set({
+                tasks: nextTasks,
+                tasksScopeListId: desiredScopeListId,
+                attachmentsTaskId: taskStillExists ? openTaskId : null,
+              });
             }),
           );
         }
@@ -2251,6 +2379,7 @@ export function createAppStore(adapter: DewdropAdapter = getDewdropAdapter()) {
       set({ error: null });
     },
   }));
+  return store;
 }
 
 export const appStore = createAppStore();

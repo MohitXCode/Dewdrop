@@ -54,8 +54,11 @@ fn maybe_inject_qa_create_task_failure(_app: &AppHandle) -> AppResult<()> {
 }
 
 #[tauri::command]
-pub fn list_tasks(db: State<'_, Database>) -> AppResult<Vec<Task>> {
-    task_service::list_tasks(&db)
+pub fn list_tasks(db: State<'_, Database>, list_id: Option<String>) -> AppResult<Vec<Task>> {
+    match list_id {
+        Some(id) if !id.trim().is_empty() => task_service::list_tasks_by_list(&db, id.trim()),
+        _ => task_service::list_tasks(&db),
+    }
 }
 
 #[tauri::command]
