@@ -1,0 +1,47 @@
+# cargo-deny policy for Dewdrop (src-tauri)
+# Run: cargo deny --manifest-path src-tauri/Cargo.toml check
+
+[graph]
+targets = [
+  "x86_64-pc-windows-msvc",
+]
+
+[advisories]
+version = 2
+yanked = "warn"
+ignore = [
+  # Temporary: chrono 0.4.x is used for local reminder/focus timestamps; no 0.4.x fix exists.
+  # Deferred pending dedicated compatibility assessment for migrating to time/jiff.
+  { id = "RUSTSEC-2026-0543", reason = "chrono 0.4.46 unmaintained; no 0.4.x replacement without dedicated migration" },
+  # Linux-only D-Bus transitive crates (not compiled on x86_64-pc-windows-msvc).
+  { id = "RUSTSEC-2026-0370", reason = "zvariant is Linux-only D-Bus transitive dependency; not compiled on Windows" },
+  { id = "RUSTSEC-2026-0371", reason = "zbus_names is Linux-only D-Bus transitive dependency; not compiled on Windows" },
+  { id = "RUSTSEC-2026-0372", reason = "zvariant_derive is Linux-only D-Bus transitive dependency; not compiled on Windows" },
+]
+
+[licenses]
+version = 2
+allow = [
+  "Apache-2.0",
+  "BSD-2-Clause",
+  "BSD-3-Clause",
+  "BSL-1.0",
+  "CC0-1.0",
+  "CDLA-Permissive-2.0",
+  "ISC",
+  "MIT",
+  "MPL-2.0",
+  "NCSA",
+  "OpenSSL",
+  "Unicode-3.0",
+  "Zlib",
+]
+
+[bans]
+multiple-versions = "warn"
+wildcards = "deny"
+
+[sources]
+unknown-registry = "deny"
+unknown-git = "deny"
+allow-registry = ["https://github.com/rust-lang/crates.io-index"]

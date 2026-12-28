@@ -2789,6 +2789,11 @@ pub fn open_settings_window(
     let window_clone = window.clone();
     window.on_window_event(move |event| {
         if let tauri::WindowEvent::CloseRequested { .. } = event {
+            if let Some(pending) =
+                app_handle.try_state::<services::backup_service::PendingBackupSelectionState>()
+            {
+                pending.clear();
+            }
             let is_max = window_clone.is_maximized().unwrap_or(false);
             let is_min = window_clone.is_minimized().unwrap_or(false);
             if !is_max && !is_min {
@@ -3331,6 +3336,7 @@ pub fn run() {
                 let _ = services::widget_service::ensure_default_widget(&db_state);
                 let _ = services::theme_library_service::ensure_starter_workspace_themes(&db_state);
                 app.manage(services::background_asset_service::BackgroundDraftRegistry::new());
+                app.manage(services::backup_service::PendingBackupSelectionState::default());
                 if let Ok(bg_dir) = commands::backgrounds::backgrounds_dir(app.handle()) {
                     services::background_asset_service::cleanup_stale_staging_files(&bg_dir);
                 }
@@ -3409,6 +3415,7 @@ pub fn run() {
             commands::backup::export_backup_json,
             commands::backup::export_backup_markdown,
             commands::backup::pick_and_preview_backup,
+            commands::backup::clear_pending_backup_selection,
             commands::backup::import_backup_file,
             commands::focus::get_focus_state,
             commands::focus::start_focus,

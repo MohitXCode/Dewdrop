@@ -239,8 +239,9 @@ export interface AppState {
   exportBackupJson: (includeBackgroundImages?: boolean) => Promise<string | null>;
   exportBackupMarkdown: () => Promise<string | null>;
   pickAndPreviewBackup: () => Promise<BackupPreview | null>;
+  clearPendingBackupSelection: () => Promise<void>;
   importBackup: (
-    filePath: string,
+    importToken: string,
     mode: ImportMode,
     activateReminders?: boolean,
   ) => Promise<string | null>;
@@ -2364,9 +2365,17 @@ export function createAppStore(adapter: DewdropAdapter = getDewdropAdapter()) {
       }
     },
 
-    async importBackup(filePath: string, mode: ImportMode, activateReminders = false) {
+    async clearPendingBackupSelection() {
       try {
-        const summary = await adapter.importBackupFile(filePath, mode, activateReminders);
+        await adapter.clearPendingBackupSelection();
+      } catch {
+        // Ignore cleanup errors when cancelling or closing preview.
+      }
+    },
+
+    async importBackup(importToken: string, mode: ImportMode, activateReminders = false) {
+      try {
+        const summary = await adapter.importBackupFile(importToken, mode, activateReminders);
         await get().initialize();
         return `Imported ${summary.listsImported} list(s) and ${summary.tasksImported} task(s) (${summary.mode}).`;
       } catch (error) {

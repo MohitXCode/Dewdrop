@@ -1,12 +1,12 @@
-use std::path::PathBuf;
-
 use tauri::{AppHandle, Emitter, Manager, State};
 use tauri_plugin_dialog::DialogExt;
 
 use crate::database::Database;
 use crate::emit_data_changed;
 use crate::models::error::{AppError, AppResult};
-use crate::services::backup_service::{self, BackupPreview, ImportMode, ImportSummary};
+use crate::services::backup_service::{
+    self, BackupPreview, ImportMode, ImportSummary, PendingBackupSelectionState,
+};
 use crate::services::reminder_scheduler::ReminderScheduler;
 
 #[tauri::command]
@@ -103,16 +103,28 @@ pub async fn pick_and_preview_backup(app: AppHandle) -> AppResult<Option<BackupP
     .map_err(|err| AppError::Io(std::io::Error::other(err.to_string())))?;
 
     let Some(file_path) = path else {
+        app.state::<PendingBackupSelectionState>().clear();
         return Ok(None);
     };
     let resolved = file_path
         .into_path()
         .map_err(|err| AppError::Io(std::io::Error::other(err.to_string())))?;
+    let state_app = app.clone();
     tauri::async_runtime::spawn_blocking(move || {
-        backup_service::preview_backup_file(&resolved).map(Some)
+        let (mut preview, sha256) = backup_service::preview_backup_file_with_hash(&resolved)?;
+        let token = state_app
+            .state::<PendingBackupSelectionState>()
+            .register(resolved, sha256)?;
+        preview.import_token = token;
+        Ok(Some(preview))
     })
     .await
     .map_err(|err| AppError::Io(std::io::Error::other(err.to_string())))?
+}
+
+#[tauri::command]
+pub fn clear_pending_backup_selection(pending: State<'_, PendingBackupSelectionState>) {
+    pending.clear();
 }
 
 #[tauri::command]
@@ -120,11 +132,17 @@ pub fn import_backup_file(
     app: AppHandle,
     db: State<'_, Database>,
     scheduler: State<'_, ReminderScheduler>,
-    file_path: String,
+    pending: State<'_, PendingBackupSelectionState>,
+    import_token: String,
     mode: ImportMode,
     activate_reminders: Option<bool>,
 ) -> AppResult<ImportSummary> {
-    let raw = std::fs::read_to_string(PathBuf::from(&file_path))?;
+    let now_ms = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map_err(|err| AppError::Validation(format!("System clock error: {err}")))?
+        .as_millis() as i64;
+    let (resolved_path, expected_sha256) = pending.consume_matching(&import_token, now_ms)?;
+    let raw = backup_service::read_and_verify_pending_backup(&resolved_path, &expected_sha256)?;
     let recovery_dir = app
         .path()
         .app_data_dir()
