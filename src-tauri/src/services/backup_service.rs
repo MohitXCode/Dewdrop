@@ -25,6 +25,97 @@ use crate::services::{
 };
 
 pub const MAX_BACKUP_IMAGE_PAYLOAD_BYTES: usize = 48 * 1024 * 1024;
+pub const PENDING_BACKUP_TTL_MS: i64 = 15 * 60 * 1000;
+pub const MAX_RECOVERY_SNAPSHOTS: usize = 5;
+
+#[derive(Debug, Clone)]
+struct PendingBackupEntry {
+    token: String,
+    path: std::path::PathBuf,
+    sha256: String,
+    created_at_ms: i64,
+}
+
+#[derive(Debug, Default)]
+pub struct PendingBackupSelectionState {
+    inner: std::sync::Mutex<Option<PendingBackupEntry>>,
+}
+
+impl PendingBackupSelectionState {
+    pub fn register(&self, path: std::path::PathBuf, sha256: String) -> AppResult<String> {
+        self.register_at(path, sha256, now_unix_millis()?)
+    }
+
+    pub fn register_at(
+        &self,
+        path: std::path::PathBuf,
+        sha256: String,
+        created_at_ms: i64,
+    ) -> AppResult<String> {
+        let token = uuid::Uuid::new_v4().to_string();
+        let mut guard = self
+            .inner
+            .lock()
+            .map_err(|err| AppError::Lock(err.to_string()))?;
+        *guard = Some(PendingBackupEntry {
+            token: token.clone(),
+            path,
+            sha256,
+            created_at_ms,
+        });
+        Ok(token)
+    }
+
+    pub fn clear(&self) {
+        if let Ok(mut guard) = self.inner.lock() {
+            *guard = None;
+        }
+    }
+
+    pub fn consume_matching(
+        &self,
+        token: &str,
+        now_ms: i64,
+    ) -> AppResult<(std::path::PathBuf, String)> {
+        let mut guard = self
+            .inner
+            .lock()
+            .map_err(|err| AppError::Lock(err.to_string()))?;
+        let Some(entry) = guard.take() else {
+            return Err(AppError::Validation(
+                "No pending backup selection. Please select and preview a backup file first."
+                    .into(),
+            ));
+        };
+        if entry.token != token {
+            return Err(AppError::Validation(
+                "Backup selection is stale or invalid. Please select and preview the backup file again."
+                    .into(),
+            ));
+        }
+        if now_ms.saturating_sub(entry.created_at_ms) > PENDING_BACKUP_TTL_MS {
+            return Err(AppError::Validation(
+                "Backup selection expired. Please select and preview the backup file again.".into(),
+            ));
+        }
+        Ok((entry.path, entry.sha256))
+    }
+}
+
+pub fn read_and_verify_pending_backup(path: &Path, expected_sha256: &str) -> AppResult<String> {
+    use sha2::{Digest, Sha256};
+    let raw = std::fs::read_to_string(path)?;
+    let mut hasher = Sha256::new();
+    hasher.update(raw.as_bytes());
+    let actual_sha = format!("{:x}", hasher.finalize());
+    if actual_sha != expected_sha256 {
+        return Err(AppError::Validation(
+            "Selected backup file changed after preview. Please select and preview it again."
+                .into(),
+        ));
+    }
+    Ok(raw)
+}
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -83,7 +174,7 @@ pub struct BackupPayload {
 #[derive(Debug, Clone, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct BackupPreview {
-    pub file_path: String,
+    pub import_token: String,
     pub schema_version: u32,
     pub exported_at: i64,
     pub list_count: usize,
@@ -174,8 +265,67 @@ pub fn build_backup_payload(db: &Database, app_version: &str) -> AppResult<Backu
     })
 }
 
+#[cfg(test)]
 pub fn export_json(db: &Database, app_version: &str) -> AppResult<String> {
     export_json_with_options(db, None, app_version, false)
+}
+
+pub fn create_recovery_snapshot(
+    db: &Database,
+    bg_dir: Option<&Path>,
+    recovery_dir: &Path,
+    app_version: &str,
+    now_ms: i64,
+) -> AppResult<String> {
+    use std::io::Write;
+    std::fs::create_dir_all(recovery_dir)?;
+    let recovery_json = export_json_with_options(db, bg_dir, app_version, bg_dir.is_some())?;
+    // Verify the generated recovery snapshot parses cleanly before writing or mutating user data.
+    parse_and_validate_backup(&recovery_json)?;
+
+    let short_id = &uuid::Uuid::new_v4().simple().to_string()[..8];
+    let recovery_file = recovery_dir.join(format!("dewdrop-recovery-{now_ms}-{short_id}.json"));
+    crate::commands::insights::write_file_atomically(&recovery_file, |writer| {
+        writer.write_all(recovery_json.as_bytes())?;
+        Ok(())
+    })?;
+    prune_recovery_snapshots(recovery_dir, &recovery_file, MAX_RECOVERY_SNAPSHOTS);
+    Ok(recovery_file.to_string_lossy().to_string())
+}
+
+fn prune_recovery_snapshots(recovery_dir: &Path, keep_latest: &Path, max_keep: usize) {
+    let Ok(entries) = std::fs::read_dir(recovery_dir) else {
+        return;
+    };
+    let mut snapshots: Vec<(std::path::PathBuf, std::time::SystemTime)> = entries
+        .flatten()
+        .filter_map(|entry| {
+            let path = entry.path();
+            if !path.is_file() || path == keep_latest {
+                return None;
+            }
+            let name = path.file_name()?.to_str()?;
+            if !name.starts_with("dewdrop-recovery-") || !name.ends_with(".json") {
+                return None;
+            }
+            let modified = entry
+                .metadata()
+                .ok()
+                .and_then(|m| m.modified().ok())
+                .unwrap_or(std::time::SystemTime::UNIX_EPOCH);
+            Some((path, modified))
+        })
+        .collect();
+
+    // keep_latest is already excluded from `snapshots`, so keep at most `max_keep - 1` older ones.
+    let keep_older = max_keep.saturating_sub(1);
+    if snapshots.len() <= keep_older {
+        return;
+    }
+    snapshots.sort_by(|a, b| b.1.cmp(&a.1).then_with(|| b.0.cmp(&a.0)));
+    for (old_path, _) in snapshots.into_iter().skip(keep_older) {
+        let _ = std::fs::remove_file(old_path);
+    }
 }
 
 pub fn export_json_with_options(
@@ -468,16 +618,20 @@ pub fn parse_and_validate_backup(raw: &str) -> AppResult<BackupPayload> {
     Ok(payload)
 }
 
-pub fn preview_backup_file(path: &Path) -> AppResult<BackupPreview> {
+pub fn preview_backup_file_with_hash(path: &Path) -> AppResult<(BackupPreview, String)> {
+    use sha2::{Digest, Sha256};
     let raw = std::fs::read_to_string(path)?;
+    let mut hasher = Sha256::new();
+    hasher.update(raw.as_bytes());
+    let sha256 = format!("{:x}", hasher.finalize());
     let payload = parse_and_validate_backup(&raw)?;
     let reminder_count = payload
         .tasks
         .iter()
         .filter(|t| t.reminder_at.is_some() && !t.completed)
         .count();
-    Ok(BackupPreview {
-        file_path: path.to_string_lossy().to_string(),
+    let preview = BackupPreview {
+        import_token: String::new(),
         schema_version: payload.schema_version,
         exported_at: payload.exported_at,
         list_count: payload.lists.len(),
@@ -488,7 +642,8 @@ pub fn preview_backup_file(path: &Path) -> AppResult<BackupPreview> {
             .background_assets
             .as_ref()
             .map_or(0, |items| items.len()),
-    })
+    };
+    Ok((preview, sha256))
 }
 
 #[cfg(test)]
@@ -662,11 +817,7 @@ pub fn import_backup_from_str_with_assets(
 
     let recovery_backup_path = if mode == ImportMode::Replace {
         if let Some(dir) = recovery_dir {
-            std::fs::create_dir_all(dir)?;
-            let recovery_json = export_json(db, app_version)?;
-            let recovery_file = dir.join(format!("dewdrop-recovery-{now}.json"));
-            std::fs::write(&recovery_file, recovery_json)?;
-            Some(recovery_file.to_string_lossy().to_string())
+            Some(create_recovery_snapshot(db, bg_dir, dir, app_version, now)?)
         } else {
             None
         }
@@ -3169,5 +3320,120 @@ mod tests {
             2,
             "Only existing-backup.json and not-a-directory should remain"
         );
+    }
+
+    struct TestTempDir(std::path::PathBuf);
+    impl TestTempDir {
+        fn new(prefix: &str) -> Self {
+            let p = std::env::temp_dir().join(format!("dewdrop-{prefix}-{}", uuid::Uuid::new_v4()));
+            std::fs::create_dir_all(&p).unwrap();
+            Self(p)
+        }
+        fn path(&self) -> &Path {
+            &self.0
+        }
+    }
+    impl Drop for TestTempDir {
+        fn drop(&mut self) {
+            let _ = std::fs::remove_dir_all(&self.0);
+        }
+    }
+
+    #[test]
+    fn pending_backup_selection_enforces_token_ttl_cancel_and_content_hash() {
+        let dir = TestTempDir::new("pending-sel");
+        let db = Database::open_in_memory().unwrap();
+        let json = export_json(&db, "0.4.0").unwrap();
+        let backup_path = dir.path().join("valid.json");
+        std::fs::write(&backup_path, &json).unwrap();
+
+        let (mut preview, sha) = preview_backup_file_with_hash(&backup_path).unwrap();
+        let state = PendingBackupSelectionState::default();
+        let tok = state
+            .register_at(backup_path.clone(), sha.clone(), 1_000)
+            .unwrap();
+        preview.import_token = tok.clone();
+
+        // Wrong token is rejected and clears/does not allow stale reuse
+        let wrong = state.consume_matching("wrong-token", 2_000);
+        assert!(wrong.is_err());
+
+        // Re-register and test cancellation
+        let tok2 = state
+            .register_at(backup_path.clone(), sha.clone(), 1_000)
+            .unwrap();
+        state.clear();
+        assert!(state.consume_matching(&tok2, 2_000).is_err());
+
+        // Re-register and test TTL expiration
+        let tok3 = state
+            .register_at(backup_path.clone(), sha.clone(), 1_000)
+            .unwrap();
+        assert!(state
+            .consume_matching(&tok3, 1_000 + PENDING_BACKUP_TTL_MS + 1)
+            .is_err());
+
+        // Re-register and test normal consumption + single-use enforcement
+        let tok4 = state.register_at(backup_path.clone(), sha, 1_000).unwrap();
+        let (path, expected_sha) = state.consume_matching(&tok4, 2_000).unwrap();
+        assert_eq!(path, backup_path);
+        let verified_raw = read_and_verify_pending_backup(&path, &expected_sha).unwrap();
+        assert_eq!(verified_raw, json);
+        assert!(state.consume_matching(&tok4, 2_100).is_err());
+
+        // Tampering with file after preview fails SHA-256 verification
+        std::fs::write(&backup_path, "{\"tampered\":true}").unwrap();
+        assert!(read_and_verify_pending_backup(&backup_path, &expected_sha).is_err());
+    }
+
+    #[test]
+    fn recovery_snapshot_is_atomic_bounded_collision_free_and_preserves_user_exports() {
+        let dir = TestTempDir::new("recovery-retention");
+        let rec_dir = dir.path().join("backups");
+        let bg_dir = dir.path().join("backgrounds");
+        std::fs::create_dir_all(&rec_dir).unwrap();
+        std::fs::create_dir_all(&bg_dir).unwrap();
+
+        let db = Database::open_in_memory().unwrap();
+        // Keep a user-created export in the same directory; retention must never delete it.
+        let user_export = rec_dir.join("my-manual-export.json");
+        std::fs::write(&user_export, "{}").unwrap();
+
+        let mut created_paths = Vec::new();
+        for i in 0..(MAX_RECOVERY_SNAPSHOTS + 3) {
+            let p = create_recovery_snapshot(
+                &db,
+                Some(&bg_dir),
+                &rec_dir,
+                "0.4.0",
+                1_700_000_000_000 + i as i64,
+            )
+            .unwrap();
+            created_paths.push(p);
+            std::thread::sleep(std::time::Duration::from_millis(15));
+        }
+
+        // All filenames are unique (collision-free even at same ms)
+        let unique: HashSet<_> = created_paths.iter().collect();
+        assert_eq!(unique.len(), created_paths.len());
+
+        // Last created recovery snapshot must exist and be valid Dewdrop JSON
+        let latest = Path::new(created_paths.last().unwrap());
+        assert!(latest.exists());
+        let latest_raw = std::fs::read_to_string(latest).unwrap();
+        assert!(parse_and_validate_backup(&latest_raw).is_ok());
+
+        // User export is untouched and total recovery snapshots <= MAX_RECOVERY_SNAPSHOTS
+        assert!(user_export.exists());
+        let rec_count = std::fs::read_dir(&rec_dir)
+            .unwrap()
+            .flatten()
+            .filter(|e| {
+                e.file_name()
+                    .to_str()
+                    .is_some_and(|n| n.starts_with("dewdrop-recovery-") && n.ends_with(".json"))
+            })
+            .count();
+        assert_eq!(rec_count, MAX_RECOVERY_SNAPSHOTS);
     }
 }

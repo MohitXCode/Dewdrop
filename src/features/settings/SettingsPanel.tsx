@@ -171,6 +171,7 @@ export function SettingsPanel({ embedded = false }: { embedded?: boolean }) {
   const exportBackupJson = useAppStore((state) => state.exportBackupJson);
   const exportBackupMarkdown = useAppStore((state) => state.exportBackupMarkdown);
   const pickAndPreviewBackup = useAppStore((state) => state.pickAndPreviewBackup);
+  const clearPendingBackupSelection = useAppStore((state) => state.clearPendingBackupSelection);
   const importBackup = useAppStore((state) => state.importBackup);
   const getNotificationPermissionState = useAppStore(
     (state) => state.getNotificationPermissionState,
@@ -1782,7 +1783,7 @@ export function SettingsPanel({ embedded = false }: { embedded?: boolean }) {
                     onClick={async () => {
                       clearError();
                       const msg = await importBackup(
-                        backupPreview.filePath,
+                        backupPreview.importToken,
                         "merge",
                         activateImportedReminders,
                       );
@@ -1800,7 +1801,7 @@ export function SettingsPanel({ embedded = false }: { embedded?: boolean }) {
                       onClick={async () => {
                         clearError();
                         const msg = await importBackup(
-                          backupPreview.filePath,
+                          backupPreview.importToken,
                           "replace",
                           activateImportedReminders,
                         );
@@ -1826,6 +1827,7 @@ export function SettingsPanel({ embedded = false }: { embedded?: boolean }) {
                     onClick={() => {
                       setBackupPreview(null);
                       setConfirmReplace(false);
+                      void clearPendingBackupSelection();
                     }}
                     className="dewdrop-focus rounded px-2 py-1 text-[11px] text-[var(--text-muted)]"
                   >

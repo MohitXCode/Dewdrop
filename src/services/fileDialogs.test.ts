@@ -54,5 +54,34 @@ describe("Native file dialog IPC adapter result handling", () => {
     await expect(adapter.exportBackupMarkdown()).rejects.toThrow(
       "Destination file is locked by another process.",
     );
+
+    const preview = {
+      importToken: "tok-123",
+      schemaVersion: 1,
+      exportedAt: 1700000000000,
+      listCount: 1,
+      taskCount: 2,
+      reminderCount: 0,
+      hasPreferences: true,
+    };
+    invokeMock.mockResolvedValueOnce(preview);
+    await expect(adapter.pickAndPreviewBackup()).resolves.toEqual(preview);
+
+    invokeMock.mockResolvedValueOnce({
+      mode: "merge",
+      listsImported: 1,
+      tasksImported: 2,
+      recoveryBackupPath: null,
+    });
+    await adapter.importBackupFile("tok-123", "merge", false);
+    expect(invokeMock).toHaveBeenLastCalledWith("import_backup_file", {
+      importToken: "tok-123",
+      mode: "merge",
+      activateReminders: false,
+    });
+
+    invokeMock.mockResolvedValueOnce(undefined);
+    await adapter.clearPendingBackupSelection();
+    expect(invokeMock).toHaveBeenLastCalledWith("clear_pending_backup_selection");
   });
 });
