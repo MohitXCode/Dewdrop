@@ -363,9 +363,18 @@ export function WidgetManagerSection() {
                   <div className="flex shrink-0 items-center gap-0.5">
                     <button
                       type="button"
-                      title="Bring to front"
+                      title={
+                        w.windowMode === "desktop"
+                          ? "Bring to front and return to Normal mode"
+                          : "Bring to front"
+                      }
                       aria-label={`Bring ${w.name} to front`}
-                      onClick={() => void callAction("show_widget", { id: w.id })}
+                      onClick={() =>
+                        void callAction(
+                          w.windowMode === "desktop" ? "bring_widget_to_front" : "show_widget",
+                          { id: w.id },
+                        )
+                      }
                       className="dewdrop-focus rounded p-1 text-[var(--text-secondary)] hover:bg-[var(--surface-hover)] hover:text-[var(--text-primary)]"
                     >
                       <ArrowUpRight className="h-3.5 w-3.5" aria-hidden="true" />
