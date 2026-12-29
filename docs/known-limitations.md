@@ -9,7 +9,7 @@ This document tracks verified non-blocking limitations in Dewdrop **v0.4.0 — D
 3. **Desktop Mode & `Win+D` / Show Desktop:**
    - Desktop Mode uses officially supported `SetWindowPos(HWND_BOTTOM)` and `SetWindowSubclass` (`WM_WINDOWPOSCHANGING`) rather than `WorkerW` embedding or Explorer injection. Pressing `Win+D` minimizes top-level windows until restored, matching standard Windows top-level window behavior.
 4. **Click-Through Startup Default & Recovery:**
-   - `restoreClickThroughOnStartup` defaults to `false` to prevent accidental lockouts. Click-through widgets can always be restored via the Windows system tray menu or the opt-in emergency shortcut (`Ctrl+Shift+L` default when enabled).
+   - `restoreClickThroughOnStartup` defaults to `false` to prevent accidental lockouts. Click-through widgets can always be restored via the Windows system tray menu or the configurable emergency shortcut (`Ctrl+Shift+L` default when enabled).
 5. **Reference-Only Task Attachments:**
    - Local files and folders attached to tasks are stored as path references only. Moving or renaming the original file on disk marks the attachment as missing until relinked. Executables and scripts reveal in Windows Explorer rather than launching directly.
 6. **Local-Only Background Images & `.dewtheme` Sharing:**

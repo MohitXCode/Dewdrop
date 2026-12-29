@@ -7,6 +7,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- **Restore all widgets** in the system tray and the recovery shortcut return Desktop Mode windows to Normal and turn off click-through. New profiles try to register `Ctrl+Shift+L`. Existing shortcut preferences are preserved.
+- **Advanced window options** groups Desktop Mode and Click-through in the title bar. A separate five-second Undo window appears after activation, and Click-through asks for confirmation each time.
+
 ### Changed
 
 - **Onboarding Welcome 3D Logo (`#82`):** Replaced the settle-only onboarding mark and rounded-square fallback container with a continuously rotating, studio-lit Satin Sage Enamel 3D Dewdrop logo on a transparent canvas (`18s` Y-axis rotation, `6s` gentle float, staged `0.0–1.0s` intro choreography, Light/Dark theme adaptation, `visibilitychange` pause, GPU resource cleanup, and clean transparent SVG fallback for reduced motion or WebGL unavailability).

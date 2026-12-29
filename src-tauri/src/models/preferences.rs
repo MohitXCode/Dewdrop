@@ -411,7 +411,7 @@ impl Default for AppPreferences {
             new_note_shortcut_enabled: false,
             new_note_shortcut: default_new_note_shortcut(),
             restore_click_through_on_startup: false,
-            click_through_recovery_shortcut_enabled: false,
+            click_through_recovery_shortcut_enabled: true,
             click_through_recovery_shortcut: default_click_through_recovery_shortcut(),
             background_config: None,
             empty_guidance_dismissed: false,

@@ -5,7 +5,7 @@ use crate::models::error::{AppError, AppResult};
 use crate::models::widget::{CreateWidgetInput, DesktopWidget, UpdateWidgetInput};
 use crate::services::widget_service;
 
-fn notify_widgets_changed(app: &AppHandle) {
+pub(super) fn notify_widgets_changed(app: &AppHandle) {
     crate::rebuild_tray_widgets_menu(app);
     let _ = app.emit("dewdrop://widgets-changed", ());
 }
@@ -216,6 +216,14 @@ pub async fn update_widget(
         }
     } else if updated.visible {
         let _ = crate::open_widget_window(&app, &updated);
+    }
+    if let Some(previous) = previous {
+        super::recovery::changed(
+            &app,
+            &updated.window_label,
+            super::recovery::Modes(previous.window_mode, previous.click_through),
+            super::recovery::Modes(updated.window_mode, updated.click_through),
+        );
     }
     notify_widgets_changed(&app);
     Ok(updated)
@@ -450,7 +458,7 @@ pub async fn reset_all_window_modes(app: AppHandle, db: State<'_, Database>) -> 
     Ok(())
 }
 
-/// Shared backend recovery helper used by the command, emergency shortcut, and system tray.
+/// Click-through-only recovery for Settings and the system tray.
 pub fn disable_all_click_through_impl(app: &AppHandle, db: &Database) -> AppResult<()> {
     // Preserve intentionally hidden widget/note visibility while restoring interaction everywhere.
     let mut first_err: Option<AppError> = None;

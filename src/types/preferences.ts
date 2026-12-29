@@ -282,7 +282,7 @@ export const DEFAULT_PREFERENCES: AppPreferences = {
   newNoteShortcutEnabled: false,
   newNoteShortcut: "Ctrl+Shift+N",
   restoreClickThroughOnStartup: false,
-  clickThroughRecoveryShortcutEnabled: false,
+  clickThroughRecoveryShortcutEnabled: true,
   clickThroughRecoveryShortcut: "Ctrl+Shift+L",
   backgroundConfig: null,
   emptyGuidanceDismissed: false,

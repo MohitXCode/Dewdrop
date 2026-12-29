@@ -68,4 +68,4 @@ Each widget and Sticky Note stores an independent `windowMode` (`"normal"`, `"al
 
 ## Click-through Mode
 
-Each widget and Sticky Note also stores an independent `clickThrough` boolean (`false` by default). On startup, Dewdrop resets `click_through` to `0` unless `restoreClickThroughOnStartup` (`false` by default) is enabled and tray recovery is verified. An optional emergency recovery shortcut (`clickThroughRecoveryShortcutEnabled`, `false` by default; `clickThroughRecoveryShortcut`, `"Ctrl+Shift+L"` default) disables click-through globally. See [docs/click-through.md](./click-through.md) for recovery steps.
+Each widget and Sticky Note also stores an independent `clickThrough` boolean (`false` by default). On startup, Dewdrop resets `click_through` to `0` unless `restoreClickThroughOnStartup` (`false` by default) is enabled and tray recovery is verified. An optional emergency recovery shortcut (`clickThroughRecoveryShortcutEnabled`, `true` for new profiles; `clickThroughRecoveryShortcut`, `"Ctrl+Shift+L"` default) disables click-through and brings Desktop Mode windows forward. See [docs/click-through.md](./click-through.md) for recovery steps.

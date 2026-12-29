@@ -101,7 +101,7 @@ Get-FileHash .\Dewdrop_0.5.0_x64-setup.exe -Algorithm SHA256
 | `Ctrl+Shift+Space`    | Toggle main Dewdrop widget                      |
 | `Ctrl+Shift+A`        | Open global Quick Capture                       |
 | `Ctrl+Shift+N`        | Create a new Sticky Note (when enabled)         |
-| `Ctrl+Shift+L`        | Emergency Click-through recovery (when enabled) |
+| `Ctrl+Shift+L`        | Restore all widgets and notes (when registered) |
 | `Ctrl+N` / `Ctrl+F`   | Focus new task input / cross-list search        |
 | `Ctrl+,`              | Open Settings                                   |
 | `Alt+Up` / `Alt+Down` | Reorder focused task                            |
