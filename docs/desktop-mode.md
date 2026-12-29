@@ -23,6 +23,10 @@ Dewdrop deliberately does **not** use undocumented `WorkerW` / `Progman` (`0x052
 
 ## Recovery Actions
 
+Open the window mode menu and expand **Advanced window options** to enable Desktop Mode or Click-through. Select **Undo** within five seconds to undo the last activation on that window. Undo restores the prior mode, including Always on Top, and leaves unrelated settings unchanged.
+
+For a single desktop widget, use **Settings → Widgets → Bring to front**. For all widgets and active notes, choose **Restore all widgets** at the top of the tray menu or use the registered recovery shortcut. This turns off click-through, returns Desktop Mode to Normal and brings visible windows forward. Pinned windows stay pinned. Hidden windows remain hidden.
+
 If a Desktop Mode or off-screen window is ever hard to reach, use the Dewdrop system tray menu:
 
 - **Reset all window modes to Normal** — switches every widget and eligible (non-archived, non-deleted) Sticky Note back to `normal` while preserving intentionally hidden visibility.

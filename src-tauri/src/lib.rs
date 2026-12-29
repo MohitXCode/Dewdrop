@@ -34,6 +34,7 @@ const TRAY_MENU_QUICK_CAPTURE: &str = "quick_capture";
 const TRAY_MENU_INSIGHTS: &str = "open_insights";
 const TRAY_MENU_WIDGETS_SHOW_ALL: &str = "widgets_show_all";
 const TRAY_MENU_WIDGETS_HIDE_ALL: &str = "widgets_hide_all";
+const TRAY_RESTORE_ALL: &str = "restore_all_widgets";
 const TRAY_MENU_WIDGETS_RESET_MODES: &str = "widgets_reset_modes";
 const TRAY_MENU_WIDGETS_DISABLE_CLICK_THROUGH: &str = "widgets_disable_click_through";
 const TRAY_MENU_WIDGETS_OPEN_SETTINGS: &str = "widgets_open_settings";
@@ -1720,17 +1721,7 @@ pub fn is_production_identifier(identifier: &str) -> bool {
 }
 
 fn trigger_click_through_recovery_shortcut(app: &AppHandle) {
-    if let Some(db) = app.try_state::<Database>() {
-        if let Err(err) = commands::widgets::disable_all_click_through_impl(app, &db) {
-            eprintln!("[dewdrop] emergency click-through shortcut failed: {err}");
-            let _ = app.emit(
-                "dewdrop://click-through-recovery-error",
-                format!("Emergency shortcut recovery failed: {err}"),
-            );
-        }
-        rebuild_tray_widgets_menu(app);
-        rebuild_tray_notes_menu(app);
-    }
+    commands::recovery::restore_all(app);
 }
 
 fn recover_widget_interaction_core<F>(
@@ -1959,6 +1950,13 @@ fn setup_tray(app: &AppHandle) -> tauri::Result<()> {
         true,
         None::<&str>,
     )?;
+    let restore_all = MenuItem::with_id(
+        app,
+        TRAY_RESTORE_ALL,
+        "Restore all widgets",
+        true,
+        None::<&str>,
+    )?;
     let widgets_reset_modes_item = MenuItem::with_id(
         app,
         TRAY_MENU_WIDGETS_RESET_MODES,
@@ -2045,6 +2043,7 @@ fn setup_tray(app: &AppHandle) -> tauri::Result<()> {
     let menu = Menu::with_items(
         app,
         &[
+            &restore_all,
             &focus_status_item,
             &focus_toggle_item,
             &focus_end_item,
@@ -2209,6 +2208,7 @@ fn setup_tray(app: &AppHandle) -> tauri::Result<()> {
                     let _ = app.emit("dewdrop://click-through-recovery-error", err.to_string());
                 }
             }
+            TRAY_RESTORE_ALL => commands::recovery::restore_all(app),
             TRAY_MENU_WIDGETS_RESET_MODES => {
                 let app_clone = app.clone();
                 tauri::async_runtime::spawn(async move {
@@ -3476,6 +3476,7 @@ pub fn run() {
             commands::widgets::set_widget_dirty_state,
             commands::widgets::show_all_widgets,
             commands::widgets::bring_widget_to_front,
+            commands::recovery::finish_mode_undo,
             commands::widgets::reset_all_window_modes,
             commands::widgets::disable_all_click_through,
             commands::widgets::hide_all_widgets,

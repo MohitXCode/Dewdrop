@@ -289,3 +289,14 @@ body,
     scroll-behavior: auto !important;
   }
 }
+
+@media (prefers-reduced-motion: no-preference) {
+  .mode-undo-progress {
+    animation: mode-undo-expire 5s linear forwards;
+  }
+}
+@keyframes mode-undo-expire {
+  to {
+    transform: scaleX(0);
+  }
+}
