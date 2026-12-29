@@ -205,45 +205,60 @@ export default function OnboardingApp() {
         aria-live="polite"
         className="flex flex-1 items-center justify-center overflow-y-auto px-6 py-4 outline-none"
       >
-        {step === 0 && <WelcomeStep reduceMotion={basePrefs.reduceMotion} theme={draftTheme} />}
-        {step === 1 && (
-          <PersonalizationStep
-            theme={draftTheme}
-            accent={draftAccent}
-            preset={draftPreset}
-            onChangeTheme={handleChangeTheme}
-            onChangeAccent={handleChangeAccent}
-            onChangePreset={handleChangePreset}
-          />
-        )}
-        {step === 2 && (
-          <FirstTaskStep
-            taskInput={taskInput}
-            onChangeTaskInput={setTaskInput}
-            demoTask={demoTask}
-            onSetDemoTask={setDemoTask}
-          />
-        )}
-        {step === 3 && (
-          <QuickCaptureStep
-            quickCaptureEnabled={basePrefs.quickCaptureEnabled}
-            quickCaptureShortcut={basePrefs.quickCaptureShortcut}
-            newNoteEnabled={basePrefs.newNoteShortcutEnabled ?? true}
-            newNoteShortcut={basePrefs.newNoteShortcut ?? "Ctrl+Shift+N"}
-            quickCaptureConflict={quickCaptureConflict}
-          />
-        )}
-        {step === 4 && (
-          <CompletionStep
-            theme={draftTheme}
-            accent={draftAccent}
-            preset={draftPreset}
-            isReplay={isReplay}
-            hasAppearanceChanges={hasAppearanceChanges}
-            applyAppearanceOnReplay={applyOnReplay}
-            onToggleApplyOnReplay={setApplyOnReplay}
-          />
-        )}
+        <div
+          key={step}
+          className={
+            basePrefs.reduceMotion
+              ? "flex w-full justify-center"
+              : "dewdrop-step-enter flex w-full justify-center"
+          }
+        >
+          {step === 0 && <WelcomeStep reduceMotion={basePrefs.reduceMotion} theme={draftTheme} />}
+          {step === 1 && (
+            <PersonalizationStep
+              theme={draftTheme}
+              accent={draftAccent}
+              preset={draftPreset}
+              reduceMotion={basePrefs.reduceMotion}
+              onChangeTheme={handleChangeTheme}
+              onChangeAccent={handleChangeAccent}
+              onChangePreset={handleChangePreset}
+            />
+          )}
+          {step === 2 && (
+            <FirstTaskStep
+              taskInput={taskInput}
+              onChangeTaskInput={setTaskInput}
+              demoTask={demoTask}
+              onSetDemoTask={setDemoTask}
+              reduceMotion={basePrefs.reduceMotion}
+              theme={draftTheme}
+            />
+          )}
+          {step === 3 && (
+            <QuickCaptureStep
+              quickCaptureEnabled={basePrefs.quickCaptureEnabled}
+              quickCaptureShortcut={basePrefs.quickCaptureShortcut}
+              newNoteEnabled={basePrefs.newNoteShortcutEnabled ?? true}
+              newNoteShortcut={basePrefs.newNoteShortcut ?? "Ctrl+Shift+N"}
+              quickCaptureConflict={quickCaptureConflict}
+              reduceMotion={basePrefs.reduceMotion}
+              theme={draftTheme}
+            />
+          )}
+          {step === 4 && (
+            <CompletionStep
+              theme={draftTheme}
+              accent={draftAccent}
+              preset={draftPreset}
+              isReplay={isReplay}
+              hasAppearanceChanges={hasAppearanceChanges}
+              applyAppearanceOnReplay={applyOnReplay}
+              onToggleApplyOnReplay={setApplyOnReplay}
+              reduceMotion={basePrefs.reduceMotion}
+            />
+          )}
+        </div>
       </main>
 
       {errorMessage && (
