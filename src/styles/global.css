@@ -109,6 +109,44 @@ body,
   }
 }
 
+.dewdrop-step-forward {
+  animation: dewdrop-step-in-fwd 360ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.dewdrop-step-backward {
+  animation: dewdrop-step-in-bwd 360ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+@keyframes dewdrop-step-in-fwd {
+  from {
+    opacity: 0;
+    transform: translateX(14px) scale(0.99);
+  }
+  to {
+    opacity: 1;
+    transform: translateX(0) scale(1);
+  }
+}
+
+@keyframes dewdrop-step-in-bwd {
+  from {
+    opacity: 0;
+    transform: translateX(-14px) scale(0.99);
+  }
+  to {
+    opacity: 1;
+    transform: translateX(0) scale(1);
+  }
+}
+
+.dewdrop-onboarding-exit {
+  opacity: 0;
+  transform: scale(0.985) translateY(-6px);
+  transition:
+    opacity 180ms cubic-bezier(0.22, 1, 0.36, 1),
+    transform 180ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
 .dewdrop-scroll::-webkit-scrollbar {
   width: 5px;
 }

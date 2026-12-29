@@ -1,5 +1,12 @@
+import { useEffect, useMemo, useRef, useState } from "react";
 import { Check } from "lucide-react";
-import { useMemo, useState } from "react";
+import { OnboardingStage } from "@/features/onboarding/motion/OnboardingStage";
+import type { MountedSceneSession } from "@/features/onboarding/motion/sceneController";
+import {
+  createFirstTaskSceneFactory,
+  type FirstTaskSceneHandle,
+} from "@/features/onboarding/motion/scenes/firstTaskScene";
+import type { ThemeMode } from "@/types/preferences";
 import { formatDueDateLabel } from "@/utils/dates";
 import { parseHashtags } from "@/utils/hashtagParse";
 import { PRIORITY_DISPLAY_META } from "@/utils/priorityParse";
@@ -19,6 +26,8 @@ export interface FirstTaskStepProps {
   onChangeTaskInput: (value: string) => void;
   demoTask: DemoTaskItem | null;
   onSetDemoTask: (task: DemoTaskItem | null) => void;
+  reduceMotion?: boolean;
+  theme?: ThemeMode;
 }
 
 export function FirstTaskStep({
@@ -26,8 +35,12 @@ export function FirstTaskStep({
   onChangeTaskInput,
   demoTask,
   onSetDemoTask,
+  reduceMotion = false,
+  theme = "system",
 }: FirstTaskStepProps) {
   const [validationHint, setValidationHint] = useState<string | null>(null);
+  const [userInteracted, setUserInteracted] = useState(false);
+  const sessionRef = useRef<MountedSceneSession | null>(null);
 
   const parsed = useMemo(() => {
     const smart = parseSmartTaskInput(taskInput);
@@ -44,7 +57,31 @@ export function FirstTaskStep({
     };
   }, [taskInput]);
 
+  const visualState = useMemo(
+    () => ({
+      title: demoTask?.title ?? parsed.title,
+      dueLabel: demoTask ? demoTask.dueLabel : parsed.dueLabel,
+      priorityLabel: demoTask ? demoTask.priorityLabel : parsed.priorityLabel,
+      tags: demoTask ? demoTask.tags : parsed.tags,
+      done: demoTask?.done ?? false,
+      userInteracted: userInteracted || demoTask !== null,
+    }),
+    [demoTask, parsed, userInteracted],
+  );
+
+  const sceneFactory = useMemo(
+    () => createFirstTaskSceneFactory(visualState),
+    // Initial factory only; live updates are pushed via scene handle
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [],
+  );
+
+  useEffect(() => {
+    sessionRef.current?.getSceneHandle<FirstTaskSceneHandle>().setTaskState(visualState);
+  }, [visualState]);
+
   const handleCommit = () => {
+    setUserInteracted(true);
     if (!taskInput.trim()) {
       setValidationHint("Type a task title to try the example.");
       return;
@@ -61,14 +98,47 @@ export function FirstTaskStep({
   };
 
   return (
-    <div className="flex w-full max-w-[520px] flex-col items-center gap-3 text-center">
+    <div className="flex w-full max-w-[520px] flex-col items-center gap-2 text-center">
       <h1 className="m-0 text-[24px] font-semibold tracking-tight">Your first task.</h1>
       <p className="m-0 text-[13.5px]" style={{ color: "var(--text-secondary)" }}>
         Type natural dates, priorities like <code>!high</code>, or <code>#tags</code>.
       </p>
 
+      <OnboardingStage
+        width={440}
+        height={108}
+        reduceMotion={reduceMotion}
+        theme={theme}
+        ariaLabel="3D task card demonstration"
+        testId="first-task-3d-stage"
+        createScene={sceneFactory}
+        onSessionReady={(session) => {
+          sessionRef.current = session;
+        }}
+        fallback={
+          <div
+            className="flex w-full max-w-[420px] items-center gap-2.5 rounded-xl border px-3.5 py-2.5 text-left"
+            style={{
+              background: "var(--surface-elevated)",
+              borderColor: "var(--border-subtle)",
+            }}
+          >
+            <span
+              className="grid h-4 w-4 shrink-0 place-items-center rounded-full border-2"
+              style={{
+                borderColor: "var(--accent-primary)",
+                background: visualState.done ? "var(--accent-primary)" : "transparent",
+              }}
+            >
+              {visualState.done && <Check className="h-2.5 w-2.5 text-white" aria-hidden="true" />}
+            </span>
+            <span className="truncate text-[13px] font-medium">{visualState.title}</span>
+          </div>
+        }
+      />
+
       <div
-        className="flex w-full max-w-[460px] flex-col gap-2.5 rounded-2xl border p-3.5 text-left"
+        className="flex w-full max-w-[460px] flex-col gap-2 rounded-2xl border p-3 text-left"
         style={{
           background: "var(--surface-elevated)",
           borderColor: "var(--border-subtle)",
@@ -79,7 +149,9 @@ export function FirstTaskStep({
             type="text"
             aria-label="Demonstration task input"
             value={taskInput}
+            onFocus={() => setUserInteracted(true)}
             onChange={(e) => {
+              setUserInteracted(true);
               setValidationHint(null);
               onChangeTaskInput(e.target.value);
             }}
@@ -90,7 +162,7 @@ export function FirstTaskStep({
               }
             }}
             placeholder="Try: Review proposal tomorrow !high #work"
-            className="min-w-0 flex-1 rounded-lg border px-3 py-2 text-[13px] outline-none"
+            className="min-w-0 flex-1 rounded-lg border px-3 py-1.5 text-[13px] outline-none"
             style={{
               background: "var(--surface-row)",
               borderColor: "var(--border-subtle)",
@@ -100,7 +172,7 @@ export function FirstTaskStep({
           <button
             type="button"
             onClick={handleCommit}
-            className="shrink-0 rounded-lg px-3.5 py-2 text-[12.5px] font-medium transition-opacity hover:opacity-95"
+            className="shrink-0 rounded-lg px-3.5 py-1.5 text-[12.5px] font-medium transition-opacity hover:opacity-95"
             style={{ background: "var(--accent-primary)", color: "var(--accent-contrast)" }}
           >
             Add
@@ -108,7 +180,7 @@ export function FirstTaskStep({
         </div>
 
         <div
-          className="flex min-h-[24px] flex-wrap items-center gap-1.5"
+          className="flex min-h-[22px] flex-wrap items-center gap-1.5"
           aria-label="Recognized attributes"
         >
           {parsed.dueLabel && (
@@ -153,16 +225,16 @@ export function FirstTaskStep({
         )}
 
         {demoTask && (
-          <div
-            className="space-y-1.5 border-t pt-2.5"
-            style={{ borderColor: "var(--border-subtle)" }}
-          >
+          <div className="space-y-1 border-t pt-2" style={{ borderColor: "var(--border-subtle)" }}>
             <div className="flex items-center gap-2.5 text-[13px]">
               <button
                 type="button"
                 aria-label={`Complete ${demoTask.title}`}
                 aria-pressed={demoTask.done}
-                onClick={() => onSetDemoTask({ ...demoTask, done: !demoTask.done })}
+                onClick={() => {
+                  setUserInteracted(true);
+                  onSetDemoTask({ ...demoTask, done: !demoTask.done });
+                }}
                 className="grid h-4 w-4 shrink-0 place-items-center rounded-full border-2 transition-colors"
                 style={{
                   borderColor: "var(--accent-primary)",

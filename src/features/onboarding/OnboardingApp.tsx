@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { CompletionStep } from "@/features/onboarding/CompletionStep";
 import { FirstTaskStep, type DemoTaskItem } from "@/features/onboarding/FirstTaskStep";
+import { disposeSharedOnboardingRenderer } from "@/features/onboarding/motion/sceneController";
 import { OnboardingProgress } from "@/features/onboarding/OnboardingProgress";
 import { PersonalizationStep } from "@/features/onboarding/PersonalizationStep";
 import { QuickCaptureStep } from "@/features/onboarding/QuickCaptureStep";
@@ -43,8 +44,16 @@ export default function OnboardingApp() {
   const [quickCaptureConflict, setQuickCaptureConflict] = useState(false);
 
   const [submitting, setSubmitting] = useState(false);
+  const [exiting, setExiting] = useState(false);
+  const [navDirection, setNavDirection] = useState<"forward" | "backward" | null>(null);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const stageRef = useRef<HTMLElement | null>(null);
+
+  useEffect(() => {
+    return () => {
+      disposeSharedOnboardingRenderer();
+    };
+  }, []);
 
   useEffect(() => {
     let active = true;
@@ -116,6 +125,7 @@ export default function OnboardingApp() {
   const handleComplete = useCallback(async () => {
     if (submitting) return;
     setSubmitting(true);
+    setExiting(true);
     setErrorMessage(null);
     try {
       const shouldApply = isReplay ? hasAppearanceChanges && applyOnReplay : hasAppearanceChanges;
@@ -131,6 +141,7 @@ export default function OnboardingApp() {
         replay: isReplay,
       });
     } catch (err) {
+      setExiting(false);
       setErrorMessage(
         err instanceof Error ? err.message : "Could not save onboarding state. Please try again.",
       );
@@ -160,10 +171,15 @@ export default function OnboardingApp() {
     }
   }, [submitting, isReplay]);
 
-  const goToStep = useCallback((nextStep: number) => {
-    setStep(Math.max(0, Math.min(STEP_LABELS.length - 1, nextStep)));
-    stageRef.current?.focus();
-  }, []);
+  const goToStep = useCallback(
+    (nextStep: number) => {
+      const clamped = Math.max(0, Math.min(STEP_LABELS.length - 1, nextStep));
+      setNavDirection(clamped > step ? "forward" : clamped < step ? "backward" : null);
+      setStep(clamped);
+      stageRef.current?.focus();
+    },
+    [step],
+  );
 
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
@@ -203,47 +219,64 @@ export default function OnboardingApp() {
         ref={stageRef}
         tabIndex={-1}
         aria-live="polite"
-        className="flex flex-1 items-center justify-center overflow-y-auto px-6 py-4 outline-none"
+        className={`flex flex-1 items-center justify-center overflow-y-auto px-6 py-4 outline-none ${exiting && !basePrefs.reduceMotion ? "dewdrop-onboarding-exit" : ""}`}
       >
-        {step === 0 && <WelcomeStep reduceMotion={basePrefs.reduceMotion} theme={draftTheme} />}
-        {step === 1 && (
-          <PersonalizationStep
-            theme={draftTheme}
-            accent={draftAccent}
-            preset={draftPreset}
-            onChangeTheme={handleChangeTheme}
-            onChangeAccent={handleChangeAccent}
-            onChangePreset={handleChangePreset}
-          />
-        )}
-        {step === 2 && (
-          <FirstTaskStep
-            taskInput={taskInput}
-            onChangeTaskInput={setTaskInput}
-            demoTask={demoTask}
-            onSetDemoTask={setDemoTask}
-          />
-        )}
-        {step === 3 && (
-          <QuickCaptureStep
-            quickCaptureEnabled={basePrefs.quickCaptureEnabled}
-            quickCaptureShortcut={basePrefs.quickCaptureShortcut}
-            newNoteEnabled={basePrefs.newNoteShortcutEnabled ?? true}
-            newNoteShortcut={basePrefs.newNoteShortcut ?? "Ctrl+Shift+N"}
-            quickCaptureConflict={quickCaptureConflict}
-          />
-        )}
-        {step === 4 && (
-          <CompletionStep
-            theme={draftTheme}
-            accent={draftAccent}
-            preset={draftPreset}
-            isReplay={isReplay}
-            hasAppearanceChanges={hasAppearanceChanges}
-            applyAppearanceOnReplay={applyOnReplay}
-            onToggleApplyOnReplay={setApplyOnReplay}
-          />
-        )}
+        <div
+          key={step}
+          className={
+            !basePrefs.reduceMotion && navDirection === "forward"
+              ? "dewdrop-step-forward flex w-full justify-center"
+              : !basePrefs.reduceMotion && navDirection === "backward"
+                ? "dewdrop-step-backward flex w-full justify-center"
+                : "flex w-full justify-center"
+          }
+        >
+          {step === 0 && <WelcomeStep reduceMotion={basePrefs.reduceMotion} theme={draftTheme} />}
+          {step === 1 && (
+            <PersonalizationStep
+              theme={draftTheme}
+              accent={draftAccent}
+              preset={draftPreset}
+              reduceMotion={basePrefs.reduceMotion}
+              onChangeTheme={handleChangeTheme}
+              onChangeAccent={handleChangeAccent}
+              onChangePreset={handleChangePreset}
+            />
+          )}
+          {step === 2 && (
+            <FirstTaskStep
+              taskInput={taskInput}
+              onChangeTaskInput={setTaskInput}
+              demoTask={demoTask}
+              onSetDemoTask={setDemoTask}
+              reduceMotion={basePrefs.reduceMotion}
+              theme={draftTheme}
+            />
+          )}
+          {step === 3 && (
+            <QuickCaptureStep
+              quickCaptureEnabled={basePrefs.quickCaptureEnabled}
+              quickCaptureShortcut={basePrefs.quickCaptureShortcut}
+              newNoteEnabled={basePrefs.newNoteShortcutEnabled ?? true}
+              newNoteShortcut={basePrefs.newNoteShortcut ?? "Ctrl+Shift+N"}
+              quickCaptureConflict={quickCaptureConflict}
+              reduceMotion={basePrefs.reduceMotion}
+              theme={draftTheme}
+            />
+          )}
+          {step === 4 && (
+            <CompletionStep
+              theme={draftTheme}
+              accent={draftAccent}
+              preset={draftPreset}
+              isReplay={isReplay}
+              hasAppearanceChanges={hasAppearanceChanges}
+              applyAppearanceOnReplay={applyOnReplay}
+              onToggleApplyOnReplay={setApplyOnReplay}
+              reduceMotion={basePrefs.reduceMotion}
+            />
+          )}
+        </div>
       </main>
 
       {errorMessage && (

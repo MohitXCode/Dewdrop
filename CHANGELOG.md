@@ -9,6 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- **Cinematic 3D Onboarding Experience (Screens 2–5):** Added a shared, offline Three.js onboarding motion system (`src/features/onboarding/motion/`) with a single reusable WebGL renderer, 6-panel studio PMREM lighting, Satin Sage Enamel & soft-touch ceramic materials, connected spatial transitions, visibility-aware pause/idle throttling, and accessible static fallbacks for reduced motion or unavailable WebGL across **Make it yours**, **Your first task**, **Capture anything**, and **You're all set** (preserving the approved Welcome screen).
 - **Onboarding Welcome 3D Logo (`#82`):** Replaced the settle-only onboarding mark and rounded-square fallback container with a continuously rotating, studio-lit Satin Sage Enamel 3D Dewdrop logo on a transparent canvas (`18s` Y-axis rotation, `6s` gentle float, staged `0.0–1.0s` intro choreography, Light/Dark theme adaptation, `visibilitychange` pause, GPU resource cleanup, and clean transparent SVG fallback for reduced motion or WebGL unavailability).
 
 ## [0.5.0] - Unreleased

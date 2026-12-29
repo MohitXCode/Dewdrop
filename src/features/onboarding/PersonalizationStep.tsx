@@ -1,11 +1,20 @@
+import { useEffect, useMemo, useRef } from "react";
 import { Check } from "lucide-react";
+import { OnboardingStage } from "@/features/onboarding/motion/OnboardingStage";
+import type { MountedSceneSession } from "@/features/onboarding/motion/sceneController";
+import {
+  createPersonalizationSceneFactory,
+  type PersonalizationSceneHandle,
+} from "@/features/onboarding/motion/scenes/personalizationScene";
 import { OnboardingPreview } from "@/features/onboarding/OnboardingPreview";
 import type { AccentColor, ThemeMode, ThemePreset } from "@/types/preferences";
+import { resolveTheme } from "@/utils/theme";
 
 export interface PersonalizationStepProps {
   theme: ThemeMode;
   accent: AccentColor;
   preset: ThemePreset;
+  reduceMotion?: boolean;
   onChangeTheme: (theme: ThemeMode) => void;
   onChangeAccent: (accent: AccentColor) => void;
   onChangePreset: (preset: ThemePreset) => void;
@@ -35,18 +44,36 @@ export function PersonalizationStep({
   theme,
   accent,
   preset,
+  reduceMotion = false,
   onChangeTheme,
   onChangeAccent,
   onChangePreset,
 }: PersonalizationStepProps) {
+  const sessionRef = useRef<MountedSceneSession | null>(null);
+  const sceneFactory = useMemo(
+    () => createPersonalizationSceneFactory(accent, preset),
+    // Initial scene creation only; live changes are pushed via setSelection below
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [],
+  );
+
+  // Forward live accent, preset, and theme updates to the 3D Personalization Studio
+  useEffect(() => {
+    const session = sessionRef.current;
+    if (!session) return;
+    const resolved = resolveTheme(theme);
+    session.setTheme(resolved);
+    session.getSceneHandle<PersonalizationSceneHandle>().setSelection(accent, preset, resolved);
+  }, [theme, accent, preset]);
+
   return (
-    <div className="flex w-full max-w-[540px] flex-col items-center gap-3 text-center">
+    <div className="flex w-full max-w-[560px] flex-col items-center gap-3 text-center">
       <h1 className="m-0 text-[24px] font-semibold tracking-tight">Make it yours.</h1>
       <p className="m-0 text-[13.5px]" style={{ color: "var(--text-secondary)" }}>
         Choose an appearance that feels at home on your desktop.
       </p>
 
-      <div className="grid w-full grid-cols-1 gap-4 text-left sm:grid-cols-[1fr_1.1fr]">
+      <div className="grid w-full grid-cols-1 items-center gap-4 text-left sm:grid-cols-[1fr_1.1fr]">
         <div className="flex flex-col gap-3">
           <div>
             <span
@@ -149,7 +176,21 @@ export function PersonalizationStep({
           </div>
         </div>
 
-        <OnboardingPreview theme={theme} accent={accent} preset={preset} />
+        <div className="flex items-center justify-center">
+          <OnboardingStage
+            width={260}
+            height={224}
+            reduceMotion={reduceMotion}
+            theme={theme}
+            ariaLabel="Interactive 3D personalization preview"
+            testId="personalization-3d-stage"
+            createScene={sceneFactory}
+            onSessionReady={(session) => {
+              sessionRef.current = session;
+            }}
+            fallback={<OnboardingPreview theme={theme} accent={accent} preset={preset} />}
+          />
+        </div>
       </div>
     </div>
   );
