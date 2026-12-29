@@ -454,7 +454,7 @@ export default function StickyNoteApp() {
 
   if (loadError || !note) {
     return (
-      <main className="dewdrop-shell flex h-full w-full flex-col items-center justify-center gap-2 p-4 text-center">
+      <main className="dewdrop-shell dewdrop-note-shell flex h-full w-full flex-col items-center justify-center gap-2 p-4 text-center">
         <p role="alert" className="text-xs font-semibold text-[var(--text-primary)]">
           {loadError ?? "Loading note..."}
         </p>
@@ -538,7 +538,7 @@ export default function StickyNoteApp() {
       config={note.backgroundConfig ?? null}
       themeMode={note.themeOverride ?? "system"}
       onMissingAsset={(id) => setNoteMissingAssetId(id)}
-      className="h-full w-full rounded-[var(--radius-lg)] border shadow-lg"
+      className="dewdrop-note-shell h-full w-full border"
       style={{
         borderColor: hasCustomBg ? "var(--border-subtle)" : palette.border,
       }}

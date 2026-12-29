@@ -42,6 +42,13 @@ body,
   -webkit-backdrop-filter: none;
 }
 
+.dewdrop-note-shell {
+  overflow: hidden;
+  border-radius: var(--radius-note);
+  corner-shape: superellipse(1.3);
+  box-shadow: none;
+}
+
 .dewdrop-surface {
   background-color: var(--surface-elevated);
   border: 1px solid var(--border-subtle);

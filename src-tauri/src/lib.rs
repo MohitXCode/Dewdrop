@@ -2541,7 +2541,7 @@ pub fn open_note_window(app: &AppHandle, note: &models::note::StickyNote) -> App
     .disable_drag_drop_handler()
     .resizable(true)
     .always_on_top(note.always_on_top)
-    .shadow(true);
+    .shadow(false);
 
     if let (Some(x), Some(y)) = (note.pos_x, note.pos_y) {
         if x > MIN_VALID_WINDOW_COORD && y > MIN_VALID_WINDOW_COORD {
