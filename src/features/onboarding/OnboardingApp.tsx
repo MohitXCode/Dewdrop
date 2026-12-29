@@ -203,7 +203,7 @@ export default function OnboardingApp() {
         ref={stageRef}
         tabIndex={-1}
         aria-live="polite"
-        className="flex flex-1 items-center justify-center overflow-y-auto px-6 py-4 outline-none"
+        className="flex min-h-0 flex-1 items-center-safe justify-center overflow-y-auto px-6 py-4 outline-none"
       >
         <div
           key={step}

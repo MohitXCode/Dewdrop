@@ -30,7 +30,13 @@ export interface FirstTaskStepProps {
   theme?: ThemeMode;
 }
 
-const DEMO_PHRASE = "Review proposal tomorrow !high #work";
+const demoParts = [
+  { text: "Review proposal", start: 0.32, speed: 24 },
+  { text: " tomorrow", start: 1.02, speed: 22 },
+  { text: " !high", start: 1.6, speed: 21 },
+  { text: " #work", start: 2.06, speed: 21 },
+];
+const DEMO_PHRASE = demoParts.map((part) => part.text).join("");
 
 export function FirstTaskStep({
   taskInput,
@@ -43,7 +49,7 @@ export function FirstTaskStep({
   const [validationHint, setValidationHint] = useState<string | null>(null);
   const [userInteracted, setUserInteracted] = useState(false);
   const [typedLen, setTypedLen] = useState(0);
-  const [tokensRevealed, setTokensRevealed] = useState(false);
+
   const resolvedTheme = resolveTheme(theme);
   const userInteractedRef = useRef(false);
 
@@ -76,38 +82,37 @@ export function FirstTaskStep({
     controllerRef.current?.setCompleted(Boolean(demoTask?.done));
   }, [demoTask?.done, controllerRef]);
 
-  // 0.65-1.90s typing demo, 1.90-2.60s token chip reveal (stops immediately on user interaction)
   useEffect(() => {
-    if (effectiveReducedMotion || userInteracted) return;
+    if (effectiveReducedMotion || userInteracted || taskInput !== DEMO_PHRASE || demoTask) return;
     let raf = 0;
     const start = performance.now();
     const tick = (now: number) => {
       if (userInteractedRef.current) return;
       const t = (now - start) / 1000;
-      if (t >= 0.65) {
-        const p = Math.min(1, (t - 0.65) / 1.25);
-        setTypedLen(Math.round(p * DEMO_PHRASE.length));
-      }
-      if (t >= 1.9) {
-        setTokensRevealed(true);
-      }
-      if (t < 2.65) {
+      // Pause at token boundaries so the preview follows the typing rhythm.
+      const length = demoParts.reduce(
+        (sum, part) =>
+          sum + Math.min(part.text.length, Math.floor(Math.max(0, t - part.start) * part.speed)),
+        0,
+      );
+      setTypedLen(length);
+      if (length < DEMO_PHRASE.length) {
         raf = requestAnimationFrame(tick);
       }
     };
     raf = requestAnimationFrame(tick);
     return () => cancelAnimationFrame(raf);
-  }, [effectiveReducedMotion, userInteracted]);
+  }, [effectiveReducedMotion, userInteracted, taskInput, demoTask]);
 
   const activeText =
-    !userInteracted && !effectiveReducedMotion && typedLen > 0
+    !demoTask && !userInteracted && !effectiveReducedMotion && taskInput === DEMO_PHRASE
       ? DEMO_PHRASE.slice(0, typedLen)
       : taskInput;
 
   const parsed = useMemo(() => {
-    const smart = parseSmartTaskInput(activeText);
-    const hash = parseHashtags(smart.cleanTitle || activeText);
-    const title = hash.cleanTitle.trim() || smart.cleanTitle.trim() || activeText.trim();
+    const smart = parseSmartTaskInput(taskInput);
+    const hash = parseHashtags(smart.cleanTitle || taskInput);
+    const title = hash.cleanTitle.trim() || smart.cleanTitle.trim() || taskInput.trim();
     const dueLabel = smart.dueDate ? (formatDueDateLabel(smart.dueDate)?.label ?? null) : null;
     const priorityMeta = smart.priority ? PRIORITY_DISPLAY_META[smart.priority] : null;
     return {
@@ -117,7 +122,7 @@ export function FirstTaskStep({
       priorityColor: priorityMeta?.colorVar ?? null,
       tags: hash.tags,
     };
-  }, [activeText]);
+  }, [taskInput]);
 
   const handleCommit = () => {
     stopAutoDemo();
@@ -136,7 +141,8 @@ export function FirstTaskStep({
     });
   };
 
-  const showChips = userInteracted || effectiveReducedMotion || tokensRevealed;
+  const showChips = activeText === taskInput;
+  const showDate = showChips || activeText.includes(" tomorrow");
 
   return (
     <div className="flex w-full max-w-[540px] flex-col items-center gap-3 text-center">
@@ -147,7 +153,7 @@ export function FirstTaskStep({
 
       <div
         ref={stageRef}
-        className="relative grid w-full max-w-[490px] place-items-center py-2"
+        className="relative grid w-full max-w-[474px] place-items-center p-3"
         data-testid="first-task-3d-stage"
         data-3d-active={canUse3D && ready ? "true" : "false"}
       >
@@ -160,17 +166,18 @@ export function FirstTaskStep({
         )}
 
         <div
-          className="relative z-10 flex w-full max-w-[450px] flex-col gap-2.5 rounded-2xl border p-3.5 text-left transition-transform"
+          className="relative z-10 flex w-full min-w-0 max-w-[450px] flex-col gap-2.5 rounded-2xl border p-3.5 text-left transition-transform"
           style={{
-            background: canUse3D && ready ? "transparent" : "var(--surface-elevated)",
-            borderColor: canUse3D && ready ? "transparent" : "var(--border-subtle)",
+            background: "var(--surface-elevated)",
+            borderColor: "var(--border-subtle)",
           }}
         >
           <div className="flex gap-2">
             <input
               type="text"
               aria-label="Demonstration task input"
-              value={taskInput}
+              value={activeText}
+
               onFocus={stopAutoDemo}
               onChange={(e) => {
                 stopAutoDemo();
@@ -183,7 +190,9 @@ export function FirstTaskStep({
                   handleCommit();
                 }
               }}
-              placeholder="Try: Review proposal tomorrow !high #work"
+              placeholder={
+                userInteracted ? "Try: Review proposal tomorrow !high #work" : "Add a task…"
+              }
               className="min-w-0 flex-1 rounded-lg border px-3 py-2 text-[13px] outline-none"
               style={{
                 background: "var(--surface-row)",
@@ -201,27 +210,11 @@ export function FirstTaskStep({
             </button>
           </div>
 
-          {!userInteracted &&
-            !effectiveReducedMotion &&
-            typedLen > 0 &&
-            typedLen < DEMO_PHRASE.length && (
-              <div
-                className="flex items-center gap-1.5 px-1 text-[11.5px]"
-                style={{ color: "var(--text-secondary)" }}
-              >
-                <span className="truncate font-medium">{activeText}</span>
-                <span
-                  className="inline-block h-3.5 w-0.5 animate-pulse"
-                  style={{ background: "var(--accent-primary)" }}
-                />
-              </div>
-            )}
-
           <div
             className="flex min-h-[24px] flex-wrap items-center gap-1.5"
             aria-label="Recognized attributes"
           >
-            {showChips && parsed.dueLabel && (
+            {showDate && parsed.dueLabel && (
               <span
                 className="dewdrop-chip-pop rounded-full px-2 py-0.5 text-[11px] font-medium"
                 style={{ background: "var(--surface-row)", color: "var(--text-primary)" }}
@@ -229,7 +222,7 @@ export function FirstTaskStep({
                 {parsed.dueLabel}
               </span>
             )}
-            {showChips && parsed.priorityLabel && (
+            {(showChips || activeText.includes(" !high")) && parsed.priorityLabel && (
               <span
                 className="dewdrop-chip-pop rounded-full px-2 py-0.5 text-[11px] font-medium"
                 style={{
@@ -250,7 +243,7 @@ export function FirstTaskStep({
                   #{tag}
                 </span>
               ))}
-            {(!showChips ||
+            {(!showDate ||
               (!parsed.dueLabel && !parsed.priorityLabel && parsed.tags.length === 0)) && (
               <span className="text-[11.5px]" style={{ color: "var(--text-muted)" }}>
                 {!showChips
@@ -268,7 +261,11 @@ export function FirstTaskStep({
 
           {demoTask && (
             <div
-              className="space-y-1.5 border-t pt-2.5"
+              className={
+                effectiveReducedMotion
+                  ? "space-y-1.5 border-t pt-2.5"
+                  : "dewdrop-step-enter space-y-1.5 border-t pt-2.5"
+              }
               style={{ borderColor: "var(--border-subtle)" }}
             >
               <div className="flex items-center gap-2.5 text-[13px]">
@@ -288,7 +285,7 @@ export function FirstTaskStep({
                 >
                   {demoTask.done && <Check className="h-2.5 w-2.5 text-white" aria-hidden="true" />}
                 </button>
-                <span className="relative min-w-0 flex-1 truncate">
+                <span className="relative min-w-0 truncate">
                   <span style={{ opacity: demoTask.done ? 0.58 : 1 }}>{demoTask.title}</span>
                   {demoTask.done && (
                     <svg

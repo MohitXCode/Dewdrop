@@ -1,7 +1,6 @@
 import {
   CanvasTexture,
   Color,
-  CylinderGeometry,
   Group,
   Mesh,
   MeshBasicMaterial,
@@ -20,7 +19,6 @@ import {
   createStudioEnvironment,
   createStudioLights,
   createStudioRenderer,
-  ioEase,
   mix,
   projectWorldToStage,
   seg,
@@ -51,7 +49,7 @@ interface KeyItem {
   label: string;
   group: Group;
   capMesh: Mesh;
-  stemMesh: Mesh;
+
   capMat: MeshPhysicalMaterial;
   shadowMesh: Mesh;
   shadowMat: MeshBasicMaterial;
@@ -83,6 +81,7 @@ export function mountQuickCaptureScene(
   let isEnabled = opts.enabled;
   let timeOffset = 0;
   let lastRawT = 0;
+  let settled = false;
 
   const scene = new Scene();
   let envTex = createStudioEnvironment(renderer, activeTheme);
@@ -94,15 +93,8 @@ export function mountQuickCaptureScene(
   camera.lookAt(0, 0.05, 0);
 
   const keyboardGroup = new Group();
-  keyboardGroup.position.set(0, -0.45, 0.25);
+  keyboardGroup.position.set(0, -0.57, 0.25);
   scene.add(keyboardGroup);
-
-  const stemGeo = new CylinderGeometry(0.11, 0.13, 0.14, 16);
-  const stemMat = createProceduralMat("#2f353d", {
-    roughness: 0.55,
-    metalness: 0.1,
-    clearcoat: 0.15,
-  });
 
   let keyItems: KeyItem[] = [];
 
@@ -134,9 +126,9 @@ export function mountQuickCaptureScene(
       const group = new Group();
       group.position.set(xCenter, 0, 0);
 
-      const capGeo = createKeycapGeometry(kw, 0.68, 0.34);
+      const capGeo = createKeycapGeometry(kw, 0.78, 0.28);
       const baseHex = activeTheme === "dark" ? "#262b33" : "#f1f4f6";
-      const pressHex = activeTheme === "dark" ? "#364642" : "#dfece7";
+      const pressHex = activeTheme === "dark" ? "#275e54" : "#7fc2ac";
       const capMat = createProceduralMat(baseHex, {
         roughness: 0.34,
         metalness: 0.02,
@@ -148,10 +140,7 @@ export function mountQuickCaptureScene(
       });
 
       const capMesh = new Mesh(capGeo, capMat);
-      const stemMesh = new Mesh(stemGeo, stemMat);
-      stemMesh.position.y = -0.05;
-      group.add(stemMesh, capMesh);
-
+      group.add(capMesh);
       // Contact shadow beneath each keycap
       const sc = document.createElement("canvas");
       sc.width = 64;
@@ -172,7 +161,7 @@ export function mountQuickCaptureScene(
       });
       const shadowMesh = new Mesh(new PlaneGeometry(kw * 1.18, 0.86), shadowMat);
       shadowMesh.rotation.x = -Math.PI / 2;
-      shadowMesh.position.set(0, -0.11, 0);
+      shadowMesh.position.set(0, -0.09, 0);
       group.add(shadowMesh);
 
       keyboardGroup.add(group);
@@ -180,7 +169,7 @@ export function mountQuickCaptureScene(
         label,
         group,
         capMesh,
-        stemMesh,
+
         capMat,
         shadowMesh,
         shadowMat,
@@ -195,7 +184,7 @@ export function mountQuickCaptureScene(
   buildKeys(opts.keys);
 
   // Floating 3D Miniature Capture Panel above keyboard
-  const panelGeo = createRoundedSlabGeometry(2.7, 1.05, 0.14, 0.08, 0.025, 0.028);
+  const panelGeo = createRoundedSlabGeometry(3.48, 1.22, 0.14, 0.08, 0.025, 0.028);
   const panelMat = createProceduralMat(
     activeMode === "note" ? "#f8eed0" : activeTheme === "dark" ? "#20252c" : "#f7fafb",
     {
@@ -206,6 +195,7 @@ export function mountQuickCaptureScene(
       envMapIntensity: 0.62,
     },
   );
+  panelMat.transparent = true;
   const panelMesh = new Mesh(panelGeo, panelMat);
   const panelGroup = new Group();
   panelGroup.position.set(0, 0.58, -0.2);
@@ -225,61 +215,71 @@ export function mountQuickCaptureScene(
   const renderAt = (rawT: number) => {
     lastRawT = rawT;
     const t = Math.max(0, rawT - timeOffset);
+    if (settled) return;
+    settled = t >= (isEnabled ? 4.35 : 1.1);
     opts.onTimelineUpdate?.(t);
 
-    // 0.50-0.95s: Camera settles into 3/4 perspective
-    const camP = ioEase(seg(t, 0.5, 0.95));
-    camera.position.set(mix(-0.35, 0, camP), mix(1.55, 1.28, camP), mix(5.8, 5.35, camP));
+    // Camera settles into 3/4 perspective
+    const camP = softEase(seg(t, 0, 1.1));
+    camera.position.set(mix(-0.74, 0, camP), mix(3.65, 3.0, camP), mix(5.6, 5.1, camP));
     camera.lookAt(0, 0.06, 0);
+    camera.updateMatrixWorld();
 
     // Keycap stagger + sequential depression
     const count = keyItems.length;
     keyItems.forEach((k, idx) => {
-      const riseP = springEase(seg(t, idx * 0.09, 0.42 + idx * 0.09));
-      const baseY = mix(-0.48, 0, riseP);
+      const riseP = springEase(seg(t, idx * 0.095, 0.68 + idx * 0.095));
+      const baseY = mix(-0.15, 0, riseP);
+      k.group.scale.setScalar(riseP);
+      k.group.rotation.x = (1 - riseP) * 0.48;
 
       // Modifiers depress sequentially in 0.95-1.55s; final key in 1.55-1.85s
       let press = 0;
       if (isEnabled) {
         const isLast = idx === count - 1;
         const pressStart = isLast ? 1.55 : 0.95 + idx * 0.22;
-        const holdEnd = 2.05;
-        if (t >= pressStart && t <= holdEnd + 0.35) {
+        const holdEnd = 1.88 + (count - idx - 1) * 0.065;
+        if (t >= pressStart && t <= holdEnd + 0.42) {
           const downP = softEase(seg(t, pressStart, pressStart + 0.14));
-          const upP = softEase(seg(t, holdEnd, holdEnd + 0.28));
+          const upP = springEase(seg(t, holdEnd, holdEnd + 0.42));
           press = downP * (1 - upP);
         }
       }
 
-      const travel = press * 0.115;
+      const travel = press * 0.125;
       k.group.position.y = baseY;
       k.capMesh.position.y = -travel;
-      k.capMat.color.copy(k.baseColor).lerp(k.pressColor, press);
+      k.capMat.color.copy(k.baseColor).lerp(k.pressColor, Math.max(0, press));
+      k.capMat.emissive.copy(k.capMat.sheenColor).multiplyScalar(Math.max(0, press) * 0.18);
       k.shadowMat.opacity = riseP * (0.68 + press * 0.25);
       k.shadowMesh.scale.setScalar(1 - press * 0.12);
 
       // Project crisp HTML key legend onto keycap top concave center
       const labelEl = opts.keyLabelRefs?.[idx];
       if (labelEl) {
-        tmpVec.set(0, 0.34 - travel, 0);
+        tmpVec.set(0, 0.26 - travel, 0);
         k.group.localToWorld(tmpVec);
         const pos = projectWorldToStage(tmpVec, camera, stageW, stageH);
         const dx = pos.x - stageW / 2;
         const dy = pos.y - stageH / 2;
         labelEl.style.opacity = riseP.toFixed(3);
-        labelEl.style.transform = `translate3d(${dx.toFixed(1)}px, ${dy.toFixed(1)}px, 0) scale(${mix(0.85, 1, riseP).toFixed(3)})`;
+        labelEl.style.transform = `translate3d(${dx.toFixed(1)}px, ${dy.toFixed(1)}px, 0) scale(${Math.min(1, riseP).toFixed(3)})`;
       }
     });
 
-    // 1.85-2.50s: Panel rises above keyboard; 4.30-5.00s: retracts gracefully
-    const panelIn = springEase(seg(t, 1.85, 2.45));
-    const panelOut = softEase(seg(t, 4.3, 4.95));
-    const panelVis = isEnabled ? panelIn * (1 - panelOut * 0.92) : 0;
-
-    panelGroup.visible = panelVis > 0.01;
-    panelGroup.position.y = mix(0.18, 0.62, panelIn) - panelOut * 0.14;
-    panelGroup.scale.setScalar(mix(0.84, 1, panelIn) * mix(1, 0.92, panelOut));
-    panelGroup.rotation.x = mix(0.22, 0.04, panelIn);
+    // Leave the completed example readable until replay or a mode change.
+    const panelIn = softEase(seg(t, 1.64, 2.38));
+    const panelVis = isEnabled ? panelIn : 0;
+    panelGroup.visible = panelVis > 0;
+    panelGroup.position.y = mix(0.24, 0.6, panelIn);
+    const confirmPulse = Math.sin(Math.PI * seg(t, 3.7, 4.2));
+    panelGroup.scale.setScalar(mix(0.62, 1, springEase(seg(t, 1.64, 2.42))) + confirmPulse * 0.018);
+    panelMat.opacity = panelVis;
+    panelMat.emissive.copy(panelMat.color).multiplyScalar(activeTheme === "light" ? 0.32 : 0);
+    panelGroup.rotation.x = -Math.atan2(
+      camera.position.y - panelGroup.position.y,
+      camera.position.z - panelGroup.position.z,
+    );
 
     if (opts.panelEl) {
       tmpVec.set(0, 0, 0.08);
@@ -297,6 +297,7 @@ export function mountQuickCaptureScene(
   return {
     setTheme(nextTheme: StudioTheme) {
       if (nextTheme === activeTheme) return;
+      settled = false;
       activeTheme = nextTheme;
       applyStudioLightingTheme(lights, nextTheme);
       const nextEnv = createStudioEnvironment(renderer, nextTheme);
@@ -304,7 +305,7 @@ export function mountQuickCaptureScene(
       envTex.dispose();
       envTex = nextEnv;
       const baseHex = nextTheme === "dark" ? "#262b33" : "#f1f4f6";
-      const pressHex = nextTheme === "dark" ? "#364642" : "#dfece7";
+      const pressHex = nextTheme === "dark" ? "#275e54" : "#7fc2ac";
       for (const k of keyItems) {
         k.baseColor.set(baseHex);
         k.pressColor.set(pressHex);
@@ -313,6 +314,7 @@ export function mountQuickCaptureScene(
       updatePanelColors();
     },
     replay() {
+      settled = false;
       timeOffset = lastRawT;
     },
     setModeAndKeys(mode: CaptureDemoMode, keys: string[], enabled: boolean) {
@@ -320,10 +322,12 @@ export function mountQuickCaptureScene(
       isEnabled = enabled;
       updatePanelColors();
       buildKeys(keys);
+      settled = false;
       timeOffset = lastRawT;
     },
     renderAt,
     resize(w: number, h: number) {
+      settled = false;
       stageW = w;
       stageH = h;
       renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
@@ -333,8 +337,7 @@ export function mountQuickCaptureScene(
     },
     dispose() {
       clearKeys();
-      stemGeo.dispose();
-      stemMat.dispose();
+
       panelGeo.dispose();
       panelMat.dispose();
       envTex.dispose();

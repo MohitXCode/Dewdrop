@@ -289,7 +289,8 @@ export function createKeycapGeometry(width: number, depth: number, height = 0.34
       const c = r1[next];
       const d = r1[ip];
       if (a !== undefined && b !== undefined && c !== undefined && d !== undefined) {
-        indices.push(a, b, c, a, c, d);
+        // The perimeter runs clockwise when viewed from above. Face the walls outward.
+        indices.push(a, d, c, a, c, b);
       }
     }
   }
@@ -305,7 +306,7 @@ export function createKeycapGeometry(width: number, depth: number, height = 0.34
       const u = -1 + (2 * ix) / nx;
       const [rx, rz] = roundXY(u, v, topHw, topHd, cornerR * topScaleX);
       // Cylindrical/ergonomic concave scoop across X and gentle dip in Z
-      const dish = (1 - u * u) * 0.036 * (1 - 0.35 * v * v);
+      const dish = (1 - u * u) * 0.036 * (1 - v * v);
       const y = height - 0.012 - dish;
       row.push(positions.length / 3);
       positions.push(rx, y, rz);

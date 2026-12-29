@@ -191,6 +191,7 @@ export function mountPersonalizationScene(
   };
 
   let lastT = 0;
+  let selectionTime = -1;
 
   const renderAt = (t: number) => {
     const dt = Math.min(0.05, Math.max(0.001, t - lastT));
@@ -199,31 +200,40 @@ export function mountPersonalizationScene(
     // Smoothly interpolate slab material color on theme/preset change
     widgetMat.color.lerp(targetSlabColor, Math.min(1, dt * 8));
 
-    // 0.00-0.35s: Widget floats into gentle 3/4 angle; 1.15s+: subtle calm float
-    const enterP = softEase(seg(t, 0, 0.35));
+    // The swatch lifts first, then its tint travels onto the ceramic surface.
+    const pulse = Math.sin(Math.PI * seg(t - selectionTime, 0, 0.56));
+    const direction = (ACCENT_ORDER.indexOf(activeAccent) - 1.5) / 1.5;
+    widgetMat.emissive.copy(widgetMat.color).multiplyScalar(activeTheme === "light" ? 0.24 : 0);
+    widgetMat.emissive.lerp(widgetMat.sheenColor, pulse * 0.2);
+
+    const enterP = softEase(seg(t, 0, 0.64));
     const floatY = t > 0.35 ? Math.sin(((t - 0.35) * Math.PI * 2) / 6.0) * 0.032 : 0;
 
     widgetGroup.position.y = mix(-0.12, 0.22, enterP) + floatY;
-    widgetGroup.rotation.y = mix(-0.24, -0.06, enterP) + Math.sin((t * Math.PI * 2) / 14) * 0.018;
+    widgetGroup.rotation.y =
+      mix(-0.42, -0.06, enterP) +
+      direction * pulse * 0.12 +
+      Math.sin((t * Math.PI * 2) / 14) * 0.018;
     widgetGroup.rotation.x = mix(0.14, 0.03, enterP);
-    widgetGroup.scale.setScalar(mix(0.92, 1.0, enterP));
+    widgetGroup.scale.setScalar(mix(0.78, 1.0, enterP) + pulse * 0.015);
 
     widgetShadow.mat.opacity = enterP * (activeTheme === "dark" ? 0.55 : 0.72) * (1 - floatY * 2.5);
     widgetShadow.mesh.scale.setScalar(1 - floatY * 1.4);
 
-    // 0.55-1.15s: Ceramic tokens rise and settle
+    // Ceramic tokens rise and settle
     ACCENT_ORDER.forEach((acc, idx) => {
       const token = tokenMeshes[acc];
       const sh = tokenShadows[acc];
       const targetLift = acc === activeAccent ? 1 : 0;
-      tokenLift[acc] = mix(tokenLift[acc], targetLift, Math.min(1, dt * 11));
+      tokenLift[acc] = mix(tokenLift[acc], targetLift, 1 - Math.exp(-dt * 14));
       const lift = tokenLift[acc];
 
-      const tokenP = springEase(seg(t, 0.55 + idx * 0.06, 0.98 + idx * 0.06));
-      const baseY = mix(-1.62, -1.26, tokenP);
+      const tokenP = springEase(seg(t, 0.36 + idx * 0.09, 1.05 + idx * 0.09));
+      const baseY = mix(-1.42, -1.26, tokenP);
       token.position.y = baseY + lift * 0.13;
-      token.rotation.x = mix(-0.6, -0.32 + lift * 0.14, tokenP);
-      token.scale.setScalar(mix(0.75, 1 + lift * 0.12, tokenP));
+      token.rotation.x = mix(-1.45, -0.32 + lift * 0.14, tokenP);
+      token.rotation.y = (1 - tokenP) * 0.55 + (targetLift ? pulse * 0.38 : 0);
+      token.scale.setScalar(tokenP * (1 + lift * 0.12));
 
       sh.mat.opacity = tokenP * (0.75 - lift * 0.24);
       sh.mesh.scale.setScalar(mix(0.6, 1 - lift * 0.15, tokenP));
@@ -258,6 +268,7 @@ export function mountPersonalizationScene(
       updateTargetColors();
     },
     setAccent(nextAccent: AccentColor) {
+      if (activeAccent !== nextAccent) selectionTime = lastT;
       activeAccent = nextAccent;
       updateTargetColors();
     },

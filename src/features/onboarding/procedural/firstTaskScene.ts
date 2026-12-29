@@ -43,7 +43,7 @@ export function mountFirstTaskScene(
   const renderer: WebGLRenderer = createStudioRenderer(canvas, width, height);
   let activeTheme: StudioTheme = opts.theme;
   let isCompleted = opts.completed;
-  let completedProgress = isCompleted ? 1 : 0;
+
   let pulseTime = -1;
 
   const scene = new Scene();
@@ -71,7 +71,7 @@ export function mountFirstTaskScene(
   cardGroup.add(cardMesh);
   scene.add(cardGroup);
 
-  // 2. Genuine 3D Extruded Checkmark (settled into top-right accent badge when completed)
+  // A short completion accent above the form. The inline checkbox holds the final state.
   const checkGeo = createCheckmarkGeometry(0.032);
   const checkMat = createProceduralMat("#467a6b", {
     roughness: 0.22,
@@ -83,10 +83,18 @@ export function mountFirstTaskScene(
     envMapIntensity: 0.8,
   });
   const checkMesh = new Mesh(checkGeo, checkMat);
-  checkMesh.position.set(1.96, 0.64, 0.12);
+
   checkMesh.visible = false;
   cardGroup.add(checkMesh);
 
+  // Fit the beveled backing to the live form as chips wrap and the task appears.
+  const fitCard = (w: number, h: number) => {
+    const unit = (2 * camera.position.z * Math.tan((camera.fov * Math.PI) / 360)) / h;
+    cardMesh.scale.set(((w - 30) * unit) / 4.55, ((h - 21) * unit) / 1.9, 1);
+    checkMesh.position.x = 0;
+    checkMesh.position.y = (h / 2 - 9) * unit;
+  };
+  fitCard(width, height);
   // Soft contact shadow
   const shCanvas = document.createElement("canvas");
   shCanvas.width = 128;
@@ -113,6 +121,7 @@ export function mountFirstTaskScene(
     const dt = Math.min(0.05, Math.max(0.001, t - lastT));
     lastT = t;
 
+    cardMat.emissive.copy(targetColor).multiplyScalar(activeTheme === "light" ? 0.28 : 0);
     cardMat.color.lerp(targetColor, Math.min(1, dt * 8));
 
     // 0.00-0.35s: Card emerges from shallow angle
@@ -129,20 +138,18 @@ export function mountFirstTaskScene(
       }
     }
 
-    cardGroup.position.y = mix(-0.14, 0, enterP) + idleFloat - impulse * 0.5;
-    cardGroup.rotation.x = mix(0.16, 0.02, enterP) + impulse * 0.6;
-    cardGroup.rotation.y = mix(-0.1, 0, enterP);
+    cardGroup.position.y = mix(-0.04, 0, enterP) + idleFloat - impulse * 0.5;
+    cardGroup.rotation.x = mix(0.06, 0.02, enterP) + impulse * 0.6;
+    cardGroup.rotation.y = mix(-0.02, 0, enterP);
     cardGroup.scale.setScalar(mix(0.94, 1, enterP) - impulse * 0.35);
 
     shMat.opacity = enterP * (activeTheme === "dark" ? 0.5 : 0.72);
 
     // Animate 3D extruded checkmark when demo task is completed
-    const targetDone = isCompleted ? 1 : 0;
-    completedProgress = mix(completedProgress, targetDone, Math.min(1, dt * 10));
-    if (completedProgress > 0.02) {
+    if (isCompleted && pulseTime >= 0) {
       checkMesh.visible = true;
-      const p = springEase(completedProgress);
-      checkMesh.scale.setScalar(mix(0.4, 1.0, p));
+      const p = springEase((t - pulseTime) / 0.45);
+      checkMesh.scale.setScalar(impulse * 4.5);
       checkMesh.position.z = mix(0.32, 0.11, p);
       checkMesh.rotation.y = mix(-0.4, 0, p);
     } else {
@@ -176,6 +183,7 @@ export function mountFirstTaskScene(
       renderer.setSize(w, h, false);
       camera.aspect = w / Math.max(1, h);
       camera.updateProjectionMatrix();
+      fitCard(w, h);
     },
     dispose() {
       cardGeo.dispose();

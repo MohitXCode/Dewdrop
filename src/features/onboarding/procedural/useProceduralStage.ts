@@ -86,7 +86,7 @@ export function useProceduralStage<TController extends ProceduralSceneController
 
     const rect = stage.getBoundingClientRect();
     const initW = Math.max(180, Math.round(rect.width || 300));
-    const initH = Math.max(160, Math.round(rect.height || 240));
+    const initH = Math.max(1, Math.round(rect.height || 240));
 
     const tick = (now: number) => {
       if (cancelled || document.hidden || !mounted) {
@@ -124,8 +124,8 @@ export function useProceduralStage<TController extends ProceduralSceneController
       ro = new ResizeObserver((entries) => {
         const entry = entries[0];
         if (!entry || !mounted) return;
-        const w = Math.max(180, Math.round(entry.contentRect.width));
-        const h = Math.max(160, Math.round(entry.contentRect.height));
+        const w = Math.max(180, stage.clientWidth);
+        const h = Math.max(1, stage.clientHeight);
         mounted.resize(w, h);
       });
       ro.observe(stage);

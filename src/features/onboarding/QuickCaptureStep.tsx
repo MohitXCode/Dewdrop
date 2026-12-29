@@ -48,7 +48,8 @@ export function QuickCaptureStep({
   const resolvedTheme = resolveTheme(theme);
 
   const activeShortcut = demoMode === "task" ? quickCaptureShortcut : newNoteShortcut;
-  const activeEnabled = demoMode === "task" ? quickCaptureEnabled : newNoteEnabled;
+  const activeEnabled =
+    demoMode === "task" ? quickCaptureEnabled && !quickCaptureConflict : newNoteEnabled;
   const parsedKeys = useMemo(() => parseShortcutKeys(activeShortcut), [activeShortcut]);
 
   const handleTimelineUpdate = useCallback(
@@ -113,7 +114,7 @@ export function QuickCaptureStep({
   };
 
   return (
-    <div className="flex w-full max-w-[560px] flex-col items-center gap-2.5 text-center">
+    <div className="flex w-full max-w-[560px] flex-col items-center gap-2 text-center">
       <h1 className="m-0 text-[24px] font-semibold tracking-tight">Capture anything.</h1>
       <p className="m-0 max-w-[450px] text-[13.5px]" style={{ color: "var(--text-secondary)" }}>
         Jot down a task or pin a quick note from anywhere. Both shortcuts can be customized in
@@ -178,10 +179,17 @@ export function QuickCaptureStep({
       {/* 3D Mechanical Keycaps + Floating Capture Panel Stage */}
       <div
         ref={stageRef}
-        className="relative grid h-[215px] w-full max-w-[500px] place-items-center overflow-hidden"
+        className="relative grid h-[194px] w-full max-w-[500px] place-items-center overflow-hidden"
         data-testid="quick-capture-3d-stage"
         data-3d-active={canUse3D && ready ? "true" : "false"}
       >
+        {!activeEnabled && canUse3D && (
+          <div className="absolute top-4 text-[13px]" style={{ color: "var(--text-secondary)" }}>
+            {demoMode === "task" && quickCaptureConflict
+              ? "Shortcut unavailable"
+              : "Enable this shortcut in Settings → Keyboard Shortcuts."}
+          </div>
+        )}
         {canUse3D ? (
           <>
             <canvas
@@ -197,7 +205,7 @@ export function QuickCaptureStep({
                   keyLabelRefs.current[idx] = el;
                 }}
                 aria-hidden="true"
-                className="pointer-events-none absolute text-[11px] font-semibold tracking-tight"
+                className="pointer-events-none absolute text-[13px] font-semibold tracking-tight"
                 style={{ color: "var(--text-primary)", opacity: 0 }}
               >
                 {label}
@@ -208,7 +216,7 @@ export function QuickCaptureStep({
             <div
               ref={panelRef}
               aria-hidden="true"
-              className="pointer-events-none absolute flex w-[238px] flex-col gap-1.5 p-2.5 text-left"
+              className="pointer-events-none absolute flex w-[220px] flex-col gap-1.5 p-2.5 text-left"
               style={{
                 opacity: 0,
                 color:
@@ -221,7 +229,7 @@ export function QuickCaptureStep({
                 <span>{demoMode === "task" ? "Quick Capture" : "Sticky Note"}</span>
                 {confirmed && (
                   <span
-                    className="grid h-4 w-4 place-items-center rounded-full"
+                    className="dewdrop-chip-pop grid h-4 w-4 place-items-center rounded-full"
                     style={{ background: "var(--accent-primary)" }}
                   >
                     <Check className="h-2.5 w-2.5 text-white" />
@@ -237,6 +245,12 @@ export function QuickCaptureStep({
               >
                 {typedText ||
                   (demoMode === "task" ? "+ Add a task from any window..." : "• Quick note...")}
+                {!confirmed && (
+                  <span
+                    className="ml-0.5 inline-block h-3 w-px align-middle"
+                    style={{ background: "var(--accent-primary)" }}
+                  />
+                )}
               </div>
             </div>
           </>
@@ -277,8 +291,9 @@ export function QuickCaptureStep({
 
       <button
         type="button"
+        disabled={!activeEnabled || !canUse3D}
         onClick={handleReplay}
-        className="inline-flex items-center gap-1.5 rounded-lg border px-3 py-1.5 text-[12px] font-medium transition-colors"
+        className="inline-flex items-center gap-1.5 rounded-lg border disabled:opacity-50 px-3 py-1.5 text-[12px] font-medium transition-colors"
         style={{
           background: "var(--surface-elevated)",
           borderColor: "var(--border-subtle)",
