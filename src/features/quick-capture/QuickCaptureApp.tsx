@@ -281,7 +281,7 @@ export function QuickCaptureApp() {
     const syncHeight = () => {
       const el = cardRef.current;
       if (!el) return;
-      const height = Math.ceil(el.getBoundingClientRect().height) + 28;
+      const height = el.offsetHeight + 28;
       void adapter.setQuickCaptureHeight(height);
     };
     const observer = new ResizeObserver(syncHeight);
@@ -697,12 +697,24 @@ export function QuickCaptureApp() {
     >
       <div
         ref={cardRef}
-        style={{ backgroundColor: "rgba(var(--surface-canvas-rgb), 0.97)" }}
-        className="dewdrop-panel-enter w-full max-w-[600px] rounded-[20px] border border-[var(--border-strong)] p-4 shadow-[0_18px_48px_rgba(0,0,0,0.24)] backdrop-blur-2xl backdrop-saturate-150"
+        data-tauri-drag-region
+        className="dewdrop-panel-enter relative w-full max-w-[600px] rounded-[var(--radius-quick-capture)] border border-[var(--border-strong)] bg-[rgb(var(--surface-canvas-rgb))] p-4 pt-5 [corner-shape:superellipse(1.3)]"
       >
-        {/* Top Row: Brand mark + large input + close */}
+        <div
+          data-tauri-drag-region
+          title="Drag to move"
+          className="absolute inset-x-5 top-0 flex h-5 cursor-grab items-center justify-center active:cursor-grabbing"
+        >
+          <span className="pointer-events-none h-1 w-9 rounded-full bg-[var(--text-muted)] opacity-35" />
+        </div>
         <div className="flex items-center gap-3">
-          <BrandMark size={20} variant="flat" className="shrink-0" />
+          <span
+            data-tauri-drag-region
+            title="Move Quick Capture"
+            className="shrink-0 cursor-grab active:cursor-grabbing"
+          >
+            <BrandMark size={20} variant="flat" className="pointer-events-none" />
+          </span>
           <input
             ref={inputRef}
             id="quick-capture-input"
@@ -741,7 +753,7 @@ export function QuickCaptureApp() {
               acNavigatedRef.current = false;
             }}
             onKeyDown={handleKeyDown}
-            placeholder="Add a task… (e.g. Review proposal tomorrow !high #work)"
+            placeholder="Add a task… (e.g. Call Alex tomorrow !high #work)"
             aria-label="Task title"
             autoComplete="off"
             className="dewdrop-focus min-w-0 flex-1 rounded bg-transparent py-1 text-[17.5px] font-medium text-[var(--text-primary)] placeholder:font-normal placeholder:text-[var(--text-muted)]"
@@ -889,7 +901,10 @@ export function QuickCaptureApp() {
         )}
 
         {/* Bottom row: destination list + priority + hints + Save */}
-        <div className="mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-[var(--border-subtle)] pt-2.5">
+        <div
+          data-tauri-drag-region
+          className="mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-[var(--border-subtle)] pt-2.5"
+        >
           <div className="flex items-center gap-2">
             <select
               ref={listSelectRef}

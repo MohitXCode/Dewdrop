@@ -9,6 +9,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- Task widgets now have smoother corners on Windows. Frosted mode uses a tinted surface instead of full-window acrylic to keep the corners transparent.
+- Quick Capture now has smooth rounded corners and a draggable top grip. Removed the clipped rectangular shadow around the window.
 - **Onboarding Welcome 3D Logo (`#82`):** Replaced the settle-only onboarding mark and rounded-square fallback container with a continuously rotating, studio-lit Satin Sage Enamel 3D Dewdrop logo on a transparent canvas (`18s` Y-axis rotation, `6s` gentle float, staged `0.0–1.0s` intro choreography, Light/Dark theme adaptation, `visibilitychange` pause, GPU resource cleanup, and clean transparent SVG fallback for reduced motion or WebGL unavailability).
 - **Procedural 3D Onboarding Steps 2–5:** Rebuilt Onboarding Steps 2–5 with a hybrid procedural Three.js + live React DOM architecture (`src/features/onboarding/procedural/`): **Make it yours** (3D rounded widget slab + interactive ceramic accent tokens), **Your first task** (3D task card + extruded checkmark + live smart-parsing typing & SVG strikethrough), **Capture anything** (parametric 3D mechanical keycaps with concave dishes + projected live Quick Capture / Sticky Note panel), and **You're all set** (3D widget, sticky note, Focus torus ring with tabular-nums timer, and miniature Dewdrop logo), plus spatial step transitions and programmatic SVG/HTML reduced-motion fallbacks.
 
