@@ -205,7 +205,7 @@ export default function OnboardingApp() {
         aria-live="polite"
         className="flex flex-1 items-center justify-center overflow-y-auto px-6 py-4 outline-none"
       >
-        {step === 0 && <WelcomeStep reduceMotion={basePrefs.reduceMotion} />}
+        {step === 0 && <WelcomeStep reduceMotion={basePrefs.reduceMotion} theme={draftTheme} />}
         {step === 1 && (
           <PersonalizationStep
             theme={draftTheme}
