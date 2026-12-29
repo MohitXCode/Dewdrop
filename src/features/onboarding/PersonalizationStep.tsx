@@ -1,3 +1,4 @@
+import { FontPicker } from "@/components/ui/FontPicker";
 import { useCallback, useEffect, useRef } from "react";
 import { Check } from "lucide-react";
 import { BrandMark } from "@/components/ui/BrandMark";
@@ -7,12 +8,15 @@ import {
   type PersonalizationSceneController,
 } from "@/features/onboarding/procedural/personalizationScene";
 import { useProceduralStage } from "@/features/onboarding/procedural/useProceduralStage";
-import type { AccentColor, ThemeMode, ThemePreset } from "@/types/preferences";
+import type { AccentColor, FontFamilyPreset, ThemeMode, ThemePreset } from "@/types/preferences";
 import { resolveTheme } from "@/utils/theme";
 
 export interface PersonalizationStepProps {
   theme: ThemeMode;
   accent: AccentColor;
+  font: FontFamilyPreset;
+  onChangeFont: (font: FontFamilyPreset) => void;
+  fontDisabled?: boolean;
   preset: ThemePreset;
   reduceMotion?: boolean;
   onChangeTheme: (theme: ThemeMode) => void;
@@ -108,6 +112,9 @@ export function PersonalizationStep({
   reduceMotion = false,
   onChangeTheme,
   onChangeAccent,
+  font,
+  onChangeFont,
+  fontDisabled,
   onChangePreset,
 }: PersonalizationStepProps) {
   const overlayRef = useRef<HTMLDivElement | null>(null);
@@ -162,7 +169,7 @@ export function PersonalizationStep({
       </p>
 
       <div className="grid w-full grid-cols-1 items-center gap-4 text-left sm:grid-cols-[0.92fr_1.18fr]">
-        <div className="flex flex-col gap-3">
+        <div className="flex flex-col gap-2">
           <div>
             <span
               className="mb-1.5 block text-[11px] font-semibold uppercase tracking-wider"
@@ -197,7 +204,6 @@ export function PersonalizationStep({
               })}
             </div>
           </div>
-
           <div>
             <span
               className="mb-1.5 block text-[11px] font-semibold uppercase tracking-wider"
@@ -228,7 +234,6 @@ export function PersonalizationStep({
               })}
             </div>
           </div>
-
           <div>
             <span
               className="mb-1.5 block text-[11px] font-semibold uppercase tracking-wider"
@@ -262,6 +267,7 @@ export function PersonalizationStep({
               })}
             </div>
           </div>
+          <FontPicker value={font} onChange={onChangeFont} disabled={fontDisabled} />{" "}
         </div>
 
         <div

@@ -1,3 +1,4 @@
+import { FontPicker } from "@/components/ui/FontPicker";
 import { useCallback, useEffect, useRef, useState, type KeyboardEvent } from "react";
 import {
   AlertTriangle,
@@ -32,7 +33,6 @@ import type {
   AccentColor,
   BackgroundMaterial,
   CornerRadiusPreset,
-  FontFamilyPreset,
   FontSizePreset,
   MissedReminderBehavior,
   TaskDensity,
@@ -104,14 +104,6 @@ const RADIUS_OPTIONS: { value: CornerRadiusPreset; label: string }[] = [
   { value: "sharp", label: "Sharp" },
   { value: "rounded", label: "Rounded" },
   { value: "pill", label: "Pill" },
-];
-
-const FONT_OPTIONS: { value: FontFamilyPreset; label: string }[] = [
-  { value: "system", label: "System default" },
-  { value: "segoeUi", label: "Segoe UI" },
-  { value: "segoeUiVariable", label: "Segoe UI Variable" },
-  { value: "inter", label: "Inter" },
-  { value: "mono", label: "Monospace" },
 ];
 
 const FONT_SIZE_OPTIONS: { value: FontSizePreset; label: string }[] = [
@@ -886,28 +878,10 @@ export function SettingsPanel({ embedded = false }: { embedded?: boolean }) {
 
             {/* Typography & Density */}
             <div id="setting-typography" className="dewdrop-surface space-y-2.5 p-3">
-              <div className="flex items-center justify-between gap-2">
-                <label
-                  htmlFor="font-family-select"
-                  className="text-[12px] text-[var(--text-primary)]"
-                >
-                  Font
-                </label>
-                <select
-                  id="font-family-select"
-                  value={preferences.fontFamily}
-                  onChange={(event) =>
-                    void updatePreferences({ fontFamily: event.target.value as FontFamilyPreset })
-                  }
-                  className="dewdrop-focus rounded-[var(--radius-sm)] border border-[var(--border-subtle)] bg-[var(--surface-hover)] px-2 py-1 text-[11.5px] text-[var(--text-primary)]"
-                >
-                  {FONT_OPTIONS.map((f) => (
-                    <option key={f.value} value={f.value}>
-                      {f.label}
-                    </option>
-                  ))}
-                </select>
-              </div>
+              <FontPicker
+                value={preferences.fontFamily}
+                onChange={(fontFamily) => void updatePreferences({ fontFamily })}
+              />
 
               <div className="flex items-center justify-between gap-2">
                 <span className="text-[12px] text-[var(--text-primary)]">Font size</span>

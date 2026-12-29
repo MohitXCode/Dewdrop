@@ -267,6 +267,12 @@
 :root[data-font="inter"] {
   --font-sans: "Inter", "Segoe UI Variable Text", system-ui, sans-serif;
 }
+:root[data-font="georgia"] {
+  --font-sans: Georgia, "Times New Roman", serif;
+}
+:root[data-font="verdana"] {
+  --font-sans: Verdana, Geneva, sans-serif;
+}
 :root[data-font="mono"] {
   --font-sans: "Cascadia Mono", "Consolas", "SFMono-Regular", ui-monospace, monospace;
 }

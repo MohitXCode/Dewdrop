@@ -71,6 +71,8 @@ pub enum FontFamilyPreset {
     SegoeUi,
     SegoeUiVariable,
     Inter,
+    Georgia,
+    Verdana,
     Mono,
 }
 

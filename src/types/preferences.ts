@@ -5,7 +5,8 @@ export type ThemePreset =
   "dewdrop" | "midnight" | "lavender" | "ocean" | "forest" | "rose" | "sand" | "graphite";
 export type BackgroundMaterial = "frosted" | "solid" | "translucent";
 export type CornerRadiusPreset = "sharp" | "rounded" | "pill";
-export type FontFamilyPreset = "system" | "segoeUi" | "segoeUiVariable" | "inter" | "mono";
+export type FontFamilyPreset =
+  "system" | "segoeUi" | "segoeUiVariable" | "inter" | "georgia" | "verdana" | "mono";
 export type FontSizePreset = "small" | "default" | "large" | "extraLarge";
 export type TaskDensity = "compact" | "comfortable" | "spacious";
 export type AccentColor = "sage" | "sky" | "sand" | "slate";
