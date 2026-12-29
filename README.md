@@ -9,11 +9,11 @@
 A local-first, offline-first Windows desktop workspace for tasks, rich Sticky Notes, Focus sessions, and customizable desktop widgets. Built with Tauri v2, Rust, React, TypeScript, and SQLite.
 
 [![CI](https://github.com/MohitXCode/Dewdrop/actions/workflows/ci.yml/badge.svg)](https://github.com/MohitXCode/Dewdrop/actions/workflows/ci.yml)
-[![Release](https://img.shields.io/badge/release-v0.4.0%20pre--release-467A6B)](https://github.com/MohitXCode/Dewdrop/releases/tag/v0.4.0)
+[![Release](https://img.shields.io/github/v/release/MohitXCode/Dewdrop?label=release&color=467A6B)](https://github.com/MohitXCode/Dewdrop/releases/latest)
 [![Platform](<https://img.shields.io/badge/platform-Windows%2010%20%7C%2011%20(x64)-29473F>)](./docs/installation.md)
 [![License: MIT](https://img.shields.io/badge/license-MIT-467A6B)](./LICENSE)
 
-[**Download for Windows (v0.4.0)**](https://github.com/MohitXCode/Dewdrop/releases/download/v0.4.0/Dewdrop_0.4.0_x64-setup.exe) · [Website](https://mohitxcode.github.io/Dewdrop/) · [Release Notes](./docs/release-notes-v0.4.0.md) · [Documentation](./docs/README.md) · [Discussions](https://github.com/MohitXCode/Dewdrop/discussions)
+[**Download for Windows (v0.5.0)**](https://github.com/MohitXCode/Dewdrop/releases/download/v0.5.0/Dewdrop_0.5.0_x64-setup.exe) · [Website](https://mohitxcode.github.io/Dewdrop/) · [Release Notes](./docs/release-notes-v0.5.0.md) · [Documentation](./docs/README.md) · [Discussions](https://github.com/MohitXCode/Dewdrop/discussions)
 
 <br />
 
@@ -21,14 +21,14 @@ A local-first, offline-first Windows desktop workspace for tasks, rich Sticky No
 
 </div>
 
-## What's New in v0.4.0 — The Desktop Workspace Update
+## What's New in v0.5.0 — The Refinement Update
 
-Dewdrop `v0.4.0` (public pre-release) expands the single widget into a calm, multi-window Windows desktop workspace:
+Dewdrop `v0.5.0` focuses on onboarding, redesigned settings, faster search and startup, lower background resource usage, and safer local backup and recovery:
 
-- **Multiple Desktop Widgets & Sticky Notes:** Pin independent task widgets per list alongside color-coded, autosaving Sticky Notes with rich formatting and one-click task conversion.
-- **Desktop Mode & Click-Through:** Pin widgets behind normal application windows (`HWND_BOTTOM`) or enable cursor pass-through with instant tray and shortcut recovery.
-- **Custom Backgrounds, Image Studio & `.dewtheme` Library:** Choose from 12 curated themes, Solid/Gradient/Glass surfaces, or local images with readability dimming, saved workspace snapshots, and portable `.dewtheme` files.
-- **Task Links, Smart Priority & Single-Enter Quick Capture:** Attach local files, folders, and URLs as safe references; parse `!high`/`!h`/`!1` priority shortcuts; and capture tasks in one `Enter`.
+- **First-Time Onboarding & Welcome Tour:** A 5-step interactive Welcome Tour introduces personalization, smart task parsing, and Quick Capture. Existing users skip onboarding automatically on upgrade and can replay it anytime from **Settings → About Dewdrop**.
+- **Quick Settings Popover & Full Settings Window:** Adjust appearance, accent color, opacity, and window mode directly from the widget header, or open the resizable Full Settings window (`Ctrl+,`) with `Ctrl+K` preference search and a Live Widget Preview.
+- **Faster Search & Lower Background Overhead:** Pre-indexed `Ctrl+F` search (including `#tag`-only queries), lazy-loaded heavy panels, tray/Quick Capture renderer suspension after inactivity, and event-driven Focus checkpointing.
+- **Hardened Backup & Recovery:** Opaque import tokens and atomic, bounded recovery snapshots (up to 5 snapshots) protect your local SQLite database during backup imports.
 
 ## Feature Highlights
 
@@ -36,27 +36,27 @@ Dewdrop `v0.4.0` (public pre-release) expands the single widget into a calm, mul
   <table>
     <tr>
       <td align="center" width="50%">
+        <img src="./docs/assets/showcase/quick-settings.webp" alt="Dewdrop Quick Settings popover on Windows" width="240" />
+        <br />
+        <strong>Onboarding &amp; Hybrid Settings</strong>
+        <br />
+        <sub>5-step Welcome Tour, Quick Settings popover, and full Settings window (<code>Ctrl+,</code>) with live preview.</sub>
+      </td>
+      <td align="center" width="50%">
         <img src="./docs/assets/showcase/work-widget.webp" alt="Dewdrop Work list widget" width="240" />
         <br />
         <strong>Workspace &amp; Window Modes</strong>
         <br />
         <sub>Multiple independent widgets, Normal / Always on Top / Desktop Mode, and Click-through Mode with tray recovery.</sub>
       </td>
-      <td align="center" width="50%">
-        <img src="./docs/assets/showcase/sticky-note.webp" alt="Dewdrop Sticky Note with checklist" width="240" />
-        <br />
-        <strong>Capture &amp; Organization</strong>
-        <br />
-        <sub>Tasks, subtasks, <code>#tags</code>, priorities, reminders, recurring schedules, Smart Quick Capture, Sticky Notes, and file/folder/URL attachments.</sub>
-      </td>
     </tr>
     <tr>
       <td align="center" width="50%">
         <img src="./docs/assets/showcase/focus-mode.webp" alt="Dewdrop Focus timer session" width="240" />
         <br />
-        <strong>Focus, Time &amp; Insights</strong>
+        <strong>Focus, Notes &amp; Insights</strong>
         <br />
-        <sub>25/5/15 Focus timer, per-task stopwatch, local Productivity Insights charts, and CSV/Markdown/JSON backups.</sub>
+        <sub>25/5/15 Focus timer, per-task stopwatch, formatted Sticky Notes, local Insights charts, and JSON/Markdown backups.</sub>
       </td>
       <td align="center" width="50%">
         <img src="./docs/assets/showcase/library.webp" alt="Dewdrop Personalization Library" width="240" />
@@ -78,21 +78,21 @@ Dewdrop `v0.4.0` (public pre-release) expands the single widget into a calm, mul
 
 ## Installation
 
-Download **Dewdrop v0.4.0** (pre-release) from [GitHub Releases](https://github.com/MohitXCode/Dewdrop/releases/tag/v0.4.0) for Windows 10 and Windows 11 (x64):
+Download **Dewdrop v0.5.0** from [GitHub Releases](https://github.com/MohitXCode/Dewdrop/releases/tag/v0.5.0) for Windows 10 and Windows 11 (x64):
 
 | Asset                         | Purpose                             | Size     | Link                                                                                                       |
 | ----------------------------- | ----------------------------------- | -------- | ---------------------------------------------------------------------------------------------------------- |
-| `Dewdrop_0.4.0_x64-setup.exe` | Recommended NSIS installer          | 2.86 MiB | [Download EXE](https://github.com/MohitXCode/Dewdrop/releases/download/v0.4.0/Dewdrop_0.4.0_x64-setup.exe) |
-| `Dewdrop_0.4.0_x64_en-US.msi` | Alternative Windows Installer (MSI) | 3.84 MiB | [Download MSI](https://github.com/MohitXCode/Dewdrop/releases/download/v0.4.0/Dewdrop_0.4.0_x64_en-US.msi) |
-| `checksums.txt`               | SHA-256 verification checksums      | —        | [View Checksums](https://github.com/MohitXCode/Dewdrop/releases/download/v0.4.0/checksums.txt)             |
+| `Dewdrop_0.5.0_x64-setup.exe` | Recommended NSIS installer          | 3.10 MiB | [Download EXE](https://github.com/MohitXCode/Dewdrop/releases/download/v0.5.0/Dewdrop_0.5.0_x64-setup.exe) |
+| `Dewdrop_0.5.0_x64_en-US.msi` | Alternative Windows Installer (MSI) | 4.09 MiB | [Download MSI](https://github.com/MohitXCode/Dewdrop/releases/download/v0.5.0/Dewdrop_0.5.0_x64_en-US.msi) |
+| `checksums.txt`               | SHA-256 verification checksums      | —        | [View Checksums](https://github.com/MohitXCode/Dewdrop/releases/download/v0.5.0/checksums.txt)             |
 
 Verify the installer checksum in PowerShell before running:
 
 ```powershell
-Get-FileHash .\Dewdrop_0.4.0_x64-setup.exe -Algorithm SHA256
+Get-FileHash .\Dewdrop_0.5.0_x64-setup.exe -Algorithm SHA256
 ```
 
-> **Pre-release & SmartScreen Notice:** `v0.4.0` installers are unsigned pre-release builds, so Windows SmartScreen may show an unknown-publisher prompt. Always verify the SHA-256 hash against `checksums.txt`, and export a JSON backup in **Settings → Data** before upgrading. See [docs/installation.md](./docs/installation.md) for upgrade details.
+> **Unsigned Installer & SmartScreen Notice:** `v0.5.0` Windows installers are currently unsigned (`AuthenticodeStatus: NotSigned`), so Windows SmartScreen may show an unknown-publisher prompt. Always verify the SHA-256 hash against `checksums.txt`, and export a JSON backup in **Settings → Data** before upgrading. See [docs/installation.md](./docs/installation.md) for upgrade details.
 
 ## Keyboard Shortcuts
 
@@ -131,8 +131,9 @@ pnpm qa:build    # Build isolated QA release binary (src-tauri/target/qa/dewdrop
 
 Always use `pnpm dev:app`, `pnpm qa:dev`, or `pnpm qa:build` for development and QA so your production database (`app.dewdrop.desktop`) stays isolated. Read [CONTRIBUTING.md](./CONTRIBUTING.md), [docs/development.md](./docs/development.md), and [AGENTS.md](./AGENTS.md) before opening a pull request.
 
-## Community, Support & License
+## Community, Support & Contributors
 
 - **Support & Troubleshooting:** Check [docs/troubleshooting.md](./docs/troubleshooting.md), [docs/faq.md](./docs/faq.md), or [SUPPORT.md](./SUPPORT.md).
 - **Community & Security:** Join [GitHub Discussions](https://github.com/MohitXCode/Dewdrop/discussions), open an issue on [GitHub Issues](https://github.com/MohitXCode/Dewdrop/issues), or report security issues privately via [SECURITY.md](./SECURITY.md).
+- **Contributors:** Thank you to [@Thisismeyassine](https://github.com/Thisismeyassine) for contributing `SearchBar` keyboard and accessibility regression tests (`#63`), and to everyone helping test and refine Dewdrop.
 - **License:** Licensed under the [MIT License](./LICENSE). Copyright (c) 2026 MohitXCode.

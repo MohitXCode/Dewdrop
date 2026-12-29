@@ -2,11 +2,11 @@
 
 ## Supported Versions
 
-Dewdrop is currently in public pre-release (`0.4.0`). Security updates apply to the latest `0.4.x` release (`0.4.0`) and to the `main` branch.
+Dewdrop's current stable release is `0.5.0`. Security updates apply to the latest `0.5.x` release (`0.5.0`) and to the `main` branch.
 
 | Version                  | Supported |
 | ------------------------ | --------- |
-| `0.4.0` (latest release) | Yes       |
+| `0.5.0` (latest release) | Yes       |
 | `main` (in development)  | Yes       |
 
 ## Reporting a Vulnerability
