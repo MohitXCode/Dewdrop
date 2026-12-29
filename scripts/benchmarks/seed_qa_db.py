@@ -201,7 +201,7 @@ def seed_notes(conn: sqlite3.Connection, count: int, now: int, asset_ids=None) -
                 created_at, updated_at, background_config_json
             ) VALUES (
                 ?, ?, ?, ?, ?, 1,
-                'butter', NULL, 'medium', 0.95, 0,
+                'yellow', NULL, 'md', 0.95, 0,
                 'normal', 0, ?, ?, 280, 300,
                 1, 1, 0, NULL, 1,
                 ?, ?, ?

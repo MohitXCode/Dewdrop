@@ -7,35 +7,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
-### Added
-
-- **Security, Privacy & Data Protection Baseline (Phase 38H.1):**
-  - Added [docs/security-architecture.md](./docs/security-architecture.md), [docs/data-protection.md](./docs/data-protection.md), [docs/backup-and-recovery.md](./docs/backup-and-recovery.md), and [docs/security-maintenance.md](./docs/security-maintenance.md) documenting trust boundaries, Tauri v2 per-window capabilities, local data retention/encryption status, backup/recovery guarantees, dependency audit baselines, and release hygiene controls.
-
-### Changed
-
-- **Final Performance Regression Audit & Async Scope Hardening (Phase 38G.3):**
-  - **Async scope race fixes (`useAppStore.ts`, `widgetStoreIsolation.test.ts`):** Added `getDesiredTaskScopeListId` and `listSelectSeq` guards so `refreshFromExternalEvent("tasks")`, `ensureAllTasksLoaded()`, `rescopeSecondaryWidgetToActiveList()`, `selectList()`, and `navigateToTask()` preserve the latest desired task scope regardless of response completion order.
-  - **Performance documentation (`docs/performance.md`, `docs/performance-testing.md`):** Documented Phase 38G architecture, measured baselines, known platform limitations, regression thresholds, and contributor profiling workflows.
-
-- **Multi-Widget Memory & IPC Efficiency (Phase 38G.2D / 38G.2D.5):**
-  - **Window-scoped task loading (`list_tasks`, `useAppStore.ts`):** Added optional `list_id` filtering to `list_tasks` (`list_tasks_by_list` in `task_service.rs`) so secondary task widgets load only their assigned list on startup and on `dewdrop://data-changed`, hydrating all tasks on-demand when opening Search or Smart Views and re-scoping on close.
-  - **Async hydration hardening & IPC consolidation (`useAppStore.ts`):** Added `refreshRev.tasks` versioning, in-flight `ensureAllTasksLoaded` deduplication, explicit error surfacing, parallelized `list_attachment_counts` into startup `Promise.all`, and skipped global-only shortcut status queries on secondary widgets.
-
-- **Task Rendering, Search & Large-Dataset Performance (Phase 38G.2C / 38G.2C.5):**
-  - **Render-pure bucket memoization & hashtag/scroll fixes (`TaskList.tsx`, `TaskItem.tsx`, `SearchBar.tsx`):** Replaced module-level `lastSubtasksByTask`/`lastTagsByTask` caches with pure `useMemo` + `areTaskItemPropsEqual` shallow array comparison, fixed `#tag`-only search (`parsedSearch.strippedTitle`), and added `useLayoutEffect` task-ID anchor scroll restoration + focus restoration on search close.
-  - **Pre-indexed search & guarded `TaskItem` effects (`TaskList.tsx`, `TaskItem.tsx`):** Pre-computed `lowerTitleByTaskId`, `lowerSubtasks`, `tagIdsByTask`, and `tagNamesLowerByTask` to eliminate per-keystroke `toLowerCase()` and `Set` allocations across large lists, passed `searchQuery` to `TaskItem` only when that row's title matches, and guarded `setDirtySource` effects on non-editing rows.
-  - **Regression coverage (`TaskListPerformance.test.tsx`):** Added `<React.Profiler>` and 5,000-task search responsiveness tests, alongside 0–25,000 task native QA (`dewdrop-qa.exe`) and 0–10,000 task browser benchmarks.
-
-- **Hidden-Window & Tray Resource Efficiency (Phase 38G.2B):**
-  - **Two-stage main-widget hide lifecycle (`MainWindowLifecycleState`, `webview_memory.rs`):** When `"main"` is hidden to the system tray (via TitleBar hide, tray toggle, global shortcut, or `--minimized`/`--autostart`), Dewdrop immediately sets `ICoreWebView2Controller::SetIsVisible(false)` and `ICoreWebView2_19::SetMemoryUsageTargetLevel(LOW)`, then schedules `ICoreWebView2_3::TrySuspend` after a 60-second inactivity delay (`MAIN_WINDOW_SUSPEND_DELAY_DEFAULT_MS`) on a single generation-aware `Condvar` worker (`dewdrop-main-suspend-worker`), with safe fallback if `ICoreWebView2_3`/`ICoreWebView2_19` are unavailable.
-  - **Safe restoration & state reconciliation (`reveal_main_window`, `App.tsx`):** Restoring `"main"` cancels any pending or in-flight suspension, calls `ICoreWebView2_3::Resume()`, restores `MemoryUsageTargetLevel::NORMAL` and `Controller::SetIsVisible(true)`, emits `dewdrop://main-restored`, and reconciles tasks, lists, tags, preferences, time totals, active widget, Focus Mode, and Stopwatch state while leaving visible secondary widgets untouched.
-  - **Measured QA impact (Scenario B, 100 tasks, 3-run median):** Total Private Working Set drops from `91.36 MB` (visible) to `9.39 MB` at 30s, `27.00 MB` at 120s (`-70.4%`), and `29.01 MB` at 15 minutes (`0.00%` idle CPU) with `44 ms` median interactive restore latency (`37 ms` after 15 minutes).
-
-- **Startup & Background Efficiency Wave 1 (Phase 38G.2A):**
-  - **Lazy-loaded deferred panels in `App.tsx`:** Deferred `SettingsPanel` (`163.88 KB`), `TaskAttachmentsPanel`, `TimeHistoryPanel`, `FocusModeView`, and `KeyboardShortcutsPanel` via `React.lazy` + `Suspense` with an accessible loading fallback and `DeferredPanelBoundary` error recovery, reducing `App` initial chunk from `140.43 KB` (`31.18 KB` gzip) to `106.85 KB` (`24.97 KB` gzip).
-  - **Quick Capture resource lifecycle:** On hide, `quick-capture` immediately lowers its WebView2 memory target (`ICoreWebView2_19::SetMemoryUsageTargetLevel(LOW)`) and schedules destruction via a single bounded `Condvar` cleanup worker (`QuickCaptureLifecycleState::schedule_cleanup`) after a 120-second inactivity grace period, freeing the renderer process and ~516 handles while preserving `quickCapturePreserveDraft` state (text, list, priority, parsed metadata flags, and explicit `pendingRetry` / idempotency state) strictly in process memory, guarding against initial hydration races, active saves, failed-save retries, and rapid reopen races.
-  - **Event-driven time checkpointing & shared 1s UI ticker:** Replaced the unconditional 60-second polling loop in `dewdrop-time-checkpoint` (`time_tracking_service.rs`) with a `Condvar` that sleeps with zero wakeups when no stopwatch is running, and consolidated Focus/Stopwatch UI timers onto a shared singleton `1000 ms` `useSecondTicker` hook that pauses while `document.hidden` is true and cleans up when the last active subscriber unmounts.
+## [0.5.0] - Unreleased
 
 ### Added
 
@@ -43,27 +15,41 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   - Added a dedicated, singleton, resizable native **Onboarding** window (`?view=onboarding`, default `720×520`, minimum `640×480`, centered) with optional lazy-loaded Three.js satin-sage Dewdrop mark (`dewdrop3dLogo.ts`, stopping `requestAnimationFrame` on settle and disposing GPU resources on exit) and immediate official SVG fallback (`BrandMark`) for reduced motion or unavailable WebGL.
   - Added a 5-step interactive onboarding journey: **Welcome**, **Make it yours** (isolated draft appearance preview for System/Light/Dark, accents, and presets), **Your first task** (reusing `parseSmartTaskInput`, `parseHashtags`, and `PRIORITY_DISPLAY_META` on temporary demo data), **Capture anything** (live configured Quick Capture and Sticky Note shortcuts with conflict/disabled states), and **You're all set** (atomic completion persistence and main-window reveal).
   - Added reliable fresh-install vs existing-user migration detection (`017_onboarding_state.sql` + `onboarding_service.rs`), backup-restore protection (`ensure_backup_restore_onboarding_state_conn`), background-startup deferral (`--minimized` / `--autostart`), and a **Replay introduction** entry in **Settings → About Dewdrop** (`SettingsPanel.tsx`, `settingsRegistry.ts`) that preserves tasks, notes, completion history, and preferences unless explicitly applied.
-  - Added `src/features/onboarding/OnboardingApp.test.tsx` and Rust `onboarding_service` migration, rollback, and isolation tests.
 
-- **Hybrid Quick Settings & Dedicated Full Settings Window (Phase 38D):**
+- **Hybrid Quick Settings & Dedicated Full Settings Window:**
   - Added an in-widget **Quick Settings** popover (`QuickSettingsPopover`) triggered by the header gear icon with **Global vs This Widget** scope toggle, **System / Light / Dark** appearance mode, accent swatches, live-previewed background opacity slider with committed SQLite persistence, window mode switcher (**Normal / On Top / Desktop**), override reset, `Escape` focus restoration, and **Open Full Settings** launcher.
-  - Added a dedicated, resizable, singleton native **Settings** window (`?view=settings`, default `960×680`, minimum `680×480`) with safe monitor-clamped bounds persistence (`settingsWindowX`, `settingsWindowY`, `settingsWindowWidth`, `settingsWindowHeight`), grouped sidebar navigation (**General**, **Workspace**, **Productivity**, **System**), local searchable preferences (`Ctrl+K` with keyboard navigation and scroll-to-highlight), interactive **Live Widget Preview** with per-widget context switching, flat **Backgrounds & Image Studio / Personalization Library** tabs, unified **Focus & Time**, and **Keyboard Shortcuts** view.
-  - Added `src/features/settings/HybridSettings.test.tsx` and Rust bounds persistence tests in `preferences_service.rs`.
+  - Added a dedicated, resizable, singleton native **Settings** window (`?view=settings`, default `960×680`, minimum `680×480`) with safe monitor-clamped bounds persistence, grouped sidebar navigation (**General**, **Workspace**, **Productivity**, **System**), local searchable preferences (`Ctrl+K` with keyboard navigation and scroll-to-highlight), interactive **Live Widget Preview** with per-widget context switching, flat **Backgrounds & Image Studio / Personalization Library** tabs, unified **Focus & Time**, and **Keyboard Shortcuts** view.
 
-- **Feature Discoverability & UX Improvements (Phase 38C.5):**
+- **Feature Discoverability & UX Improvements:**
   - Redesigned the `TitleBar` `More actions` menu into a 4-group feature launcher (**Capture & Search**, **Productivity**, **Workspace**, **Help**) with Lucide icons, right-aligned dynamic shortcut hints, `ArrowUp`/`ArrowDown`/`Home`/`End`/`Escape` keyboard navigation, and direct launchers for `Search tasks`, `Quick Capture`, `New Sticky Note`, `Focus Mode`, `Time History`, `Productivity Insights`, `Manage Widgets`, `Manage Notes`, and `Keyboard Shortcuts`.
-  - Added a searchable, categorized `KeyboardShortcutsPanel` (`General`, `Task management`, `Search and filtering`, `Quick Capture`, `Sticky Notes`, `Focus and time tracking`, `Window management`, `Click-through recovery`) that reflects live user shortcut preferences (`emptyGuidanceDismissed` and `trayCloseExplained` persisted in `AppPreferences`).
-  - Added a dismissible `Quick tips` card in the empty Inbox state (`TaskList`), a one-time close-to-tray confirmation toast on first window close (`TitleBar`), an idle linked-task `<select>` in `FocusModeView`, descriptive tooltips on `WidgetManagerSection` action buttons, `aria-label="New task title"` on `TaskComposer`, and a backup path-reference note in `SettingsPanel` → `Data`.
+  - Added a searchable, categorized `KeyboardShortcutsPanel` reflecting live user shortcut preferences, a dismissible `Quick tips` card in the empty Inbox state, a one-time close-to-tray confirmation toast on first window close, an idle linked-task `<select>` in `FocusModeView`, and a backup path-reference note in **Settings → Data**.
+
+- **Security, Privacy & Data Protection Documentation:**
+  - Added [docs/security-architecture.md](./docs/security-architecture.md), [docs/data-protection.md](./docs/data-protection.md), [docs/backup-and-recovery.md](./docs/backup-and-recovery.md), and [docs/security-maintenance.md](./docs/security-maintenance.md) documenting trust boundaries, Tauri v2 per-window capabilities, local data retention/encryption status, backup/recovery guarantees, dependency audit baselines, and release hygiene controls.
+
+### Changed
+
+- **Startup & Background Resource Efficiency:**
+  - **Lazy-loaded deferred panels in `App.tsx`:** Deferred `SettingsPanel`, `TaskAttachmentsPanel`, `TimeHistoryPanel`, `FocusModeView`, and `KeyboardShortcutsPanel` via `React.lazy` + `Suspense` with `DeferredPanelBoundary` error recovery, reducing `App` initial chunk from `140.43 KB` (`31.18 KB` gzip) to `106.85 KB` (`24.97 KB` gzip).
+  - **Two-stage main-widget hide lifecycle:** When `"main"` is hidden to the system tray, Dewdrop sets `ICoreWebView2Controller::SetIsVisible(false)` and `ICoreWebView2_19::SetMemoryUsageTargetLevel(LOW)`, then schedules `ICoreWebView2_3::TrySuspend` after a 60-second inactivity delay, restoring cleanly on reveal with full state reconciliation.
+  - **Quick Capture resource lifecycle:** On hide, `quick-capture` lowers its WebView2 memory target and schedules destruction after a 120-second inactivity grace period while preserving in-memory draft state and retry guards.
+  - **Event-driven time checkpointing & shared 1s UI ticker:** Replaced unconditional 60-second polling in `dewdrop-time-checkpoint` with a `Condvar` that sleeps with zero wakeups when no stopwatch is running, and consolidated Focus/Stopwatch UI timers onto a shared visibility-aware `useSecondTicker` hook.
+
+- **Task Rendering, Search & Multi-Widget Optimization:**
+  - **Window-scoped task loading:** Added optional `list_id` filtering to `list_tasks` so secondary widgets load only their assigned list on startup and external data changes, hydrating all tasks on-demand for Search/Smart Views and re-scoping on close.
+  - **Async hydration & scope hardening:** Added `getDesiredTaskScopeListId`, `listSelectSeq`, `refreshRev.tasks` versioning, in-flight `ensureAllTasksLoaded` deduplication, parallelized `list_attachment_counts` into startup `Promise.all`, and bounded per-renderer background asset caches.
+  - **Render-pure bucket memoization & pre-indexed search:** Replaced module-level `TaskList` caches with `useMemo` + `areTaskItemPropsEqual`, pre-indexed lowercase titles/subtasks/tags for fast search, fixed `#tag`-only search, and added `useLayoutEffect` anchor scroll and focus restoration on search close.
+
+- **Backup, Security & Dependency Maintenance:**
+  - Enforced opaque import tokens (`PendingBackupSelectionState`) and atomic, bounded recovery snapshots (`MAX_RECOVERY_SNAPSHOTS = 5`) during backup imports (`#77`).
+  - Updated `zbus` to `5.19.1`/`6.9.0`, added `cargo-deny` policy (`#78`), and overrode transitive `domutils` to `>=4.1.0` in the website workspace (`#76`).
 
 ### Fixed
 
-- **Responsive UI Consistency Across Compact Windows (Phase 38B):**
-  - Kept `TitleBar` single-row at `280px` with compact header spacing, full-title tooltips, and automatic overflow of the standalone `Settings` button into `More actions` below `305px` so short list names (`Inbox`, `Today`, `Work`, `Personal`) remain readable without truncation.
-  - Reserved non-overlapping `shrink-0` flex space for `TaskItem` hover/focus `[⋯ 🗑]` actions with tighter row padding (`pl-2.5 pr-1 gap-1.5`) to maximize title width and prevent layout jumping.
-  - Added `@container/note` responsive formatting overflow (`More formatting`) below `250px` on Sticky Notes, added title ellipsis at `220×200`, and fixed `Convert to task` scroll-top reset and label/focus-ring clearance (`space-y-1.5`, `pt-3`).
-  - Replaced multi-row Settings pill wrapping below `400px` with a compact active-category selector and 2-column accessible `listbox` popover (`SettingsPanel`), and raised custom HEX input and disabled `Apply` contrast (`border-[var(--border-strong)]`).
-  - Improved Quick Capture translucent surface contrast (`rgba(..., 0.97)` + `border-[var(--border-strong)]`) and tightened `#tag` pill `gap-0.5` and `TagAutocomplete` separation.
-  - Added viewport-aware above/below flipping, `max-w`/`max-h` clamping, and bottom scroll fade affordances to `TaskContextMenu` and `WindowModeMenu`, plus extra bottom scroll padding in `InsightsApp`.
+- **Responsive UI Consistency Across Compact Windows:**
+  - Kept `TitleBar` single-row at `280px` with compact header spacing, full-title tooltips, and automatic overflow of the standalone `Settings` button into `More actions` below `305px`.
+  - Reserved non-overlapping `shrink-0` flex space for `TaskItem` hover/focus actions, added `@container/note` responsive formatting overflow below `250px` on Sticky Notes, replaced multi-row Settings pill wrapping below `400px` with a compact category selector, improved Quick Capture translucent surface contrast, and added viewport-aware flipping/clamping to `TaskContextMenu` and `WindowModeMenu`.
+  - Fixed `SearchBar` keyboard and accessible control regression coverage (`#63`, contributed by `@Thisismeyassine`).
 
 ## [0.4.0] - 2026-12-25
 
