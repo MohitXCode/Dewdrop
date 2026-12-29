@@ -88,6 +88,15 @@ describe("QuickCaptureApp", () => {
     } as unknown as DewdropAdapter;
   });
 
+  it("keeps native dragging on the grip and off interactive controls", async () => {
+    render(<QuickCaptureApp />);
+    await screen.findByLabelText("Task title");
+    expect(screen.getByTitle("Drag to move")).toHaveAttribute("data-tauri-drag-region");
+    for (const control of document.querySelectorAll("input, select, button")) {
+      expect(control).not.toHaveAttribute("data-tauri-drag-region");
+    }
+  });
+
   it("saves smart-parsed task with tags and priority on Enter and closes", async () => {
     const user = userEvent.setup();
     render(<QuickCaptureApp />);

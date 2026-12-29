@@ -10,6 +10,7 @@ use std::time::Duration;
 
 use tauri::menu::{Menu, MenuItem, PredefinedMenuItem, Submenu};
 use tauri::tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent};
+#[cfg(not(windows))]
 use tauri::window::{Effect, EffectState, EffectsBuilder};
 use tauri::{
     AppHandle, Emitter, LogicalSize, Manager, PhysicalPosition, Position, Size, WebviewWindow,
@@ -2638,7 +2639,7 @@ pub fn open_widget_window(
     .disable_drag_drop_handler()
     .resizable(true)
     .always_on_top(widget.always_on_top)
-    .shadow(true);
+    .shadow(false);
 
     if let (Some(x), Some(y)) = (widget.pos_x, widget.pos_y) {
         if x > MIN_VALID_WINDOW_COORD && y > MIN_VALID_WINDOW_COORD {
@@ -3029,6 +3030,12 @@ pub fn open_insights_window(app: &AppHandle) -> AppResult<()> {
     Ok(())
 }
 
+// Windows acrylic paints the entire rectangular HWND even outside the
+// rounded WebView surface. Keep the native window fully transparent there.
+#[cfg(windows)]
+pub fn apply_native_backdrop(_: &WebviewWindow, _: models::preferences::BackgroundMaterial) {}
+
+#[cfg(not(windows))]
 pub fn apply_native_backdrop(
     window: &WebviewWindow,
     material: models::preferences::BackgroundMaterial,

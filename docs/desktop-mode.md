@@ -19,7 +19,7 @@ Dewdrop implements Desktop Mode in `src-tauri/src/platform/window_mode.rs` using
 - `WM_WINDOWPOSCHANGING` guard keeping Desktop Mode windows at `HWND_BOTTOM` without polling timers or focus-stealing loops
 - Automatic subclass cleanup on mode exit and `WM_NCDESTROY`
 
-Dewdrop deliberately does **not** use undocumented `WorkerW` / `Progman` (`0x052C`) embedding, Explorer injection, or global Windows registry modifications. Keeping widgets as independent top-level WebView2 windows preserves acrylic/blur backdrops, DPI scaling, keyboard/mouse input, and future Click-through Mode / Custom Backgrounds compatibility.
+Dewdrop deliberately does **not** use undocumented `WorkerW` / `Progman` (`0x052C`) embedding, Explorer injection, or global Windows registry modifications. Keeping widgets as independent top-level WebView2 windows preserves transparent rounded edges, DPI scaling, keyboard/mouse input, and future Click-through Mode / Custom Backgrounds compatibility.
 
 ## Recovery Actions
 
