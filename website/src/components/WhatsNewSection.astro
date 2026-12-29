@@ -5,34 +5,34 @@ const base = import.meta.env.BASE_URL.replace(/\/?$/, "/");
 
 const SLIDES = [
   {
+    id: "settings",
+    eyebrow: "Onboarding & Settings",
+    title: "Guided setup and instant Quick Settings.",
+    copy: "Start with a 5-step interactive Welcome Tour, adjust appearance and window modes from the widget header, or open the full Settings window with Ctrl+comma.",
+    image: `${base}screenshots/quick-settings.webp`,
+    alt: "Dewdrop Quick Settings popover on Windows",
+  },
+  {
     id: "widgets",
-    eyebrow: "Multiple Widgets",
-    title: "Keep Inbox, Work and Personal separate on your desktop.",
-    copy: "Open independent widgets per list, pin them behind your apps in Desktop Mode, or turn on Click-through with instant tray recovery.",
+    eyebrow: "Search & Workspaces",
+    title: "Pre-indexed Ctrl+F search across your lists.",
+    copy: "Filter tasks, subtasks, and tags quickly from a local pre-indexed store, while keeping separate widgets open for Inbox, Work, and Personal.",
     image: `${base}screenshots/work-widget.webp`,
     alt: "Dewdrop Work list widget on Windows",
   },
   {
-    id: "notes",
-    eyebrow: "Sticky Notes",
-    title: "Rich notes that turn into tasks in one click.",
-    copy: "Jot down meeting notes with checklists and formatting, autosave to SQLite, and convert any note into a tracked task without duplicates.",
-    image: `${base}screenshots/sticky-note.webp`,
-    alt: "Dewdrop Sticky Note with checklist",
-  },
-  {
     id: "focus",
-    eyebrow: "Focus & Insights",
-    title: "Stay with one task until the timer rings.",
-    copy: "Run a single active Focus timer or stopwatch, log sessions automatically, and review productive hours in local Insights.",
+    eyebrow: "Focus & Sticky Notes",
+    title: "Calm Focus sessions with lower background overhead.",
+    copy: "Run a single active Focus timer or stopwatch, log sessions locally, and keep formatted Sticky Notes with checklists beside your work.",
     image: `${base}screenshots/focus-mode.webp`,
     alt: "Dewdrop Focus timer session",
   },
   {
     id: "personalize",
-    eyebrow: "Personalization & Image Studio",
-    title: "Twelve curated themes, or your own photo.",
-    copy: "Frame custom backgrounds with readability dimming, save workspace snapshots, and share portable .dewtheme files.",
+    eyebrow: "Personalization & Backups",
+    title: "Twelve curated themes with safer local backups.",
+    copy: "Frame custom backgrounds with readability dimming, share portable .dewtheme presets, and protect your data with atomic recovery snapshots.",
     image: `${base}screenshots/library.webp`,
     alt: "Dewdrop Personalization Library",
   },
@@ -54,7 +54,7 @@ const SLIDES = [
       tabindex="0"
       role="region"
       aria-roledescription="carousel"
-      aria-label="Dewdrop v0.4.0 highlights"
+      aria-label="Dewdrop v0.5.0 highlights"
     >
       <div class="highlights-track" id="highlights-track">
         {

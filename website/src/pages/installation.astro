@@ -71,14 +71,14 @@ const base = import.meta.env.BASE_URL.replace(/\/?$/, "/");
             PowerShell. Checksums verify file integrity and cannot establish
             publisher identity.
           </p>
-          <pre><code>Get-FileHash .\Dewdrop_0.4.0_x64-setup.exe -Algorithm SHA256</code></pre>
+          <pre><code>Get-FileHash .\Dewdrop_0.5.0_x64-setup.exe -Algorithm SHA256</code></pre>
         </article>
 
         <article class="doc-card">
           <span class="step-num">Step 4</span>
           <h2>Install and review SmartScreen</h2>
           <p>
-            Current Dewdrop Windows installers are unsigned pre-releases, so
+            Current Dewdrop Windows installers are unsigned, so
             Windows SmartScreen may display an unknown-publisher prompt. Review
             your SHA-256 match and release source, then choose{" "}
             <strong>More info → Run anyway</strong> if you trust the download.

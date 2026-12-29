@@ -89,19 +89,20 @@ test.describe("Navigation, pages, and internal links", () => {
     await page.reload();
     expect(await page.evaluate(() => document.documentElement.dataset.theme)).toBe(toggledTheme);
 
-    // Verify primary Download CTA and v0.4.0 metadata on homepage
+    // Verify primary Download CTA and v0.5.0 metadata on homepage
     const heroDownload = page.locator(".hero-actions a.btn-primary");
     await expect(heroDownload).toHaveText("Download for Windows");
     await expect(heroDownload).toHaveAttribute(
       "href",
-      "https://github.com/MohitXCode/Dewdrop/releases/download/v0.4.0/Dewdrop_0.4.0_x64-setup.exe",
+      "https://github.com/MohitXCode/Dewdrop/releases/download/v0.5.0/Dewdrop_0.5.0_x64-setup.exe",
     );
     await expect(page.locator("#whats-new")).toContainText("A closer look.");
-    await expect(page.locator(".hero-status")).toContainText("v0.4.0 pre-release");
+    await expect(page.locator(".hero-status")).toContainText("v0.5.0 · Free and open source");
+    await expect(page.locator(".hero-status")).not.toContainText(/pre-release/i);
 
     // Download section links
-    await expect(page.locator('#download a[href$="Dewdrop_0.4.0_x64-setup.exe"]')).toBeVisible();
-    await expect(page.locator('#download a[href$="Dewdrop_0.4.0_x64_en-US.msi"]')).toBeVisible();
+    await expect(page.locator('#download a[href$="Dewdrop_0.5.0_x64-setup.exe"]')).toBeVisible();
+    await expect(page.locator('#download a[href$="Dewdrop_0.5.0_x64_en-US.msi"]')).toBeVisible();
     await expect(page.locator('#download a[href$="checksums.txt"]')).toBeVisible();
 
     // Navigate to Installation and Privacy pages
@@ -109,7 +110,7 @@ test.describe("Navigation, pages, and internal links", () => {
     await expect(page).toHaveURL(/\/Dewdrop\/installation\/$/);
     await expect(page.locator("h1")).toContainText("Getting Dewdrop on Windows");
     await expect(
-      page.locator('.release-actions a[href$="Dewdrop_0.4.0_x64-setup.exe"]'),
+      page.locator('.release-actions a[href$="Dewdrop_0.5.0_x64-setup.exe"]'),
     ).toBeVisible();
 
     await page.locator('footer a[href$="privacy/"]').click();

@@ -3,9 +3,9 @@ export const SITE = {
   tagline: "A little clarity for your day.",
   description:
     "Tasks, sticky notes, focus sessions, and beautiful desktop widgets. Everything you need to organize your day, right on your Windows desktop.",
-  version: "0.4.0",
-  versionLabel: "v0.4.0 Pre-release",
-  releaseTitle: "Dewdrop v0.4.0 — The Desktop Workspace Update",
+  version: "0.5.0",
+  versionLabel: "v0.5.0",
+  releaseTitle: "Dewdrop v0.5.0 — The Refinement Update",
   creator: "MohitXCode",
   license: "MIT",
   url: "https://mohitxcode.github.io/Dewdrop/",
@@ -20,16 +20,16 @@ export const SITE = {
   docsUrl: "https://github.com/MohitXCode/Dewdrop/tree/main/docs",
   privacyDocUrl: "https://github.com/MohitXCode/Dewdrop/blob/main/PRIVACY.md",
   releaseDownloadUrl:
-    "https://github.com/MohitXCode/Dewdrop/releases/download/v0.4.0/Dewdrop_0.4.0_x64-setup.exe",
+    "https://github.com/MohitXCode/Dewdrop/releases/download/v0.5.0/Dewdrop_0.5.0_x64-setup.exe",
   releaseExeUrl:
-    "https://github.com/MohitXCode/Dewdrop/releases/download/v0.4.0/Dewdrop_0.4.0_x64-setup.exe",
+    "https://github.com/MohitXCode/Dewdrop/releases/download/v0.5.0/Dewdrop_0.5.0_x64-setup.exe",
   releaseMsiUrl:
-    "https://github.com/MohitXCode/Dewdrop/releases/download/v0.4.0/Dewdrop_0.4.0_x64_en-US.msi",
-  releaseNotesUrl: "https://github.com/MohitXCode/Dewdrop/releases/tag/v0.4.0",
+    "https://github.com/MohitXCode/Dewdrop/releases/download/v0.5.0/Dewdrop_0.5.0_x64_en-US.msi",
+  releaseNotesUrl: "https://github.com/MohitXCode/Dewdrop/releases/tag/v0.5.0",
   releaseChecksumsUrl:
-    "https://github.com/MohitXCode/Dewdrop/releases/download/v0.4.0/checksums.txt",
-  releaseExeSize: "2.86 MiB",
-  releaseMsiSize: "3.84 MiB",
+    "https://github.com/MohitXCode/Dewdrop/releases/download/v0.5.0/checksums.txt",
+  releaseExeSize: "3.10 MiB",
+  releaseMsiSize: "4.09 MiB",
 } as const;
 
 export const WHATS_NEW_FEATURED = [
@@ -586,7 +586,7 @@ export const FAQ_ITEMS = [
   },
   {
     q: "Why does Windows display a SmartScreen warning?",
-    a: "Current v0.4.0 pre-release installers are unsigned, so Windows SmartScreen may show an unknown-publisher prompt. Verify the SHA-256 checksum from GitHub Releases before installing.",
+    a: "Dewdrop v0.5.0 Windows installers are currently unsigned, so Windows SmartScreen may show an unknown-publisher prompt. Verify the SHA-256 checksum from GitHub Releases before installing.",
     tag: "Installation",
   },
   {
