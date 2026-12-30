@@ -1,0 +1,88 @@
+name: Microsoft Store
+on:
+  pull_request:
+    paths:
+      - ".github/workflows/microsoft-store.yml"
+      - "scripts/build-store.ps1"
+      - "scripts/AppxManifest.xml"
+  workflow_dispatch:
+  release:
+    types: [published]
+
+permissions:
+  contents: read
+
+jobs:
+  package:
+    if: github.event_name != 'release' || (!github.event.release.prerelease && vars.STORE_ENABLED == 'true')
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Verify release comes from main
+        if: github.event_name == 'release'
+        run: git merge-base --is-ancestor HEAD origin/main
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: pnpm
+      - uses: dtolnay/rust-toolchain@stable
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm check
+      - run: pnpm tauri build --no-bundle
+      - name: Test packaging with a disposable identity
+        if: github.event_name == 'pull_request'
+        env:
+          STORE_IDENTITY_NAME: Dewdrop.PackagingTest
+          STORE_PUBLISHER: CN=DewdropPackagingTest
+          STORE_PUBLISHER_DISPLAY_NAME: Packaging test
+          STORE_DISPLAY_NAME: Dewdrop – Desktop To-Do Widget
+        run: ./scripts/build-store.ps1
+      - name: Build and validate Store package
+        if: github.event_name != 'pull_request'
+        env:
+          STORE_RELEASE_TAG: ${{ github.event.release.tag_name }}
+          STORE_IDENTITY_NAME: ${{ vars.STORE_IDENTITY_NAME }}
+          STORE_PUBLISHER: ${{ vars.STORE_PUBLISHER }}
+          STORE_PUBLISHER_DISPLAY_NAME: ${{ vars.STORE_PUBLISHER_DISPLAY_NAME }}
+          STORE_DISPLAY_NAME: ${{ vars.STORE_DISPLAY_NAME }}
+        run: ./scripts/build-store.ps1
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        if: github.event_name != 'pull_request'
+        with:
+          name: Dewdrop-Store-x64
+          path: src-tauri/target/store/Dewdrop.msix
+          if-no-files-found: error
+          retention-days: 14
+
+  submit:
+    needs: package
+    if: github.event_name == 'release' && !github.event.release.prerelease && vars.STORE_ENABLED == 'true'
+    runs-on: windows-latest
+    environment: microsoft-store
+    concurrency: microsoft-store-production
+    timeout-minutes: 30
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
+        with:
+          name: Dewdrop-Store-x64
+      - uses: microsoft/microsoft-store-apppublisher@cc9910a8d59f2eb55cbb83df0a3800cf3b5300e0 # v1.4
+      - name: Submit package update to Partner Center
+        env:
+          TENANT: ${{ secrets.STORE_TENANT_ID }}
+          CLIENT: ${{ secrets.STORE_CLIENT_ID }}
+          CLIENT_SECRET: ${{ secrets.STORE_CLIENT_SECRET }}
+          SELLER: ${{ secrets.STORE_SELLER_ID }}
+          PRODUCT: ${{ vars.STORE_PRODUCT_ID }}
+        run: |
+          $ErrorActionPreference = 'Stop'
+          if (!$env:TENANT -or !$env:CLIENT -or !$env:CLIENT_SECRET -or !$env:SELLER -or !$env:PRODUCT) {
+            throw 'Missing Store credentials or product ID.'
+          }
+          msstore reconfigure --tenantId $env:TENANT --clientId $env:CLIENT --clientSecret $env:CLIENT_SECRET --sellerId $env:SELLER
+          if ($LASTEXITCODE) { throw 'Store authentication setup failed.' }
+          msstore publish ./Dewdrop.msix -id $env:PRODUCT
+          if ($LASTEXITCODE) { throw 'Store submission failed. Check Partner Center before retrying.' }
