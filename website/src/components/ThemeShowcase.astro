@@ -11,14 +11,14 @@ const initial = DEWDROP_BACKGROUNDS_12[0]!;
     <div class="themes-header">
       <div>
         <h2 id="themes-title">Make it <em>yours.</em></h2>
-        <p>Explore 12 backgrounds in light and dark. In Dewdrop, pair them with 8 color presets.</p>
+        <p>Pair 12 backgrounds with 8 accent colors. Preview your favorites in light or dark.</p>
       </div>
       <div class="mode-switch" role="group" aria-label="Theme preview mode">
         <button type="button" class="mode-btn" data-preview-mode="light" aria-pressed="true">
-          Light
+          <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 1v3m0 16v3M1 12h3m16 0h3M4 4l2 2m12 12 2 2M4 20l2-2M18 6l2-2"/></svg> Light
         </button>
         <button type="button" class="mode-btn" data-preview-mode="dark" aria-pressed="false">
-          Dark
+          <svg viewBox="0 0 24 24"><path d="M21 13A9 9 0 1 1 11 3a8 8 0 0 0 10 10Z"/></svg> Dark
         </button>
       </div>
     </div>
@@ -30,9 +30,9 @@ const initial = DEWDROP_BACKGROUNDS_12[0]!;
           <div class="counter"><span id="position">01 / 12</span> <span id="material">{initial.kind}</span></div>
           <h3 id="palette-name" aria-live="polite">{initial.name.split(" ")[0]} <em>{initial.name.split(" ")[1]}</em></h3>
           <div class="transport">
-            <button aria-label="Previous background" id="previous">←</button>
-            <button aria-label="Pause landscape" id="motion">Ⅱ</button>
-            <button aria-label="Next background" id="next">→</button>
+            <button aria-label="Previous background" id="previous"><svg viewBox="0 0 24 24"><path d="M20 12H4m7-7-7 7 7 7"/></svg></button>
+            <button aria-label="Pause landscape" id="motion"><svg viewBox="0 0 24 24"><path d="M9 6v12m6-12v12"/></svg></button>
+            <button aria-label="Next background" id="next"><svg viewBox="0 0 24 24"><path d="M4 12h16m-7-7 7 7-7 7"/></svg></button>
           </div>
         </div>
       <div class="theme-preview-wrap" id="theme-preview-wrap" style={`background:${initial.lightBg};`}>
@@ -75,8 +75,6 @@ const initial = DEWDROP_BACKGROUNDS_12[0]!;
           </ul>
         </div>
       </div>
-    </div>
-
       <div class="theme-picker-grid" role="listbox" aria-orientation="horizontal" aria-label="12 curated Dewdrop backgrounds">
         {
           DEWDROP_BACKGROUNDS_12.map((bg, idx) => (
@@ -103,14 +101,15 @@ const initial = DEWDROP_BACKGROUNDS_12[0]!;
           ))
         }
       </div>
+    </div>
       <div class="studio">
+        <svg class="photo-icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="5"/><circle cx="9" cy="9" r="2"/><path d="m4 18 4-4 3 3 5-6 5 5"/></svg>
         <div>
           <h3>Image Studio</h3>
-          <p>Try a photo on the widget. It stays on this device.</p>
-          <p>In the app, save and share your setup as a <code>.dewtheme</code> file.</p>
+          <p>Preview a photo privately. Save and share <code>.dewtheme</code> files in Dewdrop.</p>
           <p role="status" id="photo-status"></p>
         </div>
-        <label>Fade <input type="range" id="dim" min="0" max="80" value="0"/></label>
+        <label hidden>Fade <input type="range" id="dim" min="0" max="80" value="0"/></label>
         <input hidden type="file" id="photo" accept="image/png,image/jpeg,image/webp"/>
         <button id="choose">Try a photo</button>
       </div>
@@ -186,7 +185,7 @@ const initial = DEWDROP_BACKGROUNDS_12[0]!;
   cards.forEach((card, i) => {
     card.onclick = () => select(i);
     card.onkeydown = (e) => {
-      const step = matchMedia("(max-width:950px)").matches ? 6 : 12;
+      const step = matchMedia("(max-width:720px)").matches ? 6 : 12;
       const keys: Record<string, number> = {
         ArrowUp: i - step,
         ArrowDown: i + step,
@@ -213,7 +212,7 @@ const initial = DEWDROP_BACKGROUNDS_12[0]!;
   function sync() {
     scene.classList.toggle("still", paused || !visible || document.hidden || reduce.matches);
     get("#motion").hidden = reduce.matches;
-    get("#motion").textContent = paused ? "▶" : "Ⅱ";
+    get("#motion path").setAttribute("d", paused ? "M7 5l11 7-11 7Z" : "M9 6v12m6-12v12");
     get("#motion").setAttribute("aria-label", paused ? "Play landscape" : "Pause landscape");
   }
   get("#motion").onclick = () => {
@@ -230,6 +229,7 @@ const initial = DEWDROP_BACKGROUNDS_12[0]!;
   function updatePhoto(url: string) {
     if (photo) URL.revokeObjectURL(photo);
     photo = url;
+    get(".studio label").hidden = !photo;
     widget.style.setProperty("--photo", url ? 'url("' + url + '")' : "none");
     get("#choose").textContent = url ? "Remove photo" : "Try a photo";
     get("#photo-status").textContent = "";
@@ -353,18 +353,19 @@ const initial = DEWDROP_BACKGROUNDS_12[0]!;
     color: var(--bg-elevated);
   }
   .gallery {
+    box-shadow: 0 18px 45px #0b352b0b;
     border-radius: 30px;
     overflow: clip;
   }
   .scene {
-    --sky: color-mix(in srgb, var(--tone) 56%, white);
-    --horizon: color-mix(in srgb, var(--tone) 10%, #fff8df);
+    --sky: color-mix(in srgb, var(--tone) 68%, #deffff);
+    --horizon: color-mix(in srgb, var(--tone) 6%, #fff5da);
     position: relative;
     isolation: isolate;
     display: flex;
     align-items: center;
     justify-content: space-between;
-    padding: 48px 8%;
+    padding: 60px 7% 134px;
     color: color-mix(in srgb, var(--tone) 40%, black);
   }
   .scene.night {
@@ -376,7 +377,7 @@ const initial = DEWDROP_BACKGROUNDS_12[0]!;
     content: "";
     position: absolute;
     inset: 0;
-    background: radial-gradient(ellipse 53% 96% at 8% 36%, #fffff5cc, transparent);
+    background: radial-gradient(ellipse 43% 66% at 13% 23%, #fffef3ea, transparent);
     pointer-events: none;
   }
   .scene.night:after {
@@ -418,9 +419,40 @@ const initial = DEWDROP_BACKGROUNDS_12[0]!;
     font-weight: 400;
     letter-spacing: -0.045em;
   }
+  .transport {
+    gap: 7px;
+  }
+  .mode-btn,
+  .transport button:not([hidden]) {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 7px;
+  }
+  .mode-btn svg,
+  .transport svg,
+  .photo-icon {
+    width: 17px;
+    height: 17px;
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 1.7;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+  }
+  .transport svg {
+    width: 21px;
+    height: 21px;
+  }
+  #motion svg {
+    stroke-width: 3px;
+    width: 18px;
+  }
   .transport button {
     border-radius: 50%;
-    background: #ffffffdf;
+    background: #ffffffad;
+    backdrop-filter: blur(12px);
+    border: 1px solid #ffffffa8;
     width: 44px;
     height: 44px;
     color: #14241f;
@@ -436,7 +468,8 @@ const initial = DEWDROP_BACKGROUNDS_12[0]!;
   }
   .theme-preview-wrap {
     width: min(42%, 340px);
-    border: 1px solid #ffffff70;
+    border: 1px solid #ffffffa0;
+    outline: 6px solid #ffffff36;
     border-radius: 22px;
     box-shadow:
       0 24px 50px #00191e40,
@@ -474,6 +507,7 @@ const initial = DEWDROP_BACKGROUNDS_12[0]!;
   }
   .tp-badge {
     font-size: 11px;
+    color: var(--tp-muted);
     text-align: right;
   }
   .tp-composer {
@@ -495,10 +529,25 @@ const initial = DEWDROP_BACKGROUNDS_12[0]!;
   .tp-task strong {
     font-weight: 530;
   }
+  .tp-task div {
+    flex: 1;
+  }
+  .tp-task:first-child div:after {
+    content: "";
+    display: block;
+    margin-top: 10px;
+    border-radius: 5px;
+    height: 4px;
+    background: linear-gradient(to right, var(--tp-accent) 66%, #87979035 66%);
+  }
   .tp-tag {
     display: block;
     font-size: 12px;
-    margin-top: 4px;
+    margin-top: 5px;
+    width: max-content;
+    border-radius: 20px;
+    padding: 2px 8px;
+    background: color-mix(in srgb, var(--tp-accent) 11%, transparent);
     color: color-mix(in srgb, var(--tp-accent) 46%, currentColor);
   }
   .tp-chk {
@@ -523,45 +572,69 @@ const initial = DEWDROP_BACKGROUNDS_12[0]!;
   .theme-picker-grid {
     display: grid;
     grid-template-columns: repeat(12, 1fr);
-    gap: clamp(6px, 1vw, 16px);
-    padding: 26px 3%;
+    position: absolute;
+    z-index: 2;
+    bottom: 28px;
+    left: 50%;
+    transform: translateX(-50%);
+    gap: clamp(10px, 1.15vw, 18px);
+    padding: 14px 22px;
+    border-radius: 48px;
+    background: #ffffffb8;
+    backdrop-filter: blur(22px) saturate(135%);
+    box-shadow:
+      inset 0 1px 1px white,
+      0 8px 24px #021e2430;
+  }
+  .night .theme-picker-grid {
+    background: #132126af;
+    box-shadow:
+      inset 0 1px 1px #ffffff75,
+      0 8px 24px #0003;
   }
   .theme-mini-card {
-    border-radius: 14px;
+    width: clamp(34px, 3.5vw, 44px);
+    aspect-ratio: 1;
     position: relative;
-    min-width: 0;
+    border-radius: 50%;
   }
   .mini-swatch {
     display: block;
-    height: clamp(46px, 5vw, 70px);
+    width: 100%;
+    height: 100%;
     border-radius: inherit;
     background:
+      radial-gradient(ellipse 70% 45% at 40% 13%, #ffffff9c, transparent 85%),
       radial-gradient(
-        ellipse 95% 68% at 96% 100%,
-        color-mix(in srgb, var(--ink) 60%, black) 65%,
+        ellipse 75% 70% at 68% 100%,
+        color-mix(in srgb, var(--ink) 60%, white),
         transparent 67%
       ),
-      radial-gradient(ellipse 130% 75% at 9% 98%, var(--ink) 66%, transparent 68%),
-      radial-gradient(circle at 60% 38%, #fffbe5 12%, transparent 14%),
-      linear-gradient(165deg, color-mix(in srgb, var(--ink) 76%, white), #fff9e7 74%);
+      linear-gradient(
+        145deg,
+        color-mix(in srgb, var(--ink) 75%, white),
+        var(--ink) 50%,
+        color-mix(in srgb, var(--ink) 66%, black)
+      );
     box-shadow:
-      inset 0 1px 3px #ffffff77,
-      inset 0 -3px 5px #0002,
-      0 3px 6px #0001;
+      inset 0 1px 1px #fff9,
+      inset 0 -2px 3px #0002,
+      0 2px 4px #0002;
   }
   [aria-selected="true"] {
-    outline: 2px solid var(--text);
+    outline: 2px solid currentColor;
     outline-offset: 3px;
   }
   [aria-selected="true"]:after {
-    content: "✓";
+    content: "";
     position: absolute;
-    bottom: 4px;
-    left: 0;
-    width: 100%;
-    color: white;
-    font-size: 14px;
-    font-weight: 700;
+    left: 42%;
+    top: 30%;
+    width: 14%;
+    height: 29%;
+    border: solid white;
+    border-width: 0 2px 2px 0;
+    transform: rotate(45deg);
   }
   .gallery button:focus-visible {
     outline: 3px solid #3d88fc;
@@ -569,9 +642,19 @@ const initial = DEWDROP_BACKGROUNDS_12[0]!;
   }
   .studio {
     margin: 0 3%;
-    border-top: 1px solid var(--border);
+
     padding: 22px 0 26px;
     font-size: 14px;
+  }
+  .studio label[hidden] {
+    display: none;
+  }
+  .photo-icon {
+    width: 48px;
+    height: 48px;
+    padding: 12px;
+    border-radius: 15px;
+    background: var(--bg-muted);
   }
   .studio h3 {
     font-size: 20px;
@@ -606,7 +689,7 @@ const initial = DEWDROP_BACKGROUNDS_12[0]!;
   }
   @media (max-width: 950px) {
     .scene {
-      padding: 40px 5%;
+      padding: 44px 5% 124px;
     }
     .theme-preview-wrap {
       width: 46%;
@@ -615,9 +698,7 @@ const initial = DEWDROP_BACKGROUNDS_12[0]!;
       padding: 15px;
     }
     .theme-picker-grid {
-      grid-template-columns: repeat(6, 1fr);
-      gap: 14px;
-      padding: 20px;
+      gap: 10px;
     }
   }
   @media (max-width: 720px) {
@@ -625,7 +706,7 @@ const initial = DEWDROP_BACKGROUNDS_12[0]!;
       flex-direction: column;
       align-items: flex-start;
       gap: 25px;
-      padding: 28px 6%;
+      padding: 28px 6% 148px;
     }
     .scene:after {
       background: radial-gradient(ellipse 80% 45% at 12% 12%, #fffff5cf, transparent);
@@ -655,15 +736,18 @@ const initial = DEWDROP_BACKGROUNDS_12[0]!;
     #choose {
       padding: 9px 12px;
     }
+    .photo-icon {
+      display: none;
+    }
     .theme-picker-grid {
-      gap: 10px;
-      padding: 16px;
+      grid-template-columns: repeat(6, 1fr);
+      bottom: 16px;
+      border-radius: 26px;
+      gap: 12px;
+      padding: 14px;
     }
     .theme-mini-card {
-      border-radius: 9px;
-    }
-    .mini-swatch {
-      height: 40px;
+      width: clamp(29px, 9vw, 39px);
     }
     .counter {
       font-size: 10px;

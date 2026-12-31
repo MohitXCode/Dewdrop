@@ -1,14 +1,35 @@
 ---
+const shores = [
+  [256, 288, 313, 341, 370, 424, 503, 480, 347, 283, 240, 203],
+  [307, 338, 367, 403, 442, 459, 491, 505, 386, 343, 302, 265],
+] as const;
+
+function elevation(heights: readonly number[], x: number) {
+  const pos = (x / 1200) * (heights.length - 1);
+  const j = Math.min(Math.floor(pos), heights.length - 2);
+  return heights[j]! + (heights[j + 1]! - heights[j]!) * (pos - j);
+}
 // The ridges and glints are generated once at build time.
-function ridge(heights: number[], roughness: number) {
+function ridge(heights: readonly number[], roughness: number) {
   const points = Array.from({ length: 601 }, (_, i) => {
-    const pos = (i / 600) * (heights.length - 1);
-    const j = Math.min(Math.floor(pos), heights.length - 2);
-    const h = heights[j]! + (heights[j + 1]! - heights[j]!) * (pos - j);
+    const h = elevation(heights, i * 2);
     const grain = Math.sin(i * 0.17) * 2 + Math.sin(i * 0.54) + Math.sin(i * 2.65);
     return i * 2 + "," + Math.round(h + roughness * grain);
   });
   return "M0 480 L" + points.join(" ") + " V480Z";
+}
+// Repeat one pine silhouette at deterministic heights along each shore.
+function forest(side: number, near: boolean) {
+  const width = near ? 350 : 462;
+  const trees = Array.from({ length: near ? 64 : 98 }, (_, n) => {
+    const x = (n * width) / (near ? 64 : 98);
+    const slope = 1 - x / width;
+    const at = side === 1 ? x : 1200 - x;
+    const y = elevation(shores[near ? 1 : 0], at) + 2;
+    const h = (near ? 80 : 28) * (0.14 + slope) * (0.69 + 0.33 * Math.sin(n * 73 + side));
+    return [Math.round(side === 1 ? x : 1200 - x), Math.round(y), Math.round(h) / 100];
+  });
+  return trees;
 }
 const mountains = [
   ridge(
@@ -29,32 +50,39 @@ const mountains = [
   <div class="sun"><i></i></div>
   <svg viewBox="0 0 1200 480" preserveAspectRatio="none">
     <defs>
+      <path id="studio-pine" d="M0 -100L7 -70 3 -72 11 -52 6 -55 15 -32 9 -35 19 -13 12 -18 22 3 4 0 4 12H-4V0L-22 3 -12 -18 -19 -13 -9 -35 -15 -32 -6 -55 -11 -52 -3 -72 -7 -70Z"/>
       <linearGradient id="mist-bank" x2="0" y2="1">
         <stop stop-color="currentColor" />
-        <stop offset="1" stop-color="currentColor" stop-opacity=".18" />
+        <stop offset="1" stop-color="currentColor" stop-opacity=".04" />
       </linearGradient>
       <linearGradient id="still-water" x2="0" y2="1">
         <stop stop-color="currentColor" stop-opacity=".12" />
-        <stop offset="1" stop-color="currentColor" stop-opacity=".87" />
+        <stop offset="1" stop-color="currentColor" stop-opacity="1" />
       </linearGradient>
     </defs>
+    <g fill="currentColor" opacity=".72" class="flock">
+      {[ [456,125,1],[476,114,.66],[427,118,.52],[447,102,.42],[491,127,.48] ].map(([x,y,k])=>
+        <path transform={`translate(${x} ${y}) scale(${k})`} d="M-11 -5Q-4 -6 0 -1Q5 -6 12 -4Q4 -4 0 2Q-5 -4 -11 -5"/>)}
+    </g>
     <g class="stars" fill="white">
       {Array.from({length:95},(_,i)=><circle cx={(i*491)%1200} cy={(i*i*23)%228} r={i%4*.38+.45}/>)}
     </g>
-    {mountains.map((d,i)=><path class="ridge" d={d} opacity={.42+i*.24} fill="url(#mist-bank)" style={'--depth:'+(i+1)}/>)}
+    {mountains.map((d,i)=><path class="ridge" d={d} opacity={.33+i*.25} fill="url(#mist-bank)" style={'--depth:'+(i+1)}/>)}
     <rect y="314" width="1200" height="166" fill="var(--horizon)" />
     <rect y="314" width="1200" height="166" fill="url(#still-water)" />
     {Array.from({length:100},(_,i)=>
-      <rect class="spark" x={650+Math.sin(i*1.8)*(14+i*.6)} y={315+i*1.68}
+      <rect class="spark" x={584+Math.sin(i*1.8)*(14+i*.6)} y={315+i*1.68}
         width={4+(i*13)%37} height={1+i%3*.42} rx="1" fill="white" style={'animation-delay:-'+i*.17+'s'}/>
     )}
-    <g class="boat" transform="translate(556 340)">
+    <g class="boat" transform="translate(497 346)">
       <path d="M0 0L14 -36V0ZM16 -27L26 0H16Z" fill="ivory"/>
       <path d="M-3 2H30L25 6H1Z" fill="currentColor"/>
       <path d="M2 10H24L15 32Z" opacity=".25" fill="white"/>
     </g>
-    <path fill="currentColor" opacity=".72" d={ridge([304,337,346,376,382,420,503,480,396,370,352,311],.4)}/>
-    <path fill="currentColor" d={ridge([330,353,382,408,442,459,491,505,428,402,380,340],.45)}/>
+    <g opacity=".68" fill="currentColor">{forest(1,false).concat(forest(-1,false)).map(([x,y,k])=><use href="#studio-pine" transform={`translate(${x} ${y}) scale(${k})`} />)}</g>
+    <path fill="currentColor" opacity=".72" d={ridge(shores[0],.4)}/>
+    <g fill="currentColor">{forest(1,true).concat(forest(-1,true)).map(([x,y,k])=><use href="#studio-pine" transform={`translate(${x} ${y}) scale(${k})`} />)}</g>
+    <path fill="currentColor" d={ridge(shores[1],.45)}/>
   </svg>
 </div>
 <style>
@@ -67,20 +95,26 @@ const mountains = [
   }
   .vista {
     overflow: hidden;
-    color: color-mix(in srgb, var(--tone) 68%, black);
-    background: linear-gradient(var(--sky), var(--horizon) 60%);
+    color: color-mix(in srgb, var(--tone) 63%, #001c20);
+    background:
+      radial-gradient(ellipse 40% 50% at 50% 41%, var(--glow, #ffdfac9c), transparent),
+      linear-gradient(160deg, transparent 32%, #ffffff18 37%, transparent 38%),
+      linear-gradient(var(--sky), var(--horizon) 60%);
+  }
+  :global(.night) .vista {
+    --glow: transparent;
   }
   .sun {
     position: absolute;
-    left: 55.5%;
-    top: 39%;
-    width: 8%;
+    left: 50%;
+    top: 34%;
+    width: 7%;
     aspect-ratio: 1;
     transform: translate(-50%, -50%);
     border-radius: 50%;
     background: #fffdee;
     box-shadow:
-      0 0 50px 24px #fffbd9a6,
+      0 0 48px 22px #ffedbbd1,
       0 0 120px 45px #ffffe055;
     overflow: hidden;
   }
@@ -117,12 +151,21 @@ const mountains = [
     .spark {
       animation: glitter 3s ease-in-out infinite alternate;
     }
+    .flock {
+      animation: soar 21s ease-in-out infinite alternate;
+    }
     .boat {
       animation: drift 14s ease-in-out infinite alternate;
     }
+    :global(.still) .flock,
     :global(.still) .spark,
     :global(.still) .boat {
       animation-play-state: paused;
+    }
+  }
+  @keyframes soar {
+    to {
+      translate: 48px -27px;
     }
   }
   @keyframes glitter {
@@ -137,21 +180,34 @@ const mountains = [
   }
   @keyframes drift {
     to {
-      translate: 68px 4px;
+      translate: 56px 4px;
     }
   }
   @media (max-width: 720px) {
+    .vista:after {
+      content: "";
+      position: absolute;
+      inset: 46% 0 41%;
+      background: linear-gradient(transparent, currentColor 90%);
+    }
+    svg {
+      height: 58%;
+      mask-image: linear-gradient(black 82%, transparent);
+    }
     .vista {
+      background-color: currentColor;
+      background-size: 100% 58%;
+      background-repeat: no-repeat;
       width: 180%;
       left: -36%;
     }
     .sun {
       left: 65%;
-      top: 29%;
+      top: 21%;
       width: 12%;
     }
     :global(.night) .sun {
-      top: 18%;
+      top: 14%;
     }
   }
 </style>
