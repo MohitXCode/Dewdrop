@@ -24,8 +24,9 @@ const initial = DEWDROP_BACKGROUNDS_12[0]!;
     </div>
 
     <div class="gallery">
-      <div class="scene still" style={`--tone:${initial.accent}`}>
+      <div class="scene still" data-weather="morning-dew" style={`--tone:${initial.accent}`}>
         <ThemeVista/>
+        <div class="wave" aria-hidden="true"></div>
         <div class="caption">
           <div class="counter"><span id="position">01 / 12</span> <span id="material">{initial.kind}</span></div>
           <h3 id="palette-name" aria-live="polite">{initial.name.split(" ")[0]} <em>{initial.name.split(" ")[1]}</em></h3>
@@ -35,13 +36,14 @@ const initial = DEWDROP_BACKGROUNDS_12[0]!;
             <button aria-label="Next background" id="next"><svg viewBox="0 0 24 24"><path d="M4 12h16m-7-7 7 7-7 7"/></svg></button>
           </div>
         </div>
-      <div class="theme-preview-wrap" id="theme-preview-wrap" style={`background:${initial.lightBg};`}>
+      <div class="theme-preview-wrap" id="theme-preview-wrap" style={`--base:${initial.lightBg};`}>
         <div
           class="tp-widget"
           id="tp-widget"
-          style={`background:${initial.lightSurface}; color:${initial.lightText}; --tp-accent:${initial.accent}; --tp-muted:${initial.lightMuted};`}
+          style={`--glass:${initial.lightSurface}; color:${initial.lightText}; --tp-accent:${initial.accent}; --tp-muted:${initial.lightMuted};`}
         >
           <div class="tp-head">
+            <button id="grip" aria-label="Move widget with arrow keys. Press Enter to reset." title="Drag to move · Double-click to reset"></button>
             <div class="tp-brand">
               <Mark size={18}/>
               <span>Inbox</span>
@@ -117,6 +119,7 @@ const initial = DEWDROP_BACKGROUNDS_12[0]!;
   </div>
 </section>
 <script>
+  import { landscapeControls } from "../scripts/landscape";
   const root = document.querySelector<HTMLElement>("#themes")!;
   const get = (selector: string) => root.querySelector<HTMLElement>(selector)!;
   const cards = Array.from(root.querySelectorAll<HTMLButtonElement>("[data-bg-id]"));
@@ -133,7 +136,9 @@ const initial = DEWDROP_BACKGROUNDS_12[0]!;
     visible = false,
     photo = "",
     request = 0;
+  const controls = landscapeControls(scene, wrap, get("#grip"));
   function paint() {
+    scene.dataset.weather = cards[index]!.dataset.bgId!;
     const d = cards[index]!.dataset;
     scene.classList.toggle("night", night);
     scene.style.setProperty("--tone", d.bgAccent!);
@@ -149,8 +154,8 @@ const initial = DEWDROP_BACKGROUNDS_12[0]!;
       photo ? "Photo" : d.bgKind,
       night ? "Dark" : "Light",
     ].join(" · ");
-    wrap.style.background = night ? d.bgDark! : d.bgLight!;
-    widget.style.backgroundColor = night ? d.bgDarkSurface! : d.bgLightSurface!;
+    wrap.style.setProperty("--base", night ? d.bgDark! : d.bgLight!);
+    widget.style.setProperty("--glass", night ? d.bgDarkSurface! : d.bgLightSurface!);
     widget.style.color = night ? d.bgDarkText! : d.bgLightText!;
     widget.style.setProperty("--tp-accent", d.bgAccent!);
     widget.style.setProperty("--tp-muted", night ? d.bgDarkMuted! : d.bgLightMuted!);
@@ -161,7 +166,7 @@ const initial = DEWDROP_BACKGROUNDS_12[0]!;
     modes.forEach((b) =>
       b.setAttribute("aria-pressed", String((b.dataset.previewMode === "dark") === night)),
     );
-    if (!reduce.matches) {
+    if (!reduce.matches && !paused) {
       wrap.animate(
         [
           { transform: "perspective(900px) rotateY(-14deg) translateY(8px) scale(.96)" },
@@ -181,6 +186,8 @@ const initial = DEWDROP_BACKGROUNDS_12[0]!;
   function select(i: number) {
     index = (i + cards.length) % cards.length;
     paint();
+    if (!reduce.matches && !paused && visible)
+      controls.sweep(cards[index]!, cards[index]!.dataset.bgAccent!);
   }
   cards.forEach((card, i) => {
     card.onclick = () => select(i);
@@ -209,7 +216,25 @@ const initial = DEWDROP_BACKGROUNDS_12[0]!;
         paint();
       }),
   );
+  let touring = true;
+  let timer: number | undefined;
+  function stopTour() {
+    touring = false;
+    clearInterval(timer);
+    get("#palette-name").setAttribute("aria-live", "polite");
+  }
+  root.addEventListener("pointerdown", stopTour);
+  root.addEventListener("focusin", stopTour);
+  root.addEventListener("keydown", stopTour);
+  root.addEventListener("click", stopTour, true);
   function sync() {
+    clearInterval(timer);
+    const running = !paused && visible && !document.hidden && !reduce.matches;
+    if (!running) controls.stop();
+    if (running && touring) {
+      get("#palette-name").setAttribute("aria-live", "off");
+      timer = window.setInterval(() => select(index + 1), 6000);
+    }
     scene.classList.toggle("still", paused || !visible || document.hidden || reduce.matches);
     get("#motion").hidden = reduce.matches;
     get("#motion path").setAttribute("d", paused ? "M7 5l11 7-11 7Z" : "M9 6v12m6-12v12");
@@ -217,12 +242,16 @@ const initial = DEWDROP_BACKGROUNDS_12[0]!;
   }
   get("#motion").onclick = () => {
     paused = !paused;
+    touring = !paused && !photo;
     sync();
   };
-  new IntersectionObserver((entries) => {
-    visible = !!entries[0]?.isIntersecting;
-    sync();
-  }).observe(scene);
+  new IntersectionObserver(
+    (entries) => {
+      visible = (entries[0]?.intersectionRatio ?? 0) >= 0.32;
+      sync();
+    },
+    { threshold: 0.32 },
+  ).observe(scene);
   document.addEventListener("visibilitychange", sync);
   reduce.addEventListener("change", sync);
   sync();
@@ -368,6 +397,11 @@ const initial = DEWDROP_BACKGROUNDS_12[0]!;
     padding: 60px 7% 134px;
     color: color-mix(in srgb, var(--tone) 40%, black);
   }
+  .scene[data-weather="midnight-sky"] {
+    --sky: #17264c;
+    --horizon: #89a6da;
+    color: white;
+  }
   .scene.night {
     --sky: color-mix(in srgb, var(--tone) 34%, #000512);
     --horizon: color-mix(in srgb, var(--tone) 84%, #ffe7cb);
@@ -380,6 +414,7 @@ const initial = DEWDROP_BACKGROUNDS_12[0]!;
     background: radial-gradient(ellipse 43% 66% at 13% 23%, #fffef3ea, transparent);
     pointer-events: none;
   }
+  .scene[data-weather="midnight-sky"]:after,
   .scene.night:after {
     background: radial-gradient(ellipse 55% 90% at 8% 38%, #010818bc, transparent);
   }
@@ -466,7 +501,77 @@ const initial = DEWDROP_BACKGROUNDS_12[0]!;
   button:hover {
     filter: brightness(0.93);
   }
+  .scene:after {
+    z-index: -1;
+  }
+  .scene :global(.vista) {
+    z-index: -2;
+  }
+  .wave {
+    position: absolute;
+    pointer-events: none;
+    width: 160%;
+    aspect-ratio: 1;
+    opacity: 0;
+    border-radius: 50%;
+    background: radial-gradient(
+      closest-side,
+      transparent 22%,
+      color-mix(in srgb, var(--wash) 80%, transparent) 48%,
+      #ffffff7d 54%,
+      transparent 59%
+    );
+  }
+  .scene {
+    overflow: hidden;
+  }
+  .theme-preview-wrap:before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    background: var(--base);
+    border-radius: inherit;
+    opacity: 0.35;
+  }
+  .theme-preview-wrap:after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    border-radius: inherit;
+    pointer-events: none;
+    background: radial-gradient(ellipse 46% 36% at var(--glint, 32%) 0%, #fff2, transparent);
+  }
+  #grip {
+    position: absolute;
+    inset: 0 0 auto;
+    width: 100%;
+    height: 47px;
+    cursor: grab;
+    touch-action: none;
+    z-index: 1;
+  }
+  #grip:before {
+    content: "";
+    display: block;
+    margin: 0 auto 29px;
+    height: 3px;
+    width: 32px;
+    border-radius: 5px;
+    background: currentColor;
+    opacity: 0.25;
+  }
+  #grip:focus-visible {
+    outline-offset: -5px;
+    border-radius: 18px;
+  }
+  .dragging #grip {
+    cursor: grabbing;
+  }
   .theme-preview-wrap {
+    user-select: none;
+    backdrop-filter: blur(18px) saturate(135%);
+    transform: perspective(1000px) rotateY(var(--lean, 0deg));
+    transition: transform 0.55s ease;
     width: min(42%, 340px);
     border: 1px solid #ffffffa0;
     outline: 6px solid #ffffff36;
@@ -476,6 +581,7 @@ const initial = DEWDROP_BACKGROUNDS_12[0]!;
       0 4px 10px #00191e22;
   }
   .tp-widget {
+    background: color-mix(in srgb, var(--glass) 83%, transparent);
     border-radius: inherit;
     padding: 20px;
     position: relative;

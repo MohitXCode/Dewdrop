@@ -554,3 +554,26 @@ test("landscape controls, local photo preview and reduced motion", async ({ page
   await expect(page.locator("#motion")).toBeHidden();
   await expect(scene.locator(".boat")).toHaveCSS("animation-name", "none");
 });
+
+test("theme tour yields to manual selection and widget dragging", async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await page.goto("./#themes");
+  const scene = page.locator("#themes .scene");
+  await expect(scene).toHaveAttribute("data-weather", "forest-mist", { timeout: 10500 });
+  await page.locator('[data-bg-id="midnight-sky"]').click();
+  await expect(scene.locator(".meteor")).toHaveCSS("display", "block");
+  await page.locator('[data-bg-id="arctic-frost"]').click();
+  await expect(scene.locator(".snow")).toBeVisible();
+  const handle = page.locator("#grip");
+  await page.waitForTimeout(950);
+  const box = (await handle.boundingBox())!;
+  await page.mouse.move(box.x + 60, box.y + 20);
+  await page.mouse.down();
+  await page.mouse.move(box.x - 56, box.y + 28, { steps: 5 });
+  await page.mouse.up();
+  await expect.poll(async () => (await handle.boundingBox())!.x).toBeLessThan(box.x - 80);
+  await handle.press("Enter");
+  await expect.poll(async () => (await handle.boundingBox())!.x).toBeGreaterThan(box.x - 10);
+  await page.waitForTimeout(6100);
+  await expect(scene).toHaveAttribute("data-weather", "arctic-frost");
+});
