@@ -11,7 +11,7 @@ pnpm --dir website install
 pnpm --dir website dev
 ```
 
-Before starting `dev` or `build`, `scripts/sync-assets.mjs` copies the canonical brand artwork and product screenshots from `../assets/brand/`, `../public/favicon.svg`, and `../docs/assets/` into `website/public/brand/`.
+The asset sync step copies icons and link preview metadata. Live widgets use HTML, CSS and inline SVG. The optional Three.js mark loads separately. Use `?d3review=1` and `window.d3Motion.renderAt(2.5)` to inspect the eight-second loops, or `?nowebgl=1` for the vector mark.
 
 ## Verification
 

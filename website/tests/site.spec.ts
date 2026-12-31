@@ -209,13 +209,13 @@ test.describe("Interactive demo", () => {
     await expect(page.locator("#demo-widget")).toHaveAttribute("data-widget-theme", "ocean");
 
     // Focus tab
-    await page.getByRole("tab", { name: "Focus", exact: true }).click();
+    await page.locator("#demo").getByRole("tab", { name: "Focus", exact: true }).click();
     await expect(page.locator("#demo-focus-clock")).toHaveText("25:00");
     await page.locator("#demo-focus-toggle").click();
     await expect(page.locator("#demo-focus-toggle")).toHaveText("Pause");
     await page.locator("#demo-focus-reset").click();
     await expect(page.locator("#demo-focus-clock")).toHaveText("25:00");
-    await page.getByRole("tab", { name: "Tasks", exact: true }).click();
+    await page.locator("#demo").getByRole("tab", { name: "Tasks", exact: true }).click();
 
     // Reset demo
     await page.locator("#demo-reset-btn").click();
@@ -423,4 +423,34 @@ test.describe("Responsive viewports & accessibility", () => {
 
     errors.assertClean();
   });
+});
+
+test("coded scenes animate in sync without screenshots or video files", async ({ page }) => {
+  await page.goto("./?d3review=1");
+  await expect(page.locator("main img,main video")).toHaveCount(0);
+  const seek = (t: number) =>
+    page.evaluate(
+      (t) =>
+        (window as unknown as { d3Motion: { renderAt: (n: number) => void } }).d3Motion.renderAt(t),
+      t,
+    );
+  const reel = page.locator("#highlights-viewport article:visible");
+  await seek(0);
+  await expect(reel.locator("[data-count]")).toHaveText("4");
+  await seek(2.5);
+  await expect(reel.locator("[data-count]")).toHaveText("3");
+  await expect(reel.locator("[data-check]")).toHaveClass(/done/);
+  await page.locator("#hc-next").click();
+  await seek(5);
+  await expect(reel.locator("[data-type]")).toHaveText("More white space.");
+  await expect(reel.locator("[data-tick]")).toHaveText("☑");
+  await page.locator("#hc-next").click();
+  await seek(6.5);
+  await expect(reel.locator("[data-time]")).toHaveText("18:06");
+  await expect(reel.locator("[data-playing]")).toContainText("Resume");
+  await page.locator("#hc-next").click();
+  await seek(1);
+  const sage = await reel.locator(".sample").evaluate((e) => getComputedStyle(e).backgroundColor);
+  await seek(3);
+  await expect(reel.locator(".sample")).not.toHaveCSS("background-color", sage);
 });

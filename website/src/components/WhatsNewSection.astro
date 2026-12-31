@@ -1,349 +1,251 @@
 ---
-import { SITE } from "../data/site";
-
-const base = import.meta.env.BASE_URL.replace(/\/?$/, "/");
-
-const SLIDES = [
-  {
-    id: "settings",
-    eyebrow: "Onboarding & Settings",
-    title: "Guided setup and instant Quick Settings.",
-    copy: "Start with a 5-step interactive Welcome Tour, adjust appearance and window modes from the widget header, or open the full Settings window with Ctrl+comma.",
-    image: `${base}screenshots/quick-settings.webp`,
-    alt: "Dewdrop Quick Settings popover on Windows",
-  },
-  {
-    id: "widgets",
-    eyebrow: "Search & Workspaces",
-    title: "Pre-indexed Ctrl+F search across your lists.",
-    copy: "Filter tasks, subtasks, and tags quickly from a local pre-indexed store, while keeping separate widgets open for Inbox, Work, and Personal.",
-    image: `${base}screenshots/work-widget.webp`,
-    alt: "Dewdrop Work list widget on Windows",
-  },
-  {
-    id: "focus",
-    eyebrow: "Focus & Sticky Notes",
-    title: "Calm Focus sessions with lower background overhead.",
-    copy: "Run a single active Focus timer or stopwatch, log sessions locally, and keep formatted Sticky Notes with checklists beside your work.",
-    image: `${base}screenshots/focus-mode.webp`,
-    alt: "Dewdrop Focus timer session",
-  },
-  {
-    id: "personalize",
-    eyebrow: "Personalization & Backups",
-    title: "Twelve curated themes with safer local backups.",
-    copy: "Frame custom backgrounds with readability dimming, share portable .dewtheme presets, and protect your data with atomic recovery snapshots.",
-    image: `${base}screenshots/library.webp`,
-    alt: "Dewdrop Personalization Library",
-  },
-];
+import Widget from "./Widget.astro";
+import Waves from "./Waves.astro";
+const reels = [
+  [
+    "Tasks",
+    "Plan your",
+    "day.",
+    "Set priorities, add due dates, and break bigger projects into subtasks.",
+    "tasks",
+  ],
+  [
+    "Sticky notes",
+    "A place for",
+    "every idea.",
+    "Pin notes and checklists wherever you need them.",
+    "note",
+  ],
+  [
+    "Focus",
+    "One task",
+    "at a time.",
+    "Start a timer for a task and take breaks between sessions.",
+    "focus",
+  ],
+  ["Appearance", "Make it", "yours.", "Preview themes and choose your own accent color.", "style"],
+] as const;
 ---
 
-<section class="section band-mist highlights-section" id="whats-new" aria-labelledby="highlights-title">
-  <div class="container highlights-head reveal">
-    <h2 id="highlights-title">A closer look.</h2>
-    <a class="gallery-link highlights-link" href={SITE.releaseNotesUrl} target="_blank" rel="noopener noreferrer">
-      View {SITE.version} release notes →
-    </a>
+<section id="whats-new" aria-labelledby="reel-title">
+  <div class="rail">
+    <h2 id="reel-title">
+      A closer <em>look.</em>
+    </h2>
+    <div class="film-tools" role="tablist" aria-label="Feature demos">
+      {reels.map(([label], i) => (
+        <button role="tab" data-hc-dot={i} aria-selected={i === 0 ? "true" : "false"}>
+          {label}
+        </button>
+      ))}
+    </div>
   </div>
-
-  <div class="stage-container">
-    <div
-      class="highlights-viewport"
-      id="highlights-viewport"
-      tabindex="0"
-      role="region"
-      aria-roledescription="carousel"
-      aria-label="Dewdrop v0.5.0 highlights"
-    >
-      <div class="highlights-track" id="highlights-track">
-        {
-          SLIDES.map((slide, idx) => (
-            <article
-              class="highlights-card"
-              data-slide-index={idx}
-              aria-hidden={idx === 0 ? "false" : "true"}
-            >
-              <div class="hc-copy">
-                <span class="hc-eyebrow">{slide.eyebrow}</span>
-                <h3>{slide.title}</h3>
-                <p>{slide.copy}</p>
-              </div>
-              <div class="hc-media">
-                <img
-                  src={slide.image}
-                  alt={slide.alt}
-                  width="318"
-                  height="411"
-                  decoding="async"
-                />
-              </div>
-            </article>
-          ))
-        }
-      </div>
-    </div>
-
-    <div class="highlights-controls" role="group" aria-label="Highlights slide controls">
-      <div class="hc-pill-group">
-        <button type="button" class="hc-arrow" id="hc-prev" aria-label="Previous highlight">
-          ‹
-        </button>
-        <div class="hc-dots" role="tablist" aria-label="Select highlight">
-          {
-            SLIDES.map((slide, idx) => (
-              <button
-                type="button"
-                role="tab"
-                class:list={["hc-dot", idx === 0 && "is-active"]}
-                data-hc-dot={idx}
-                aria-selected={idx === 0 ? "true" : "false"}
-                aria-label={`Show ${slide.eyebrow}`}
-              />
-            ))
-          }
+  <div id="highlights-viewport" tabindex="0" role="group" aria-label="Feature previews">
+    {reels.map(([label, a, b, copy, kind], i) => (
+      <article data-film hidden={i !== 0}>
+        <Waves tone={(["mint", "peach", "night", "iris"] as const)[i]} />
+        <div class="story">
+          <span>
+            0{i + 1}　 ───　 {label}
+          </span>
+          <h3>
+            {a}
+            <br />
+            <em>{b}</em>
+          </h3>
+          <p>{copy}</p>
         </div>
-        <button type="button" class="hc-arrow" id="hc-next" aria-label="Next highlight">
-          ›
+        <div class="set">
+          <Widget kind={kind} />
+          {i === 1 && <Widget kind="list" />}
+        </div>
+        <button data-stop aria-label={"Pause " + label + " demo"}>
+          Ⅱ
         </button>
-      </div>
-    </div>
+        <button hidden data-play aria-label={"Play " + label + " demo"}>
+          ▶
+        </button>
+      </article>
+    ))}
+    <button id="hc-next" aria-label="Next feature">
+      →
+    </button>
   </div>
 </section>
-
-<script>
-  const viewport = document.getElementById("highlights-viewport");
-  const track = document.getElementById("highlights-track");
-  const cards = Array.from(document.querySelectorAll<HTMLElement>("#highlights-track .highlights-card"));
-  const dots = Array.from(document.querySelectorAll<HTMLButtonElement>("[data-hc-dot]"));
-  const prevBtn = document.getElementById("hc-prev") as HTMLButtonElement | null;
-  const nextBtn = document.getElementById("hc-next") as HTMLButtonElement | null;
-
-  let activeIndex = 0;
-
-  const updateSlide = (nextIdx: number) => {
-    if (!track || !cards.length) return;
-    activeIndex = Math.max(0, Math.min(cards.length - 1, nextIdx));
-    const card = cards[activeIndex];
-    if (card) {
-      const gap = parseFloat(getComputedStyle(track).gap || "20");
-      const offset = activeIndex * (card.offsetWidth + gap);
-      track.style.transform = `translate3d(-${offset}px, 0, 0)`;
-    }
-    cards.forEach((c, i) => c.setAttribute("aria-hidden", i === activeIndex ? "false" : "true"));
-    dots.forEach((d, i) => {
-      const isAct = i === activeIndex;
-      d.classList.toggle("is-active", isAct);
-      d.setAttribute("aria-selected", isAct ? "true" : "false");
-    });
-    if (prevBtn) prevBtn.disabled = activeIndex === 0;
-    if (nextBtn) nextBtn.disabled = activeIndex === cards.length - 1;
-  };
-
-  prevBtn?.addEventListener("click", () => updateSlide(activeIndex - 1));
-  nextBtn?.addEventListener("click", () => updateSlide(activeIndex + 1));
-  dots.forEach((dot, idx) => dot.addEventListener("click", () => updateSlide(idx)));
-
-  viewport?.addEventListener("keydown", (e) => {
-    if (e.key === "ArrowRight") {
-      e.preventDefault();
-      updateSlide(activeIndex + 1);
-    } else if (e.key === "ArrowLeft") {
-      e.preventDefault();
-      updateSlide(activeIndex - 1);
-    }
-  });
-
-  // Touch swipe support
-  let touchStartX = 0;
-  viewport?.addEventListener(
-    "touchstart",
-    (e) => {
-      touchStartX = e.touches[0]?.clientX ?? 0;
-    },
-    { passive: true }
-  );
-  viewport?.addEventListener(
-    "touchend",
-    (e) => {
-      const dx = (e.changedTouches[0]?.clientX ?? 0) - touchStartX;
-      if (Math.abs(dx) > 40) {
-        updateSlide(dx < 0 ? activeIndex + 1 : activeIndex - 1);
-      }
-    },
-    { passive: true }
-  );
-
-  window.addEventListener("resize", () => updateSlide(activeIndex));
-  updateSlide(0);
-</script>
-
 <style>
-  .highlights-head {
+  #whats-new {
+    width: min(88%, 1310px);
+    margin: clamp(48px, 6vw, 106px) auto;
+  }
+  .rail,
+  [role="tablist"] {
     display: flex;
-    align-items: baseline;
+    align-items: center;
     justify-content: space-between;
+    gap: 6px;
+  }
+  .rail {
+    margin-bottom: 32px;
     flex-wrap: wrap;
-    gap: 16px;
-    margin-bottom: 36px;
+    gap: 22px;
   }
-
-  .highlights-head h2 {
+  .rail h2 {
+    font-size: clamp(40px, 4.1vw, 68px);
+    letter-spacing: -0.065em;
     margin: 0;
-    font-size: var(--text-feature-heading);
-    font-weight: 600;
-    line-height: var(--leading-feature-heading);
-    letter-spacing: var(--tracking-feature-heading);
   }
-
-  .highlights-link {
-    font-size: 17px;
-    letter-spacing: var(--tracking-body);
+  em {
+    font:
+      italic 1.12em/1 Georgia,
+      serif;
+    letter-spacing: -0.05em;
+    color: var(--link-blue);
   }
-
-  .highlights-viewport {
-    overflow: hidden;
-    border-radius: var(--radius-cards);
-    outline: none;
-  }
-
-  .highlights-track {
-    display: flex;
-    gap: 20px;
-    transition: transform 0.55s cubic-bezier(0.22, 1, 0.36, 1);
-    will-change: transform;
-  }
-
-  .highlights-card {
-    flex: 0 0 88%;
-    min-width: 0;
-    background: var(--bg-elevated);
-    border-radius: var(--radius-cards);
-    padding: 40px 44px;
-    display: grid;
-    grid-template-columns: 1.05fr 0.95fr;
-    gap: 32px;
-    align-items: center;
-  }
-
-  .hc-eyebrow {
-    display: inline-block;
-    margin-bottom: 10px;
-    font-size: 13px;
-    font-weight: 600;
-    color: var(--text-muted);
-  }
-
-  .hc-copy h3 {
-    margin: 0 0 12px;
-    font-size: clamp(1.5rem, 2.6vw, 2rem);
-    font-weight: 600;
-    line-height: 1.12;
-    letter-spacing: -0.02em;
-  }
-
-  .hc-copy p {
-    margin: 0;
-    font-size: var(--text-feature-copy);
-    line-height: var(--leading-feature-copy);
-    letter-spacing: var(--tracking-feature-copy);
-    color: var(--text-secondary);
-    max-width: 440px;
-  }
-
-  .hc-media {
-    display: flex;
-    align-items: center;
-    justify-content: center;
-  }
-
-  .hc-media img {
-    max-width: 100%;
-    max-height: 330px;
-    width: auto;
-    height: auto;
-    border-radius: 18px;
-    border: 1px solid var(--border);
-  }
-
-  .highlights-controls {
-    margin-top: 24px;
-    display: flex;
-    justify-content: center;
-  }
-
-  .hc-pill-group {
-    display: inline-flex;
-    align-items: center;
-    gap: 12px;
-    padding: 8px 14px;
-    border-radius: var(--radius-pills);
-    background: var(--control-track);
-    backdrop-filter: blur(12px);
-    -webkit-backdrop-filter: blur(12px);
-  }
-
-  .hc-arrow {
-    border: none;
+  button {
+    border: 0;
+    color: inherit;
+    border-radius: 40px;
+    cursor: pointer;
     background: transparent;
-    color: var(--control-glyph);
-    font-size: 20px;
+    padding: 12px 18px;
+    font: 550 15px var(--font-sf-pro-text);
+  }
+  [aria-selected="true"] {
+    color: var(--pill-blue-text);
+    background: var(--pill-blue);
+  }
+  button:hover {
+    box-shadow: inset 0 0 0 1px currentColor;
+  }
+  #highlights-viewport {
+    position: relative;
+    border-radius: 30px;
+    overflow: hidden;
+    container-type: inline-size;
+  }
+  article {
+    position: relative;
+    color: #133c35;
+    --link-blue: #337459;
+  }
+  article:nth-child(2) {
+    color: #442621;
+    --link-blue: #ab4229;
+  }
+  article:nth-child(3) {
+    color: #fff;
+    --link-blue: #a8caff;
+  }
+  article:nth-child(4) {
+    color: #281e40;
+    --link-blue: #694399;
+  }
+  article:not([hidden]) {
+    display: grid;
+    grid-template-columns: 46% 54%;
+    align-items: center;
+    aspect-ratio: 2;
+  }
+  .story,
+  .set {
+    position: relative;
+  }
+  .story {
+    padding-left: 7cqw;
+  }
+  .story span {
+    font-size: 1cqw;
+    letter-spacing: 0.13em;
+    text-transform: uppercase;
+    font-weight: 650;
+  }
+  .story h3 {
+    font-size: 6.3cqw;
+    letter-spacing: -0.055em;
+    color: inherit;
     line-height: 1;
-    width: 28px;
-    height: 28px;
-    border-radius: 50%;
-    cursor: pointer;
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
+    margin: 2.8cqw 0 2cqw;
   }
-
-  .hc-arrow:disabled {
-    opacity: 0.32;
-    cursor: default;
+  .story p {
+    font-size: 1.6cqw;
+    max-width: 18em;
+    color: inherit;
+    line-height: 1.5;
   }
-
-  .hc-dots {
-    display: inline-flex;
-    align-items: center;
-    gap: 2px;
+  .set {
+    height: 100%;
   }
-
-  .hc-dot {
-    width: 24px;
-    height: 24px;
-    padding: 8px;
-    border: none;
-    border-radius: var(--radius-buttons);
-    background-color: var(--control-glyph);
-    background-clip: content-box;
-    opacity: 0.38;
-    cursor: pointer;
-    transition: width 0.22s ease, opacity 0.18s ease;
+  .set :global(.model) {
+    position: absolute;
+    width: 56%;
+    top: 50%;
+    left: 47%;
+    transform: translate(-50%, -50%);
   }
-
-  .hc-dot.is-active {
-    width: 38px;
-    opacity: 0.9;
+  .set :global(.note) {
+    top: 32%;
+    left: 32%;
+    width: 50%;
+    transform: translate(-50%, -50%) rotate(-4deg);
   }
-
-  @media (prefers-reduced-motion: reduce) {
-    .highlights-track,
-    .hc-dot {
-      transition: none;
+  .set :global(.list) {
+    top: 66%;
+    left: 64%;
+    width: 46%;
+    transform: translate(-50%, -50%) rotate(4deg);
+  }
+  #highlights-viewport button {
+    position: absolute;
+    bottom: 18px;
+    right: 18px;
+    background: #fffe;
+    color: #102625;
+    width: 42px;
+    height: 42px;
+    padding: 0;
+    font-size: 20px;
+  }
+  #highlights-viewport article button {
+    right: 68px;
+    font-size: 15px;
+  }
+  @media (max-width: 800px) {
+    [role="tablist"] {
+      width: 100%;
+      gap: 0;
     }
-  }
-
-  @media (max-width: 860px) {
-    .highlights-card {
-      flex: 0 0 100%;
-      grid-template-columns: 1fr;
-      padding: 28px 22px;
-      gap: 20px;
+    button {
+      padding: 10px 2vw;
+      font-size: clamp(11px, 3vw, 15px);
     }
-
-    .hc-media img {
-      max-height: 260px;
+    article:not([hidden]) {
+      display: block;
+      aspect-ratio: auto;
+      padding: 8cqw 0 58px;
+    }
+    .story span {
+      font-size: 11px;
+    }
+    .story h3 {
+      font-size: 10cqw;
+    }
+    .story p {
+      font-size: 16px;
+      max-width: 90%;
+    }
+    .set {
+      height: 84cqw;
+      margin-top: 6cqw;
+    }
+    .set :global(.model) {
+      left: 50%;
+      width: 62%;
+    }
+    .set :global(.note) {
+      left: 36%;
+    }
+    .set :global(.list) {
+      left: 64%;
     }
   }
 </style>

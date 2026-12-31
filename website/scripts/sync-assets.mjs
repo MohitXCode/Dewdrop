@@ -16,8 +16,6 @@ const files = [
   ["assets/brand/apple-touch-icon.png", "apple-touch-icon.png"],
   ["src-tauri/icons/32x32.png", "favicon-32.png"],
   ["public/favicon.svg", "favicon.svg"],
-  ["docs/assets/preview-light.png", "preview-light.png"],
-  ["docs/assets/preview-dark.png", "preview-dark.png"],
 ];
 
 for (const [srcRel, destName] of files) {

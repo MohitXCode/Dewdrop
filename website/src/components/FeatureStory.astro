@@ -1,4 +1,5 @@
 ---
+import Widget from "./Widget.astro";
 import { SITE } from "../data/site";
 
 const base = import.meta.env.BASE_URL.replace(/\/?$/, "/");
@@ -8,7 +9,7 @@ const base = import.meta.env.BASE_URL.replace(/\/?$/, "/");
 <section class="section band-mist chapter-section" id="features" aria-labelledby="ch-capture-title">
   <div class="container chapter-grid">
     <div class="chapter-copy reveal">
-      <h2 id="ch-capture-title">Catch it before it slips.</h2>
+      <h2 id="ch-capture-title">Capture a task <em>in seconds.</em></h2>
       <p>
         Press <code>Ctrl+Shift+Space</code> from any Windows app to open Quick
         Capture, parse natural dates, tags and priorities like <code>!high</code>
@@ -45,7 +46,7 @@ const base = import.meta.env.BASE_URL.replace(/\/?$/, "/");
 <section class="section band-white chapter-section" aria-labelledby="ch-workspace-title">
   <div class="container chapter-grid chapter-reverse">
     <div class="chapter-copy reveal">
-      <h2 id="ch-workspace-title">A place for each project.</h2>
+      <h2 id="ch-workspace-title">A place for <em>each project.</em></h2>
       <p>
         Open separate widgets for Work and Personal, keep formatted Sticky
         Notes with linked files beside them, and switch between Desktop Mode or
@@ -61,24 +62,10 @@ const base = import.meta.env.BASE_URL.replace(/\/?$/, "/");
     <div class="chapter-media chapter-card-mist reveal">
       <div class="dual-shots is-split" id="ws-dual-shots">
         <figure class="shot-fig">
-          <img
-            src={`${base}screenshots/work-widget.webp`}
-            alt="Dewdrop Work list widget with project tasks and attachments"
-            width="318"
-            height="431"
-            loading="lazy"
-            decoding="async"
-          />
+          <Widget kind="tasks"/>
         </figure>
         <figure class="shot-fig">
-          <img
-            src={`${base}screenshots/sticky-note.webp`}
-            alt="Dewdrop Sticky Note with checklist"
-            width="278"
-            height="241"
-            loading="lazy"
-            decoding="async"
-          />
+          <Widget kind="note"/>
         </figure>
       </div>
     </div>
@@ -89,7 +76,7 @@ const base = import.meta.env.BASE_URL.replace(/\/?$/, "/");
 <section class="section band-mist chapter-section" aria-labelledby="ch-focus-title">
   <div class="container chapter-grid">
     <div class="chapter-copy reveal">
-      <h2 id="ch-focus-title">Give one task your attention.</h2>
+      <h2 id="ch-focus-title">Give one task <em>your attention.</em></h2>
       <p>
         Start a Focus block or stopwatch on any task—only one timer runs at a
         time—so completed minutes sync across every open widget and build your
@@ -104,15 +91,7 @@ const base = import.meta.env.BASE_URL.replace(/\/?$/, "/");
 
     <div class="chapter-media chapter-card reveal">
       <div class="focus-pair">
-        <img
-          src={`${base}screenshots/focus-mode.webp`}
-          alt="Dewdrop Focus session countdown"
-          width="318"
-          height="411"
-          loading="lazy"
-          decoding="async"
-          class="focus-shot"
-        />
+        <div class="focus-shot"><Widget kind="focus"/></div>
         <div class="insights-summary" id="fs-ring-card">
           <svg class="fs-ring-svg" width="84" height="84" viewBox="0 0 84 84" aria-hidden="true">
             <circle cx="42" cy="42" r="35" fill="none" stroke="var(--border)" stroke-width="5" />
@@ -143,7 +122,7 @@ const base = import.meta.env.BASE_URL.replace(/\/?$/, "/");
 <section class="section band-white chapter-section" aria-labelledby="ch-privacy-title">
   <div class="container chapter-grid chapter-reverse">
     <div class="chapter-copy reveal">
-      <h2 id="ch-privacy-title">Your data stays close.</h2>
+      <h2 id="ch-privacy-title">Your data <em>stays close.</em></h2>
       <p>
         Built with Rust, Tauri and local SQLite—no accounts, no telemetry and
         no cloud sync. Export versioned JSON backups or readable Markdown any
@@ -424,12 +403,7 @@ const base = import.meta.env.BASE_URL.replace(/\/?$/, "/");
     justify-content: center;
   }
 
-  .shot-fig img {
-    max-width: 100%;
-    height: auto;
-    border-radius: 16px;
-    border: 1px solid var(--border);
-  }
+  .shot-fig :global(.model){width:100%;max-width:300px}
 
   .focus-pair {
     display: flex;

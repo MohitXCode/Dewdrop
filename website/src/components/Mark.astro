@@ -1,0 +1,11 @@
+---
+import source from "../../../assets/brand/logo.svg?raw";
+const { size = 26 } = Astro.props;
+const id = crypto.randomUUID();
+---
+
+<span
+  aria-hidden="true"
+  style={{ display: "inline-flex", width: size + "px", height: size + "px", flexShrink: 0 }}
+  set:html={source.replaceAll("dewdrop-", "logo-" + id + "-")}
+/>

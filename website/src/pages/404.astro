@@ -1,4 +1,5 @@
 ---
+import Mark from "../components/Mark.astro";
 import BaseLayout from "../layouts/BaseLayout.astro";
 import { SITE } from "../data/site";
 
@@ -10,7 +11,7 @@ const base = import.meta.env.BASE_URL.replace(/\/?$/, "/");
     <div class="container nf-stage">
       <div class="nf-card">
         <div class="nf-mark" aria-hidden="true">
-          <img src={`${base}brand/logo.svg`} alt="" width="64" height="64" />
+          <Mark size={64}/>
         </div>
         <span class="launch-label">404 · Page not found</span>
         <h1>Nothing on this widget yet.</h1>

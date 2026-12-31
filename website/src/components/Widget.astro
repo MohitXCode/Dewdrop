@@ -1,0 +1,412 @@
+---
+import Mark from "./Mark.astro";
+interface Props {
+  kind?: "tasks" | "focus" | "note" | "list" | "style";
+}
+const { kind = "tasks" } = Astro.props;
+const tasks = [
+  ["Design the spring collection", "High", "Today", "#design"],
+  ["Send sketches to Maya", "Med", "Tomorrow", "#studio"],
+  ["Book the photo studio", "", "Fri", "#shoot"],
+  ["Order paper samples", "", "", ""],
+  ["Share the moodboard", "", "", ""],
+];
+---
+
+<div class:list={["model", kind]} aria-hidden="true">
+  <div class="window">
+    <div class="chrome">
+      {kind === "note" || kind === "list" ? (
+        <svg viewBox="0 0 24 24">
+          <path d="M4 3h11l5 5v13H4zM14 3v6h6" />
+        </svg>
+      ) : (
+        <Mark size={17} />
+      )}
+      <strong>
+        {
+          {
+            tasks: "Studio",
+            focus: "Focus",
+            note: "Studio notes",
+            list: "Packing list",
+            style: "Appearance",
+          }[kind]
+        }
+      </strong>
+      {kind === "tasks" && (
+        <>
+          <span>⌄</span>
+          <small data-count>4</small>
+        </>
+      )}
+      <span class="spacer"></span>
+      <svg viewBox="0 0 24 24">
+        <path d="M2 8l10-5 10 5-10 5zM2 12l10 5 10-5M2 16l10 5 10-5" />
+      </svg>
+      <span>⋮</span>
+      <span>×</span>
+    </div>
+    {kind === "tasks" && (
+      <>
+        <div class="add">＋　Add a task...</div>
+        {tasks.map(([title, priority, date, tag], i) => (
+          <div
+            class:list={["entry", { done: i === 4 }]}
+            data-check={i === 1 ? "target" : undefined}
+          >
+            <i>
+              ✓
+              {i === 1 && (
+                <svg data-pointer viewBox="0 0 24 24">
+                  <path d="M3 2L21 14L13 15L9 22Z" />
+                </svg>
+              )}
+            </i>
+            <div>
+              <span>{title}</span>
+              {date && (
+                <div class="chips">
+                  {priority && (
+                    <small>
+                      <b></b>
+                      {priority}
+                    </small>
+                  )}
+                  <span>◷ {date}</span>
+                  <small>{tag}</small>
+                </div>
+              )}
+              {i === 0 && (
+                <div class="progress">
+                  <div></div>2/3
+                </div>
+              )}
+            </div>
+          </div>
+        ))}
+        <div class="foot">
+          Clear completed (<span data-cleared>1</span>)
+        </div>
+      </>
+    )}
+    {kind === "note" && (
+      <>
+        <div class="writing">
+          <strong>Art direction</strong>
+          <br />
+          Soft light. Warm paper.
+          <br />
+          Keep the palette simple.
+          <br />
+          <em data-type>More white space.</em>
+        </div>
+        <div class="tools">
+          <strong>B</strong>　<em>I</em>　<u>U</u>　☷　☑
+        </div>
+      </>
+    )}
+    {kind === "list" && (
+      <div class="writing">
+        <strong>For the photo shoot</strong>
+        <br />
+        <span data-tick>☐</span> Linen backdrop
+        <br />☐ Ceramic vase
+        <br />☐ Fresh olive branches
+        <br />☐ Film and batteries
+      </div>
+    )}
+    {kind === "focus" && (
+      <>
+        <div class="dial">
+          <svg viewBox="0 0 100 100">
+            <circle cx="50" cy="50" r="46" />
+            <circle data-ring cx="50" cy="50" r="46" pathLength="100" stroke-dasharray="72 100" />
+          </svg>
+          <span data-time>18:12</span>
+        </div>
+        <div class="subject">Design the spring collection</div>
+        <div class="transport">
+          ↺　<span data-playing>Ⅱ　Pause</span>　□
+        </div>
+      </>
+    )}
+    {kind === "style" && (
+      <>
+        <div class="swatches">
+          {["Sage", "Ocean", "Lavender", "Rose"].map((x) => (
+            <span>{x}</span>
+          ))}
+        </div>
+        <div class="sample">
+          <strong>Studio</strong>
+          <p>○　Review the first proofs</p>
+          <p>○　Choose a color palette</p>
+          <p>✓　Share the moodboard</p>
+        </div>
+        <div class="tools">Light　　 System　　 Dark</div>
+      </>
+    )}
+  </div>
+</div>
+<style>
+  .model {
+    container-type: inline-size;
+    transform-style: preserve-3d;
+    perspective: 900px;
+  }
+  .window {
+    background: linear-gradient(130deg, #fff, #f7faf9);
+    color: #222e31;
+    box-shadow:
+      0 0.1em 0 #bbc9c8,
+      0 0.18em 0 #a5b6b6,
+      0 0.25em 0.48em #10243313,
+      0 1.45em 3.3em #0c242a38,
+      inset 0 0 0 1px #ffffff44,
+      0 0 0 1px #21382b12;
+    border-radius: 1em;
+    font:
+      500 4.62cqw/1.4 "Segoe UI",
+      sans-serif;
+    letter-spacing: -0.012em;
+    text-align: left;
+    overflow: hidden;
+    transform: rotateY(var(--yaw, 0deg)) rotateX(var(--pitch, 0deg)) translateY(var(--lift, 0%));
+  }
+  .chrome,
+  .chips,
+  .entry,
+  .progress,
+  .swatches {
+    display: flex;
+    align-items: center;
+    gap: 0.58em;
+  }
+  .chrome {
+    padding: 0.84em 1em;
+    font-size: 1.01em;
+    gap: 0.7em;
+  }
+  .chrome svg {
+    width: 1em;
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 1.65;
+    stroke-linejoin: round;
+  }
+  .chrome :global(span[aria-hidden]) {
+    width: 1.24em !important;
+    height: 1.24em !important;
+    margin-right: -0.42em;
+  }
+  .spacer {
+    flex: 1;
+  }
+  small {
+    background: #edf0f0;
+    font-size: 0.78em;
+    padding: 0.14em 0.55em;
+    border-radius: 2em;
+  }
+  .add {
+    border-radius: 0.6em;
+    background: white;
+    border: 1px solid #e3e9e7;
+    margin: 0 0.96em 0.63em;
+    padding: 0.62em;
+    color: #59666d;
+  }
+  .entry {
+    align-items: flex-start;
+    padding: 0.55em 1.18em;
+  }
+  .entry i {
+    position: relative;
+    display: grid;
+    place-items: center;
+    border: 1px solid #bbc9c8;
+    width: 1.16em;
+    height: 1.16em;
+    border-radius: 50%;
+    font-style: normal;
+    color: transparent;
+    margin-top: 0.12em;
+  }
+  .entry > div {
+    flex: 1;
+  }
+  .done i {
+    background: #356c5b;
+    color: white;
+    border-color: transparent;
+  }
+  .done > div > span {
+    text-decoration: line-through;
+    color: #667477;
+  }
+  .chips {
+    margin-top: 0.33em;
+  }
+  .chips span {
+    font-size: 0.75em;
+    color: #57626d;
+  }
+  .chips b {
+    display: inline-block;
+    width: 0.49em;
+    height: 0.49em;
+    background: #bf4934;
+    border-radius: 50%;
+    margin-right: 0.35em;
+  }
+  .entry:nth-child(4) b {
+    background: #d09030;
+  }
+  .chips small:last-child {
+    background: #dcece6;
+    color: #285648;
+  }
+  .progress {
+    font-size: 0.74em;
+    color: #55645c;
+    margin-top: 0.35em;
+  }
+  .progress div {
+    height: 0.32em;
+    flex: 1;
+    background: linear-gradient(to right, #447866 66%, #e2ebe6 66%);
+    border-radius: 2em;
+  }
+  .foot,
+  .tools {
+    border-top: 1px solid #16242a17;
+    padding: 0.91em 1.3em;
+    margin-top: 1.25em;
+    font-size: 0.83em;
+  }
+  .foot {
+    text-align: right;
+    color: #56635e;
+  }
+  .note .window,
+  .list .window,
+  .focus .window {
+    font-size: 5.85cqw;
+  }
+  .note .window {
+    background: linear-gradient(120deg, #f6f2ff, #e4def9);
+    color: #29203e;
+  }
+  .list .window {
+    background: #fff5ce;
+    color: #44341e;
+  }
+  .writing {
+    border-top: 1px solid #0001;
+    padding: 1em 1.22em;
+    line-height: 1.8;
+  }
+  .writing em {
+    white-space: pre;
+    border-right: 1px solid currentColor;
+  }
+  .tools {
+    margin-top: 0.4em;
+  }
+  .focus .window {
+    background: linear-gradient(145deg, #28354c, #10192d);
+    color: #fff;
+    text-align: center;
+  }
+  .focus .chrome :global(span[aria-hidden]) {
+    filter: brightness(2);
+  }
+  .dial {
+    position: relative;
+    width: 48%;
+    margin: 0.4em auto 0.85em;
+    display: grid;
+    place-items: center;
+  }
+  .dial svg {
+    width: 100%;
+    transform: rotate(-90deg);
+    fill: none;
+    stroke: #ffffff20;
+    stroke-width: 4;
+  }
+  .dial circle + circle {
+    stroke: #aacbff;
+    stroke-linecap: round;
+  }
+  .dial span {
+    position: absolute;
+    font-size: 2.15em;
+    letter-spacing: -0.055em;
+    font-variant-numeric: tabular-nums;
+  }
+  .subject,
+  .transport {
+    font-size: 0.84em;
+  }
+  .transport {
+    padding: 1.6em 0 1.9em;
+  }
+  .transport span {
+    background: #b9d7ff;
+    color: #132035;
+    padding: 0.54em 1.2em;
+    border-radius: 2em;
+    font-weight: 600;
+  }
+  .swatches {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    margin: 1em;
+  }
+  .swatches span {
+    padding: 0.45em 0.7em;
+    border-radius: 0.5em;
+    background: #edf0ef;
+  }
+  .swatches span:before {
+    content: "";
+    display: inline-block;
+    background: #467a6b;
+    width: 0.65em;
+    height: 0.65em;
+    border-radius: 50%;
+    margin-right: 0.55em;
+  }
+  .swatches span:nth-child(2):before {
+    background: #3877a6;
+  }
+  .swatches span:nth-child(3):before {
+    background: #7862b4;
+  }
+  .swatches span:nth-child(4):before {
+    background: #b55870;
+  }
+  .sample {
+    background: var(--sample, #e2efe9);
+    margin: 1em;
+    padding: 1em;
+    border-radius: 0.7em;
+  }
+  .sample p {
+    margin: 0.65em 0;
+    font-size: 0.92em;
+  }
+  [data-pointer] {
+    position: absolute;
+    top: 55%;
+    left: 60%;
+    width: 1.6em;
+    fill: #142f28;
+    stroke: white;
+    stroke-width: 1.3;
+    filter: drop-shadow(1px 2px 2px #1234);
+    opacity: 0;
+  }
+</style>
