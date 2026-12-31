@@ -28,6 +28,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- Combined the website’s focus and break previews into one compact timer.
+
 - Rebuilt the website previews with animated tasks, sticky notes, focus sessions and theme changes. Added playback controls and a Microsoft Store link.
 
 - **Onboarding Welcome 3D Logo (`#82`):** Replaced the settle-only onboarding mark and rounded-square fallback container with a continuously rotating, studio-lit Satin Sage Enamel 3D Dewdrop logo on a transparent canvas (`18s` Y-axis rotation, `6s` gentle float, staged `0.0–1.0s` intro choreography, Light/Dark theme adaptation, `visibilitychange` pause, GPU resource cleanup, and clean transparent SVG fallback for reduced motion or WebGL unavailability).
