@@ -1,0 +1,89 @@
+---
+import Widget from "./Widget.astro";
+import Mark from "./Mark.astro";
+---
+<div class="showcase" data-film data-download>
+  <div class="stage" aria-hidden="true">
+    <Widget kind="tasks" />
+    <Widget kind="note" />
+    <Widget kind="focus" />
+    <div class="gem" data-gem><Mark size={80} /></div>
+  </div>
+  <div class="controls" role="group" aria-label="Download widget preview" hidden>
+    {["Tasks","Notes","Focus"].map((name,i) => (
+      <button type="button" data-scene={i} aria-pressed={i===0?"true":"false"}>{name}</button>
+    ))}
+    <button type="button" data-stop aria-label="Pause widget preview">
+      <svg width="14" height="14" viewBox="0 0 14 14" fill="currentColor" aria-hidden="true">
+        <path d="M3 1h3v12H3zM8 1h3v12H8z"/>
+      </svg>
+    </button>
+    <button type="button" data-play aria-label="Play widget preview" hidden>
+      <svg width="14" height="14" viewBox="0 0 14 14" fill="currentColor" aria-hidden="true">
+        <path d="M3 1 13 7 3 13Z"/>
+      </svg>
+    </button>
+  </div>
+</div>
+<style>
+  .showcase {width:100%; max-width:430px; min-width:0; margin:auto; container-type:inline-size;}
+  .stage {display:grid;place-items:center;position:relative;aspect-ratio:1.06;perspective:1050px;}
+  .stage :global(.model) {position:absolute; width:65%; transform-origin:center;}
+  .stage :global(.note) {transform: translate(36%, -5%) scale(.72) rotate(9deg);}
+  .stage :global(.focus) {transform: translate(-36%, 5%) scale(.72) rotate(-9deg);}
+  .stage :global(.tasks) {z-index:4;}
+  .gem {
+    position:absolute;
+    left:-2%;
+    top:-5%;
+    z-index:20;
+    width:20%;
+    aspect-ratio:1;
+    filter:drop-shadow(0 10px 9px #133c3740);
+    pointer-events:none;
+  }
+  :global([data-theme='dark']) .gem {filter: brightness(1.6) drop-shadow(0 10px 9px #06141155);}
+  .gem :global(canvas),.gem :global(span) {width:100%!important;height:100%!important;}
+  .gem:has(canvas) :global(span) {display:none!important;}
+  .controls:not([hidden]) {
+    margin:18px auto 0;
+    width:fit-content;
+    max-width:100%;
+    display:flex;
+    align-items:center;
+    gap:2px;
+    padding:4px;
+    border:1px solid #ffffff9c;
+    background:#f7fffbf5;
+    border-radius:40px;
+    box-shadow:0 6px 22px #0d32252b;
+  }
+  button {
+    position:relative;
+    font:inherit;
+    font-size:clamp(12px,4cqw,14px);
+    font-weight:600;
+    padding:0 min(4cqw,16px);
+    min-height:38px;
+    border:0;
+    border-radius:30px;
+    background:transparent;
+    color:#15453c;
+    cursor:pointer;
+    overflow:hidden;
+  }
+  button:hover {background:#d7eee3;}
+  button[aria-pressed="true"] {color:white;background:#164e41;}
+  button[aria-pressed="true"]::after {
+    content:""; position:absolute; bottom:4px; left:20%; width:60%;
+    height:2px; background:#a0eace; transform-origin:left; transform:scaleX(var(--progress,0));
+  }
+  button:focus-visible {outline:2px solid #104538;outline-offset:1px;}
+  button:not([data-scene]) {padding:0;width:38px;background:#dfefe7;}
+  button svg {margin:auto;}
+  @container (max-width:285px) {
+    button {padding-inline:2.5cqw;}
+    .stage :global(.model) {width:69%;}
+    .gem {left:-5%;}
+  }
+</style>

@@ -1,3 +1,4 @@
+import { downloadStage, sceneLength } from "./download-stage";
 import { springEase, seg, ioEase } from "./motion-core";
 
 function required(selector: string, parent: ParentNode = document) {
@@ -12,6 +13,8 @@ let renderLogo: ((phase: number) => void) | undefined;
 function makeFilm(el: HTMLElement) {
   const models = Array.from(el.querySelectorAll<HTMLElement>(".model"));
   const find = (s: string) => el.querySelector<HTMLElement>(s);
+  const deck = el.hasAttribute("data-download") ? downloadStage(el, models) : null;
+  const duration = deck ? sceneLength * models.length : 8;
   const hero = el.contains(poster);
   const stop = required("[data-stop]", el),
     play = required("[data-play]", el);
@@ -32,8 +35,10 @@ function makeFilm(el: HTMLElement) {
     last = 0,
     visible = false,
     paused = reduced.matches;
-  function draw(t: number) {
-    const phase = (t * Math.PI) / 4;
+  function draw(position: number) {
+    deck?.draw(position, paused);
+    const t = deck ? position % sceneLength : position;
+    const phase = (t * Math.PI) / (deck ? sceneLength / 2 : 4);
     const checked = t >= 2.1 && t < 6.8;
     const pulse = springEase(seg(t, 2, 2.7)) - ioEase(seg(t, 6.7, 7.5));
     models.forEach((m, i) => {
@@ -93,7 +98,7 @@ function makeFilm(el: HTMLElement) {
   }
   function loop(now: number) {
     if (now - last >= 1000 / 40) {
-      seconds = (seconds + (last ? (now - last) / 1000 : 0)) % 8;
+      seconds = (seconds + (last ? (now - last) / 1000 : 0)) % duration;
       last = now;
       draw(seconds);
     }
@@ -102,6 +107,8 @@ function makeFilm(el: HTMLElement) {
   function sync() {
     cancelAnimationFrame(frame);
     last = 0;
+    if (deck && paused)
+      models.forEach((model) => model.getAnimations().forEach((animation) => animation.cancel()));
     stop.hidden = paused;
     play.hidden = !paused;
     if (
@@ -133,10 +140,30 @@ function makeFilm(el: HTMLElement) {
   };
   play.onclick = () => {
     paused = false;
-    seconds = 0;
+    if (!deck) seconds = 0;
     sync();
     stop.focus({ preventScroll: true });
   };
+  if (deck) {
+    deck.buttons.forEach((button, i) => {
+      button.onclick = () => {
+        const from = models.map((model) => getComputedStyle(model).transform);
+        seconds = sceneLength * i;
+        last = 0;
+        draw(seconds);
+        if (!paused && !reduced.matches) {
+          models.forEach((model, index) => {
+            model.getAnimations().forEach((animation) => animation.cancel());
+            model.animate([{ transform: from[index] }, { transform: model.style.transform }], {
+              duration: 520,
+              easing: "cubic-bezier(.2,.86,.26,1.08)",
+            });
+          });
+        }
+      };
+    });
+    deck.draw(0, paused);
+  }
   return {
     el,
     restart() {
@@ -146,7 +173,7 @@ function makeFilm(el: HTMLElement) {
     seek(t: number) {
       paused = true;
       sync();
-      draw(t % 8);
+      draw(t % duration);
     },
   };
 }

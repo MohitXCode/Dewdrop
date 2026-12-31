@@ -477,3 +477,42 @@ test("focus preview uses a single clock and stays compact in both modes", async 
     await expect(clock).toHaveText("18:45");
   }
 });
+
+test("download preview rotates through live widgets and supports reduced motion", async ({
+  page,
+}) => {
+  await page.goto("./?d3review=1#download");
+  const stage = page.locator("[data-download]");
+  await stage.scrollIntoViewIfNeeded();
+  const seek = (t: number) =>
+    page.evaluate(
+      (t) =>
+        (window as unknown as { d3Motion: { renderAt: (time: number) => void } }).d3Motion.renderAt(
+          t,
+        ),
+      t,
+    );
+  const pose = () => stage.locator(".tasks").evaluate((el) => el.getAttribute("style"));
+  await seek(0);
+  const initial = await pose();
+  await seek(2.4);
+  await expect(stage.locator("[data-count]")).toHaveText("3");
+  await expect(stage.locator("[data-cleared]")).toHaveText("2");
+  await seek(9);
+  await expect(stage.locator("[data-scene='1']")).toHaveAttribute("aria-pressed", "true");
+  await expect(stage.locator("[data-type]")).toHaveText(/^More/);
+  await seek(14);
+  await expect(stage.locator("[data-time]")).toHaveText("18:10");
+  await seek(18);
+  expect(await pose()).toBe(initial);
+  await seek(0.5);
+  await expect(stage.locator("[data-count]")).toHaveText("4");
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.goto("./#download");
+  await expect(stage.locator("canvas")).toHaveCount(0);
+  await stage.getByRole("button", { name: "Notes", exact: true }).press("Enter");
+  await expect(stage.locator("[data-scene='1']")).toHaveAttribute("aria-pressed", "true");
+  await stage.getByRole("button", { name: "Play widget preview" }).click();
+  await stage.getByRole("button", { name: "Pause widget preview" }).click();
+  await expect(stage.getByRole("button", { name: "Play widget preview" })).toBeFocused();
+});
