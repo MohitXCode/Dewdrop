@@ -577,3 +577,31 @@ test("theme tour yields to manual selection and widget dragging", async ({ page 
   await page.waitForTimeout(6100);
   await expect(scene).toHaveAttribute("data-weather", "arctic-frost");
 });
+
+test("focus countdown plays and pauses, and each data topic has its own illustration", async ({
+  page,
+}) => {
+  await page.goto("./#ch-focus-title");
+  const play = page.locator("#play-focus");
+  await play.click();
+  await expect(page.locator("#fs-ring-clock")).toHaveText("18:44");
+  await play.click();
+  await expect(play).toHaveAccessibleName("Start preview timer");
+  const panel = page.locator(".features-pair .privacy");
+  const mark = panel.locator(".symbol > span");
+  await expect(mark).toBeVisible();
+  for (const [i, word] of ["analytics", "Markdown", "MIT"].entries()) {
+    await panel
+      .locator("button")
+      .nth(i + 1)
+      .click();
+    await expect(mark).toBeHidden();
+    await expect(panel.locator(".symbol > svg > path").nth(i)).toBeVisible();
+    await expect(panel.locator("p:visible")).toContainText(word);
+  }
+  await page.setViewportSize({ width: 320, height: 800 });
+  const rows = await panel
+    .locator("button")
+    .evaluateAll((buttons) => new Set(buttons.map((b) => (b as HTMLElement).offsetTop)).size);
+  expect(rows).toBe(1);
+});

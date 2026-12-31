@@ -1,0 +1,594 @@
+---
+import { SITE } from "../data/site";
+import Mark from "./Mark.astro";
+const base = import.meta.env.BASE_URL.replace(/\/?$/, "/");
+const details = [
+  [
+    "Storage",
+    "Tasks, notes, attachments and focus logs live in your local app folder. Dewdrop uses SQLite on Windows.",
+  ],
+  [
+    "Offline",
+    "Work without an account or connection. No cloud sync, analytics or background update checks.",
+  ],
+  [
+    "Backups",
+    "Export JSON backups or readable Markdown. Preview a restore and keep automatic recovery snapshots.",
+  ],
+  [
+    "Code",
+    "Dewdrop is built with Rust and Tauri. Inspect the source, database migrations and tests under the MIT license.",
+  ],
+];
+const traces = [
+  "M-10 54H77L155 99H208",
+  "M-10 90H45L141 145H208",
+  "M-10 228H74L153 182H214",
+  "M40 328L187 243V200",
+  "M160 330L228 290V208",
+  "M-10 175H64L113 147",
+];
+---
+<div class="container features-pair">
+  <section class="section focus-section" id="fs-ring-card" aria-labelledby="ch-focus-title">
+    <svg class="ribbons" viewBox="0 0 1100 340" preserveAspectRatio="none" aria-hidden="true">
+      <defs>
+        <linearGradient id="silk">
+          <stop stop-color="currentColor" stop-opacity="0"/>
+          <stop offset=".46" stop-color="currentColor" stop-opacity=".65"/>
+          <stop offset=".8" stop-color="currentColor" stop-opacity=".16"/>
+          <stop offset="1" stop-color="currentColor" stop-opacity=".85"/>
+        </linearGradient>
+      </defs>
+      {Array.from({length:40},(_,i)=>
+        <path d={`M0 ${240+i*4} C390 ${420+i*4} 410 ${40+i*9} 680 ${195+i*2} S965 ${25+i*6} 1160 ${40-i*2}`} stroke="url(#silk)" fill="none" stroke-width=".8"/>
+      )}
+    </svg>
+    <div class="copy">
+      <span class="eyebrow" id="fs-ring-label" aria-live="polite">Focus session</span>
+      <h2 id="ch-focus-title">One task <em>at a time.</em></h2>
+      <p>Start a timer on any task. Your widgets stay in sync, and Insights tracks your focus time.</p>
+      <button type="button" id="fs-ring-toggle" hidden>Preview break</button>
+    </div>
+    <div class="dial">
+      <svg viewBox="0 0 240 240" aria-hidden="true" fill="none">
+        {Array.from({length:120},(_,i)=><path d={i%5?"M120 3v5":"M120 1v11"} transform={`rotate(${i*3} 120 120)`} stroke="currentColor" opacity={i%5?.45:1} stroke-width={i%5?1:2}/>)}
+        <circle cx="120" cy="120" r="99" stroke="#ffffff25" stroke-width="4"/>
+        <circle id="fs-ring-arc" cx="120" cy="120" r="99" pathLength="100" stroke="currentColor" stroke-width="4" stroke-linecap="round" stroke-dasharray="100" stroke-dashoffset="25" transform="rotate(-90 120 120)"/>
+      </svg>
+      <div class="readout">
+        <strong id="fs-ring-clock" class="tnum">18:45</strong>
+        <span id="fs-task">Design the spring collection</span>
+        <button type="button" id="play-focus" aria-label="Start preview timer" hidden>
+          <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M7 4L20 12L7 20Z"/></svg>
+        </button>
+      </div>
+    </div>
+  </section>
+
+  <section class="section privacy" aria-labelledby="ch-privacy-title" data-layer="0">
+    <div class="copy">
+      <span class="eyebrow">Local by design</span>
+      <h2 id="ch-privacy-title">Your data <em>stays close.</em></h2>
+      <div class="options" role="group" aria-label="Explore local data features">
+        {details.map(([title],i)=><button type="button" aria-pressed={i===0} aria-controls="detail-text">{title}</button>)}
+      </div>
+      <div id="detail-text" aria-live="polite">
+        {details.map(([,detail],i)=><p hidden={i!==0}>{detail}</p>)}
+      </div>
+      <div class="links">
+        <a href={SITE.repoUrl} target="_blank" rel="noopener noreferrer">GitHub</a>
+        <a href={SITE.docsUrl} target="_blank" rel="noopener noreferrer">Documentation</a>
+        <a href={`${base}privacy/`}>Privacy summary</a>
+      </div>
+    </div>
+    <div class="board" aria-hidden="true">
+      <svg viewBox="0 0 500 320" fill="none">
+        <defs>
+          <linearGradient id="chip-edge" x2="1" y2="0"><stop stop-color="#214c45"/><stop offset=".2" stop-color="#66ab95"/><stop offset=".49" stop-color="#2e7162"/><stop offset=".52" stop-color="#114639"/><stop offset=".83" stop-color="#418575"/><stop offset="1" stop-color="#16392f"/></linearGradient>
+          <linearGradient id="chip-top" x2=".4" y2="1"><stop stop-color="#ffffff"/><stop offset=".65" stop-color="#d7f3e7"/><stop offset="1" stop-color="#92cdbb"/></linearGradient>
+          <path id="chip" d="M233 -58Q250 -68 267 -58L355 -9Q371 0 355 9L267 58Q250 68 233 58L145 9Q129 0 145 -9Z"/>
+        </defs>
+        {[false,true].map(mirror=><g transform={mirror?"translate(500 0) scale(-1 1)":undefined}>
+          {traces.map((d,i)=><g>
+            <path d={d} stroke="currentColor" opacity=".32"/>
+            <path class="signal" d={d} stroke="currentColor" pathLength="100" stroke-dasharray="11 100" stroke-width="2" style={`animation-delay:-${i*.58}s`}/>
+          </g>)}
+          <circle cx="77" cy="54" r="3" fill="currentColor"/><circle cx="113" cy="147" r="4" fill="currentColor"/>
+          <circle cx="74" cy="228" r="3" fill="currentColor"/>
+        </g>)}
+        {[221,190,159,128].map((y,i)=>
+          <g transform={`translate(0 ${y})`}>
+            <g class="plate">
+              <path d="M137 0H363V14Q363 19 355 23L267 72Q250 82 233 72L145 23Q137 19 137 14Z" fill="url(#chip-edge)"/>
+              <use href="#chip" fill={i===3?"url(#chip-top)":"#316f60"} stroke="#effff8" stroke-width="1.5"/>
+              <path d="M278 60l12 -7" stroke="#acffe1" stroke-width="3" stroke-linecap="round"/>
+            </g>
+          </g>)}
+      </svg>
+      <div class="symbol">
+        <Mark size={62}/>
+        <svg viewBox="0 0 24 24" stroke="currentColor" fill="none" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M2 2l20 20M5 5a16 16 0 0 0-3 2m7-3a16 16 0 0 1 13 3M5 11a11 11 0 0 1 4-2m4 0a11 11 0 0 1 6 2M9 15a5 5 0 0 1 6 0m-3 4v1"/>
+          <path d="M4 10a8 8 0 1 1 1 7M4 4v6h6m2-3v5l4 2"/>
+          <path d="m7 7-5 5 5 5m10-10 5 5-5 5M14 4l-4 16"/>
+        </svg>
+      </div>
+    </div>
+  </section>
+</div>
+<script>
+  const find = (s: string) => document.querySelector<HTMLElement>(s)!;
+  const preview = find("#fs-ring-card"),
+    toggle = find("#fs-ring-toggle"),
+    play = find("#play-focus");
+  const motion = matchMedia("(prefers-reduced-motion: reduce)");
+  let resting = false,
+    seconds = 1125,
+    deadline = 0,
+    timer: number | undefined;
+  function draw() {
+    find("#fs-ring-clock").textContent = [Math.floor(seconds / 60), seconds % 60]
+      .map((v) => String(v).padStart(2, "0"))
+      .join(":");
+    find("#fs-ring-arc").setAttribute(
+      "stroke-dashoffset",
+      String(100 - seconds / (resting ? 3 : 15)),
+    );
+  }
+  function setPlaying(run: boolean) {
+    clearInterval(timer);
+    timer = undefined;
+    if (run) {
+      if (!seconds) seconds = resting ? 300 : 1125;
+      deadline = Date.now() + seconds * 1000;
+      draw();
+      timer = window.setInterval(() => {
+        seconds = Math.max(0, Math.ceil((deadline - Date.now()) / 1000));
+        draw();
+        if (!seconds) setPlaying(false);
+      }, 1000);
+    }
+    play.setAttribute("aria-label", run ? "Pause preview timer" : "Start preview timer");
+    find("#play-focus path").setAttribute(
+      "d",
+      run ? "M5 5h5v14H5zM14 5h5v14h-5z" : "M7 4L20 12L7 20Z",
+    );
+  }
+  play.hidden = toggle.hidden = false;
+  play.onclick = () => setPlaying(timer === undefined);
+  toggle.onclick = () => {
+    setPlaying(false);
+    resting = preview.classList.toggle("resting");
+    seconds = resting ? 300 : 1125;
+    toggle.textContent = resting ? "Back to focus" : "Preview break";
+    find("#fs-ring-label").textContent = resting ? "Short break" : "Focus session";
+    find("#fs-task").textContent = resting ? "Rest your eyes" : "Design the spring collection";
+    draw();
+    if (!motion.matches)
+      find(".readout").animate(
+        [
+          { transform: "scale(.9)", opacity: 0.45 },
+          { transform: "scale(1)", opacity: 1 },
+        ],
+        { duration: 420 },
+      );
+  };
+  const panel = find(".features-pair .privacy");
+  const observer = new IntersectionObserver((entries) => {
+    for (const entry of entries) entry.target.classList.toggle("in-view", entry.isIntersecting);
+  });
+  observer.observe(preview);
+  observer.observe(panel);
+  const tabs = panel.querySelectorAll("button");
+  tabs.forEach(
+    (btn, i) =>
+      (btn.onclick = () => {
+        panel.dataset.layer = String(i);
+        tabs.forEach((b, k) => b.setAttribute("aria-pressed", String(i === k)));
+        panel.querySelectorAll("p").forEach((p, k) => (p.hidden = i !== k));
+        if (!motion.matches) {
+          panel
+            .querySelectorAll(".plate")
+            .forEach((el, k) =>
+              el.animate(
+                [
+                  { transform: "translateY(0)" },
+                  { transform: "translateY(" + -7 * k + "px)" },
+                  { transform: "translateY(0)" },
+                ],
+                { duration: 750, easing: "ease-in-out" },
+              ),
+            );
+          find(".board .symbol").animate(
+            [{ translate: "0 0" }, { translate: "0 -7%" }, { translate: "0 0" }],
+            { duration: 750, easing: "ease-in-out" },
+          );
+        }
+      }),
+  );
+</script>
+<style>
+  .features-pair {
+    display: grid;
+    gap: 20px;
+    padding-block: clamp(32px, 5vw, 72px);
+  }
+  .features-pair section {
+    position: relative;
+    isolation: isolate;
+    border-radius: 30px;
+    overflow: clip;
+    display: grid;
+    grid-template-columns: 54% 46%;
+    align-items: center;
+    padding: 0;
+  }
+  .focus-section {
+    --accent: #b9ddff;
+    background:
+      radial-gradient(ellipse at 81% 65%, #395aa1, transparent 52%),
+      linear-gradient(115deg, #091321, #182957);
+    color: white;
+  }
+  .focus-section.resting {
+    --accent: #afffe0;
+    background:
+      radial-gradient(ellipse at 81% 65%, #378272, transparent 52%),
+      linear-gradient(115deg, #071e20, #144339);
+  }
+  .ribbons {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    z-index: -1;
+    color: var(--accent);
+  }
+  .copy {
+    padding: 38px 0 38px 11%;
+  }
+  .eyebrow {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    text-transform: uppercase;
+    letter-spacing: 0.17em;
+    font-size: 11px;
+    font-weight: 650;
+    color: var(--accent);
+  }
+  .eyebrow:before {
+    content: "";
+    width: 7px;
+    height: 7px;
+    border-radius: 50%;
+    background: currentColor;
+    box-shadow: 0 0 12px currentColor;
+  }
+  .features-pair h2 {
+    font-size: clamp(32px, 3.5vw, 48px);
+    line-height: 1.08;
+    letter-spacing: -0.055em;
+    font-weight: 600;
+    color: inherit;
+    margin: 16px 0;
+  }
+  .features-pair h2 em {
+    color: var(--accent);
+  }
+  p {
+    margin: 0;
+    font-size: 16px;
+    line-height: 1.5;
+    max-width: 43ch;
+    text-wrap: pretty;
+  }
+  .focus-section p {
+    color: #e1ecfc;
+  }
+  button {
+    border: 0;
+    font: inherit;
+    font-size: 14px;
+    font-weight: 600;
+    color: inherit;
+    border-radius: 30px;
+    cursor: pointer;
+    background: transparent;
+  }
+  button:hover {
+    filter: brightness(1.12);
+  }
+  button:focus-visible {
+    outline: 3px solid currentColor;
+    outline-offset: 4px;
+  }
+  #fs-ring-toggle {
+    margin-top: 23px;
+    background: var(--accent);
+    color: #10223a;
+    padding: 12px 20px;
+  }
+  #fs-ring-toggle:focus-visible {
+    outline-color: white;
+  }
+  #fs-ring-toggle:after {
+    content: " →";
+    margin-left: 8px;
+  }
+  .dial {
+    position: relative;
+    display: grid;
+    place-items: center;
+    width: min(71%, 266px);
+    aspect-ratio: 1;
+    margin: 30px auto;
+    container-type: inline-size;
+    color: var(--accent);
+    border-radius: 50%;
+    background: radial-gradient(circle at 38% 20%, #ffffff10, transparent 65%), #061223b8;
+    box-shadow:
+      0 15px 42px #020f284d,
+      0 0 0 9px #ffffff09,
+      0 0 0 10px #ffffff26;
+    backdrop-filter: blur(16px);
+  }
+  .dial > svg {
+    pointer-events: none;
+    width: 100%;
+    position: absolute;
+  }
+  #fs-ring-arc {
+    filter: drop-shadow(0 0 4px currentColor);
+  }
+  .readout {
+    display: grid;
+    justify-items: center;
+    text-align: center;
+    gap: 3cqw;
+    color: white;
+  }
+  #fs-ring-clock {
+    font-size: 19cqw;
+    letter-spacing: -0.06em;
+    font-weight: 540;
+    line-height: 1;
+  }
+  #fs-task {
+    font-size: 5.7cqw;
+    line-height: 1.18;
+    width: 58cqw;
+    min-height: 2.36em;
+    text-wrap: balance;
+  }
+  #play-focus {
+    background: var(--accent);
+    width: max(32px, 15cqw);
+    aspect-ratio: 1;
+    color: #122543;
+    padding: 3cqw;
+  }
+  #play-focus svg {
+    display: block;
+    width: 100%;
+    height: 100%;
+  }
+  #play-focus:focus-visible {
+    outline-color: white;
+  }
+  .privacy {
+    --accent: #236754;
+    color: #132e29;
+    background: linear-gradient(115deg, #f2f8f4, #daeee6);
+    border: 1px solid #54887526;
+  }
+  .privacy .copy {
+    padding-block: 42px;
+  }
+  .options,
+  .links {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 6px;
+  }
+  .options button {
+    padding: 8px 14px;
+    border: 1px solid #1b50482e;
+    font-size: 13px;
+  }
+  .options button[aria-pressed="true"] {
+    background: #194d42;
+    color: white;
+  }
+  .options button:focus-visible {
+    outline-color: #194d42;
+  }
+  #detail-text {
+    margin: 16px 0;
+    display: grid;
+  }
+  #detail-text p {
+    grid-area: 1/1;
+    color: #334f47;
+  }
+  #detail-text [hidden] {
+    display: block;
+    visibility: hidden;
+  }
+  .links {
+    gap: 9px 18px;
+    font-weight: 550;
+    font-size: 14px;
+  }
+  .links a {
+    color: #185f4b;
+    text-decoration: underline;
+    text-underline-offset: 4px;
+  }
+  .board {
+    position: relative;
+    aspect-ratio: 500/320;
+    width: 100%;
+    color: var(--accent);
+    background:
+      radial-gradient(ellipse 29% 10% at 50% 87%, #17483755, transparent),
+      radial-gradient(ellipse closest-side, #ffffffb0, transparent);
+  }
+  .board > svg {
+    display: block;
+    width: 100%;
+    height: 100%;
+    mask-image: linear-gradient(90deg, transparent, #000 18%, #000 90%, transparent);
+  }
+  .symbol {
+    position: absolute;
+    inset: 0;
+    display: grid;
+    place-items: center;
+    padding-bottom: 13%;
+    pointer-events: none;
+  }
+  .symbol > svg {
+    width: 11%;
+    transform: scaleY(0.75);
+  }
+  .symbol :global(span) {
+    width: 13% !important;
+    height: auto !important;
+    transform: scaleY(0.78);
+  }
+  .symbol :global(span svg) {
+    width: 100%;
+  }
+  .symbol path {
+    display: none;
+  }
+
+  .privacy[data-layer="0"] .symbol > svg,
+  .privacy:not([data-layer="0"]) .symbol :global(span) {
+    display: none !important;
+  }
+  [data-layer="1"] .symbol path:nth-child(1),
+  [data-layer="2"] .symbol path:nth-child(2),
+  [data-layer="3"] .symbol path:nth-child(3) {
+    display: block;
+  }
+  @media (prefers-reduced-motion: no-preference) {
+    .ribbons {
+      animation: breathe 8s ease-in-out infinite alternate;
+    }
+    section:not(.in-view) .signal,
+    section:not(.in-view) .ribbons {
+      animation-play-state: paused;
+    }
+    .signal {
+      animation: flow 4s linear infinite;
+    }
+    #fs-ring-arc {
+      transition: stroke-dashoffset 0.65s ease;
+    }
+    .resting .ribbons {
+      mask-image: linear-gradient(to right, transparent 5%, black 68%);
+      scale: 1 -1;
+    }
+    button {
+      transition:
+        background 0.25s,
+        scale 0.25s;
+    }
+    button:hover {
+      scale: 1.04;
+    }
+  }
+  @keyframes flow {
+    from {
+      stroke-dashoffset: 11;
+    }
+    to {
+      stroke-dashoffset: -100;
+    }
+  }
+  @keyframes breathe {
+    to {
+      transform: translateY(9%) scaleY(1.3);
+    }
+  }
+  @media (max-width: 960px) {
+    .copy {
+      padding-left: 7%;
+    }
+    .features-pair h2 {
+      font-size: 30px;
+    }
+    .options button {
+      padding: 8px 9px;
+    }
+    p {
+      font-size: 15px;
+    }
+  }
+  @media (max-width: 740px) {
+    .features-pair section {
+      grid-template-columns: 1fr;
+      border-radius: 23px;
+    }
+    .copy,
+    .privacy .copy {
+      padding: 24px 20px 0;
+    }
+    .features-pair h2 {
+      font-size: clamp(23px, 6.9vw, 33px);
+      margin: 10px 0;
+    }
+    p {
+      font-size: 14px;
+      line-height: 1.4;
+    }
+    #fs-ring-toggle {
+      margin-top: 12px;
+      padding: 9px 14px;
+      font-size: 13px;
+    }
+    .dial {
+      width: 174px;
+      margin: 20px auto 23px;
+    }
+    #fs-task {
+      font-size: 11px;
+    }
+    .board {
+      max-width: 410px;
+      margin: auto;
+    }
+    .options {
+      gap: 4px;
+    }
+    .options button {
+      font-size: 12px;
+      padding: 8px;
+    }
+    .links {
+      font-size: 12px;
+      gap: 10px;
+    }
+    .ribbons {
+      height: 66%;
+      top: auto;
+    }
+  }
+  @media (max-width: 365px) {
+    .options button {
+      padding: 8px 5px;
+      font-size: 11px;
+    }
+    .privacy .copy {
+      padding-inline: 15px;
+    }
+  }
+  #ch-focus-title,
+  #ch-privacy-title {
+    scroll-margin-top: 145px;
+  }
+</style>

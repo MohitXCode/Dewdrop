@@ -9,6 +9,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- Added a working focus and break countdown and an interactive local storage diagram to the website.
+
 - Reworked the website theme preview with a six-second tour, animated weather and reflections, a draggable glass widget, keyboard navigation, and local photo previews.
 
 - Added a pausable, animated Tasks, Notes, and Focus preview to the website download section.

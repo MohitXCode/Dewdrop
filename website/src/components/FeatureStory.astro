@@ -1,8 +1,6 @@
 ---
 import Widget from "./Widget.astro";
-import { SITE } from "../data/site";
-
-const base = import.meta.env.BASE_URL.replace(/\/?$/, "/");
+import FeaturePanels from "./FeaturePanels.astro";
 ---
 
 <!-- Chapter 1: Quick Capture (Studio Mist band) -->
@@ -72,79 +70,7 @@ const base = import.meta.env.BASE_URL.replace(/\/?$/, "/");
   </div>
 </section>
 
-<!-- Chapter 3: Focus & Insights -->
-<section class="section band-mist focus-section" aria-labelledby="ch-focus-title">
-  <div class="container chapter-grid">
-    <div class="chapter-copy reveal">
-      <h2 id="ch-focus-title">One task <em>at a time.</em></h2>
-      <p>
-        Start a timer on any task. Your widgets stay in sync, and Insights
-        tracks your focus time.
-      </p>
-    </div>
-
-    <div class="chapter-media reveal">
-      <div class="focus-preview" id="fs-ring-card">
-        <div class="dial">
-          <svg viewBox="0 0 120 120" aria-hidden="true">
-            <circle cx="60" cy="60" r="55" stroke="#ffffff26" />
-            <circle id="fs-ring-arc" cx="60" cy="60" r="55" pathLength="100"
-              stroke="currentColor" stroke-linecap="round" stroke-dasharray="100"
-              stroke-dashoffset="25" transform="rotate(-90 60 60)" />
-          </svg>
-          <strong class="tnum" id="fs-ring-clock">18:45</strong>
-        </div>
-        <div>
-          <span id="fs-ring-label" aria-live="polite">Focus session</span>
-          <strong id="fs-task">Design the spring collection</strong>
-          <button type="button" id="fs-ring-toggle" aria-controls="fs-ring-card" hidden>
-            Preview break
-          </button>
-        </div>
-      </div>
-    </div>
-  </div>
-</section>
-
-<!-- Chapter 4: Local Storage & Open Source (Gallery White band) -->
-<section class="section band-white chapter-section" aria-labelledby="ch-privacy-title">
-  <div class="container chapter-grid chapter-reverse">
-    <div class="chapter-copy reveal">
-      <h2 id="ch-privacy-title">Your data <em>stays close.</em></h2>
-      <p>
-        Built with Rust, Tauri and local SQLite—no accounts, no telemetry and
-        no cloud sync. Export versioned JSON backups or readable Markdown any
-        time.
-      </p>
-      <p class="chapter-links">
-        <a class="gallery-link" href={SITE.repoUrl} target="_blank" rel="noopener noreferrer">GitHub</a>
-        <a class="gallery-link" href={SITE.docsUrl} target="_blank" rel="noopener noreferrer">Documentation</a>
-        <a class="gallery-link" href={`${base}privacy/`}>Privacy summary</a>
-      </p>
-    </div>
-
-    <div class="chapter-media chapter-card-mist reveal">
-      <div class="local-grid">
-        <div class="local-item">
-          <strong>SQLite on Windows</strong>
-          <span>Tasks, notes, focus logs and attachments stay in your local app directory.</span>
-        </div>
-        <div class="local-item">
-          <strong>Zero network calls</strong>
-          <span>Works completely offline with no background update pings or analytics.</span>
-        </div>
-        <div class="local-item">
-          <strong>Safe backups</strong>
-          <span>Preview before restoring and keep automatic recovery snapshots.</span>
-        </div>
-        <div class="local-item">
-          <strong>MIT Open Source</strong>
-          <span>Inspect every migration, IPC command and test on GitHub.</span>
-        </div>
-      </div>
-    </div>
-  </div>
-</section>
+<FeaturePanels/>
 
 <script>
   const qcInput = document.getElementById("qc-live-input") as HTMLInputElement | null;
@@ -194,24 +120,6 @@ const base = import.meta.env.BASE_URL.replace(/\/?$/, "/");
     wsBtn.textContent = split ? "Separate windows" : "Stack windows";
   });
 
-  const preview = document.getElementById("fs-ring-card");
-  const toggle = document.getElementById("fs-ring-toggle");
-  const label = document.getElementById("fs-ring-label");
-  const clock = document.getElementById("fs-ring-clock");
-  const task = document.getElementById("fs-task");
-  const arc = document.getElementById("fs-ring-arc");
-
-  if (preview && toggle && label && clock && task && arc) {
-    toggle.hidden = false;
-    toggle.addEventListener("click", () => {
-      const resting = preview.classList.toggle("resting");
-      toggle.textContent = resting ? "Back to focus" : "Preview break";
-      label.textContent = resting ? "Short break" : "Focus session";
-      task.textContent = resting ? "Rest your eyes" : "Design the spring collection";
-      clock.textContent = resting ? "05:00" : "18:45";
-      arc.setAttribute("stroke-dashoffset", resting ? "0" : "25");
-    });
-  }
 </script>
 
 <style>
@@ -255,12 +163,6 @@ const base = import.meta.env.BASE_URL.replace(/\/?$/, "/");
     background: var(--bg-muted);
   }
 
-  .chapter-links {
-    margin-top: 18px !important;
-    display: flex;
-    flex-wrap: wrap;
-    gap: 20px;
-  }
 
   .chapter-card {
     background: var(--bg-elevated);
@@ -389,144 +291,6 @@ const base = import.meta.env.BASE_URL.replace(/\/?$/, "/");
 
   .shot-fig :global(.model){width:100%;max-width:300px}
 
-  .focus-section {
-    padding-block: clamp(32px, 4vw, 56px);
-  }
-
-  .focus-section .chapter-copy p {
-    line-height: 1.5;
-    max-width: 42ch;
-    text-wrap: pretty;
-  }
-
-  .focus-section .chapter-media {
-    container-type: inline-size;
-  }
-
-  .focus-preview {
-    display: grid;
-    grid-template-columns: 34% 1fr;
-    gap: 7%;
-    align-items: center;
-    padding: 6% 7%;
-    border-radius: 24px;
-    color: #b6d5ff;
-    background: radial-gradient(ellipse at top left, #32496b, transparent 78%), #101b31;
-    box-shadow: 0 12px 28px #10233514;
-  }
-
-  .focus-preview.resting {
-    color: #b5f0d9;
-    background: radial-gradient(ellipse at top left, #326356, transparent 78%), #112e29;
-  }
-
-  .dial {
-    display: grid;
-    place-items: center;
-  }
-
-  .dial > * {
-    grid-area: 1 / 1;
-  }
-
-  .dial svg {
-    width: 100%;
-    fill: none;
-    stroke-width: 5;
-  }
-
-  #fs-ring-clock {
-    color: white;
-    font-size: 6.8cqw;
-    font-weight: 550;
-    letter-spacing: -0.055em;
-  }
-
-  #fs-ring-label {
-    font-size: 12px;
-    font-weight: 650;
-    text-transform: uppercase;
-    letter-spacing: 0.12em;
-  }
-
-  #fs-task {
-    display: block;
-    max-width: 15ch;
-    min-height: 2.3em;
-    text-wrap: balance;
-    color: white;
-    font-size: clamp(17px, 4.5cqw, 25px);
-    line-height: 1.15;
-    letter-spacing: -0.03em;
-    margin: 7px 0 16px;
-  }
-
-  #fs-ring-toggle {
-    font: inherit;
-    font-size: 13px;
-    font-weight: 600;
-    padding: 10px 16px;
-    border: 0;
-    border-radius: 99px;
-    background: #b6d5ff;
-    color: #101b31;
-    cursor: pointer;
-  }
-
-  .resting #fs-ring-toggle {
-    background: #b5f0d9;
-  }
-
-  #fs-ring-toggle:hover {
-    background: white;
-  }
-
-  @media (prefers-reduced-motion: no-preference) {
-    #fs-ring-arc {
-      transition: stroke-dashoffset 0.5s ease;
-    }
-  }
-
-  @container (max-width: 380px) {
-    .focus-preview {
-      padding: 20px 5%;
-      gap: 5%;
-      grid-template-columns: 37% 1fr;
-    }
-
-    #fs-ring-label {
-      font-size: 10px;
-    }
-
-    #fs-ring-toggle {
-      padding-inline: 12px;
-    }
-  }
-
-  .local-grid {
-    display: grid;
-    grid-template-columns: 1fr 1fr;
-    gap: 16px;
-  }
-
-  .local-item {
-    background: var(--bg-elevated);
-    border-radius: 18px;
-    padding: 20px;
-  }
-
-  .local-item strong {
-    display: block;
-    font-size: 15px;
-    margin-bottom: 6px;
-  }
-
-  .local-item span {
-    font-size: 13.5px;
-    line-height: 1.45;
-    color: var(--text-secondary);
-  }
-
   @media (max-width: 860px) {
     .chapter-grid {
       grid-template-columns: 1fr;
@@ -542,8 +306,7 @@ const base = import.meta.env.BASE_URL.replace(/\/?$/, "/");
       padding: 22px;
     }
 
-    .dual-shots,
-    .local-grid {
+    .dual-shots {
       grid-template-columns: 1fr;
     }
   }
