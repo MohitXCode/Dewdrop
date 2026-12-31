@@ -15,7 +15,7 @@ A local-first, offline-first Windows desktop workspace for tasks, rich Sticky No
 
 [**Download for Windows (v0.5.0)**](https://github.com/MohitXCode/Dewdrop/releases/download/v0.5.0/Dewdrop_0.5.0_x64-setup.exe) · [Website](https://mohitxcode.github.io/Dewdrop/) · [Release Notes](./docs/release-notes-v0.5.0.md) · [Documentation](./docs/README.md) · [Discussions](https://github.com/MohitXCode/Dewdrop/discussions)
 
-<br />
+<a href="https://mohitxcode.github.io/Dewdrop/trailer/"><img src="https://img.shields.io/badge/%E2%96%B6_Watch_trailer-15s_%C2%B7_English_CC-467A6B?style=for-the-badge" alt="Watch trailer (15 seconds, English captions)" /></a>
 
 <img src="./docs/assets/readme-hero.png" alt="Dewdrop desktop workspace showing Focus Mode, Light and Dark Inbox task widgets, and a Sticky Note" width="880" />
 

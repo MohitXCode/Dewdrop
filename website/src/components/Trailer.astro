@@ -1,0 +1,17 @@
+---
+const base = import.meta.env.BASE_URL.replace(/\/?$/, "/") + "trailer-media/Dewdrop-15";
+---
+
+<video aria-label="Dewdrop trailer" controls playsinline preload="metadata" src={base + ".mp4"}>
+  <track kind="captions" srclang="en-US" label="English" src={base + ".en-US.vtt"} default />
+</video>
+<style>
+  video {
+    display: block;
+    width: 100%;
+    aspect-ratio: 16/9;
+    max-height: 72dvh;
+    background: #091914;
+    border-radius: 14px;
+  }
+</style>
