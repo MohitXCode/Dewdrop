@@ -454,3 +454,21 @@ test("coded scenes animate in sync without screenshots or video files", async ({
   await seek(3);
   await expect(reel.locator(".sample")).not.toHaveCSS("background-color", sage);
 });
+
+test("focus preview uses a single clock and stays compact in both modes", async ({ page }) => {
+  await page.goto("./");
+  const section = page.locator(".focus-section");
+  const clock = section.locator("#fs-ring-clock");
+  for (const width of [1920, 861, 390, 320]) {
+    await page.setViewportSize({ width, height: 850 });
+    const height = await section.evaluate((el) => el.clientHeight);
+    expect(height).toBeLessThan(width > 860 ? 400 : 450);
+    await expect(clock).toHaveText("18:45");
+    await section.getByRole("button", { name: "Preview break" }).click();
+    await expect(clock).toHaveText("05:00");
+    await expect(section.locator("#fs-ring-label")).toHaveText("Short break");
+    expect(await section.evaluate((el) => el.clientHeight)).toBe(height);
+    await section.getByRole("button", { name: "Back to focus" }).click();
+    await expect(clock).toHaveText("18:45");
+  }
+});
