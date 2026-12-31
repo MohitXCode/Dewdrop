@@ -7,10 +7,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
-### Changed
-
-- The homepage now plays a muted, captioned preview once before showing the widgets. The expanded trailer includes feature shortcuts.
-
 ## [0.5.1] - Release candidate
 
 ### Added

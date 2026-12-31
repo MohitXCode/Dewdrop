@@ -1,6 +1,5 @@
 ---
 import { SITE } from "../data/site";
-import HeroTrailer from "./HeroTrailer.astro";
 import TrailerButton from "./TrailerButton.astro";
 import Widget from "./Widget.astro";
 import Waves from "./Waves.astro";
@@ -55,7 +54,6 @@ import Mark from "./Mark.astro";
     </div>
     <div class="exhibit">
       <div id="hero-stage">
-        <HeroTrailer />
         <div id="hero-poster" data-view="tasks">
           <Widget />
           <Widget kind="note" />
@@ -183,10 +181,6 @@ import Mark from "./Mark.astro";
   #hero-stage {
     position: relative;
     aspect-ratio: 1.19;
-  }
-  .exhibit:has(:global(#hero-trailer:not([hidden]))) :is(#hero-poster, #hero-controls-bar) {
-    visibility: hidden;
-    pointer-events: none;
   }
   #hero-poster {
     position: absolute;
@@ -354,16 +348,5 @@ import Mark from "./Mark.astro";
       left: -3%;
       bottom: 1%;
     }
-  }
-  @media (max-width: 540px) {
-    .wrap {display:flex; flex-direction:column; padding-top:26px;}
-    .intro {display:contents;}
-    .exhibit {width:100%; position:relative;}
-    .hero-actions, .hero-status {order:1; position:relative;}
-    .hero-actions {margin-top:12px;}
-    .eyeline, .hero h1, .hero p {position:relative;}
-    #hero-stage {margin-top:14px;}
-    .exhibit {margin-bottom:-4px;}
-    .store-link {white-space:nowrap;}
   }
 </style>

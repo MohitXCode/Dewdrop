@@ -1,27 +1,24 @@
 ---
-import Mark from "./Mark.astro";
 import Trailer from "./Trailer.astro";
 const base = import.meta.env.BASE_URL.replace(/\/?$/, "/");
 ---
 
-<a href={base + "trailer/"} id="watch-trailer" aria-haspopup="dialog" aria-description="15 seconds, with English captions">
-  <span class="play" aria-hidden="true">
-    <svg width="16" height="16" viewBox="0 0 20 20" fill="currentColor">
-      <path d="M5 4.4Q5 2.2 7 3.4L16 9Q17.6 10 16 11L7 16.6Q5 17.8 5 15.6Z"/>
-    </svg>
-  </span>
+<a href={base + "trailer/"} id="watch-trailer" aria-haspopup="dialog">
+  <svg width="20" height="20" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+    <circle cx="12" cy="12" r="10" stroke="currentColor" stroke-width="1.6" />
+    <path d="M10 7.8v8.4l6.5-4.2z" fill="currentColor" />
+  </svg>
   Watch trailer
-  <span class="duration" aria-hidden="true">0:15</span>
 </a>
 <template id="trailer-content">
   <Trailer />
 </template>
 <dialog id="trailer-dialog" aria-labelledby="trailer-heading">
   <div class="bar">
-    <strong id="trailer-heading"><Mark size={24}/> Dewdrop <span>Product trailer</span></strong>
+    <strong id="trailer-heading">Dewdrop · 0:15</strong>
     <form method="dialog">
       <button aria-label="Close trailer" autofocus>
-        <svg aria-hidden="true" width="18" height="18" viewBox="0 0 20 20"><path d="M4 4l12 12M16 4L4 16" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>
+        ×
       </button>
     </form>
   </div>
@@ -38,7 +35,6 @@ const base = import.meta.env.BASE_URL.replace(/\/?$/, "/");
       e.preventDefault();
       player.replaceChildren(template.content.cloneNode(true));
       dialog.showModal();
-      document.dispatchEvent(new Event("dewdrop:trailer"));
       // Native controls remain available if the browser requires a second gesture.
       player
         .querySelector("video")
@@ -56,7 +52,6 @@ const base = import.meta.env.BASE_URL.replace(/\/?$/, "/");
         video.load();
       }
       player.replaceChildren();
-      document.dispatchEvent(new Event("dewdrop:trailer"));
       button.focus({ preventScroll: true });
     });
   }
@@ -65,99 +60,79 @@ const base = import.meta.env.BASE_URL.replace(/\/?$/, "/");
   #watch-trailer {
     display: inline-flex;
     align-items: center;
-    gap: 10px;
-    padding: 7px 17px 7px 8px;
-    border: 1px solid #26574a38;
-    border-radius: 99px;
-    color: #133f35;
-    background: #ffffffa6;
-    box-shadow: inset 0 1px 1px white, 0 4px 12px #133f350a;
-    line-height: 1.15;
-    font-weight: 600;
+    justify-content: center;
+    gap: 8px;
+    color: inherit;
     font-size: 15px;
-    white-space: nowrap;
+    font-weight: 600;
+    border-radius: 999px;
+    padding: 15px 20px;
+    border: 1px solid color-mix(in srgb, currentColor 38%, transparent);
     text-decoration: none;
   }
-  .play {
-    width: 36px;
-    aspect-ratio: 1;
-    display: grid;
-    place-items: center;
-    border-radius: 50%;
-    background: linear-gradient(145deg,#569981,#10463d 85%);
-    box-shadow: inset 0 1px 1px #ffffff65,0 2px 5px #10463d24;
-    color: white;
+  #watch-trailer:hover {
+    background: #ffffff30;
+    border-color: currentColor;
   }
-  .duration {
-    padding-left: 10px;
-    border-left: 1px solid #44736550;
-    font-size: 12px;
-    font-weight: 550;
-    font-variant-numeric: tabular-nums;
-    color: #46675e;
-  }
-  #watch-trailer:hover { border-color: #417764; background: white; }
-  :global([data-theme="dark"]) #watch-trailer {
-    background: #183d34;
-    color: #f2fff9;
-    border-color: #a9e1cc63;
-    box-shadow: none;
-  }
-  :global([data-theme="dark"]) .duration {color: #c5dfd6; border-color: #ffffff40;}
   dialog {
     position: fixed;
     margin: auto;
     inset: 0;
-    width: min(1030px, 94vw, calc((100dvh - 148px) * 16 / 9 + 26px));
-    max-width: 96vw;
-    max-height: 96dvh;
-    background: linear-gradient(135deg,#1c3831,#0c1c19 52%);
+    width: min(1000px, 94vw);
+    background: #10231f;
     color: white;
     padding: 0 12px 12px;
-    border: 1px solid #ffffff38;
-    border-radius: 24px;
-    box-shadow: 0 32px 100px #0007;
+    border: none;
+    border-radius: 22px;
+    box-shadow: 0 20px 80px #0006;
   }
-  dialog::backdrop { background: #041411c9; backdrop-filter: blur(14px); }
-  .bar, strong {display:flex; align-items:center;}
-  .bar {justify-content:space-between; padding: 8px 0 8px 6px;}
-  strong {gap:8px; font-size:17px; letter-spacing:-.04em;}
-  strong > :global(span:first-child) {filter:brightness(0) invert(1);}
-  strong > span:last-child {font-size:13px; letter-spacing:0; font-weight:450; color:#c5dfd6; padding-left:12px; margin-left:4px; border-left:1px solid #ffffff38;}
+  dialog::backdrop {
+    background: #031611c9;
+    backdrop-filter: blur(9px);
+  }
+  .bar {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 6px 4px 6px 12px;
+    font-size: 15px;
+  }
   button {
-    height: 40px; width: 40px; display:grid; place-items:center;
-    background:#ffffff14; color:white; border:1px solid #ffffff24;
-    border-radius:50%; cursor:pointer;
+    height: 40px;
+    width: 40px;
+    display: grid;
+    place-items: center;
+    background: #ffffff14;
+    color: white;
+    border: none;
+    border-radius: 50%;
+    font-size: 24px;
+    cursor: pointer;
   }
-  button:hover {background:#ffffff30;}
-  button:focus-visible {outline:2px solid #a9e1cc;}
-  :global(html:has(#trailer-dialog[open])) {overflow:hidden;}
+  :global(html:has(#trailer-dialog[open])) {
+    overflow: hidden;
+  }
   @media (prefers-reduced-motion: no-preference) {
-    #watch-trailer, .play {transition: transform .22s ease, background-color .22s ease;}
-    #watch-trailer:hover {transform:translateY(-2px);}
-    #watch-trailer:hover .play {transform:scale(1.08);}
-    dialog[open] { animation: show .26s cubic-bezier(.2,.8,.3,1); }
-    @keyframes show {from {opacity:0;transform:translateY(10px) scale(.965);}}
+    dialog[open] {
+      animation: show 0.22s ease-out;
+    }
+    @keyframes show {
+      from {
+        opacity: 0;
+        transform: translateY(12px) scale(0.97);
+      }
+    }
   }
-  @media (max-width: 1160px) {
-    #watch-trailer {font-size:13px; padding:6px 12px 6px 7px;gap:7px;}
-    .play {width:30px;}
-    .duration {padding-left:7px;}
+  @media (max-width: 1100px) {
+    #watch-trailer {
+      padding: 11px 14px;
+      font-size: 13px;
+    }
   }
-  @media (min-width:901px) and (max-width:1160px) , (min-width:410px) and (max-width:450px) {
-    .duration {display:none;}
-  }
-  @media (max-width:409px) {
-    #watch-trailer {width:204px; justify-content:center; min-height:48px;}
-  }
-  @media (max-width:600px) {
-    dialog {padding:0 6px 7px; border-radius:18px;}
-    .bar {padding:5px;}
-  }
-  @media (max-height:480px) and (orientation:landscape) {
-    dialog {width:min(96vw,calc(96dvh * 16 / 9)); padding:0; border:none; background:black; overflow:hidden;}
-    .bar {position:absolute; top:4px; right:6px; z-index:1; padding:0;}
-    strong {display:none;}
-    button {background:#051713b8;}
+  @media (max-width: 420px) {
+    #watch-trailer {
+      padding: 9px;
+      border: none;
+    }
   }
 </style>
