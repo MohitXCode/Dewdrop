@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- Watch the 15-second Dewdrop trailer with English captions from the website hero or GitHub README.
+
 ### Changed
 
 - Rebuilt the website previews with animated tasks, sticky notes, focus sessions and theme changes. Added playback controls and a Microsoft Store link.

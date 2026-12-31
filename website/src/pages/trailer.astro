@@ -1,0 +1,51 @@
+---
+import BaseLayout from "../layouts/BaseLayout.astro";
+import Trailer from "../components/Trailer.astro";
+const base = import.meta.env.BASE_URL.replace(/\/?$/, "/");
+---
+
+<BaseLayout
+  title="Watch the Dewdrop trailer"
+  canonicalPath="trailer/"
+  description="See tasks, sticky notes, and focus sessions on your Windows desktop in 15 seconds."
+>
+  <section class="container">
+    <h1>
+      Dewdrop <em>in 15 seconds.</em>
+    </h1>
+    <Trailer />
+    <div class="links">
+      <a class="btn btn-primary" href={base}>
+        Explore Dewdrop
+      </a>
+      <a class="gallery-link" href={base + "trailer-media/Dewdrop-15.en-US.vtt"} download>
+        English captions (.vtt)
+      </a>
+    </div>
+  </section>
+</BaseLayout>
+<style>
+  section {
+    padding-block: clamp(30px, 5vw, 72px);
+    max-width: 1040px;
+    text-align: center;
+  }
+  h1 {
+    font-size: clamp(32px, 5vw, 64px);
+    margin: 0 0 28px;
+  }
+  em {
+    font:
+      italic 1.08em Georgia,
+      serif;
+    color: var(--link-blue);
+  }
+  .links {
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    gap: 24px;
+    flex-wrap: wrap;
+    margin-top: 24px;
+  }
+</style>

@@ -1,5 +1,6 @@
 ---
 import { SITE } from "../data/site";
+import TrailerButton from "./TrailerButton.astro";
 import Widget from "./Widget.astro";
 import Waves from "./Waves.astro";
 import Mark from "./Mark.astro";
@@ -41,11 +42,15 @@ import Mark from "./Mark.astro";
           </svg>
           Download for Windows
         </a>
+        <TrailerButton />
+      </div>
+      <div class="hero-status">
+        v{SITE.version} · Free and open source ·
         <a class="store-link" href={SITE.storeUrl} target="_blank" rel="noopener">
           Microsoft Store <span>↗</span>
         </a>
       </div>
-      <div class="hero-status">v{SITE.version} · Free and open source</div>
+
     </div>
     <div class="exhibit">
       <div id="hero-stage">
@@ -136,7 +141,7 @@ import Mark from "./Mark.astro";
   .hero-actions {
     display: flex;
     align-items: center;
-    gap: 22px;
+    gap: 14px;
     flex-wrap: wrap;
     margin: 33px 0 17px;
   }
@@ -156,6 +161,7 @@ import Mark from "./Mark.astro";
     transform: translateY(-2px);
   }
   .store-link {
+    font-weight: 650;
     color: inherit;
     text-decoration: none;
   }
