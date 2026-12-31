@@ -7,8 +7,10 @@
 
   /* Geometry & spacing */
   --radius-widget: 10px;
+  --radius-quick-capture: 24px;
   --radius-md: 10px;
   --radius-sm: 7px;
+  --radius-note: 18px;
   --widget-padding: 16px;
   --task-gap: 6px;
   --row-py: 6px;
@@ -48,8 +50,6 @@
   --priority-low: #396b8a;
   --priority-medium: #856129;
   --priority-high: #b24336;
-
-  --shadow-widget: 0 14px 36px -12px rgba(15, 23, 42, 0.16), 0 0 0 1px var(--border-subtle);
 }
 
 /* Legacy / Quick Accent Overrides */
@@ -102,8 +102,6 @@
   --priority-low: #8dbdd9;
   --priority-medium: #d6b484;
   --priority-high: #e88a80;
-
-  --shadow-widget: 0 18px 42px -12px rgba(0, 0, 0, 0.5), 0 0 0 1px var(--border-subtle);
 }
 
 :root[data-theme="dark"][data-accent="sky"] {
@@ -247,7 +245,7 @@
   --radius-sm: 4px;
 }
 :root[data-radius="rounded"] {
-  --radius-widget: 14px;
+  --radius-widget: 18px;
   --radius-md: 10px;
   --radius-sm: 7px;
 }
@@ -266,6 +264,12 @@
 }
 :root[data-font="inter"] {
   --font-sans: "Inter", "Segoe UI Variable Text", system-ui, sans-serif;
+}
+:root[data-font="georgia"] {
+  --font-sans: Georgia, "Times New Roman", serif;
+}
+:root[data-font="verdana"] {
+  --font-sans: Verdana, Geneva, sans-serif;
 }
 :root[data-font="mono"] {
   --font-sans: "Cascadia Mono", "Consolas", "SFMono-Regular", ui-monospace, monospace;

@@ -21,6 +21,10 @@ A local-first, offline-first Windows desktop workspace for tasks, rich Sticky No
 
 </div>
 
+## Desktop update in review
+
+[Version 0.5.1](./docs/release-notes-v0.5.1.md) includes draggable Quick Capture, smoother window corners, widget recovery, font previews and updated Store icons. The download links below point to the published GitHub release.
+
 ## What's New in v0.5.0 — The Refinement Update
 
 Dewdrop `v0.5.0` focuses on onboarding, redesigned settings, faster search and startup, lower background resource usage, and safer local backup and recovery:
@@ -101,7 +105,7 @@ Get-FileHash .\Dewdrop_0.5.0_x64-setup.exe -Algorithm SHA256
 | `Ctrl+Shift+Space`    | Toggle main Dewdrop widget                      |
 | `Ctrl+Shift+A`        | Open global Quick Capture                       |
 | `Ctrl+Shift+N`        | Create a new Sticky Note (when enabled)         |
-| `Ctrl+Shift+L`        | Emergency Click-through recovery (when enabled) |
+| `Ctrl+Shift+L`        | Restore all widgets and notes (when registered) |
 | `Ctrl+N` / `Ctrl+F`   | Focus new task input / cross-list search        |
 | `Ctrl+,`              | Open Settings                                   |
 | `Alt+Up` / `Alt+Down` | Reorder focused task                            |

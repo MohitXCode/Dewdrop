@@ -2,6 +2,8 @@
 
 Dewdrop uses Semantic Versioning (`MAJOR.MINOR.PATCH`) and controlled GitHub Releases triggered by version tags.
 
+See [Microsoft Store distribution](microsoft-store.md) for first publication and automated MSIX updates.
+
 ## Version Management
 
 Version strings must match across three files before tagging a release:

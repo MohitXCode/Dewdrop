@@ -8,7 +8,7 @@ use crate::models::note::{
 };
 use crate::services::{note_service, preferences_service};
 
-fn notify_notes_changed(app: &AppHandle) {
+pub(super) fn notify_notes_changed(app: &AppHandle) {
     crate::rebuild_tray_notes_menu(app);
     let _ = app.emit("dewdrop://notes-changed", ());
 }
@@ -140,6 +140,14 @@ pub async fn update_note(
         }
     } else if updated.visible && updated.deleted_at.is_none() && !updated.archived {
         let _ = crate::open_note_window(&app, &updated);
+    }
+    if let Some(previous) = previous {
+        super::recovery::changed(
+            &app,
+            &updated.window_label,
+            super::recovery::Modes(previous.window_mode, previous.click_through),
+            super::recovery::Modes(updated.window_mode, updated.click_through),
+        );
     }
     notify_notes_changed(&app);
     Ok(updated)

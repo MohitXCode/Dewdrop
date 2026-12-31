@@ -19,9 +19,13 @@ Dewdrop implements Desktop Mode in `src-tauri/src/platform/window_mode.rs` using
 - `WM_WINDOWPOSCHANGING` guard keeping Desktop Mode windows at `HWND_BOTTOM` without polling timers or focus-stealing loops
 - Automatic subclass cleanup on mode exit and `WM_NCDESTROY`
 
-Dewdrop deliberately does **not** use undocumented `WorkerW` / `Progman` (`0x052C`) embedding, Explorer injection, or global Windows registry modifications. Keeping widgets as independent top-level WebView2 windows preserves acrylic/blur backdrops, DPI scaling, keyboard/mouse input, and future Click-through Mode / Custom Backgrounds compatibility.
+Dewdrop deliberately does **not** use undocumented `WorkerW` / `Progman` (`0x052C`) embedding, Explorer injection, or global Windows registry modifications. Keeping widgets as independent top-level WebView2 windows preserves transparent rounded edges, DPI scaling, keyboard/mouse input, and future Click-through Mode / Custom Backgrounds compatibility.
 
 ## Recovery Actions
+
+Open the window mode menu and expand **Advanced window options** to enable Desktop Mode or Click-through. Select **Undo** within five seconds to undo the last activation on that window. Undo restores the prior mode, including Always on Top, and leaves unrelated settings unchanged.
+
+For a single desktop widget, use **Settings → Widgets → Bring to front**. For all widgets and active notes, choose **Restore all widgets** at the top of the tray menu or use the registered recovery shortcut. This turns off click-through, returns Desktop Mode to Normal and brings visible windows forward. Pinned windows stay pinned. Hidden windows remain hidden.
 
 If a Desktop Mode or off-screen window is ever hard to reach, use the Dewdrop system tray menu:
 

@@ -181,7 +181,7 @@ export const SETTINGS_SEARCH_ITEMS: SettingsSearchItem[] = [
     id: "appearance-material",
     section: "appearance",
     title: "Surface material",
-    description: "Frosted acrylic, translucent glass, or solid surface",
+    description: "Frosted tint, translucent glass, or solid surface",
     keywords: ["acrylic", "blur", "glass", "frosted", "solid", "backdrop"],
     anchorId: "setting-surface-material",
   },

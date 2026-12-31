@@ -1,9 +1,7 @@
-import { useCallback, useEffect, useRef, useState } from "react";
-import { Check, Layers2, MonitorDown, MousePointerClick, Pin } from "lucide-react";
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
+import { Check, ChevronDown, Layers2, MonitorDown, MousePointerClick, Pin } from "lucide-react";
 import { IconButton } from "@/components/ui/IconButton";
 import type { WindowMode } from "@/types/widget";
-
-const CONFIRM_KEY = "dewdrop.clickThroughConfirmed";
 
 const MODE_OPTIONS: {
   value: WindowMode;
@@ -23,7 +21,7 @@ const MODE_OPTIONS: {
   {
     value: "desktop",
     label: "Desktop Mode",
-    description: "Sits behind regular windows",
+    description: "Behind apps · Restore from tray",
   },
 ];
 
@@ -73,9 +71,24 @@ export function WindowModeMenu({
     },
     [controlledOpen, onOpenChange, open],
   );
+  const [advanced, setAdvanced] = useState(false);
   const [confirming, setConfirming] = useState(false);
   const containerRef = useRef<HTMLDivElement>(null);
   const menuRef = useRef<HTMLDivElement>(null);
+
+  useLayoutEffect(() => {
+    const menu = menuRef.current;
+    if (!open || !menu) return;
+    const fit = () => {
+      menu.style.right = "0px";
+      const rect = menu.getBoundingClientRect();
+      menu.style.right = Math.min(0, rect.left - 8) + "px";
+      menu.style.maxHeight = Math.max(0, window.innerHeight - rect.top - 6) + "px";
+    };
+    fit();
+    window.addEventListener("resize", fit);
+    return () => window.removeEventListener("resize", fit);
+  }, [open, advanced, confirming]);
 
   const restoreTriggerFocus = () => {
     window.setTimeout(() => {
@@ -85,11 +98,17 @@ export function WindowModeMenu({
 
   useEffect(() => {
     if (!open) return;
-    if (!confirming) {
+    if (confirming) {
+      menuRef.current?.querySelector<HTMLButtonElement>("button")?.focus();
+    } else {
       const focusables =
         menuRef.current?.querySelectorAll<HTMLButtonElement>('[role="menuitemradio"]');
       const activeIndex = MODE_OPTIONS.findIndex((o) => o.value === mode);
-      focusables?.[activeIndex >= 0 ? activeIndex : 0]?.focus();
+      if (advanced || mode === "desktop" || clickThrough) {
+        menuRef.current?.querySelector<HTMLButtonElement>("[aria-expanded]")?.focus();
+      } else {
+        focusables?.[activeIndex >= 0 ? activeIndex : 0]?.focus();
+      }
     }
 
     const handleMouseDown = (event: MouseEvent) => {
@@ -112,7 +131,7 @@ export function WindowModeMenu({
       if (!confirming && (event.key === "ArrowDown" || event.key === "ArrowUp")) {
         const items = Array.from(
           menuRef.current?.querySelectorAll<HTMLButtonElement>(
-            '[role="menuitemradio"], [role="menuitemcheckbox"]',
+            '[role="menuitemradio"], [role="menuitemcheckbox"], [role="menuitem"]',
           ) ?? [],
         );
         if (items.length === 0) return;
@@ -129,7 +148,7 @@ export function WindowModeMenu({
       document.removeEventListener("mousedown", handleMouseDown);
       document.removeEventListener("keydown", handleKeyDown);
     };
-  }, [open, confirming, mode, setOpen]);
+  }, [open, confirming, mode, setOpen, advanced, clickThrough]);
 
   const currentLabel = MODE_OPTIONS.find((o) => o.value === mode)?.label ?? "Normal";
 
@@ -144,15 +163,43 @@ export function WindowModeMenu({
       onToggleClickThrough(false);
       return;
     }
-    const confirmed =
-      typeof window !== "undefined" && window.localStorage.getItem(CONFIRM_KEY) === "1";
-    if (confirmed) {
-      setOpen(false);
-      restoreTriggerFocus();
-      onToggleClickThrough(true);
-    } else {
-      setConfirming(true);
-    }
+    setConfirming(true);
+  };
+
+  const renderOption = (opt: (typeof MODE_OPTIONS)[number]) => {
+    const active = opt.value === mode;
+    return (
+      <button
+        key={opt.value}
+        type="button"
+        role="menuitemradio"
+        aria-checked={active}
+        onClick={() => {
+          setOpen(false);
+          restoreTriggerFocus();
+          if (!active) onChange(opt.value);
+        }}
+        className={`dewdrop-focus flex w-full items-start gap-2 rounded-[var(--radius-sm)] px-2 py-1.5 text-left transition-colors ${
+          active
+            ? "bg-[var(--accent-soft)] text-[var(--text-primary)]"
+            : "hover:bg-[var(--surface-hover)]"
+        }`}
+      >
+        <span className="mt-0.5 flex h-3.5 w-3.5 shrink-0 items-center justify-center">
+          {active ? (
+            <Check className="h-3.5 w-3.5 text-[var(--accent-primary)]" aria-hidden="true" />
+          ) : (
+            renderModeIcon(opt.value, "h-3 w-3 text-[var(--text-muted)]")
+          )}
+        </span>
+        <span className="min-w-0 flex-1">
+          <span className="block font-medium leading-tight">{opt.label}</span>
+          <span className="block text-[10px] leading-tight text-[var(--text-muted)]">
+            {opt.description}
+          </span>
+        </span>
+      </button>
+    );
   };
 
   return (
@@ -165,6 +212,7 @@ export function WindowModeMenu({
         aria-expanded={open}
         onClick={() => {
           setConfirming(false);
+          setAdvanced(false);
           setOpen((v) => !v);
         }}
         className={buttonClassName}
@@ -189,8 +237,8 @@ export function WindowModeMenu({
                 Enable click-through?
               </p>
               <p className="text-[10.5px] leading-relaxed text-[var(--text-muted)]">
-                Mouse clicks will pass through this window. You can restore interaction from the
-                Dewdrop system tray menu
+                Clicks will go to the app underneath. To get control back, choose Restore all
+                widgets from the Dewdrop system tray menu
                 {recoveryShortcutLabel ? ` or by pressing ${recoveryShortcutLabel}` : ""}.
               </p>
               <div className="flex items-center justify-end gap-1.5 pt-0.5">
@@ -204,11 +252,6 @@ export function WindowModeMenu({
                 <button
                   type="button"
                   onClick={() => {
-                    try {
-                      window.localStorage.setItem(CONFIRM_KEY, "1");
-                    } catch {
-                      // Ignore storage errors in restricted contexts.
-                    }
                     setConfirming(false);
                     setOpen(false);
                     restoreTriggerFocus();
@@ -225,46 +268,19 @@ export function WindowModeMenu({
               <p className="px-2 pt-1 pb-0.5 text-[10px] font-semibold tracking-wider text-[var(--text-muted)] uppercase">
                 Window mode
               </p>
-              {MODE_OPTIONS.map((opt) => {
-                const active = opt.value === mode;
-                return (
-                  <button
-                    key={opt.value}
-                    type="button"
-                    role="menuitemradio"
-                    aria-checked={active}
-                    onClick={() => {
-                      setOpen(false);
-                      restoreTriggerFocus();
-                      if (!active) onChange(opt.value);
-                    }}
-                    className={`dewdrop-focus flex w-full items-start gap-2 rounded-[var(--radius-sm)] px-2 py-1.5 text-left transition-colors ${
-                      active
-                        ? "bg-[var(--accent-soft)] text-[var(--text-primary)]"
-                        : "hover:bg-[var(--surface-hover)]"
-                    }`}
-                  >
-                    <span className="mt-0.5 flex h-3.5 w-3.5 shrink-0 items-center justify-center">
-                      {active ? (
-                        <Check
-                          className="h-3.5 w-3.5 text-[var(--accent-primary)]"
-                          aria-hidden="true"
-                        />
-                      ) : (
-                        renderModeIcon(opt.value, "h-3 w-3 text-[var(--text-muted)]")
-                      )}
-                    </span>
-                    <span className="min-w-0 flex-1">
-                      <span className="block font-medium leading-tight">{opt.label}</span>
-                      <span className="block text-[10px] leading-tight text-[var(--text-muted)]">
-                        {opt.description}
-                      </span>
-                    </span>
-                  </button>
-                );
-              })}
-
-              {onToggleClickThrough && (
+              {MODE_OPTIONS.filter((opt) => opt.value !== "desktop").map(renderOption)}
+              <button
+                type="button"
+                role="menuitem"
+                aria-expanded={advanced}
+                onClick={() => setAdvanced(!advanced)}
+                className="dewdrop-focus flex w-full items-center justify-between rounded-[var(--radius-sm)] px-2 py-2 text-left font-medium hover:bg-[var(--surface-hover)]"
+              >
+                Advanced window options
+                <ChevronDown size={13} className={advanced ? "rotate-180" : ""} aria-hidden />
+              </button>
+              {advanced && MODE_OPTIONS.filter((opt) => opt.value === "desktop").map(renderOption)}
+              {advanced && onToggleClickThrough && (
                 <>
                   <div className="my-1 border-t border-[var(--border-subtle)]" />
                   <button

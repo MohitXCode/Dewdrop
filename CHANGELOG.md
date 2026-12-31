@@ -7,7 +7,22 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.5.1] - Release candidate
+
 ### Added
+
+- Choose fonts in onboarding and Settings with a live preview, including Georgia and Verdana.
+- Restore all widgets from the tray, undo Desktop Mode or click-through within five seconds, and confirm click-through before activation. New profiles use Ctrl+Shift+L when available.
+- Build and verify Microsoft Store packages with an optional submission workflow for stable releases.
+
+### Fixed
+
+- Quick Capture has a draggable grip and logo, a shorter hint, and transparent rounded corners.
+- Task widgets and Sticky Notes no longer draw square native shadows around rounded surfaces. Frosted widgets use a tinted surface.
+- Bring to front returns the selected desktop widget to Normal mode.
+- Include target-size icons for Windows taskbar, Start and task switching.
+
+### Website
 
 - Watch the 15-second Dewdrop trailer with English captions from the website hero or GitHub README.
 
@@ -18,7 +33,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Onboarding Welcome 3D Logo (`#82`):** Replaced the settle-only onboarding mark and rounded-square fallback container with a continuously rotating, studio-lit Satin Sage Enamel 3D Dewdrop logo on a transparent canvas (`18s` Y-axis rotation, `6s` gentle float, staged `0.0–1.0s` intro choreography, Light/Dark theme adaptation, `visibilitychange` pause, GPU resource cleanup, and clean transparent SVG fallback for reduced motion or WebGL unavailability).
 - **Procedural 3D Onboarding Steps 2–5:** Rebuilt Onboarding Steps 2–5 with a hybrid procedural Three.js + live React DOM architecture (`src/features/onboarding/procedural/`): **Make it yours** (3D rounded widget slab + interactive ceramic accent tokens), **Your first task** (3D task card + extruded checkmark + live smart-parsing typing & SVG strikethrough), **Capture anything** (parametric 3D mechanical keycaps with concave dishes + projected live Quick Capture / Sticky Note panel), and **You're all set** (3D widget, sticky note, Focus torus ring with tabular-nums timer, and miniature Dewdrop logo), plus spatial step transitions and programmatic SVG/HTML reduced-motion fallbacks.
 
-## [0.5.0] - Unreleased
+## [0.5.0] - 2026-12-29
 
 ### Added
 

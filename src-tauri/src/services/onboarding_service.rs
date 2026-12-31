@@ -231,7 +231,7 @@ pub fn skip_onboarding(db: &Database, replay: bool) -> AppResult<OnboardingState
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::models::preferences::{AccentColor, ThemeMode, ThemePreset};
+    use crate::models::preferences::{AccentColor, FontFamilyPreset, ThemeMode, ThemePreset};
 
     #[test]
     fn fresh_install_starts_pending_and_completes_atomically() {
@@ -247,6 +247,7 @@ mod tests {
                     theme: Some(ThemeMode::Dark),
                     accent_color: Some(AccentColor::Sky),
                     theme_preset: Some(ThemePreset::Midnight),
+                    font_family: Some(FontFamilyPreset::Georgia),
                     ..Default::default()
                 }),
                 replay: false,
@@ -260,6 +261,7 @@ mod tests {
         assert_eq!(saved_prefs.theme, ThemeMode::Dark);
         assert_eq!(saved_prefs.accent_color, AccentColor::Sky);
         assert_eq!(saved_prefs.theme_preset, ThemePreset::Midnight);
+        assert_eq!(saved_prefs.font_family, FontFamilyPreset::Georgia);
         assert!(saved_prefs.empty_guidance_dismissed);
     }
 

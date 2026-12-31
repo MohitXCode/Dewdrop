@@ -52,10 +52,10 @@ export function LiveWidgetPreview() {
 
   const radiusClass =
     effective.cornerRadius === "sharp"
-      ? "rounded-[4px]"
+      ? "rounded-[8px]"
       : effective.cornerRadius === "pill"
-        ? "rounded-[20px]"
-        : "rounded-[14px]";
+        ? "rounded-[22px]"
+        : "rounded-[18px]";
 
   const densityPad =
     effective.taskDensity === "compact"

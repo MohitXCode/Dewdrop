@@ -88,6 +88,8 @@ describe("Procedural 3D Onboarding Steps 2–5", () => {
   it("mounts Screen 2 Material Studio, forwards accent/preset/theme, and disposes cleanly", async () => {
     const { rerender, unmount } = render(
       <PersonalizationStep
+        font="system"
+        onChangeFont={vi.fn()}
         theme="light"
         accent="sage"
         preset="dewdrop"
@@ -102,6 +104,8 @@ describe("Procedural 3D Onboarding Steps 2–5", () => {
 
     rerender(
       <PersonalizationStep
+        font="system"
+        onChangeFont={vi.fn()}
         theme="dark"
         accent="sky"
         preset="midnight"
