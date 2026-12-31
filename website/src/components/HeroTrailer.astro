@@ -1,0 +1,108 @@
+---
+const base = import.meta.env.BASE_URL.replace(/\/?$/, "/") + "trailer-media/";
+---
+<div id="hero-trailer" hidden>
+  <video aria-label="Dewdrop preview" muted controls playsinline preload="none" data-src={base+"preview.mp4"}>
+    <track kind="captions" srclang="en-US" label="English" src={base+"Dewdrop-15.en-US.vtt"} default />
+  </video>
+  <button type="button">Show widgets <span aria-hidden="true">→</span></button>
+</div>
+<script>
+  const panel = document.querySelector<HTMLElement>("#hero-trailer")!;
+  const video = panel.querySelector("video")!;
+  const stage = panel.parentElement!;
+  const reduced = matchMedia("(prefers-reduced-motion: reduce)");
+  const connection = (navigator as Navigator & { connection?: {saveData?:boolean} }).connection;
+  const params = new URLSearchParams(location.search);
+  if (!reduced.matches && !connection?.saveData && !params.has("d3review") && !params.has("nowebgl")
+      && video.canPlayType('video/mp4; codecs="avc1.64001f, mp4a.40.2"')) {
+    let finished = false;
+    let visible = false;
+    let resume = true;
+    const observer = new IntersectionObserver(([entry]) => {
+      visible = entry.intersectionRatio >= 0.35;
+      syncPlayback();
+    }, {threshold:0.35});
+    function finish() {
+      if (finished) return;
+      finished = true;
+      observer.disconnect();
+      document.removeEventListener("visibilitychange", syncPlayback);
+      reduced.removeEventListener("change", finish);
+      document.removeEventListener("dewdrop:trailer", finish);
+      const focused = panel.contains(document.activeElement);
+      video.pause();
+      panel.hidden = true;
+      document.dispatchEvent(new Event("dewdrop:preview"));
+      if (focused) document.querySelector<HTMLElement>("#hero-controls-bar button[data-stop]:not([hidden]),#hero-controls-bar button[data-play]:not([hidden])")?.focus({preventScroll:true});
+    }
+    function syncPlayback() {
+      if (finished) return;
+      if (!visible || document.hidden) {
+        if (!video.paused) {
+          resume = true;
+          video.pause();
+        }
+      } else if (resume) {
+        resume = false;
+        if (!video.hasAttribute("src")) {
+          video.muted = true;
+          video.src = video.dataset.src!;
+        }
+        void video.play().catch((error) => {
+          if (error.name !== "AbortError") finish();
+        });
+      }
+    }
+    video.onplaying = () => {
+      if (finished) return;
+      panel.hidden = false;
+      document.dispatchEvent(new Event("dewdrop:preview"));
+    };
+    video.onended = video.onerror = finish;
+    panel.querySelector("button")!.onclick = finish;
+    document.addEventListener("dewdrop:trailer", finish);
+    document.addEventListener("visibilitychange", syncPlayback);
+    reduced.addEventListener("change", finish);
+    observer.observe(stage);
+  }
+</script>
+<style>
+  #hero-trailer:not([hidden]) {
+    position:absolute;
+    inset:0;
+    display:grid;
+    align-content:center;
+    justify-items:center;
+    gap:14px;
+    z-index:2;
+  }
+  video {
+    display:block;
+    aspect-ratio:16/9;
+    width:100%;
+    border-radius:clamp(14px,2vw,26px);
+    background:#0c231c;
+    box-shadow:0 25px 55px -20px #092e2a70,0 0 0 1px #ffffff80;
+  }
+  button {
+    display:flex;
+    gap:10px;
+    align-items:center;
+    padding:0 17px;
+    min-height:42px;
+    background:#fffffff2;
+    border:none;
+    border-radius:999px;
+    color:#143e32;
+    font-size:14px;
+    font-weight:600;
+    cursor:pointer;
+  }
+  button:hover {background:#d9f6e9;}
+  span {font-size:18px;}
+  @media (prefers-reduced-motion:no-preference) {
+    #hero-trailer:not([hidden]) {animation: reveal .24s ease-out;}
+    @keyframes reveal {from {opacity:0; transform:translateY(6px);}}
+  }
+</style>
