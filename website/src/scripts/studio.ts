@@ -104,7 +104,15 @@ function makeFilm(el: HTMLElement) {
     last = 0;
     stop.hidden = paused;
     play.hidden = !paused;
-    if (visible && !paused && !document.hidden) frame = requestAnimationFrame(loop);
+    if (
+      visible &&
+      !paused &&
+      !document.hidden &&
+      !(hero && document.querySelector("#hero-trailer:not([hidden])")) &&
+      !document.querySelector("#trailer-dialog[open]")
+    ) {
+      frame = requestAnimationFrame(loop);
+    }
   }
   const observer = new IntersectionObserver(([entry]) => {
     visible = entry.isIntersecting;
@@ -112,6 +120,8 @@ function makeFilm(el: HTMLElement) {
   });
   observer.observe(el);
   document.addEventListener("visibilitychange", sync);
+  document.addEventListener("dewdrop:trailer", sync);
+  if (hero) document.addEventListener("dewdrop:preview", sync);
   reduced.addEventListener("change", () => {
     paused = reduced.matches;
     sync();

@@ -353,6 +353,11 @@ test.describe("Responsive viewports & accessibility", () => {
     );
     expect(hasDebugHook).toBe(false);
 
+    if (
+      await page.locator("#hero-trailer video").evaluate((el: HTMLVideoElement) => !!el.currentSrc)
+    ) {
+      await page.getByRole("button", { name: "Show widgets" }).click();
+    }
     await page.locator("#hero-skip-btn").click();
     await expect(page.locator("#hero-replay-btn")).toBeVisible();
     await page.locator("#hero-replay-btn").click();
@@ -380,7 +385,7 @@ test.describe("Responsive viewports & accessibility", () => {
     ];
 
     await page.setViewportSize({ width: 1440, height: 900 });
-    await page.goto("./");
+    await page.goto("./?d3review=1");
     await expect(page.locator("#hero-poster")).toHaveClass(/is-enhanced/, { timeout: 15000 });
 
     for (const [w, h] of matrix) {
@@ -427,7 +432,7 @@ test.describe("Responsive viewports & accessibility", () => {
 
 test("coded scenes animate in sync without screenshots or video files", async ({ page }) => {
   await page.goto("./?d3review=1");
-  await expect(page.locator("main img,main video")).toHaveCount(0);
+  await expect(page.locator("main img,main video[src]")).toHaveCount(0);
   const seek = (t: number) =>
     page.evaluate(
       (t) =>

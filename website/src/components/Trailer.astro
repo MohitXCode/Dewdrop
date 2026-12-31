@@ -1,17 +1,116 @@
 ---
 const base = import.meta.env.BASE_URL.replace(/\/?$/, "/") + "trailer-media/Dewdrop-15";
+const chapters = [
+  ["Intro", 0],
+  ["Tasks", 1.41],
+  ["Notes", 4.07],
+  ["Focus", 6.01],
+  ["Themes", 8.51],
+  ["Offline", 10.72],
+] as const;
 ---
-
-<video aria-label="Dewdrop trailer" controls playsinline preload="metadata" src={base + ".mp4"}>
-  <track kind="captions" srclang="en-US" label="English" src={base + ".en-US.vtt"} default />
-</video>
+<dewdrop-trailer>
+  <video aria-label="Dewdrop trailer" controls playsinline preload="metadata" src={base + ".mp4"}>
+    <track kind="captions" srclang="en-US" label="English" src={base + ".en-US.vtt"} default />
+  </video>
+  <div class="chapters" role="group" aria-label="Jump to a feature" hidden>
+    {chapters.map(([name,time]) => (
+      <button type="button" data-start={time}>
+        {name}
+        <small aria-hidden="true">0:{String(Math.floor(time)).padStart(2,"0")}</small>
+      </button>
+    ))}
+  </div>
+  <p hidden role="status">Playback unavailable. <a href={base + ".mp4"} download>Download the trailer</a></p>
+</dewdrop-trailer>
+<script>
+  class DewdropTrailer extends HTMLElement {
+    connectedCallback() {
+      const video = this.querySelector("video")!;
+      const group = this.querySelector<HTMLElement>(".chapters")!;
+      const buttons = Array.from(group.querySelectorAll("button"));
+      const times = buttons.map((button) => Number(button.dataset.start));
+      function update() {
+        buttons.forEach((button, index) => {
+          const current = video.currentTime >= times[index] && video.currentTime < (times[index+1] ?? Infinity);
+          if (current) button.setAttribute("aria-current","true");
+          else button.removeAttribute("aria-current");
+        });
+      }
+      buttons.forEach((button, index) => {
+        button.onclick = () => {
+          video.currentTime = times[index];
+          update();
+          void video.play().catch(() => {});
+        };
+      });
+      video.ontimeupdate = update;
+      video.onloadedmetadata = () => {
+        group.hidden = false;
+        update();
+      };
+      video.onerror = () => {
+        group.hidden = true;
+        this.querySelector("p")!.hidden = false;
+      };
+      if (video.readyState >= 1) {
+        group.hidden = false;
+        update();
+      }
+    }
+  }
+  customElements.define("dewdrop-trailer", DewdropTrailer);
+</script>
 <style>
+  dewdrop-trailer {display:block; color-scheme:dark;}
   video {
-    display: block;
-    width: 100%;
-    aspect-ratio: 16/9;
-    max-height: 72dvh;
-    background: #091914;
-    border-radius: 14px;
+    display:block;
+    width:100%;
+    aspect-ratio:16/9;
+    max-height:72dvh;
+    background:#06110f;
+    border-radius:14px;
+  }
+  .chapters:not([hidden]) {
+    display:grid;
+    grid-template-columns:repeat(6, 1fr);
+    gap:4px;
+    background:#0e211d;
+    padding:4px;
+    margin-top:10px;
+    border-radius:14px;
+  }
+  button {
+    display:flex;
+    gap:8px;
+    align-items:center;
+    justify-content:center;
+    min-height:44px;
+    background:transparent;
+    color:#e1f0eb;
+    border:0;
+    border-radius:10px;
+    font:inherit;
+    font-size:14px;
+    font-weight:550;
+    cursor:pointer;
+  }
+  small {font-size:11px; font-variant-numeric:tabular-nums;opacity:.8;}
+  button:hover {background:#ffffff18;}
+  button[aria-current] {background:#b0e6d1; color:#10362d;}
+  button:focus-visible {outline:2px solid white;outline-offset:0;}
+  p {background:#10231f;color:white;padding:10px;}
+  a {color:#b0e6d1;}
+  @media (max-width:760px), (max-height:600px) {
+    small {display:none;}
+    button {font-size:13px;}
+  }
+  @media (max-width:540px) {
+    .chapters:not([hidden]) {grid-template-columns:repeat(3,1fr);}
+    video {border-radius:10px;}
+  }
+  @media (max-height:480px) and (orientation:landscape) {
+    :global(dialog) .chapters:not([hidden]) {display:none;}
+    :global(dialog) video {max-height:96dvh;}
   }
 </style>
