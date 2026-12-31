@@ -1,5 +1,6 @@
 export const SITE = {
   name: "Dewdrop",
+  storeUrl: "https://apps.microsoft.com/detail/9NF3NQ44JMW2",
   tagline: "A little clarity for your day.",
   description:
     "Tasks, sticky notes, focus sessions, and beautiful desktop widgets. Everything you need to organize your day, right on your Windows desktop.",
@@ -31,75 +32,6 @@ export const SITE = {
   releaseExeSize: "3.10 MiB",
   releaseMsiSize: "4.09 MiB",
 } as const;
-
-export const WHATS_NEW_FEATURED = [
-  {
-    id: "widgets",
-    eyebrow: "Workspace",
-    title: "Multiple Desktop Widgets",
-    summary:
-      "Keep separate widgets open side by side for Inbox, Work, or Personal—each with its own size, position, window mode, and appearance.",
-    image: "screenshots/work-widget.webp",
-    alt: "Dewdrop Work list desktop widget showing weekly priorities and tasks",
-    width: 318,
-    height: 431,
-  },
-  {
-    id: "notes",
-    eyebrow: "Capture",
-    title: "Sticky Notes",
-    summary:
-      "Jot down quick thoughts, formatted lists, and interactive checklists in 10 calm color presets. Your notes save automatically and convert into tasks in one click.",
-    image: "screenshots/sticky-note.webp",
-    alt: "Dewdrop Sticky Note titled Design inspiration with formatted text and checklist",
-    width: 278,
-    height: 241,
-  },
-  {
-    id: "library",
-    eyebrow: "Personalize",
-    title: "Personalization & Image Studio",
-    summary:
-      "Browse 12 curated themes, save favorites, switch entire workspace looks, or import your own PNG, JPG, or WebP background with automatic readability adjustments.",
-    image: "screenshots/library.webp",
-    alt: "Dewdrop Personalization Library showing curated themes and saved workspaces",
-    width: 318,
-    height: 411,
-  },
-] as const;
-
-export const WHATS_NEW_SUPPORTING = [
-  {
-    title: "Task Links & Attachments",
-    summary:
-      "Attach website links, local files, and folders by reference—your original files are never copied or moved.",
-  },
-  {
-    title: "Desktop Mode",
-    summary:
-      "Keep widgets behind your open apps on your desktop wallpaper so they stay visible without getting in the way.",
-  },
-  {
-    title: "Click-through Mode",
-    summary:
-      "Let mouse clicks pass straight through any widget or note, with instant recovery from the system tray or shortcut.",
-  },
-  {
-    title: "Custom Backgrounds",
-    summary:
-      "Style any widget with Solid, Gradient, or Glass surfaces and background-only opacity so text stays crisp.",
-  },
-  {
-    title: "Image Studio",
-    summary:
-      "Crop, pan, blur, and tint your own desktop images while automatically improving text readability.",
-  },
-  {
-    title: "Portable Theme Sharing",
-    summary:
-      "Share your favorite look as a self-contained .dewtheme file—without sharing tasks or personal file paths.",
-  },
-] as const;
 
 export interface ThemePreset {
   id: string;

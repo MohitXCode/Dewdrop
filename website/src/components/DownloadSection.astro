@@ -1,4 +1,6 @@
 ---
+import Widget from "./Widget.astro";
+import Mark from "./Mark.astro";
 import { SITE } from "../data/site";
 
 const base = import.meta.env.BASE_URL.replace(/\/?$/, "/");
@@ -9,7 +11,7 @@ const base = import.meta.env.BASE_URL.replace(/\/?$/, "/");
     <div class="download-hero reveal">
       <div class="dl-copy">
         <div class="dl-brand-row">
-          <img class="dl-mark" src={`${base}brand/logo.svg`} alt="" width="36" height="36" />
+          <Mark size={36}/>
           <span class="launch-label">{SITE.versionLabel}</span>
         </div>
         <h2 id="download-title">Download Dewdrop for Windows.</h2>
@@ -18,7 +20,7 @@ const base = import.meta.env.BASE_URL.replace(/\/?$/, "/");
           MIT-licensed, and stored locally on your machine.
         </p>
 
-        <div class="dl-actions">
+        <div class="dl-actions"><a class="btn btn-primary" href={SITE.storeUrl} target="_blank" rel="noopener">Get it from Microsoft Store</a>
           <a class="btn btn-primary" href={SITE.releaseExeUrl}>
             Download Windows Installer (.exe · {SITE.releaseExeSize})
           </a>
@@ -44,9 +46,9 @@ const base = import.meta.env.BASE_URL.replace(/\/?$/, "/");
         </p>
 
         <aside class="dl-disclosure" aria-label="Installer details and SmartScreen guidance">
-          <strong>Before you install</strong>
+          <strong>Before installing from GitHub</strong>
           <p>
-            Current v{SITE.version} Windows installers are unsigned, so Windows
+            GitHub v{SITE.version} Windows installers are unsigned, so Windows
             SmartScreen may show an unknown-publisher prompt. Existing users
             should export a JSON backup in <strong>Settings → Data</strong> before
             upgrading. Checksums in <code>checksums.txt</code> verify file
@@ -56,14 +58,7 @@ const base = import.meta.env.BASE_URL.replace(/\/?$/, "/");
       </div>
 
       <div class="dl-visual">
-        <img
-          src={`${base}screenshots/widget-light.webp`}
-          alt="Dewdrop desktop widget"
-          width="318"
-          height="411"
-          loading="lazy"
-          decoding="async"
-        />
+        <Widget kind="tasks"/>
       </div>
     </div>
   </div>
@@ -160,13 +155,7 @@ const base = import.meta.env.BASE_URL.replace(/\/?$/, "/");
     justify-content: center;
   }
 
-  .dl-visual img {
-    max-width: 260px;
-    width: 100%;
-    height: auto;
-    border-radius: 18px;
-    border: 1px solid var(--border);
-  }
+  .dl-visual :global(.model){width:100%;max-width:300px}
 
   @media (max-width: 900px) {
     .download-hero {

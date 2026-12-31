@@ -1,0 +1,47 @@
+---
+const { tone = "mint" } = Astro.props as { tone?: "mint" | "peach" | "night" | "iris" };
+const colors = {
+  mint: ["#fbfcf4", "#e3f3e8", "#b2e0c5", "#68b9a1", "#297d70", "#124e49"],
+  peach: ["#fffcf2", "#ffebdb", "#ffcca0", "#fb956f", "#d46046", "#933451"],
+  night: ["#10182a", "#162540", "#546e9c", "#82aaff", "#4464b6", "#283975"],
+  iris: ["#faf8ff", "#ebe7ff", "#dbbde1", "#b79be2", "#8763ca", "#513790"],
+}[tone];
+const id = "w" + crypto.randomUUID();
+---
+
+<svg class="waves" aria-hidden="true" viewBox="0 0 1440 720" preserveAspectRatio="none">
+  <defs>
+    <linearGradient id={id} x2="1" y2=".35">
+      <stop stop-color={colors[0]} />
+      <stop offset="1" stop-color={colors[1]} />
+    </linearGradient>
+    {Array.from({ length: 8 }, (_, i) => (
+      <linearGradient id={id + i} x1="0" y1=".78" x2="1" y2=".6">
+        <stop stop-color={colors[1]} />
+        <stop offset=".32" stop-color={colors[2]} />
+        <stop offset=".66" stop-color={colors[3]} />
+        <stop offset="1" stop-color={colors[4]} />
+      </linearGradient>
+    ))}
+  </defs>
+  <rect width="1440" height="720" fill={"url(#" + id + ")"} />
+  {Array.from({ length: 8 }, (_, i) => (
+    <path
+      d={`M${-160 + i * 95} 772 C${830 + i * 38} 726 ${770 + i * 47} ${175 + i * 62} 1510 ${-80 + i * 89} V810 H-180 Z`}
+      fill={i === 7 ? colors[5] : "url(#" + id + i + ")"}
+      opacity={Math.min(0.21 + i * 0.137, 1)}
+      stroke="#ffffff"
+      stroke-opacity=".36"
+      style={`filter:drop-shadow(-7px -4px 12px rgb(10 40 40 / .16)) brightness(${1.11 - i * 0.045})`}
+    />
+  ))}
+</svg>
+<style>
+  .waves {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    pointer-events: none;
+  }
+</style>
