@@ -9,6 +9,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- Reworked the website theme preview with animated landscapes, keyboard navigation, and local photo previews.
+
 - Added a pausable, animated Tasks, Notes, and Focus preview to the website download section.
 
 - The homepage now plays a muted, captioned preview once before showing the widgets. The expanded trailer includes feature shortcuts.

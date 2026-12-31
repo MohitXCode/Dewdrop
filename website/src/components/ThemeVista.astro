@@ -1,0 +1,157 @@
+---
+// The ridges and glints are generated once at build time.
+function ridge(heights: number[], roughness: number) {
+  const points = Array.from({ length: 601 }, (_, i) => {
+    const pos = (i / 600) * (heights.length - 1);
+    const j = Math.min(Math.floor(pos), heights.length - 2);
+    const h = heights[j]! + (heights[j + 1]! - heights[j]!) * (pos - j);
+    const grain = Math.sin(i * 0.17) * 2 + Math.sin(i * 0.54) + Math.sin(i * 2.65);
+    return i * 2 + "," + Math.round(h + roughness * grain);
+  });
+  return "M0 480 L" + points.join(" ") + " V480Z";
+}
+const mountains = [
+  ridge(
+    [
+      210, 195, 217, 190, 208, 176, 194, 213, 220, 246, 236, 258, 214, 190, 203, 165, 145, 170, 110,
+      105, 72,
+    ],
+    1.5,
+  ),
+  ridge(
+    [208, 219, 254, 235, 230, 253, 267, 245, 266, 268, 283, 276, 234, 232, 205, 217, 177, 162, 121],
+    1,
+  ),
+  ridge([256, 248, 270, 267, 291, 307, 300, 312, 290, 286, 255, 250, 240, 210, 205, 172], 0.65),
+];
+---
+<div class="vista" aria-hidden="true">
+  <div class="sun"><i></i></div>
+  <svg viewBox="0 0 1200 480" preserveAspectRatio="none">
+    <defs>
+      <linearGradient id="mist-bank" x2="0" y2="1">
+        <stop stop-color="currentColor" />
+        <stop offset="1" stop-color="currentColor" stop-opacity=".18" />
+      </linearGradient>
+      <linearGradient id="still-water" x2="0" y2="1">
+        <stop stop-color="currentColor" stop-opacity=".12" />
+        <stop offset="1" stop-color="currentColor" stop-opacity=".87" />
+      </linearGradient>
+    </defs>
+    <g class="stars" fill="white">
+      {Array.from({length:95},(_,i)=><circle cx={(i*491)%1200} cy={(i*i*23)%228} r={i%4*.38+.45}/>)}
+    </g>
+    {mountains.map((d,i)=><path class="ridge" d={d} opacity={.42+i*.24} fill="url(#mist-bank)" style={'--depth:'+(i+1)}/>)}
+    <rect y="314" width="1200" height="166" fill="var(--horizon)" />
+    <rect y="314" width="1200" height="166" fill="url(#still-water)" />
+    {Array.from({length:100},(_,i)=>
+      <rect class="spark" x={650+Math.sin(i*1.8)*(14+i*.6)} y={315+i*1.68}
+        width={4+(i*13)%37} height={1+i%3*.42} rx="1" fill="white" style={'animation-delay:-'+i*.17+'s'}/>
+    )}
+    <g class="boat" transform="translate(556 340)">
+      <path d="M0 0L14 -36V0ZM16 -27L26 0H16Z" fill="ivory"/>
+      <path d="M-3 2H30L25 6H1Z" fill="currentColor"/>
+      <path d="M2 10H24L15 32Z" opacity=".25" fill="white"/>
+    </g>
+    <path fill="currentColor" opacity=".72" d={ridge([304,337,346,376,382,420,503,480,396,370,352,311],.4)}/>
+    <path fill="currentColor" d={ridge([330,353,382,408,442,459,491,505,428,402,380,340],.45)}/>
+  </svg>
+</div>
+<style>
+  .vista,
+  svg {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+  }
+  .vista {
+    overflow: hidden;
+    color: color-mix(in srgb, var(--tone) 68%, black);
+    background: linear-gradient(var(--sky), var(--horizon) 60%);
+  }
+  .sun {
+    position: absolute;
+    left: 55.5%;
+    top: 39%;
+    width: 8%;
+    aspect-ratio: 1;
+    transform: translate(-50%, -50%);
+    border-radius: 50%;
+    background: #fffdee;
+    box-shadow:
+      0 0 50px 24px #fffbd9a6,
+      0 0 120px 45px #ffffe055;
+    overflow: hidden;
+  }
+  i {
+    position: absolute;
+    inset: 0;
+    border-radius: 100%;
+    background: var(--sky);
+    transform: translate(105%, -15%);
+  }
+  .stars {
+    opacity: 0;
+  }
+  :global(.night) .stars {
+    opacity: 0.8;
+  }
+  :global(.night) .sun {
+    top: 24%;
+    box-shadow: 0 0 65px #efffff44;
+  }
+  :global(.night) i {
+    transform: translate(23%, -17%);
+  }
+  @media (prefers-reduced-motion: no-preference) {
+    .stars,
+    .sun,
+    i {
+      transition: all 0.85s cubic-bezier(0.2, 0.7, 0.2, 1);
+    }
+    .ridge {
+      transform: translateY(calc(var(--depth) * var(--shift, 0px)));
+      transition: transform 1s ease-out;
+    }
+    .spark {
+      animation: glitter 3s ease-in-out infinite alternate;
+    }
+    .boat {
+      animation: drift 14s ease-in-out infinite alternate;
+    }
+    :global(.still) .spark,
+    :global(.still) .boat {
+      animation-play-state: paused;
+    }
+  }
+  @keyframes glitter {
+    from {
+      opacity: 0.1;
+      translate: -12px 0;
+    }
+    to {
+      opacity: 0.85;
+      translate: 8px 0;
+    }
+  }
+  @keyframes drift {
+    to {
+      translate: 68px 4px;
+    }
+  }
+  @media (max-width: 720px) {
+    .vista {
+      width: 180%;
+      left: -36%;
+    }
+    .sun {
+      left: 65%;
+      top: 29%;
+      width: 12%;
+    }
+    :global(.night) .sun {
+      top: 18%;
+    }
+  }
+</style>

@@ -1,5 +1,5 @@
 ---
-import Widget from "./Widget.astro";
+import ThemeVista from "./ThemeVista.astro";
 import Mark from "./Mark.astro";
 import { DEWDROP_BACKGROUNDS_12 } from "../data/site";
 
@@ -8,18 +8,13 @@ const initial = DEWDROP_BACKGROUNDS_12[0]!;
 
 <section class="section band-mist themes-section" id="themes" aria-labelledby="themes-title">
   <div class="container">
-    <div class="themes-header reveal">
-      <div class="themes-copy">
-        <h2 id="themes-title">Choose <em>your colors.</em></h2>
-        <p>
-          Choose from 12 curated backgrounds, 8 distinct app color presets, or
-          your own photo in Image Studio—each with Light and Dark modes,
-          readability dimming, and portable <code>.dewtheme</code> files.
-        </p>
+    <div class="themes-header">
+      <div>
+        <h2 id="themes-title">Make it <em>yours.</em></h2>
+        <p>Explore 12 backgrounds in light and dark. In Dewdrop, pair them with 8 color presets.</p>
       </div>
-
       <div class="mode-switch" role="group" aria-label="Theme preview mode">
-        <button type="button" class="mode-btn is-active" data-preview-mode="light" aria-pressed="true">
+        <button type="button" class="mode-btn" data-preview-mode="light" aria-pressed="true">
           Light
         </button>
         <button type="button" class="mode-btn" data-preview-mode="dark" aria-pressed="false">
@@ -28,40 +23,18 @@ const initial = DEWDROP_BACKGROUNDS_12[0]!;
       </div>
     </div>
 
-    <div class="themes-stage reveal">
-      <div class="theme-picker-grid" role="listbox" aria-label="12 curated Dewdrop backgrounds">
-        {
-          DEWDROP_BACKGROUNDS_12.map((bg, idx) => (
-            <button
-              type="button"
-              role="option"
-              aria-selected={idx === 0 ? "true" : "false"}
-              class:list={["theme-mini-card", idx === 0 && "is-active"]}
-              data-bg-id={bg.id}
-              data-bg-name={bg.name}
-              data-bg-kind={bg.kind}
-              data-bg-accent={bg.accent}
-              data-bg-light={bg.lightBg}
-              data-bg-light-surface={bg.lightSurface}
-              data-bg-light-text={bg.lightText}
-              data-bg-light-muted={bg.lightMuted}
-              data-bg-dark={bg.darkBg}
-              data-bg-dark-surface={bg.darkSurface}
-              data-bg-dark-text={bg.darkText}
-              data-bg-dark-muted={bg.darkMuted}
-            >
-              <span class="mini-swatch" style={`background:${bg.lightBg}; border-color:${bg.accent};`}>
-                <span class="mini-dot" style={`background:${bg.accent};`} />
-              </span>
-              <span class="mini-meta">
-                <strong>{bg.name}</strong>
-                <span>{bg.kind}</span>
-              </span>
-            </button>
-          ))
-        }
-      </div>
-
+    <div class="gallery">
+      <div class="scene still" style={`--tone:${initial.accent}`}>
+        <ThemeVista/>
+        <div class="caption">
+          <div class="counter"><span id="position">01 / 12</span> <span id="material">{initial.kind}</span></div>
+          <h3 id="palette-name" aria-live="polite">{initial.name.split(" ")[0]} <em>{initial.name.split(" ")[1]}</em></h3>
+          <div class="transport">
+            <button aria-label="Previous background" id="previous">←</button>
+            <button aria-label="Pause landscape" id="motion">Ⅱ</button>
+            <button aria-label="Next background" id="next">→</button>
+          </div>
+        </div>
       <div class="theme-preview-wrap" id="theme-preview-wrap" style={`background:${initial.lightBg};`}>
         <div
           class="tp-widget"
@@ -83,18 +56,18 @@ const initial = DEWDROP_BACKGROUNDS_12[0]!;
               <span class="tp-chk"></span>
               <div>
                 <strong>Finish portfolio redesign</strong>
-                <span class="tp-tag" style={`color:${initial.accent};`}>#design · 2/3</span>
+                <span class="tp-tag">#design · 2/3</span>
               </div>
             </li>
             <li class="tp-task">
               <span class="tp-chk"></span>
               <div>
                 <strong>Review project proposal</strong>
-                <span class="tp-tag" style={`color:${initial.accent};`}>#writing</span>
+                <span class="tp-tag">#writing</span>
               </div>
             </li>
             <li class="tp-task is-done">
-              <span class="tp-chk checked" style={`background:${initial.accent}; border-color:${initial.accent};`}>✓</span>
+              <span class="tp-chk checked">✓</span>
               <div>
                 <span>Water the plants</span>
               </div>
@@ -104,370 +77,596 @@ const initial = DEWDROP_BACKGROUNDS_12[0]!;
       </div>
     </div>
 
-    <div class="library-strip reveal">
-      <div class="library-copy">
-        <span class="library-eyebrow">Image Studio &amp; Personalization Library</span>
-        <h3>Save workspace snapshots and share <code>.dewtheme</code> files.</h3>
-        <p>
-          Adjust framing, brightness and readability scrims on local PNG, JPG or
-          WebP images, or switch saved workspace themes in one click.
-        </p>
+      <div class="theme-picker-grid" role="listbox" aria-orientation="horizontal" aria-label="12 curated Dewdrop backgrounds">
+        {
+          DEWDROP_BACKGROUNDS_12.map((bg, idx) => (
+            <button
+              type="button"
+              role="option"
+              aria-selected={idx === 0 ? "true" : "false"}
+              class="theme-mini-card"
+              title={bg.name} aria-label={bg.name} tabindex={idx===0?0:-1} data-bg-id={bg.id}
+              data-bg-name={bg.name}
+              data-bg-kind={bg.kind}
+              data-bg-accent={bg.accent}
+              data-bg-light={bg.lightBg}
+              data-bg-light-surface={bg.lightSurface}
+              data-bg-light-text={bg.lightText}
+              data-bg-light-muted={bg.lightMuted}
+              data-bg-dark={bg.darkBg}
+              data-bg-dark-surface={bg.darkSurface}
+              data-bg-dark-text={bg.darkText}
+              data-bg-dark-muted={bg.darkMuted}
+            >
+              <span class="mini-swatch" style={`--ink:${bg.id==="cloud-glass"?"#90adaf":bg.accent}`}></span>
+            </button>
+          ))
+        }
       </div>
-      <div class="library-media">
-        <Widget kind="style"/>
+      <div class="studio">
+        <div>
+          <h3>Image Studio</h3>
+          <p>Try a photo on the widget. It stays on this device.</p>
+          <p>In the app, save and share your setup as a <code>.dewtheme</code> file.</p>
+          <p role="status" id="photo-status"></p>
+        </div>
+        <label>Fade <input type="range" id="dim" min="0" max="80" value="0"/></label>
+        <input hidden type="file" id="photo" accept="image/png,image/jpeg,image/webp"/>
+        <button id="choose">Try a photo</button>
       </div>
     </div>
   </div>
 </section>
-
 <script>
-  const cards = document.querySelectorAll<HTMLButtonElement>("[data-bg-id]");
-  const modeBtns = document.querySelectorAll<HTMLButtonElement>("[data-preview-mode]");
-  const previewWrap = document.getElementById("theme-preview-wrap");
-  const tpWidget = document.getElementById("tp-widget");
-  const tpLabel = document.getElementById("tp-theme-label");
-
-  let activeCard: HTMLButtonElement | null = cards[0] ?? null;
-  let activeMode: "light" | "dark" = "light";
-
-  const applyThemePreview = () => {
-    if (!activeCard || !previewWrap || !tpWidget || !tpLabel) return;
-    const d = activeCard.dataset;
-    const isDark = activeMode === "dark";
-    const bg = isDark ? d.bgDark : d.bgLight;
-    const surface = isDark ? d.bgDarkSurface : d.bgLightSurface;
-    const text = isDark ? d.bgDarkText : d.bgLightText;
-    const muted = isDark ? d.bgDarkMuted : d.bgLightMuted;
-    const accent = d.bgAccent ?? "#467a6b";
-
-    previewWrap.style.background = bg ?? "#f6f9f8";
-    tpWidget.style.background = surface ?? "#ffffff";
-    tpWidget.style.color = text ?? "#1d1d1f";
-    tpWidget.style.setProperty("--tp-accent", accent);
-    tpWidget.style.setProperty("--tp-muted", muted ?? "#707070");
-
-    tpWidget.querySelectorAll<HTMLElement>(".tp-tag").forEach((el) => {
-      el.style.color = accent;
+  const root = document.querySelector<HTMLElement>("#themes")!;
+  const get = (selector: string) => root.querySelector<HTMLElement>(selector)!;
+  const cards = Array.from(root.querySelectorAll<HTMLButtonElement>("[data-bg-id]"));
+  const modes = root.querySelectorAll<HTMLButtonElement>("[data-preview-mode]");
+  const scene = get(".scene"),
+    widget = get("#tp-widget"),
+    wrap = get("#theme-preview-wrap");
+  const reduce = matchMedia("(prefers-reduced-motion: reduce)");
+  const file = get("#photo") as HTMLInputElement,
+    dim = get("#dim") as HTMLInputElement;
+  let index = 0,
+    night = false,
+    paused = false,
+    visible = false,
+    photo = "",
+    request = 0;
+  function paint() {
+    const d = cards[index]!.dataset;
+    scene.classList.toggle("night", night);
+    scene.style.setProperty("--tone", d.bgAccent!);
+    scene.style.setProperty("--shift", ((index % 3) - 1) * 4 + "px");
+    const name = get("#palette-name");
+    const [first, second] = d.bgName!.split(" ");
+    name.firstChild!.textContent = first + " ";
+    get("#palette-name em").textContent = second ?? "";
+    get("#material").textContent = photo ? "Photo" : d.bgKind!;
+    get("#position").textContent = String(index + 1).padStart(2, "0") + " / 12";
+    get("#tp-theme-label").textContent = [
+      d.bgName,
+      photo ? "Photo" : d.bgKind,
+      night ? "Dark" : "Light",
+    ].join(" · ");
+    wrap.style.background = night ? d.bgDark! : d.bgLight!;
+    widget.style.backgroundColor = night ? d.bgDarkSurface! : d.bgLightSurface!;
+    widget.style.color = night ? d.bgDarkText! : d.bgLightText!;
+    widget.style.setProperty("--tp-accent", d.bgAccent!);
+    widget.style.setProperty("--tp-muted", night ? d.bgDarkMuted! : d.bgLightMuted!);
+    cards.forEach((c, i) => {
+      c.tabIndex = i === index ? 0 : -1;
+      c.setAttribute("aria-selected", String(i === index));
     });
-    const checked = tpWidget.querySelector<HTMLElement>(".tp-chk.checked");
-    if (checked) {
-      checked.style.background = accent;
-      checked.style.borderColor = accent;
+    modes.forEach((b) =>
+      b.setAttribute("aria-pressed", String((b.dataset.previewMode === "dark") === night)),
+    );
+    if (!reduce.matches) {
+      wrap.animate(
+        [
+          { transform: "perspective(900px) rotateY(-14deg) translateY(8px) scale(.96)" },
+          { transform: "perspective(900px) rotateY(0)" },
+        ],
+        { duration: 680, easing: "cubic-bezier(.18,1.45,.34,1)" },
+      );
+      name.animate(
+        [
+          { opacity: 0.5, translate: "0 8px" },
+          { opacity: 1, translate: "0 0" },
+        ],
+        { duration: 350 },
+      );
     }
-
-    tpLabel.textContent = `${d.bgName ?? "Morning Dew"} · ${d.bgKind ?? "Gradient"} · ${isDark ? "Dark" : "Light"}`;
+  }
+  function select(i: number) {
+    index = (i + cards.length) % cards.length;
+    paint();
+  }
+  cards.forEach((card, i) => {
+    card.onclick = () => select(i);
+    card.onkeydown = (e) => {
+      const step = matchMedia("(max-width:950px)").matches ? 6 : 12;
+      const keys: Record<string, number> = {
+        ArrowUp: i - step,
+        ArrowDown: i + step,
+        ArrowLeft: i - 1,
+        ArrowRight: i + 1,
+        Home: 0,
+        End: cards.length - 1,
+      };
+      if (keys[e.key] === undefined) return;
+      e.preventDefault();
+      select(keys[e.key]!);
+      cards[index]!.focus();
+    };
+  });
+  get("#previous").onclick = () => select(index - 1);
+  get("#next").onclick = () => select(index + 1);
+  modes.forEach(
+    (b) =>
+      (b.onclick = () => {
+        night = b.dataset.previewMode === "dark";
+        paint();
+      }),
+  );
+  function sync() {
+    scene.classList.toggle("still", paused || !visible || document.hidden || reduce.matches);
+    get("#motion").hidden = reduce.matches;
+    get("#motion").textContent = paused ? "▶" : "Ⅱ";
+    get("#motion").setAttribute("aria-label", paused ? "Play landscape" : "Pause landscape");
+  }
+  get("#motion").onclick = () => {
+    paused = !paused;
+    sync();
   };
-
-  cards.forEach((card) => {
-    card.addEventListener("click", () => {
-      activeCard = card;
-      cards.forEach((c) => {
-        const selected = c === card;
-        c.classList.toggle("is-active", selected);
-        c.setAttribute("aria-selected", selected ? "true" : "false");
-      });
-      applyThemePreview();
-    });
-  });
-
-  modeBtns.forEach((btn) => {
-    btn.addEventListener("click", () => {
-      activeMode = btn.dataset.previewMode === "dark" ? "dark" : "light";
-      modeBtns.forEach((b) => {
-        const active = b === btn;
-        b.classList.toggle("is-active", active);
-        b.setAttribute("aria-pressed", active ? "true" : "false");
-      });
-      applyThemePreview();
-    });
-  });
+  new IntersectionObserver((entries) => {
+    visible = !!entries[0]?.isIntersecting;
+    sync();
+  }).observe(scene);
+  document.addEventListener("visibilitychange", sync);
+  reduce.addEventListener("change", sync);
+  sync();
+  function updatePhoto(url: string) {
+    if (photo) URL.revokeObjectURL(photo);
+    photo = url;
+    widget.style.setProperty("--photo", url ? 'url("' + url + '")' : "none");
+    get("#choose").textContent = url ? "Remove photo" : "Try a photo";
+    get("#photo-status").textContent = "";
+    paint();
+  }
+  get("#choose").onclick = () => {
+    if (photo) updatePhoto("");
+    else file.click();
+  };
+  file.onchange = async () => {
+    const chosen = file.files?.[0];
+    if (!chosen) return;
+    file.value = "";
+    const id = ++request;
+    const url = URL.createObjectURL(chosen);
+    try {
+      if (
+        !["image/png", "image/jpeg", "image/webp"].includes(chosen.type) ||
+        chosen.size > 12 * 1024 ** 2
+      )
+        throw Error();
+      const img = new Image();
+      img.src = url;
+      await img.decode();
+      if (id !== request) {
+        URL.revokeObjectURL(url);
+        return;
+      }
+      updatePhoto(url);
+    } catch {
+      URL.revokeObjectURL(url);
+      if (id === request)
+        get("#photo-status").textContent = "Choose a valid PNG, JPEG or WebP up to 12 MB.";
+    }
+  };
+  dim.oninput = () => widget.style.setProperty("--dim", String(dim.valueAsNumber / 100));
 </script>
-
 <style>
-  .themes-header {
-    display: flex;
-    align-items: flex-end;
-    justify-content: space-between;
-    flex-wrap: wrap;
-    gap: 20px;
-    margin-bottom: 32px;
+  @property --tone {
+    syntax: "<color>";
+    inherits: true;
+    initial-value: #467a6b;
   }
-
-  .themes-copy {
-    max-width: 620px;
+  @property --sky {
+    syntax: "<color>";
+    inherits: true;
+    initial-value: #cceae2;
   }
-
-  .themes-copy h2 {
-    margin: 0 0 12px;
-    font-size: var(--text-feature-heading);
-    font-weight: 600;
-    line-height: var(--leading-feature-heading);
-    letter-spacing: var(--tracking-feature-heading);
+  @property --horizon {
+    syntax: "<color>";
+    inherits: true;
+    initial-value: #fff3dc;
   }
-
-  .themes-copy p {
-    margin: 0;
-    font-size: var(--text-feature-copy);
-    line-height: var(--leading-feature-copy);
-    letter-spacing: var(--tracking-feature-copy);
-    color: var(--text-secondary);
-  }
-
-  .themes-copy code,
-  .library-copy code {
-    font-family: ui-monospace, Consolas, monospace;
-    font-size: 0.88em;
-    padding: 1px 6px;
-    border-radius: 6px;
-    background: var(--bg-elevated);
-  }
-
-  .mode-switch {
-    display: inline-flex;
-    padding: 4px;
-    border-radius: var(--radius-buttons);
-    background: var(--bg-elevated);
-    border: 1px solid var(--border);
-  }
-
-  .mode-btn {
-    border: none;
-    background: transparent;
-    color: var(--text-muted);
-    font-family: var(--font-sf-pro-text);
-    font-size: 13px;
-    font-weight: 500;
-    padding: 6px 16px;
-    border-radius: var(--radius-buttons);
-    cursor: pointer;
-  }
-
-  .mode-btn.is-active {
-    background: var(--text);
-    color: var(--bg);
-  }
-
-  .themes-stage {
-    background: var(--bg-elevated);
-    border-radius: var(--radius-cards);
-    padding: 28px;
-    display: grid;
-    grid-template-columns: 1.05fr 0.95fr;
-    gap: 28px;
-    align-items: center;
-  }
-
-  .theme-picker-grid {
-    display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 10px;
-  }
-
-  .theme-mini-card {
+  .themes-header,
+  .studio,
+  .mode-switch,
+  .transport,
+  .counter,
+  .tp-head,
+  .tp-brand,
+  .tp-task,
+  .studio label {
     display: flex;
     align-items: center;
     gap: 12px;
-    padding: 10px 12px;
-    border-radius: 14px;
-    border: 1px solid var(--border);
-    background: var(--bg);
-    color: var(--text);
-    text-align: left;
-    cursor: pointer;
-    transition: border-color 0.16s ease, transform 0.16s ease;
   }
-
-  .theme-mini-card:hover {
-    border-color: var(--border-strong);
-  }
-
-  .theme-mini-card.is-active {
-    border-color: var(--link-blue);
-    box-shadow: 0 0 0 1px var(--link-blue);
-  }
-
-  .mini-swatch {
-    width: 34px;
-    height: 34px;
-    border-radius: 10px;
-    border: 1.5px solid;
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    flex-shrink: 0;
-  }
-
-  .mini-dot {
-    width: 10px;
-    height: 10px;
-    border-radius: 50%;
-  }
-
-  .mini-meta {
-    min-width: 0;
-    display: flex;
-    flex-direction: column;
-  }
-
-  .mini-meta strong {
-    font-size: 13px;
-    font-weight: 600;
-    line-height: 1.25;
-  }
-
-  .mini-meta span {
-    font-size: 11.5px;
-    color: var(--text-muted);
-  }
-
-  .theme-preview-wrap {
-    padding: 32px 24px;
-    border-radius: 22px;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    transition: background 0.3s ease;
-  }
-
-  .tp-widget {
-    width: 100%;
-    max-width: 340px;
-    border-radius: 18px;
-    padding: 18px;
-    border: 1px solid rgba(128, 128, 128, 0.18);
-    transition: background 0.3s ease, color 0.3s ease;
-  }
-
+  .themes-header,
   .tp-head {
-    display: flex;
-    align-items: center;
     justify-content: space-between;
-    gap: 8px;
-    margin-bottom: 14px;
   }
-
-  .tp-brand {
-    display: inline-flex;
-    align-items: center;
-    gap: 7px;
+  .themes-header,
+  .studio {
+    flex-wrap: wrap;
+    gap: 20px;
+  }
+  .themes-header {
+    margin-bottom: 24px;
+  }
+  h2 {
+    font-size: var(--text-feature-heading);
+    letter-spacing: var(--tracking-feature-heading);
+    line-height: 1.1;
+    margin: 0 0 12px;
+  }
+  p,
+  h3 {
+    margin: 0;
+  }
+  p {
+    color: var(--text-secondary);
+    line-height: 1.5;
+  }
+  button {
+    cursor: pointer;
+    border: 0;
+    background: none;
+    color: inherit;
+    font: inherit;
+    padding: 0;
+  }
+  .mode-switch,
+  .gallery {
+    background: var(--bg-elevated);
+    border: 1px solid var(--border);
+  }
+  .mode-switch {
+    padding: 5px;
+    border-radius: 40px;
+    gap: 2px;
+  }
+  .mode-btn,
+  #choose {
+    padding: 9px 21px;
+    border-radius: 40px;
     font-weight: 600;
     font-size: 14px;
   }
-
+  .mode-btn[aria-pressed="true"],
+  #choose {
+    background: var(--text);
+    color: var(--bg-elevated);
+  }
+  .gallery {
+    border-radius: 30px;
+    overflow: clip;
+  }
+  .scene {
+    --sky: color-mix(in srgb, var(--tone) 56%, white);
+    --horizon: color-mix(in srgb, var(--tone) 10%, #fff8df);
+    position: relative;
+    isolation: isolate;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 48px 8%;
+    color: color-mix(in srgb, var(--tone) 40%, black);
+  }
+  .scene.night {
+    --sky: color-mix(in srgb, var(--tone) 34%, #000512);
+    --horizon: color-mix(in srgb, var(--tone) 84%, #ffe7cb);
+    color: white;
+  }
+  .scene:after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    background: radial-gradient(ellipse 53% 96% at 8% 36%, #fffff5cc, transparent);
+    pointer-events: none;
+  }
+  .scene.night:after {
+    background: radial-gradient(ellipse 55% 90% at 8% 38%, #010818bc, transparent);
+  }
+  .caption,
+  .theme-preview-wrap {
+    position: relative;
+    z-index: 1;
+  }
+  .counter {
+    font-size: 12px;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+    font-weight: 650;
+    font-variant-numeric: tabular-nums;
+  }
+  .counter span + span:before {
+    content: "";
+    display: inline-block;
+    vertical-align: middle;
+    width: 35px;
+    margin-right: 12px;
+    border-top: 1px solid;
+  }
+  #palette-name {
+    color: inherit;
+    font-size: clamp(42px, 5.7vw, 80px);
+    line-height: 0.99;
+    letter-spacing: -0.065em;
+    font-weight: 650;
+    margin: 20px 0 30px;
+  }
+  #palette-name em {
+    color: inherit;
+    display: block;
+    min-height: 0.99em;
+    font-family: Georgia, serif;
+    font-weight: 400;
+    letter-spacing: -0.045em;
+  }
+  .transport button {
+    border-radius: 50%;
+    background: #ffffffdf;
+    width: 44px;
+    height: 44px;
+    color: #14241f;
+    font-size: 23px;
+    box-shadow: 0 3px 16px #0c191826;
+  }
+  #motion {
+    font-size: 15px;
+    font-weight: 700;
+  }
+  button:hover {
+    filter: brightness(0.93);
+  }
+  .theme-preview-wrap {
+    width: min(42%, 340px);
+    border: 1px solid #ffffff70;
+    border-radius: 22px;
+    box-shadow:
+      0 24px 50px #00191e40,
+      0 4px 10px #00191e22;
+  }
+  .tp-widget {
+    border-radius: inherit;
+    padding: 20px;
+    position: relative;
+    isolation: isolate;
+    overflow: hidden;
+    font-size: 14px;
+  }
+  .tp-widget:before,
+  .tp-widget:after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+  }
+  .tp-widget:before {
+    background: var(--photo, none) center/cover;
+    opacity: 0.24;
+  }
+  .tp-widget:after {
+    background: white;
+    opacity: var(--dim, 0);
+  }
+  .night .tp-widget:after {
+    background: black;
+  }
+  .tp-brand {
+    gap: 5px;
+    font-weight: 650;
+  }
   .tp-badge {
     font-size: 11px;
-    color: var(--tp-muted);
+    text-align: right;
   }
-
   .tp-composer {
-    padding: 9px 12px;
-    border-radius: 10px;
-    border: 1px solid rgba(128, 128, 128, 0.2);
-    font-size: 13px;
-    color: var(--tp-muted);
-    margin-bottom: 12px;
+    border: 1px solid #8885;
+    border-radius: 9px;
+    padding: 10px;
+    margin: 16px 0;
   }
-
   .tp-tasks {
     list-style: none;
-    margin: 0;
     padding: 0;
-    display: flex;
-    flex-direction: column;
-    gap: 10px;
+    margin: 0;
   }
-
   .tp-task {
-    display: flex;
     align-items: flex-start;
+    margin-top: 19px;
     gap: 10px;
-    font-size: 13.5px;
   }
-
   .tp-task strong {
-    display: block;
-    font-weight: 500;
-    line-height: 1.3;
+    font-weight: 530;
   }
-
   .tp-tag {
-    font-size: 11.5px;
-    font-weight: 500;
+    display: block;
+    font-size: 12px;
+    margin-top: 4px;
+    color: color-mix(in srgb, var(--tp-accent) 46%, currentColor);
   }
-
-  .tp-task.is-done {
-    opacity: 0.6;
-    text-decoration: line-through;
-  }
-
   .tp-chk {
     width: 16px;
     height: 16px;
+    border-radius: 100%;
+    border: 1px solid var(--tp-accent);
     margin-top: 2px;
-    border-radius: 50%;
-    border: 1.5px solid var(--tp-accent);
-    flex-shrink: 0;
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    font-size: 10px;
-    color: #ffffff;
   }
-
-  .library-strip {
-    margin-top: 24px;
-    background: var(--bg-elevated);
-    border-radius: var(--radius-cards);
-    padding: 32px 36px;
+  .checked {
+    color: white;
+    font-size: 12px;
+    line-height: 14px;
+    text-align: center;
+    background: var(--tp-accent);
+    text-decoration: none;
+  }
+  .is-done div {
+    text-decoration: line-through;
+    color: var(--tp-muted);
+  }
+  .theme-picker-grid {
     display: grid;
-    grid-template-columns: 1.15fr 0.85fr;
-    gap: 32px;
-    align-items: center;
+    grid-template-columns: repeat(12, 1fr);
+    gap: clamp(6px, 1vw, 16px);
+    padding: 26px 3%;
   }
-
-  .library-eyebrow {
-    display: inline-block;
-    font-size: 13px;
-    font-weight: 600;
-    color: var(--text-muted);
-    margin-bottom: 8px;
+  .theme-mini-card {
+    border-radius: 14px;
+    position: relative;
+    min-width: 0;
   }
-
-  .library-copy h3 {
-    margin: 0 0 10px;
-    font-size: 24px;
-    font-weight: 600;
-    line-height: 1.18;
-    letter-spacing: -0.015em;
+  .mini-swatch {
+    display: block;
+    height: clamp(46px, 5vw, 70px);
+    border-radius: inherit;
+    background:
+      radial-gradient(
+        ellipse 95% 68% at 96% 100%,
+        color-mix(in srgb, var(--ink) 60%, black) 65%,
+        transparent 67%
+      ),
+      radial-gradient(ellipse 130% 75% at 9% 98%, var(--ink) 66%, transparent 68%),
+      radial-gradient(circle at 60% 38%, #fffbe5 12%, transparent 14%),
+      linear-gradient(165deg, color-mix(in srgb, var(--ink) 76%, white), #fff9e7 74%);
+    box-shadow:
+      inset 0 1px 3px #ffffff77,
+      inset 0 -3px 5px #0002,
+      0 3px 6px #0001;
   }
-
-  .library-copy p {
-    margin: 0;
-    color: var(--text-secondary);
+  [aria-selected="true"] {
+    outline: 2px solid var(--text);
+    outline-offset: 3px;
   }
-
-  .library-media {
-    display: flex;
-    justify-content: center;
+  [aria-selected="true"]:after {
+    content: "✓";
+    position: absolute;
+    bottom: 4px;
+    left: 0;
+    width: 100%;
+    color: white;
+    font-size: 14px;
+    font-weight: 700;
   }
-
-  .library-media :global(.model){width:100%;max-width:300px}
-
-  @media (max-width: 900px) {
-    .themes-stage,
-    .library-strip {
-      grid-template-columns: 1fr;
+  .gallery button:focus-visible {
+    outline: 3px solid #3d88fc;
+    outline-offset: 4px;
+  }
+  .studio {
+    margin: 0 3%;
+    border-top: 1px solid var(--border);
+    padding: 22px 0 26px;
+    font-size: 14px;
+  }
+  .studio h3 {
+    font-size: 20px;
+    letter-spacing: -0.04em;
+    margin-bottom: 4px;
+  }
+  .studio div {
+    margin-right: auto;
+  }
+  #dim {
+    width: 110px;
+    accent-color: #497b6a;
+  }
+  @media (prefers-reduced-motion: no-preference) {
+    .scene {
+      transition:
+        --tone 0.7s,
+        --sky 0.7s,
+        --horizon 0.7s,
+        color 0.35s;
+    }
+    .mini-swatch,
+    .transport button {
+      transition: transform 0.35s cubic-bezier(0.2, 1.6, 0.4, 1);
+    }
+    .theme-mini-card:hover .mini-swatch {
+      transform: perspective(300px) rotateX(-12deg) translateY(-5px);
+    }
+    .transport button:hover {
+      transform: scale(1.08);
     }
   }
-
-  @media (max-width: 520px) {
-    .themes-stage,
-    .library-strip {
+  @media (max-width: 950px) {
+    .scene {
+      padding: 40px 5%;
+    }
+    .theme-preview-wrap {
+      width: 46%;
+    }
+    .tp-widget {
+      padding: 15px;
+    }
+    .theme-picker-grid {
+      grid-template-columns: repeat(6, 1fr);
+      gap: 14px;
       padding: 20px;
     }
-
+  }
+  @media (max-width: 720px) {
+    .scene {
+      flex-direction: column;
+      align-items: flex-start;
+      gap: 25px;
+      padding: 28px 6%;
+    }
+    .scene:after {
+      background: radial-gradient(ellipse 80% 45% at 12% 12%, #fffff5cf, transparent);
+    }
+    .theme-preview-wrap {
+      align-self: center;
+      width: min(100%, 330px);
+    }
+    #palette-name {
+      font-size: clamp(38px, 10vw, 54px);
+      margin: 12px 0 18px;
+    }
+    .tp-widget {
+      font-size: 13px;
+      padding: 13px;
+    }
+    .tp-badge {
+      font-size: 10px;
+    }
+    .studio {
+      margin: 0 6%;
+      gap: 12px;
+    }
+    #dim {
+      width: 80px;
+    }
+    #choose {
+      padding: 9px 12px;
+    }
     .theme-picker-grid {
-      grid-template-columns: 1fr;
+      gap: 10px;
+      padding: 16px;
+    }
+    .theme-mini-card {
+      border-radius: 9px;
+    }
+    .mini-swatch {
+      height: 40px;
+    }
+    .counter {
+      font-size: 10px;
     }
   }
 </style>

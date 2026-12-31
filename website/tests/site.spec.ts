@@ -516,3 +516,41 @@ test("download preview rotates through live widgets and supports reduced motion"
   await stage.getByRole("button", { name: "Pause widget preview" }).click();
   await expect(stage.getByRole("button", { name: "Play widget preview" })).toBeFocused();
 });
+
+test("landscape controls, local photo preview and reduced motion", async ({ page }) => {
+  await page.goto("./#themes");
+  const scene = page.locator("#themes .scene");
+  await page.locator("#motion").click();
+  await expect(scene).toHaveClass(/still/);
+  await page.locator("#previous").click();
+  await expect(page.locator("#palette-name")).toHaveText("Cloud Glass");
+  await page.locator("#next").click();
+  const selected = page.locator("#themes [aria-selected=true]");
+  await selected.focus();
+  await page.keyboard.press("ArrowRight");
+  await expect(selected).toHaveAccessibleName("Forest Mist");
+  await expect(selected).toBeFocused();
+  await page.locator('[data-preview-mode="dark"]').click();
+  await expect(scene).toHaveClass(/night/);
+  await expect(page.locator("#palette-name")).toHaveCSS("color", "rgb(255, 255, 255)");
+  const photo = page.locator("#photo");
+  await photo.setInputFiles({
+    name: "broken.png",
+    mimeType: "image/png",
+    buffer: Buffer.from("bad"),
+  });
+  await expect(page.locator("#photo-status")).toContainText("valid PNG");
+  await photo.setInputFiles({
+    name: "test.png",
+    mimeType: "image/png",
+    buffer: await selected.screenshot(),
+  });
+  await expect(page.locator("#tp-theme-label")).toContainText("Photo");
+  await page.locator("#dim").fill("60");
+  await expect(page.locator("#tp-widget")).toHaveCSS("--dim", "0.6");
+  await page.getByRole("button", { name: "Remove photo" }).click();
+  await expect(page.locator("#tp-theme-label")).toHaveText("Forest Mist · Gradient · Dark");
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await expect(page.locator("#motion")).toBeHidden();
+  await expect(scene.locator(".boat")).toHaveCSS("animation-name", "none");
+});
