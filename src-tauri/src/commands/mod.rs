@@ -7,6 +7,7 @@ pub mod lists;
 pub mod notes;
 pub mod onboarding;
 pub mod preferences;
+pub mod recovery;
 pub mod subtasks;
 pub mod tags;
 pub mod tasks;

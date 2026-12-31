@@ -363,9 +363,18 @@ export function WidgetManagerSection() {
                   <div className="flex shrink-0 items-center gap-0.5">
                     <button
                       type="button"
-                      title="Bring to front"
+                      title={
+                        w.windowMode === "desktop"
+                          ? "Bring to front and return to Normal mode"
+                          : "Bring to front"
+                      }
                       aria-label={`Bring ${w.name} to front`}
-                      onClick={() => void callAction("show_widget", { id: w.id })}
+                      onClick={() =>
+                        void callAction(
+                          w.windowMode === "desktop" ? "bring_widget_to_front" : "show_widget",
+                          { id: w.id },
+                        )
+                      }
                       className="dewdrop-focus rounded p-1 text-[var(--text-secondary)] hover:bg-[var(--surface-hover)] hover:text-[var(--text-primary)]"
                     >
                       <ArrowUpRight className="h-3.5 w-3.5" aria-hidden="true" />
@@ -507,16 +516,7 @@ export function WidgetManagerSection() {
                         setError("Close Settings before enabling click-through on this widget.");
                         return;
                       }
-                      const confirmed =
-                        typeof window !== "undefined" &&
-                        window.localStorage.getItem("dewdrop.clickThroughConfirmed") === "1";
-                      if (confirmed) {
-                        void callAction("update_widget", {
-                          input: { id: w.id, clickThrough: true },
-                        });
-                      } else {
-                        setPendingConfirmWidgetId(w.id);
-                      }
+                      setPendingConfirmWidgetId(w.id);
                     }}
                     className={`dewdrop-focus ml-auto rounded px-2 py-0.5 text-[10.5px] font-medium transition-colors disabled:cursor-not-allowed disabled:opacity-45 ${
                       w.clickThrough
@@ -538,7 +538,7 @@ export function WidgetManagerSection() {
                       Enable click-through?
                     </p>
                     <p className="text-[var(--text-muted)]">
-                      Mouse clicks will pass through {w.name}. Restore interaction from the Dewdrop
+                      Clicks will pass through {w.name}. Choose Restore all widgets from the Dewdrop
                       system tray menu
                       {clickThroughShortcutStatus?.registered
                         ? ` or by pressing ${clickThroughShortcutStatus.shortcut}`
@@ -556,11 +556,6 @@ export function WidgetManagerSection() {
                       <button
                         type="button"
                         onClick={() => {
-                          try {
-                            window.localStorage.setItem("dewdrop.clickThroughConfirmed", "1");
-                          } catch {
-                            // Ignore restricted storage.
-                          }
                           setPendingConfirmWidgetId(null);
                           void callAction("update_widget", {
                             input: { id: w.id, clickThrough: true },
@@ -715,17 +710,21 @@ export function WidgetManagerSection() {
           <div className="dewdrop-surface space-y-2 p-2.5">
             <div className="flex items-center justify-between gap-2">
               <span className="text-[11.5px] font-medium text-[var(--text-primary)]">
-                Click-through startup &amp; recovery
+                Window recovery
               </span>
               <button
                 type="button"
                 onClick={() => void callAction("disable_all_click_through")}
                 className="dewdrop-focus rounded bg-[var(--surface-hover)] px-2 py-0.5 text-[10.5px] font-medium text-[var(--text-primary)] hover:opacity-90"
               >
-                Disable all
+                Disable click-through
               </button>
             </div>
 
+            <p className="text-[11px] text-[var(--text-muted)]">
+              Right-click Dewdrop in the system tray and choose Restore all widgets to turn off
+              click-through and bring Desktop Mode windows forward.
+            </p>
             <label className="flex items-center justify-between gap-2 text-[11px] text-[var(--text-secondary)]">
               <span>Restore click-through on startup</span>
               <input
@@ -739,7 +738,7 @@ export function WidgetManagerSection() {
             </label>
 
             <label className="flex items-center justify-between gap-2 text-[11px] text-[var(--text-secondary)]">
-              <span>Emergency recovery shortcut</span>
+              <span>Restore all widgets shortcut</span>
               <input
                 type="checkbox"
                 checked={Boolean(globalPreferences.clickThroughRecoveryShortcutEnabled)}
@@ -757,7 +756,7 @@ export function WidgetManagerSection() {
                 <div className="flex items-center gap-1.5">
                   <input
                     type="text"
-                    aria-label="Emergency recovery shortcut"
+                    aria-label="Restore all widgets shortcut"
                     value={ctShortcutDraft}
                     onChange={(e) => setCtShortcutDraft(e.target.value)}
                     placeholder="Ctrl+Shift+L"

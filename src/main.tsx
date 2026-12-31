@@ -8,6 +8,7 @@ import {
   SettingsApp,
   StickyNoteApp,
 } from "@/appRoutes";
+import { ModeUndo } from "@/components/layout/ModeUndo";
 import "@/styles/global.css";
 
 const isQuickCapture = window.location.search.includes("view=quick-capture");
@@ -29,7 +30,9 @@ if (!rootElement) {
 createRoot(rootElement).render(
   <StrictMode>
     <Suspense fallback={null}>
-      {isQuickCapture ? (
+      {new URLSearchParams(window.location.search).get("view") === "mode-undo" ? (
+        <ModeUndo />
+      ) : isQuickCapture ? (
         <QuickCaptureApp />
       ) : isInsights ? (
         <InsightsApp />

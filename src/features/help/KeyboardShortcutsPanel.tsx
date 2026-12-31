@@ -200,7 +200,7 @@ export function KeyboardShortcutsPanel() {
       {
         id: "ct-recover",
         category: "Click-through recovery",
-        action: "Disable click-through on all windows",
+        action: "Restore all widgets and notes, including Desktop Mode and click-through",
         keys: recoveryKeys,
         scope: "Global",
         note: "Also available in the Windows system tray menu",

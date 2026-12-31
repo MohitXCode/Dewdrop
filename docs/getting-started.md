@@ -27,7 +27,7 @@ On a fresh installation, Dewdrop opens a brief, optional 5-step welcome tour (`7
 | `Ctrl+Shift+Space`    | Toggle main Dewdrop widget                      |
 | `Ctrl+Shift+A`        | Open global Quick Capture                       |
 | `Ctrl+Shift+N`        | Create a new Sticky Note (when enabled)         |
-| `Ctrl+Shift+L`        | Emergency Click-through recovery (when enabled) |
+| `Ctrl+Shift+L`        | Restore all widgets and notes (when registered) |
 | `Ctrl+N` / `Ctrl+F`   | Focus the new task input / cross-list search    |
 | `Ctrl+,`              | Open the dedicated Full Settings window         |
 | `Alt+Up` / `Alt+Down` | Move the focused task up or down                |

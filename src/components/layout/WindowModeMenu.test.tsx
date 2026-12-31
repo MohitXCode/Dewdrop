@@ -2,6 +2,10 @@ import { fireEvent, render, screen } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import { WindowModeMenu } from "@/components/layout/WindowModeMenu";
 
+function expandAdvanced() {
+  fireEvent.click(screen.getByRole("menuitem", { name: "Advanced window options" }));
+}
+
 describe("WindowModeMenu", () => {
   it("opens dropdown, shows active check, selects a new mode, and closes on Escape", () => {
     const onChange = vi.fn();
@@ -10,6 +14,8 @@ describe("WindowModeMenu", () => {
     const trigger = screen.getByRole("button", { name: "Window mode: Normal" });
     fireEvent.click(trigger);
 
+    expect(screen.queryByRole("menuitemradio", { name: /Desktop Mode/ })).not.toBeInTheDocument();
+    expandAdvanced();
     expect(screen.getByRole("menu", { name: "Window mode" })).toBeInTheDocument();
     expect(screen.getByRole("menuitemradio", { name: /Normal/ })).toHaveAttribute(
       "aria-checked",
@@ -47,13 +53,17 @@ describe("WindowModeMenu", () => {
 
       const normalItem = screen.getByRole("menuitemradio", { name: /Normal/ });
       const topItem = screen.getByRole("menuitemradio", { name: /Always on Top/ });
-      const desktopItem = screen.getByRole("menuitemradio", { name: /Desktop Mode/ });
+      const advancedItem = screen.getByRole("menuitem", { name: "Advanced window options" });
 
       expect(normalItem).toHaveFocus();
       fireEvent.keyDown(document, { key: "ArrowDown" });
       expect(topItem).toHaveFocus();
       fireEvent.keyDown(document, { key: "ArrowDown" });
-      expect(desktopItem).toHaveFocus();
+      expect(advancedItem).toHaveFocus();
+      expandAdvanced();
+      fireEvent.keyDown(document, { key: "ArrowDown" });
+      expect(screen.getByRole("menuitemradio", { name: /Desktop Mode/ })).toHaveFocus();
+      fireEvent.keyDown(document, { key: "ArrowUp" });
       fireEvent.keyDown(document, { key: "ArrowUp" });
       expect(topItem).toHaveFocus();
 
@@ -66,8 +76,8 @@ describe("WindowModeMenu", () => {
     }
   });
 
-  it("shows first-time confirmation before enabling click-through and disables immediately", () => {
-    window.localStorage.clear();
+  it("always explains recovery before enabling click-through and disables immediately", () => {
+    window.localStorage.setItem("dewdrop.clickThroughConfirmed", "1");
     const onToggle = vi.fn();
     const { rerender } = render(
       <WindowModeMenu
@@ -79,6 +89,7 @@ describe("WindowModeMenu", () => {
     );
 
     fireEvent.click(screen.getByRole("button", { name: "Window mode: Normal" }));
+    expandAdvanced();
     fireEvent.click(screen.getByRole("menuitemcheckbox", { name: /Click-through/ }));
     expect(screen.getByText("Enable click-through?")).toBeInTheDocument();
     expect(onToggle).not.toHaveBeenCalled();
@@ -99,6 +110,7 @@ describe("WindowModeMenu", () => {
       />,
     );
     fireEvent.click(screen.getByRole("button", { name: "Window mode: Normal (click-through)" }));
+    expandAdvanced();
     fireEvent.click(screen.getByRole("menuitemcheckbox", { name: /Click-through/ }));
     expect(onToggle).toHaveBeenCalledWith(false);
   });
@@ -117,6 +129,7 @@ describe("WindowModeMenu", () => {
     );
 
     fireEvent.click(screen.getByRole("button", { name: "Window mode: Normal" }));
+    expandAdvanced();
     fireEvent.click(screen.getByRole("menuitemcheckbox", { name: /Click-through/ }));
     expect(screen.getByText(/Ctrl\+Shift\+L/)).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "Cancel" }));

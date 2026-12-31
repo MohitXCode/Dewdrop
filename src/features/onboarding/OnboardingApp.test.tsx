@@ -62,6 +62,27 @@ describe("OnboardingApp", () => {
     expect(mockUpdatePreferences).not.toHaveBeenCalled();
   });
 
+  it("previews a font-only change and saves it on completion", async () => {
+    const user = userEvent.setup();
+    mockGetPreferences.mockResolvedValueOnce({ ...DEFAULT_PREFERENCES, fontFamily: "verdana" });
+    render(<OnboardingApp />);
+    await user.click(screen.getByRole("button", { name: "Get started" }));
+    const picker = screen.getByRole("combobox", { name: "Font" });
+    expect(picker).toHaveValue("verdana");
+    await user.selectOptions(picker, "georgia");
+    expect(document.documentElement.dataset.font).toBe("georgia");
+    await user.keyboard("{ArrowRight}");
+    expect(picker).toBeInTheDocument();
+    expect(mockUpdatePreferences).not.toHaveBeenCalled();
+    await user.click(screen.getByRole("tab", { name: /Step 5 of 5/i }));
+    await user.click(screen.getByRole("button", { name: "Open Dewdrop" }));
+    expect(mockCompleteOnboarding).toHaveBeenCalledWith({
+      applyPreferences: true,
+      preferences: expect.objectContaining({ fontFamily: "georgia" }),
+      replay: false,
+    });
+  });
+
   it("isolates draft appearance changes, parses task tokens dynamically, and prevents duplicate submissions", async () => {
     const user = userEvent.setup();
     render(<OnboardingApp />);
@@ -128,7 +149,7 @@ describe("OnboardingApp", () => {
     await waitFor(() => expect(mockGetPreferences).toHaveBeenCalled());
 
     await user.click(screen.getByRole("button", { name: "Get started" }));
-    await user.click(screen.getByRole("radio", { name: "Dark" }));
+    await user.selectOptions(screen.getByRole("combobox", { name: "Font" }), "mono");
     await user.click(screen.getByRole("tab", { name: /Step 5 of 5/i }));
 
     const applyToggle = screen.getByRole("checkbox", {

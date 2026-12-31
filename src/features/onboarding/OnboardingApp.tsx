@@ -9,6 +9,7 @@ import { getDewdropAdapter } from "@/services/dewdropService";
 import {
   DEFAULT_PREFERENCES,
   type AccentColor,
+  type FontFamilyPreset,
   type AppPreferences,
   type ThemeMode,
   type ThemePreset,
@@ -34,6 +35,7 @@ export default function OnboardingApp() {
   const [prefsLoaded, setPrefsLoaded] = useState(false);
   const [draftTheme, setDraftTheme] = useState<ThemeMode>(DEFAULT_PREFERENCES.theme);
   const [draftAccent, setDraftAccent] = useState<AccentColor>(DEFAULT_PREFERENCES.accentColor);
+  const [draftFont, setDraftFont] = useState<FontFamilyPreset>();
   const [draftPreset, setDraftPreset] = useState<ThemePreset>(DEFAULT_PREFERENCES.themePreset);
   const [applyOnReplay, setApplyOnReplay] = useState(false);
   const hasEditedDraftRef = useRef(false);
@@ -84,6 +86,7 @@ export default function OnboardingApp() {
       theme: draftTheme,
       accentColor: draftAccent,
       themePreset: draftPreset,
+      fontFamily: draftFont ?? basePrefs.fontFamily,
     };
     applyVisualPreferences(effective);
     if (draftTheme !== "system" || typeof window.matchMedia !== "function") return;
@@ -91,7 +94,7 @@ export default function OnboardingApp() {
     const handleChange = () => applyVisualPreferences(effective);
     media.addEventListener("change", handleChange);
     return () => media.removeEventListener("change", handleChange);
-  }, [prefsLoaded, basePrefs, draftTheme, draftAccent, draftPreset]);
+  }, [prefsLoaded, basePrefs, draftTheme, draftAccent, draftPreset, draftFont]);
 
   const handleChangeTheme = useCallback((theme: ThemeMode) => {
     hasEditedDraftRef.current = true;
@@ -109,6 +112,7 @@ export default function OnboardingApp() {
   }, []);
 
   const hasAppearanceChanges =
+    (draftFont !== undefined && draftFont !== basePrefs.fontFamily) ||
     draftTheme !== basePrefs.theme ||
     draftAccent !== basePrefs.accentColor ||
     draftPreset !== basePrefs.themePreset;
@@ -126,6 +130,7 @@ export default function OnboardingApp() {
               theme: draftTheme,
               accentColor: draftAccent,
               themePreset: draftPreset,
+              ...(draftFont && draftFont !== basePrefs.fontFamily ? { fontFamily: draftFont } : {}),
             }
           : undefined,
         replay: isReplay,
@@ -144,6 +149,8 @@ export default function OnboardingApp() {
     draftTheme,
     draftAccent,
     draftPreset,
+    draftFont,
+    basePrefs.fontFamily,
   ]);
 
   const handleSkip = useCallback(async () => {
@@ -172,6 +179,7 @@ export default function OnboardingApp() {
       const role = activeEl?.getAttribute?.("role");
       const isEditing =
         tag === "input" ||
+        tag === "select" ||
         tag === "textarea" ||
         (activeEl instanceof HTMLElement && activeEl.isContentEditable) ||
         role === "slider" ||
@@ -216,6 +224,9 @@ export default function OnboardingApp() {
           {step === 0 && <WelcomeStep reduceMotion={basePrefs.reduceMotion} theme={draftTheme} />}
           {step === 1 && (
             <PersonalizationStep
+              font={draftFont ?? basePrefs.fontFamily}
+              onChangeFont={setDraftFont}
+              fontDisabled={!prefsLoaded}
               theme={draftTheme}
               accent={draftAccent}
               preset={draftPreset}
