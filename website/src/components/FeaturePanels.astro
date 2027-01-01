@@ -71,9 +71,9 @@ const traces = [
       <span class="eyebrow">Local by design</span>
       <h2 id="ch-privacy-title">Your data <em>stays close.</em></h2>
       <div class="options" role="group" aria-label="Explore local data features">
-        {details.map(([title],i)=><button type="button" aria-pressed={i===0} aria-controls="detail-text">{title}</button>)}
+        {details.map(([title],i)=><button type="button" aria-pressed={i===0} aria-controls="detail-text">{title}<span class="progress" aria-hidden="true"></span></button>)}
       </div>
-      <div id="detail-text" aria-live="polite">
+      <div id="detail-text" aria-live="off">
         {details.map(([,detail],i)=><p hidden={i!==0}>{detail}</p>)}
       </div>
       <div class="links">
@@ -82,6 +82,9 @@ const traces = [
         <a href={`${base}privacy/`}>Privacy summary</a>
       </div>
     </div>
+    <button id="privacy-play" type="button" hidden aria-label="Pause privacy tour">
+      <svg viewBox="0 0 24 24" aria-hidden="true" fill="currentColor"><path d="M5 5h5v14H5zM14 5h5v14h-5z"/></svg>
+    </button>
     <div class="board" aria-hidden="true">
       <svg viewBox="0 0 500 320" fill="none">
         <defs>
@@ -175,38 +178,80 @@ const traces = [
       );
   };
   const panel = find(".features-pair .privacy");
-  const observer = new IntersectionObserver((entries) => {
-    for (const entry of entries) entry.target.classList.toggle("in-view", entry.isIntersecting);
-  });
+  const tabs = panel.querySelectorAll<HTMLButtonElement>(".options button");
+  const tour = find("#privacy-play");
+  const detail = find("#detail-text");
+  let current = 0;
+  let paused = false;
+  let progress: Animation | undefined;
+  function schedule() {
+    if (progress) {
+      progress.onfinish = null;
+      progress.cancel();
+    }
+    tour.hidden = motion.matches;
+    tour.setAttribute("aria-label", paused ? "Resume privacy tour" : "Pause privacy tour");
+    find("#privacy-play path").setAttribute(
+      "d",
+      paused ? "M7 4L20 12L7 20Z" : "M5 5h5v14H5zM14 5h5v14h-5z",
+    );
+    detail.setAttribute("aria-live", paused || motion.matches ? "polite" : "off");
+    if (paused || motion.matches || document.hidden || !panel.classList.contains("in-view")) return;
+    const bar = tabs[current]!.querySelector(".progress")!;
+    progress = bar.animate([{ transform: "scaleX(0)" }, { transform: "scaleX(1)" }], 5000);
+    progress.onfinish = () => showTopic((current + 1) % tabs.length);
+  }
+  function showTopic(i: number) {
+    current = i;
+    panel.dataset.layer = String(i);
+    tabs.forEach((b, k) => b.setAttribute("aria-pressed", String(i === k)));
+    panel.querySelectorAll("p").forEach((p, k) => (p.hidden = i !== k));
+    if (!motion.matches) {
+      detail.animate(
+        [
+          { opacity: 0.25, translate: "0 5px" },
+          { opacity: 1, translate: "0 0" },
+        ],
+        { duration: 360, easing: "ease-out" },
+      );
+      panel
+        .querySelectorAll(".plate")
+        .forEach((el, k) =>
+          el.animate(
+            [
+              { transform: "translateY(0)" },
+              { transform: "translateY(" + -7 * k + "px)" },
+              { transform: "translateY(0)" },
+            ],
+            { duration: 750, easing: "ease-in-out" },
+          ),
+        );
+      find(".board .symbol").animate(
+        [{ translate: "0 0" }, { translate: "0 -7%" }, { translate: "0 0" }],
+        { duration: 750, easing: "ease-in-out" },
+      );
+    }
+
+    schedule();
+  }
+  tabs.forEach((btn, i) => (btn.onclick = () => showTopic(i)));
+  tour.onclick = () => {
+    paused = !paused;
+    schedule();
+  };
+  const observer = new IntersectionObserver(
+    (entries) => {
+      for (const entry of entries) {
+        entry.target.classList.toggle("in-view", entry.intersectionRatio >= 0.35);
+        if (entry.target === panel) schedule();
+      }
+    },
+    { threshold: 0.35 },
+  );
   observer.observe(preview);
   observer.observe(panel);
-  const tabs = panel.querySelectorAll("button");
-  tabs.forEach(
-    (btn, i) =>
-      (btn.onclick = () => {
-        panel.dataset.layer = String(i);
-        tabs.forEach((b, k) => b.setAttribute("aria-pressed", String(i === k)));
-        panel.querySelectorAll("p").forEach((p, k) => (p.hidden = i !== k));
-        if (!motion.matches) {
-          panel
-            .querySelectorAll(".plate")
-            .forEach((el, k) =>
-              el.animate(
-                [
-                  { transform: "translateY(0)" },
-                  { transform: "translateY(" + -7 * k + "px)" },
-                  { transform: "translateY(0)" },
-                ],
-                { duration: 750, easing: "ease-in-out" },
-              ),
-            );
-          find(".board .symbol").animate(
-            [{ translate: "0 0" }, { translate: "0 -7%" }, { translate: "0 0" }],
-            { duration: 750, easing: "ease-in-out" },
-          );
-        }
-      }),
-  );
+  document.addEventListener("visibilitychange", schedule);
+  motion.addEventListener("change", schedule);
 </script>
 <style>
   .features-pair {
@@ -393,10 +438,36 @@ const traces = [
     flex-wrap: wrap;
     gap: 6px;
   }
+  #privacy-play {
+    position: absolute;
+    right: 16px;
+    top: 14px;
+    width: 34px;
+    height: 34px;
+    background: #ffffffa8;
+    border: 1px solid #194d4230;
+    color: #194d42;
+    z-index: 1;
+    padding: 8px;
+  }
+  #privacy-play svg {
+    display: block;
+    width: 100%;
+  }
   .options button {
+    position: relative;
+    overflow: hidden;
     padding: 8px 14px;
     border: 1px solid #1b50482e;
     font-size: 13px;
+  }
+  .progress {
+    position: absolute;
+    inset: auto 0 0;
+    height: 3px;
+    background: #98edca;
+    transform-origin: left;
+    transform: scaleX(0);
   }
   .options button[aria-pressed="true"] {
     background: #194d42;

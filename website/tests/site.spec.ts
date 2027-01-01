@@ -592,7 +592,7 @@ test("focus countdown plays and pauses, and each data topic has its own illustra
   await expect(mark).toBeVisible();
   for (const [i, word] of ["analytics", "Markdown", "MIT"].entries()) {
     await panel
-      .locator("button")
+      .locator(".options button")
       .nth(i + 1)
       .click();
     await expect(mark).toBeHidden();
@@ -601,7 +601,27 @@ test("focus countdown plays and pauses, and each data topic has its own illustra
   }
   await page.setViewportSize({ width: 320, height: 800 });
   const rows = await panel
-    .locator("button")
+    .locator(".options button")
     .evaluateAll((buttons) => new Set(buttons.map((b) => (b as HTMLElement).offsetTop)).size);
   expect(rows).toBe(1);
+});
+
+test("privacy tour loops in order, pauses and respects reduced motion", async ({ page }) => {
+  await page.goto("./#ch-privacy-title");
+  const panel = page.locator(".features-pair .privacy");
+  await expect(panel).toHaveClass(/in-view/);
+  const active = panel.locator('.options [aria-pressed="true"]');
+  for (const topic of ["Offline", "Backups", "Code", "Storage"]) {
+    await active.locator(".progress").evaluate((el) => el.getAnimations()[0]!.finish());
+    await expect(active).toHaveText(topic);
+  }
+  await page.getByRole("button", { name: "Pause privacy tour" }).click();
+  await panel.getByRole("button", { name: "Code" }).click();
+  const running = () => active.locator(".progress").evaluate((el) => el.getAnimations().length);
+  expect(await running()).toBe(0);
+  await page.getByRole("button", { name: "Resume privacy tour" }).click();
+  expect(await running()).toBe(1);
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await expect(page.locator("#privacy-play")).toBeHidden();
+  expect(await running()).toBe(0);
 });
