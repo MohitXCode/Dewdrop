@@ -11,7 +11,7 @@ interface Props {
 }
 
 const {
-  title = `${SITE.name} — ${SITE.tagline}`,
+  title = `${SITE.name} — Desktop To-Do Widget & Sticky Notes for Windows`,
   description = SITE.description,
   canonicalPath = "",
 } = Astro.props;
@@ -21,10 +21,25 @@ const cleanPath = canonicalPath.replace(/^\/+/, "");
 const canonicalUrl = new URL(cleanPath, SITE.url).toString();
 const ogImageUrl = new URL("brand/social-preview.png", SITE.url).toString();
 
-const structuredData = {
+const appId = SITE.url + "#app";
+const structuredData = cleanPath ? {
+  "@context": "https://schema.org",
+  "@type": "WebPage",
+  name: title,
+  description,
+  url: canonicalUrl,
+  about: { "@id": appId },
+} : {
   "@context": "https://schema.org",
   "@type": "SoftwareApplication",
+  "@id": appId,
   name: SITE.name,
+  alternateName: "Dewdrop – Desktop To-Do Widget",
+  image: ogImageUrl,
+  sameAs: [SITE.storeUrl, SITE.repoUrl],
+  installUrl: SITE.storeUrl,
+  downloadUrl: SITE.releaseExeUrl,
+  featureList: ["Desktop task lists", "Quick Capture", "Sticky notes", "Focus timer", "Offline storage"],
   description: SITE.description,
   applicationCategory: "ProductivityApplication",
   operatingSystem: "Windows 10, Windows 11",
@@ -37,6 +52,7 @@ const structuredData = {
   },
   offers: {
     "@type": "Offer",
+    url: SITE.storeUrl,
     price: "0",
     priceCurrency: "USD",
   },
@@ -68,7 +84,9 @@ const structuredData = {
     <meta name="twitter:description" content={description} />
     <meta name="twitter:image" content={ogImageUrl} />
 
-    <script type="application/ld+json" set:html={JSON.stringify(structuredData)} />
+    <link rel="sitemap" type="application/xml" href={new URL("sitemap-index.xml", SITE.url).href} />
+    <link rel="alternate" type="text/plain" title="Dewdrop product guide" href={new URL("llms.txt", SITE.url).href} />
+    {cleanPath === "404.html" ? <meta name="robots" content="noindex" /> : <script type="application/ld+json" set:html={JSON.stringify(structuredData)} />}
     <script is:inline>
       (() => {
         try {

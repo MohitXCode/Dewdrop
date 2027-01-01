@@ -7,3 +7,5 @@ coverage/
 CHANGELOG.md
 website/test-results/
 website/playwright-report/
+# Preserve the exact Google Search Console verification file.
+website/public/google57d7f4a231bb8c85.html
