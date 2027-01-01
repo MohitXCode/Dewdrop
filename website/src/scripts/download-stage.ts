@@ -1,10 +1,11 @@
+import { required } from "./required";
 import { ioEase, seg, springEase } from "./motion-core";
 
 export const sceneLength = 6;
 export function downloadStage(el: HTMLElement, models: HTMLElement[]) {
-  const gem = el.querySelector<HTMLElement>("[data-gem]")!;
+  const gem = required("[data-gem]", el);
   const buttons = [...el.querySelectorAll<HTMLButtonElement>("[data-scene]")];
-  const controls = el.querySelector<HTMLElement>(".controls")!;
+  const controls = required(".controls", el);
   let renderMark: ((phase: number) => void) | undefined;
   let lastPhase = 0;
   let selected = -1;

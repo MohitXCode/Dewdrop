@@ -1,9 +1,10 @@
+import { required } from "./required";
 // Keep pointer offsets independent of the widget's entrance and color animations.
 export function landscapeControls(scene: HTMLElement, widget: HTMLElement, grip: HTMLElement) {
-  const palette = scene.querySelector<HTMLElement>(".theme-picker-grid")!;
-  const transport = scene.querySelector<HTMLElement>(".transport")!;
-  const vista = scene.querySelector<HTMLElement>(".vista")!;
-  const wave = scene.querySelector<HTMLElement>(".wave")!;
+  const palette = required(".theme-picker-grid", scene);
+  const transport = required(".transport", scene);
+  const vista = required(".vista", scene);
+  const wave = required(".wave", scene);
   let x = 0,
     y = 0;
   let drag: { id: number; dx: number; dy: number } | undefined;

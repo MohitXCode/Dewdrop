@@ -1,11 +1,7 @@
+import { required } from "./required";
 import { downloadStage, sceneLength } from "./download-stage";
 import { springEase, seg, ioEase } from "./motion-core";
 
-function required(selector: string, parent: ParentNode = document) {
-  const element = parent.querySelector<HTMLElement>(selector);
-  if (!element) throw new Error("Missing studio element " + selector);
-  return element;
-}
 const reduced = matchMedia("(prefers-reduced-motion: reduce)");
 const poster = required("#hero-poster");
 const flat = new URLSearchParams(location.search).has("nowebgl");

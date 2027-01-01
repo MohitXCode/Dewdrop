@@ -554,14 +554,19 @@ test("theme tour yields to manual selection and widget dragging", async ({ page 
   await expect(scene.locator(".snow")).toBeVisible();
   const handle = page.locator("#grip");
   await page.waitForTimeout(950);
-  const box = (await handle.boundingBox())!;
+  const gripBounds = async () => {
+    const bounds = await handle.boundingBox();
+    if (!bounds) throw new Error("Widget grip is hidden");
+    return bounds;
+  };
+  const box = await gripBounds();
   await page.mouse.move(box.x + 60, box.y + 20);
   await page.mouse.down();
   await page.mouse.move(box.x - 56, box.y + 28, { steps: 5 });
   await page.mouse.up();
-  await expect.poll(async () => (await handle.boundingBox())!.x).toBeLessThan(box.x - 80);
+  await expect.poll(async () => (await gripBounds()).x).toBeLessThan(box.x - 80);
   await handle.press("Enter");
-  await expect.poll(async () => (await handle.boundingBox())!.x).toBeGreaterThan(box.x - 10);
+  await expect.poll(async () => (await gripBounds()).x).toBeGreaterThan(box.x - 10);
   await page.waitForTimeout(6100);
   await expect(scene).toHaveAttribute("data-weather", "arctic-frost");
 });
@@ -600,7 +605,11 @@ test("privacy tour loops in order, pauses and respects reduced motion", async ({
   await expect(panel).toHaveClass(/in-view/);
   const active = panel.locator('.options [aria-pressed="true"]');
   for (const topic of ["Offline", "Backups", "Code", "Storage"]) {
-    await active.locator(".progress").evaluate((el) => el.getAnimations()[0]!.finish());
+    await active.locator(".progress").evaluate((el) => {
+      const animation = el.getAnimations()[0];
+      if (!animation) throw new Error("Missing progress animation");
+      animation.finish();
+    });
     await expect(active).toHaveText(topic);
   }
   await page.getByRole("button", { name: "Pause privacy tour" }).click();
@@ -681,7 +690,9 @@ test("demo preserves notes and a running session across all eight palettes", asy
   for (const swatch of await swatches.all()) {
     await swatch.click();
     await expect(swatch).toHaveAttribute("aria-pressed", "true");
-    await expect(page.locator("#theme-name")).toHaveText((await swatch.getAttribute("title"))!);
+    await expect(page.locator("#theme-name")).toHaveText(
+      (await swatch.getAttribute("title")) ?? "",
+    );
     colors.add(
       await page
         .locator("#demo [data-widget-theme]")
