@@ -343,10 +343,6 @@ body:has(#playground[open]) {
 #desk-notes {
   display: contents;
 }
-#demo .bubble:first-of-type {
-  left: 88%;
-  top: 7%;
-}
 #demo .demo-grid .pool {
   opacity: 0.18;
 }

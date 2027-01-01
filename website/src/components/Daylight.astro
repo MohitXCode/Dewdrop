@@ -29,6 +29,6 @@ const layers = Array.from({length:7},(_,n)=>{
 .lightfield:after{content:"";position:absolute;inset:0;background:linear-gradient(100deg,var(--veil) 8%, transparent 65%)}
 .sun{position:absolute;left:49%;top:var(--alt);width:12%;aspect-ratio:1;border-radius:50%;background:linear-gradient(155deg,#fff,#fff6c2);box-shadow:0 0 44px 15px #fff1a980,0 0 144px 60px #fff3bf70;transform:translate(-50%,-50%);transition:top 1.25s cubic-bezier(.22,.74,.29,1)}
 .stars{opacity:var(--night);transition:opacity .85s}
-.stars i{width:2px;height:2px;border-radius:50%;background:white;position:absolute;box-shadow:0 0 7px white}
+.stars i{width:2px;height:2px;border-radius:50%;background:white;position:absolute}
 @media(max-width:810px){.sun{left:84%;width:24%}.lightfield:after{background:linear-gradient(160deg,var(--veil),transparent)}}
 </style>

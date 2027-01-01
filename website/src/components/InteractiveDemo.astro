@@ -12,7 +12,6 @@ import { DEWDROP_THEMES } from "../data/site";
     <div class="pool" aria-hidden="true">
       <div class="ripples">{[0,1,2,3,4,5].map(i=><i style={`inset:${i*6}%`}/>)}</div>
       <div class="pulse"></div>
-      <span class="bubble"></span><span class="bubble"></span><span class="bubble"></span><span class="bubble"></span>
     </div>
     <div class="demo-intro">
       <p class="demo-kicker"><b id="day-label">Morning · 08:00</b></p>
@@ -686,42 +685,6 @@ import { DEWDROP_THEMES } from "../data/site";
     opacity: 0;
     border-width: 3px;
   }
-  .bubble {
-    position: absolute;
-    aspect-ratio: 1;
-    border-radius: 50%;
-    width: 8%;
-    left: 41%;
-    top: 9%;
-    background:
-      radial-gradient(ellipse 25% 13% at 30% 16%, white, transparent 86%),
-      radial-gradient(circle at 66% 89%, #ffffffe0, transparent 27%),
-      radial-gradient(
-        circle at 43% 37%,
-        #ffffff08 22%,
-        color-mix(in srgb, var(--pool) 49%, transparent) 67%,
-        #fff9 85%
-      );
-    box-shadow:
-      inset 1px 2px 3px #fff,
-      inset -2px -4px 9px #fff8,
-      5px 13px 16px -5px color-mix(in srgb, var(--pool) 55%, transparent);
-  }
-  .bubble:nth-of-type(2) {
-    width: 3.3%;
-    left: 37%;
-    top: 23%;
-  }
-  .bubble:nth-of-type(3) {
-    width: 5%;
-    left: 42%;
-    top: 81%;
-  }
-  .bubble:nth-of-type(4) {
-    width: 8%;
-    left: 94%;
-    top: 64%;
-  }
   .demo-intro {
     padding: 0 8% 0 14%;
     min-width: 0;
@@ -1188,19 +1151,8 @@ import { DEWDROP_THEMES } from "../data/site";
         background-color 0.35s,
         color 0.35s;
     }
-    .bubble {
-      animation: drift 7s ease-in-out infinite alternate;
-    }
-    .bubble:nth-of-type(even) {
-      animation-delay: -4s;
-    }
     .prompts p:not([hidden]) {
       animation: fade 0.4s ease-out;
-    }
-  }
-  @keyframes drift {
-    to {
-      translate: 5% -19%;
     }
   }
   @keyframes fade {
@@ -1261,24 +1213,6 @@ import { DEWDROP_THEMES } from "../data/site";
       width: 185%;
       top: 72%;
       left: 48%;
-    }
-    .bubble:first-of-type {
-      left: 82%;
-      top: 3%;
-      width: 13%;
-    }
-    .bubble:nth-of-type(2) {
-      left: 76%;
-      top: 8%;
-      width: 5%;
-    }
-    .bubble:nth-of-type(3) {
-      left: 0%;
-      top: 50%;
-    }
-    .bubble:nth-of-type(4) {
-      left: 94%;
-      top: 37%;
     }
   }
   @media (max-width: 420px) {
