@@ -1,25 +1,26 @@
 ---
 import Mark from "./Mark.astro";
 import { DEWDROP_THEMES } from "../data/site";
-
 ---
 
-<section class="section band-white demo-section" id="demo" aria-labelledby="demo-title">
-  <div class="container demo-grid">
-    <div class="demo-intro reveal">
-      <p class="demo-kicker">Interactive demo</p>
+<section class="section demo-section" id="demo" aria-labelledby="demo-title">
+  <div class="container">
+  <div class="demo-grid">
+    <div class="pool" aria-hidden="true">
+      <div class="ripples">{[0,1,2,3,4,5].map(i=><i style={`inset:${i*6}%`}/>)}</div>
+      <div class="pulse"></div>
+      <span class="bubble"></span><span class="bubble"></span><span class="bubble"></span><span class="bubble"></span>
+    </div>
+    <div class="demo-intro">
+      <p class="demo-kicker"><span></span> Interactive demo</p>
       <h2 id="demo-title">Try <em>Dewdrop.</em></h2>
-      <p class="demo-lead">
-        Add, edit, complete, undo or delete sample tasks, switch lists, edit a
-        note, and run a live focus timer right in your browser.
-      </p>
-      <p class="demo-disclaimer">
-        Local browser demonstration · Sample data only. Your desktop workspace
-        stays locally in SQLite.
-      </p>
-
+      <div class="prompts">
+        <p>Check off a task, add your own, or switch lists. Try a priority like <strong>!high</strong> or a tag like <strong>#work</strong>.</p>
+        <p hidden>Write a quick note. Switch back to Tasks and return to your note whenever you like.</p>
+        <p hidden>Start a 25-minute timer for your next task. Keep working in another tab while it counts down.</p>
+      </div>
       <div class="demo-controls-block">
-        <span class="control-label">Widget theme</span>
+        <div class="control-label">Widget theme <strong id="theme-name">{DEWDROP_THEMES[0]!.name}</strong></div>
         <div class="demo-swatches" role="group" aria-label="Demo widget theme">
           {
             DEWDROP_THEMES.map((theme, idx) => (
@@ -27,6 +28,8 @@ import { DEWDROP_THEMES } from "../data/site";
                 type="button"
                 class:list={["swatch-btn", idx === 0 && "is-active"]}
                 data-demo-theme={theme.id}
+                data-color={theme.swatch}
+                data-palette={JSON.stringify(theme.id==="midnight"?theme.dark:theme.light)}
                 aria-label={`Use ${theme.name} theme`}
                 aria-pressed={idx === 0 ? "true" : "false"}
                 title={theme.name}
@@ -38,23 +41,24 @@ import { DEWDROP_THEMES } from "../data/site";
       </div>
 
       <div class="demo-footer-actions">
-        <button type="button" class="btn btn-secondary btn-pill-sm" id="demo-reset-btn">
-          Reset demo
+        <button type="button" id="demo-reset-btn">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 4v6h6M3 10a9 9 0 1 1 2 8"/></svg> Reset demo
         </button>
+        <small>Sample data · This tab only</small>
       </div>
     </div>
 
-    <div class="demo-stage reveal">
+    <div class="demo-stage">
       <div class="demo-widget" id="demo-widget" data-widget-theme="dewdrop">
         <div class="dw-mode-tabs" role="tablist" aria-label="Demo preview modes">
           <button type="button" role="tab" aria-selected="true" class="dw-mode-tab is-active" data-demo-mode="tasks">
-            Tasks
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6l2 2 4-5M12 6h9M3 16l2 2 4-5M12 16h9"/></svg> Tasks
           </button>
           <button type="button" role="tab" aria-selected="false" class="dw-mode-tab" data-demo-mode="note">
-            Note
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 3h16v11l-6 7H4zM14 21v-7h6M8 8h8M8 12h3"/></svg> Note
           </button>
           <button type="button" role="tab" aria-selected="false" class="dw-mode-tab" data-demo-mode="focus">
-            Focus
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 2h6M12 5a8 8 0 1 1-0.01 0M12 9v5l3 1"/></svg> Focus
           </button>
         </div>
 
@@ -72,13 +76,14 @@ import { DEWDROP_THEMES } from "../data/site";
             <span class="dw-count tnum" id="demo-remaining-count">4 left</span>
           </div>
 
+          <div class="track" aria-hidden="true"><span></span></div>
           <form class="dw-composer" id="demo-composer">
             <span class="dw-plus" aria-hidden="true">+</span>
             <label class="sr-only" for="demo-task-input">Add a task</label>
             <input
               id="demo-task-input"
               type="text"
-              placeholder="Add a task… (e.g. Call Alex !high #work)"
+              placeholder="Add a task…"
               maxlength="120"
               autocomplete="off"
             />
@@ -103,7 +108,7 @@ import { DEWDROP_THEMES } from "../data/site";
             <div class="dw-title-group">
               <span class="dw-panel-title">Quick Note</span>
             </div>
-            <span class="dw-count" id="demo-note-status">Saved locally</span>
+            <span class="dw-count" id="demo-note-status">In this tab</span>
           </div>
           <label class="sr-only" for="demo-note-area">Sample sticky note</label>
           <textarea id="demo-note-area" class="dw-note-area" rows="6">Morning priorities:
@@ -122,6 +127,7 @@ import { DEWDROP_THEMES } from "../data/site";
           </div>
 
           <div class="dw-focus-ring">
+            <svg aria-hidden="true" viewBox="0 0 200 200"><circle cx="100" cy="100" r="95"/><circle id="live-arc" cx="100" cy="100" r="95" pathLength="100" stroke-dasharray="100"/></svg>
             <span class="dw-focus-clock tnum" id="demo-focus-clock">25:00</span>
             <span class="dw-focus-task" id="demo-focus-task">Finish portfolio redesign</span>
           </div>
@@ -133,6 +139,7 @@ import { DEWDROP_THEMES } from "../data/site";
         </div>
       </div>
     </div>
+  </div>
   </div>
 </section>
 
@@ -149,14 +156,71 @@ import { DEWDROP_THEMES } from "../data/site";
   }
 
   const INITIAL_TASKS: DemoTask[] = [
-    { id: "1", title: "Finish portfolio redesign", list: "inbox", done: false, priority: "high", tag: "#design", subtasks: "2/4" },
-    { id: "2", title: "Prepare Friday demo slides", list: "inbox", done: false, priority: "med", tag: "#work" },
-    { id: "3", title: "Review PR feedback", list: "inbox", done: false, priority: "low", tag: "#code" },
-    { id: "4", title: "Pick up coffee beans", list: "inbox", done: false, priority: "none", tag: "#errands" },
-    { id: "5", title: "Send weekly update", list: "inbox", done: true, priority: "none", tag: "#team" },
-    { id: "6", title: "Audit keyboard focus rings", list: "work", done: false, priority: "high", tag: "#a11y" },
-    { id: "7", title: "Draft release changelog", list: "work", done: false, priority: "med", tag: "#docs" },
-    { id: "8", title: "Pick up fresh coffee beans", list: "personal", done: false, priority: "none", tag: "#home" },
+    {
+      id: "1",
+      title: "Finish portfolio redesign",
+      list: "inbox",
+      done: false,
+      priority: "high",
+      tag: "#design",
+      subtasks: "2/4",
+    },
+    {
+      id: "2",
+      title: "Prepare Friday demo slides",
+      list: "inbox",
+      done: false,
+      priority: "med",
+      tag: "#work",
+    },
+    {
+      id: "3",
+      title: "Review PR feedback",
+      list: "inbox",
+      done: false,
+      priority: "low",
+      tag: "#code",
+    },
+    {
+      id: "4",
+      title: "Pick up coffee beans",
+      list: "inbox",
+      done: false,
+      priority: "none",
+      tag: "#errands",
+    },
+    {
+      id: "5",
+      title: "Send weekly update",
+      list: "inbox",
+      done: true,
+      priority: "none",
+      tag: "#team",
+    },
+    {
+      id: "6",
+      title: "Audit keyboard focus rings",
+      list: "work",
+      done: false,
+      priority: "high",
+      tag: "#a11y",
+    },
+    {
+      id: "7",
+      title: "Draft release changelog",
+      list: "work",
+      done: false,
+      priority: "med",
+      tag: "#docs",
+    },
+    {
+      id: "8",
+      title: "Pick up fresh coffee beans",
+      list: "personal",
+      done: false,
+      priority: "none",
+      tag: "#home",
+    },
   ];
 
   const INITIAL_NOTE =
@@ -191,11 +255,37 @@ import { DEWDROP_THEMES } from "../data/site";
   let focusEndAt: number | null = null;
   let focusTimer: number | null = null;
 
+  const demo = document.querySelector<HTMLElement>("#demo")!;
+  const grid = demo.querySelector<HTMLElement>(".demo-grid")!;
+  const motion = matchMedia("(prefers-reduced-motion: reduce)");
+  const prompts = demo.querySelectorAll<HTMLElement>(".prompts p");
+  const wave = demo.querySelector<HTMLElement>(".pulse")!;
+  const ripple = () => {
+    if (motion.matches) return;
+    wave.getAnimations().forEach((a) => a.cancel());
+    wave.animate(
+      [
+        { transform: "translate(-50%, -50%) rotate(-22deg) scaleY(.82) scale(.28)", opacity: 0 },
+        { opacity: 1, offset: 0.32 },
+        { transform: "translate(-50%, -50%) rotate(-22deg) scaleY(.82) scale(1.24)", opacity: 0 },
+      ],
+      { duration: 1050, easing: "ease-out" },
+    );
+  };
+  function actionIcon(path: string) {
+    const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+    svg.setAttribute("viewBox", "0 0 24 24");
+    svg.setAttribute("aria-hidden", "true");
+    const line = document.createElementNS(svg.namespaceURI, "path");
+    line.setAttribute("d", path);
+    svg.appendChild(line);
+    return svg;
+  }
   const pulseCount = () => {
     if (!countEl) return;
-    countEl.classList.remove("is-pop");
-    void countEl.offsetWidth;
-    countEl.classList.add("is-pop");
+    if (!motion.matches)
+      countEl.animate([{ scale: 1 }, { scale: 1.15 }, { scale: 1 }], { duration: 320 });
+    ripple();
   };
 
   const renderTasks = () => {
@@ -204,20 +294,33 @@ import { DEWDROP_THEMES } from "../data/site";
     const remaining = visible.filter((t) => !t.done).length;
     countEl.textContent = `${remaining} left`;
     emptyEl.hidden = visible.length > 0;
+    demo.querySelector<HTMLElement>(".track span")!.style.transform =
+      "scaleX(" + (visible.length ? 1 - remaining / visible.length : 0) + ")";
+    if (focusEndAt === null && focusRemainingMs === 25 * 60 * 1000) {
+      document.getElementById("demo-focus-task")!.textContent =
+        visible.find((t) => !t.done)?.title ?? "Open focus session";
+    }
 
     listEl.innerHTML = "";
-    visible.forEach((task) => {
+    visible.forEach((task, index) => {
       const li = document.createElement("li");
       li.className = `dw-item${task.done ? " is-done" : ""}`;
 
       const chk = document.createElement("button");
       chk.type = "button";
       chk.className = "dw-check";
-      chk.setAttribute("aria-label", task.done ? `Mark ${task.title} incomplete` : `Complete ${task.title}`);
+      chk.setAttribute(
+        "aria-label",
+        task.done ? `Mark ${task.title} incomplete` : `Complete ${task.title}`,
+      );
       chk.textContent = task.done ? "✓" : "";
       chk.addEventListener("click", () => {
         task.done = !task.done;
         renderTasks();
+        const check = listEl.children[index]!.querySelector<HTMLButtonElement>(".dw-check")!;
+        check.focus({ preventScroll: true });
+        if (!motion.matches)
+          check.animate([{ scale: 0.65 }, { scale: 1.3 }, { scale: 1 }], { duration: 380 });
         pulseCount();
       });
 
@@ -235,7 +338,12 @@ import { DEWDROP_THEMES } from "../data/site";
         if (task.priority !== "none") parts.push(`!${task.priority}`);
         if (task.tag) parts.push(task.tag);
         if (task.subtasks) parts.push(task.subtasks);
-        meta.textContent = parts.join(" · ");
+        parts.forEach((part) => {
+          const label = document.createElement("span");
+          label.textContent = part;
+          if (part.startsWith("!")) label.dataset.priority = task.priority;
+          meta.append(label);
+        });
         body.appendChild(meta);
       }
 
@@ -246,7 +354,7 @@ import { DEWDROP_THEMES } from "../data/site";
       editBtn.type = "button";
       editBtn.className = "dw-mini-btn";
       editBtn.setAttribute("aria-label", `Edit ${task.title}`);
-      editBtn.textContent = "Edit";
+      editBtn.append(actionIcon("M15 5l4 4M4 20l4-1 13-13-4-4L4 15Z"));
       editBtn.addEventListener("click", () => {
         const input = document.createElement("input");
         input.type = "text";
@@ -254,14 +362,20 @@ import { DEWDROP_THEMES } from "../data/site";
         input.value = task.title;
         body.replaceChildren(input);
         input.focus();
+        let closed = false;
         const commit = () => {
+          if (closed) return;
+          closed = true;
           const val = input.value.trim();
           if (val) task.title = val;
           renderTasks();
         };
         input.addEventListener("keydown", (e) => {
           if (e.key === "Enter") commit();
-          if (e.key === "Escape") renderTasks();
+          if (e.key === "Escape") {
+            closed = true;
+            renderTasks();
+          }
         });
         input.addEventListener("blur", commit);
       });
@@ -270,7 +384,7 @@ import { DEWDROP_THEMES } from "../data/site";
       delBtn.type = "button";
       delBtn.className = "dw-mini-btn";
       delBtn.setAttribute("aria-label", `Delete ${task.title}`);
-      delBtn.textContent = "×";
+      delBtn.append(actionIcon("M3 6h18M9 6V3h6v3M6 6l1 15h10l1-15M10 10v7m4-7v7"));
       delBtn.addEventListener("click", () => {
         const idx = tasks.findIndex((t) => t.id === task.id);
         if (idx >= 0) {
@@ -322,6 +436,17 @@ import { DEWDROP_THEMES } from "../data/site";
     });
     if (taskInput) taskInput.value = "";
     renderTasks();
+    if (listEl) {
+      listEl.scrollTop = 0;
+      if (!motion.matches)
+        listEl.firstElementChild?.animate(
+          [
+            { opacity: 0, translate: "0 -10px" },
+            { opacity: 1, translate: "0 0" },
+          ],
+          { duration: 350 },
+        );
+    }
     pulseCount();
   });
 
@@ -339,16 +464,41 @@ import { DEWDROP_THEMES } from "../data/site";
     renderTasks();
   });
 
-  modeTabs.forEach((tab) => {
+  modeTabs.forEach((tab, index) => {
+    tab.tabIndex = index === 0 ? 0 : -1;
+    tab.addEventListener("keydown", (e) => {
+      const next = (
+        { ArrowLeft: (index + 2) % 3, ArrowRight: (index + 1) % 3, Home: 0, End: 2 } as Record<
+          string,
+          number
+        >
+      )[e.key];
+      if (next === undefined) return;
+      e.preventDefault();
+      modeTabs[next]!.focus();
+      modeTabs[next]!.click();
+    });
     tab.addEventListener("click", () => {
       const mode = tab.dataset.demoMode;
+      widget?.style.setProperty("--tab", String(index));
+      prompts.forEach((p, i) => (p.hidden = index !== i));
+      ripple();
       modeTabs.forEach((t) => {
         const active = t === tab;
+        t.tabIndex = active ? 0 : -1;
         t.classList.toggle("is-active", active);
         t.setAttribute("aria-selected", active ? "true" : "false");
       });
       panels.forEach((p) => {
         p.hidden = p.dataset.demoPanel !== mode;
+        if (!p.hidden && !motion.matches)
+          p.animate(
+            [
+              { opacity: 0.35, transform: "perspective(800px) rotateX(-7deg) translateY(8px)" },
+              { opacity: 1, transform: "none" },
+            ],
+            { duration: 420, easing: "ease-out" },
+          );
       });
     });
   });
@@ -356,7 +506,15 @@ import { DEWDROP_THEMES } from "../data/site";
   themeBtns.forEach((btn) => {
     btn.addEventListener("click", () => {
       const themeId = btn.dataset.demoTheme ?? "dewdrop";
-      if (widget) widget.dataset.widgetTheme = themeId;
+      if (widget) {
+        widget.dataset.widgetTheme = themeId;
+        const palette = JSON.parse(btn.dataset.palette!) as Record<string, string>;
+        for (const [name, value] of Object.entries(palette))
+          widget.style.setProperty("--dw-" + name, value);
+        grid.style.setProperty("--pool", btn.dataset.color!);
+        document.getElementById("theme-name")!.textContent = btn.title;
+        ripple();
+      }
       themeBtns.forEach((b) => {
         const active = b === btn;
         b.classList.toggle("is-active", active);
@@ -366,7 +524,7 @@ import { DEWDROP_THEMES } from "../data/site";
   });
 
   noteArea?.addEventListener("input", () => {
-    if (noteStatus) noteStatus.textContent = "Saved locally";
+    if (noteStatus) noteStatus.textContent = "Updated in this tab";
   });
 
   const formatClock = (ms: number) => {
@@ -384,6 +542,9 @@ import { DEWDROP_THEMES } from "../data/site";
       }
     }
     if (focusClock) focusClock.textContent = formatClock(focusRemainingMs);
+    document
+      .getElementById("live-arc")!
+      .setAttribute("stroke-dashoffset", String(100 - focusRemainingMs / 15000));
   };
 
   const stopTimer = () => {
@@ -412,6 +573,7 @@ import { DEWDROP_THEMES } from "../data/site";
     stopTimer();
     focusRemainingMs = 25 * 60 * 1000;
     syncClock();
+    renderTasks();
   });
 
   document.addEventListener("visibilitychange", () => {
@@ -425,11 +587,10 @@ import { DEWDROP_THEMES } from "../data/site";
     if (undoBar) undoBar.hidden = true;
     if (listSelect) listSelect.value = "inbox";
     if (noteArea) noteArea.value = INITIAL_NOTE;
-    if (widget) widget.dataset.widgetTheme = "dewdrop";
-    themeBtns.forEach((b, i) => {
-      b.classList.toggle("is-active", i === 0);
-      b.setAttribute("aria-pressed", i === 0 ? "true" : "false");
-    });
+    if (taskInput) taskInput.value = "";
+    if (noteStatus) noteStatus.textContent = "In this tab";
+    themeBtns[0]?.click();
+    modeTabs[0]?.click();
     stopTimer();
     focusRemainingMs = 25 * 60 * 1000;
     syncClock();
@@ -441,401 +602,709 @@ import { DEWDROP_THEMES } from "../data/site";
 </script>
 
 <style>
-  .demo-grid {
-    display: grid;
-    grid-template-columns: 0.92fr 1.08fr;
-    gap: 48px;
-    align-items: center;
+  @property --pool {
+    syntax: "<color>";
+    inherits: true;
+    initial-value: #467a6b;
   }
-
-  .demo-intro,
-  .demo-stage {
+  .demo-section {
+    padding-bottom: 0;
+  }
+  .demo-grid {
+    --pool: #467a6b;
+    --ink: color-mix(in srgb, var(--pool) 38%, #041615);
+    --tint: color-mix(in srgb, var(--pool) 48%, #c6ffec);
+    position: relative;
+    isolation: isolate;
+    overflow: clip;
+    display: grid;
+    grid-template-columns: 46% 54%;
+    align-items: center;
+    border-radius: 32px;
+    background: linear-gradient(
+      115deg,
+      #fffef5 0%,
+      color-mix(in srgb, var(--pool) 11%, white) 37%,
+      var(--tint) 74%,
+      var(--pool)
+    );
+    color: var(--ink);
+    padding: 44px 0;
+  }
+  .pool {
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+    pointer-events: none;
+  }
+  .ripples,
+  .pulse {
+    position: absolute;
+    top: 50%;
+    left: 74%;
+    width: 92%;
+    aspect-ratio: 1;
+    transform: translate(-50%, -50%) rotate(-22deg) scaleY(0.82);
+  }
+  .ripples {
+    mask-image: linear-gradient(120deg, transparent 6%, black 44%);
+  }
+  .ripples i,
+  .pulse {
+    border-radius: 50%;
+    border: 1px solid #ffffffb0;
+    box-shadow:
+      0 -8px 22px #fff5,
+      inset 6px 12px 28px color-mix(in srgb, var(--pool) 26%, transparent),
+      inset -7px -11px 24px #ffffff94;
+  }
+  .ripples i {
+    position: absolute;
+  }
+  .pulse {
+    opacity: 0;
+    border-width: 3px;
+  }
+  .bubble {
+    position: absolute;
+    aspect-ratio: 1;
+    border-radius: 50%;
+    width: 8%;
+    left: 41%;
+    top: 9%;
+    background:
+      radial-gradient(ellipse 25% 13% at 30% 16%, white, transparent 86%),
+      radial-gradient(circle at 66% 89%, #ffffffe0, transparent 27%),
+      radial-gradient(
+        circle at 43% 37%,
+        #ffffff08 22%,
+        color-mix(in srgb, var(--pool) 49%, transparent) 67%,
+        #fff9 85%
+      );
+    box-shadow:
+      inset 1px 2px 3px #fff,
+      inset -2px -4px 9px #fff8,
+      5px 13px 16px -5px color-mix(in srgb, var(--pool) 55%, transparent);
+  }
+  .bubble:nth-of-type(2) {
+    width: 3.3%;
+    left: 37%;
+    top: 23%;
+  }
+  .bubble:nth-of-type(3) {
+    width: 5%;
+    left: 42%;
+    top: 81%;
+  }
+  .bubble:nth-of-type(4) {
+    width: 8%;
+    left: 94%;
+    top: 64%;
+  }
+  .demo-intro {
+    padding: 0 8% 0 14%;
     min-width: 0;
   }
-
-  .demo-kicker {
-    margin: 0 0 10px;
-    font-size: 13px;
-    font-weight: 600;
-    color: var(--text-muted);
-  }
-
-  .demo-intro h2 {
-    margin: 0 0 14px;
-    font-size: var(--text-feature-heading);
-    font-weight: 600;
-    line-height: var(--leading-feature-heading);
-    letter-spacing: var(--tracking-feature-heading);
-  }
-
-  .demo-lead {
-    margin: 0 0 14px;
-    color: var(--text-secondary);
-  }
-
-  .demo-disclaimer {
-    margin: 0 0 24px;
-    font-size: var(--text-body-small);
-    line-height: var(--leading-body-small);
-    letter-spacing: var(--tracking-body-small);
-    color: var(--text-muted);
-  }
-
-  .control-label {
-    display: block;
-    margin-bottom: 10px;
-    font-size: 13px;
-    font-weight: 600;
-    color: var(--text-secondary);
-  }
-
-  .demo-swatches {
+  .demo-kicker,
+  .demo-footer-actions,
+  .demo-swatches,
+  .control-label,
+  .dw-header,
+  .dw-title-group,
+  .dw-composer,
+  .dw-focus-actions,
+  .dw-mode-tab,
+  #demo-reset-btn {
     display: flex;
-    flex-wrap: wrap;
-    gap: 10px;
-    margin-bottom: 24px;
+    align-items: center;
+    gap: 9px;
   }
-
-  .swatch-btn {
-    width: 28px;
-    height: 28px;
+  .demo-kicker {
+    margin: 0;
+    font-size: 11px;
+    letter-spacing: 0.15em;
+    text-transform: uppercase;
+    font-weight: 650;
+  }
+  .demo-kicker span {
+    width: 8px;
+    height: 8px;
     border-radius: 50%;
-    border: 2px solid transparent;
-    background: var(--swatch-color);
+    background: var(--pool);
+    box-shadow: 0 0 0 5px color-mix(in srgb, var(--pool) 13%, transparent);
+  }
+  #demo-title {
+    font-size: clamp(54px, 6.4vw, 88px);
+    font-weight: 640;
+    color: inherit;
+    line-height: 0.98;
+    letter-spacing: -0.07em;
+    margin: 26px 0 20px;
+  }
+  #demo-title em {
+    display: block;
+    color: color-mix(in srgb, var(--pool) 80%, black);
+    letter-spacing: -0.065em;
+  }
+  .prompts {
+    display: grid;
+  }
+  .prompts p {
+    grid-area: 1/1;
+    margin: 0;
+    font-size: 16px;
+    line-height: 1.55;
+    text-wrap: pretty;
+    color: inherit;
+  }
+  .prompts p[hidden] {
+    display: block;
+    visibility: hidden;
+  }
+  .demo-controls-block {
+    margin: 30px 0 26px;
+    max-width: 342px;
+  }
+  .control-label,
+  .dw-header {
+    justify-content: space-between;
+  }
+  .control-label {
+    font-size: 13px;
+    font-weight: 600;
+    margin-bottom: 13px;
+  }
+  .control-label strong {
+    font-weight: 500;
+  }
+  .demo-swatches {
+    gap: 4%;
+    padding: 3px;
+  }
+  button {
     cursor: pointer;
-    transition: transform 0.2s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.18s ease;
+    font: inherit;
+    color: inherit;
+    border: 0;
+    background: none;
+    padding: 0;
   }
-
+  .swatch-btn {
+    flex: 1;
+    aspect-ratio: 1;
+    border-radius: 50%;
+    background:
+      radial-gradient(ellipse 63% 39% at 42% 14%, #ffffff94, transparent),
+      linear-gradient(
+        145deg,
+        color-mix(in srgb, var(--swatch-color) 79%, white),
+        var(--swatch-color) 62%,
+        color-mix(in srgb, var(--swatch-color) 77%, black)
+      );
+    box-shadow:
+      0 2px 4px #0002,
+      inset 0 1px 1px #ffffffae;
+  }
   .swatch-btn.is-active {
-    box-shadow: 0 0 0 2px var(--bg), 0 0 0 4px var(--text);
-    transform: scale(1.08);
+    outline: 2px solid var(--ink);
+    outline-offset: 3px;
   }
-
+  .swatch-btn.is-active:after {
+    content: "✓";
+    font-weight: 700;
+    color: white;
+    font-size: 14px;
+  }
+  .demo-footer-actions {
+    flex-wrap: wrap;
+    gap: 10px 16px;
+  }
+  #demo-reset-btn {
+    font-size: 13px;
+    font-weight: 600;
+  }
+  #demo-reset-btn:hover {
+    text-decoration: underline;
+  }
+  .demo-footer-actions small {
+    font-size: 12px;
+  }
+  #demo-reset-btn svg,
+  .dw-mode-tab svg,
+  :global(.dw-mini-btn svg) {
+    width: 16px;
+    height: 16px;
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 1.7;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+  }
   .demo-stage {
-    padding: 28px;
-    border-radius: var(--radius-cards);
-    background: var(--bg-muted);
+    min-width: 0;
+    margin: 0 12% 0 8%;
+    perspective: 1100px;
   }
-
   .demo-widget {
     --dw-accent: #467a6b;
-    --dw-bg: #ffffff;
-    --dw-surface: #f5f5f7;
-    --dw-text: #1d1d1f;
-    --dw-muted: #707070;
-    --dw-border: #e6e6e8;
-    background: var(--dw-bg);
-    color: var(--dw-text);
-    border: 1px solid var(--dw-border);
-    border-radius: 20px;
-    padding: 18px;
-    max-width: 440px;
-    margin-inline: auto;
-    transition: background-color 0.25s ease, color 0.25s ease, border-color 0.25s ease;
-  }
-
-  .demo-widget[data-widget-theme="ocean"] { --dw-accent: #2f6c80; }
-  .demo-widget[data-widget-theme="lavender"] { --dw-accent: #6c5b8c; }
-  .demo-widget[data-widget-theme="rose"] { --dw-accent: #a65767; }
-  .demo-widget[data-widget-theme="sunset"] { --dw-accent: #b8663b; }
-  .demo-widget[data-widget-theme="forest"] { --dw-accent: #3a6649; }
-  .demo-widget[data-widget-theme="slate"] { --dw-accent: #4a5568; }
-  .demo-widget[data-widget-theme="midnight"] {
-    --dw-accent: #7cb6a2;
-    --dw-bg: #16181a;
-    --dw-surface: #222529;
-    --dw-text: #f5f5f7;
-    --dw-muted: #a1a1a6;
-    --dw-border: #2c2c2e;
-  }
-
-  .dw-mode-tabs {
-    display: inline-flex;
-    gap: 4px;
-    padding: 4px;
-    border-radius: var(--radius-buttons);
+    --dw-surface: white;
+    --dw-canvas: #f6f9f8;
+    --dw-muted: #52635f;
+    --dw-text: #171b1a;
+    --dw-contrast: white;
+    --dw-border: color-mix(in srgb, var(--dw-text) 10%, transparent);
+    position: relative;
     background: var(--dw-surface);
-    margin-bottom: 14px;
+    color: var(--dw-text);
+    padding: 18px 21px;
+    border-radius: 24px;
+    border: 1px solid #fff7;
+    outline: 7px solid #ffffff4a;
+    box-shadow:
+      0 30px 56px -12px #0e302d4f,
+      0 6px 14px #10252014;
+    min-height: 472px;
+    font-size: 14px;
   }
-
+  .demo-widget[data-widget-theme="midnight"] {
+    color-scheme: dark;
+  }
+  .sr-only {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    clip-path: inset(50%);
+    overflow: hidden;
+    white-space: nowrap;
+  }
+  .dw-mode-tabs {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    padding: 4px;
+    background: var(--dw-canvas);
+    border-radius: 14px;
+    position: relative;
+    margin-bottom: 18px;
+    isolation: isolate;
+  }
+  .dw-mode-tabs:before {
+    content: "";
+    position: absolute;
+    inset: 4px auto 4px 4px;
+    width: calc((100% - 8px) / 3);
+    border-radius: 10px;
+    background: var(--dw-surface);
+    box-shadow: 0 1px 6px #1425241c;
+    transform: translateX(calc(var(--tab, 0) * 100%));
+    z-index: -1;
+  }
   .dw-mode-tab {
-    border: none;
-    background: transparent;
+    justify-content: center;
+    padding: 9px 0;
+    font-size: 13px;
+    font-weight: 550;
+    gap: 6px;
     color: var(--dw-muted);
-    font-family: var(--font-sf-pro-text);
-    font-size: 12px;
-    font-weight: 500;
-    padding: 5px 14px;
-    border-radius: var(--radius-buttons);
-    cursor: pointer;
   }
-
   .dw-mode-tab.is-active {
-    background: var(--dw-bg);
     color: var(--dw-text);
   }
-
-  .dw-header {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    margin-bottom: 12px;
-  }
-
-  .dw-title-group {
-    display: inline-flex;
-    align-items: center;
-    gap: 8px;
-  }
-
-  .dw-list-select {
-    border: none;
-    background: transparent;
-    color: var(--dw-text);
-    font-family: var(--font-sf-pro-display);
-    font-size: 16px;
-    font-weight: 600;
-    cursor: pointer;
-  }
-
-  .dw-panel-title {
-    font-family: var(--font-sf-pro-display);
-    font-size: 16px;
-    font-weight: 600;
-  }
-
-  .dw-count {
-    font-size: 12px;
-    font-weight: 600;
-    color: var(--dw-muted);
-    transition: transform 0.22s cubic-bezier(0.34, 1.56, 0.64, 1);
-  }
-
-  .dw-count.is-pop {
-    transform: scale(1.16);
+  .dw-mode-tab.is-active svg {
     color: var(--dw-accent);
   }
-
-  .dw-composer {
-    display: flex;
-    align-items: center;
-    gap: 8px;
-    padding: 6px 8px 6px 12px;
-    border-radius: 12px;
+  .dw-list-select,
+  .dw-panel-title {
+    border: 0;
     background: var(--dw-surface);
-    margin-bottom: 12px;
+    color: inherit;
+    font: inherit;
+    font-size: 17px;
+    font-weight: 620;
+    letter-spacing: -0.03em;
+    cursor: pointer;
   }
-
-  .dw-plus {
+  .dw-count {
+    font-size: 12px;
     color: var(--dw-muted);
-    font-weight: 600;
+    font-weight: 550;
   }
-
+  .track {
+    background: var(--dw-border);
+    margin: 12px 0;
+    height: 4px;
+    border-radius: 4px;
+    overflow: hidden;
+  }
+  .track span {
+    display: block;
+    height: 100%;
+    background: var(--dw-accent);
+    transform-origin: left;
+    border-radius: inherit;
+  }
+  .dw-composer {
+    padding: 6px 7px 6px 12px;
+    background: var(--dw-canvas);
+    border: 1px solid var(--dw-border);
+    border-radius: 12px;
+    margin-bottom: 6px;
+  }
+  .dw-composer:focus-within {
+    border-color: var(--dw-accent);
+  }
   .dw-composer input {
     flex: 1;
     min-width: 0;
+    background: none;
     border: none;
-    background: transparent;
-    color: var(--dw-text);
+    color: inherit;
     font: inherit;
-    font-size: 13.5px;
     outline: none;
   }
-
-  .dw-add-btn {
-    border: none;
-    background: var(--dw-accent);
-    color: #ffffff;
-    font-size: 12px;
-    font-weight: 500;
-    padding: 5px 12px;
-    border-radius: var(--radius-buttons);
-    cursor: pointer;
+  .dw-composer input::placeholder {
+    color: var(--dw-muted);
   }
-
+  .dw-add-btn,
+  .dw-focus-actions button {
+    background: var(--dw-accent);
+    color: var(--dw-contrast);
+    font-size: 13px;
+    font-weight: 600;
+    padding: 8px 16px;
+    border-radius: 9px;
+  }
   .dw-list {
     list-style: none;
     margin: 0;
     padding: 0;
-    display: flex;
-    flex-direction: column;
-    gap: 6px;
+    max-height: 305px;
+    overflow: auto;
+    scrollbar-width: thin;
   }
-
   :global(.dw-item) {
     display: flex;
     align-items: center;
     gap: 10px;
-    padding: 8px 10px;
-    border-radius: 10px;
-    border: 1px solid var(--dw-border);
-    font-size: 13.5px;
+    min-height: 59px;
+    padding: 8px 2px;
+    font-size: 14px;
   }
-
-  :global(.dw-item.is-done .dw-item-title) {
-    text-decoration: line-through;
-    opacity: 0.55;
+  :global(.dw-item + .dw-item) {
+    border-top: 1px solid var(--dw-border);
   }
-
-  :global(.dw-check) {
-    width: 18px;
-    height: 18px;
-    flex-shrink: 0;
-    border-radius: 50%;
-    border: 1.5px solid var(--dw-accent);
-    background: transparent;
-    color: #ffffff;
-    font-size: 11px;
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    cursor: pointer;
-  }
-
-  :global(.dw-item.is-done .dw-check) {
-    background: var(--dw-accent);
-  }
-
   :global(.dw-item-body) {
-    flex: 1;
+    display: grid;
     min-width: 0;
-    display: flex;
-    flex-direction: column;
-  }
-
-  :global(.dw-item-title) {
-    overflow-wrap: anywhere;
-  }
-
-  :global(.dw-item-meta) {
-    font-size: 11px;
-    color: var(--dw-muted);
-  }
-
-  :global(.dw-item-actions) {
-    display: inline-flex;
+    flex: 1;
     gap: 4px;
   }
-
+  :global(.dw-item-title) {
+    overflow-wrap: anywhere;
+    font-weight: 500;
+    letter-spacing: -0.02em;
+  }
+  :global(.dw-item-meta) {
+    display: flex;
+    gap: 6px;
+    flex-wrap: wrap;
+    font-size: 11px;
+    color: var(--dw-muted);
+    overflow-wrap: anywhere;
+  }
+  :global(.dw-item-meta span) {
+    padding: 1px 6px;
+    border-radius: 6px;
+    background: color-mix(in srgb, var(--dw-accent) 11%, var(--dw-surface));
+  }
+  :global(.dw-item-meta [data-priority]:before) {
+    content: "";
+    width: 6px;
+    height: 6px;
+    border-radius: 50%;
+    background: #518ab0;
+    display: inline-block;
+    margin: 0 4px 1px 0;
+  }
+  :global(.dw-item-meta [data-priority="high"]:before) {
+    background: #ce6048;
+  }
+  :global(.dw-item-meta [data-priority="med"]:before) {
+    background: #c6974d;
+  }
+  :global(.dw-check) {
+    width: 20px;
+    height: 20px;
+    flex-shrink: 0;
+    display: grid;
+    place-items: center;
+    background: none;
+    border: 1px solid var(--dw-accent);
+    border-radius: 50%;
+    cursor: pointer;
+    font-size: 13px;
+    padding: 0;
+  }
+  :global(.is-done .dw-check) {
+    color: var(--dw-contrast);
+    background: var(--dw-accent);
+  }
+  :global(.dw-item.is-done .dw-item-title) {
+    text-decoration: line-through;
+    color: var(--dw-muted);
+  }
+  :global(.dw-item-actions) {
+    display: flex;
+  }
   :global(.dw-mini-btn) {
     border: none;
-    background: transparent;
-    color: var(--dw-muted);
-    font-size: 12px;
-    padding: 2px 6px;
-    border-radius: 6px;
+    background: none;
     cursor: pointer;
+    color: var(--dw-muted);
+    padding: 7px;
+    border-radius: 8px;
+    display: grid;
   }
-
   :global(.dw-mini-btn:hover) {
     color: var(--dw-text);
-    background: var(--dw-surface);
+    background: var(--dw-canvas);
   }
-
   :global(.dw-edit-input) {
     width: 100%;
+    padding: 6px;
     font: inherit;
-    font-size: 13.5px;
-    padding: 2px 6px;
-    border-radius: 6px;
+    color: inherit;
+    background: transparent;
     border: 1px solid var(--dw-accent);
-    background: var(--dw-bg);
-    color: var(--dw-text);
+    border-radius: 6px;
   }
-
-  .dw-undo-bar {
-    margin-top: 10px;
-    padding: 8px 12px;
-    border-radius: 10px;
-    background: var(--dw-surface);
+  .dw-undo-bar:not([hidden]) {
     display: flex;
     justify-content: space-between;
-    align-items: center;
-    font-size: 12.5px;
+    padding: 10px;
+    background: var(--dw-canvas);
+    border-radius: 10px;
   }
-
   .dw-undo-btn {
-    border: none;
-    background: transparent;
-    color: var(--link-blue);
-    font-weight: 600;
-    cursor: pointer;
+    text-decoration: underline;
   }
-
+  .dw-empty {
+    text-align: center;
+    padding: 20px;
+  }
   .dw-note-area {
-    width: 100%;
-    border: 1px solid var(--dw-border);
-    border-radius: 12px;
-    padding: 12px;
-    background: var(--dw-surface);
-    color: var(--dw-text);
     font: inherit;
-    font-size: 13.5px;
-    line-height: 1.5;
+    line-height: 32px;
+    color: inherit;
     resize: vertical;
+    width: 100%;
+    min-height: 298px;
+    margin-top: 18px;
+    border-radius: 12px;
+    padding: 16px;
+    border: 1px solid var(--dw-border);
+    background:
+      repeating-linear-gradient(transparent 0 31px, var(--dw-border) 31px 32px) 0 15px,
+      var(--dw-canvas);
   }
-
   .dw-focus-ring {
-    width: 164px;
-    height: 164px;
-    margin: 18px auto 20px;
-    border-radius: 50%;
-    border: 4px solid var(--dw-accent);
+    position: relative;
     display: flex;
     flex-direction: column;
     align-items: center;
     justify-content: center;
-    text-align: center;
-    padding: 12px;
+    width: min(100%, 225px);
+    aspect-ratio: 1;
+    margin: 26px auto;
+    border-radius: 50%;
+    background: var(--dw-canvas);
+    gap: 9px;
   }
-
+  .dw-focus-ring svg {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    transform: rotate(-90deg);
+    fill: none;
+    stroke-width: 4;
+    stroke: var(--dw-border);
+  }
+  #live-arc {
+    stroke: var(--dw-accent);
+    stroke-linecap: round;
+  }
   .dw-focus-clock {
-    font-size: 32px;
     font-weight: 600;
-    line-height: 1.1;
+    letter-spacing: -0.06em;
+    font-size: 44px;
   }
-
   .dw-focus-task {
-    font-size: 11.5px;
-    color: var(--dw-muted);
-    margin-top: 4px;
-    max-width: 128px;
     white-space: nowrap;
-    overflow: hidden;
     text-overflow: ellipsis;
-  }
-
-  .dw-focus-actions {
-    display: flex;
-    justify-content: center;
-    gap: 10px;
-  }
-
-  .dw-empty {
-    text-align: center;
-    padding: 28px 12px;
+    max-width: 76%;
+    overflow: hidden;
     color: var(--dw-muted);
+    font-size: 12px;
   }
-
-  .dw-empty-title {
-    margin: 0 0 4px;
-    font-weight: 600;
-    color: var(--dw-text);
+  .dw-focus-actions {
+    justify-content: center;
   }
-
-  .dw-empty-sub {
-    margin: 0;
-    font-size: 13px;
+  #demo-focus-reset {
+    background: var(--dw-canvas);
+    color: inherit;
+    border: 1px solid var(--dw-border);
   }
-
-  @media (max-width: 900px) {
+  #demo :focus-visible:not(input) {
+    outline: 2px solid var(--dw-accent, var(--ink));
+    outline-offset: 1px;
+  }
+  @media (prefers-reduced-motion: no-preference) {
+    .demo-grid {
+      transition: --pool 0.65s;
+    }
+    .dw-mode-tabs:before,
+    .track span,
+    .swatch-btn {
+      transition: transform 0.48s cubic-bezier(0.22, 1.22, 0.35, 1);
+    }
+    .swatch-btn:hover {
+      transform: translateY(-4px);
+    }
+    .demo-widget {
+      transition:
+        background-color 0.35s,
+        color 0.35s;
+    }
+    .bubble {
+      animation: drift 7s ease-in-out infinite alternate;
+    }
+    .bubble:nth-of-type(even) {
+      animation-delay: -4s;
+    }
+    .prompts p:not([hidden]) {
+      animation: fade 0.4s ease-out;
+    }
+  }
+  @keyframes drift {
+    to {
+      translate: 5% -19%;
+    }
+  }
+  @keyframes fade {
+    from {
+      opacity: 0.25;
+      translate: 0 5px;
+    }
+  }
+  @media (max-width: 1030px) {
+    .demo-intro {
+      padding: 0 6% 0 9%;
+    }
+    .demo-stage {
+      margin: 0 7% 0 4%;
+    }
+    .demo-widget {
+      padding: 16px;
+    }
+    .prompts p {
+      font-size: 15px;
+    }
+  }
+  @media (max-width: 810px) {
     .demo-grid {
       grid-template-columns: 1fr;
-      gap: 28px;
+      padding: 30px 0;
+      gap: 23px;
+      border-radius: 24px;
+      background: linear-gradient(
+        160deg,
+        #fffef6,
+        color-mix(in srgb, var(--pool) 12%, white) 36%,
+        var(--tint) 76%,
+        var(--pool)
+      );
     }
-
+    .demo-intro,
     .demo-stage {
-      padding: 18px;
+      width: min(89%, 460px);
+      margin: auto;
+      padding: 0;
+    }
+    #demo-title {
+      font-size: clamp(34px, 9vw, 50px);
+      margin: 14px 0;
+    }
+    #demo-title em {
+      display: inline;
+    }
+    .demo-controls-block {
+      margin: 18px 0;
+    }
+    .demo-swatches {
+      gap: 4%;
+    }
+    .ripples,
+    .pulse {
+      width: 185%;
+      top: 72%;
+      left: 48%;
+    }
+    .bubble:first-of-type {
+      left: 82%;
+      top: 3%;
+      width: 13%;
+    }
+    .bubble:nth-of-type(2) {
+      left: 76%;
+      top: 8%;
+      width: 5%;
+    }
+    .bubble:nth-of-type(3) {
+      left: 0%;
+      top: 50%;
+    }
+    .bubble:nth-of-type(4) {
+      left: 94%;
+      top: 37%;
+    }
+  }
+  @media (max-width: 420px) {
+    .demo-widget {
+      padding: 12px;
+      border-radius: 18px;
+      min-height: 440px;
+      outline-width: 4px;
+    }
+    .dw-mode-tab {
+      font-size: 12px;
+      gap: 4px;
+    }
+    .dw-mode-tab svg {
+      width: 13px;
+    }
+    .dw-mode-tabs {
+      margin-bottom: 12px;
+    }
+    .demo-footer-actions small {
+      font-size: 11px;
+    }
+    .demo-footer-actions {
+      gap: 6px 12px;
+    }
+    .prompts p {
+      font-size: 14px;
+    }
+    :global(.dw-item) {
+      gap: 6px;
+      font-size: 13px;
+    }
+    :global(.dw-mini-btn) {
+      padding: 5px;
+    }
+    .dw-add-btn {
+      padding: 8px 11px;
+    }
+    .dw-list {
+      max-height: 330px;
     }
   }
 </style>

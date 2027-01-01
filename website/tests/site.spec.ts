@@ -679,3 +679,30 @@ test("Quick Capture types, parses and previews without overwriting manual input"
   await expect(input).toHaveValue("Send invoice tomorrow 9am #work !high");
   expect(await input.evaluate((e) => e.scrollHeight <= e.clientHeight + 1)).toBe(true);
 });
+test("demo preserves notes and a running session across all eight palettes", async ({ page }) => {
+  await page.goto("./#demo");
+  await page.locator('[data-demo-mode="tasks"]').focus();
+  await page.keyboard.press("ArrowRight");
+  const note = page.locator("#demo-note-area");
+  await note.fill("Collect the print samples");
+  await page.locator('[data-demo-mode="focus"]').click();
+  await page.locator("#demo-focus-toggle").click();
+  const colors = new Set<string>();
+  const swatches = page.locator("[data-demo-theme]");
+  await expect(swatches).toHaveCount(8);
+  for (const swatch of await swatches.all()) {
+    await swatch.click();
+    await expect(swatch).toHaveAttribute("aria-pressed", "true");
+    await expect(page.locator("#theme-name")).toHaveText((await swatch.getAttribute("title"))!);
+    colors.add(
+      await page
+        .locator("#demo [data-widget-theme]")
+        .evaluate((el) => getComputedStyle(el).getPropertyValue("--dw-accent")),
+    );
+  }
+  expect(colors.size).toBe(8);
+  await page.locator('[data-demo-mode="note"]').click();
+  await expect(note).toHaveValue("Collect the print samples");
+  await page.locator('[data-demo-mode="focus"]').click();
+  await expect(page.locator("#demo-focus-clock")).toHaveText(/^24:/);
+});

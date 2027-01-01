@@ -9,6 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- Redesigned the interactive website demo with eight live palettes, task progress, a lined notebook and a focus timer that keeps running across tabs.
 - Corrected the Quick Capture shortcut to Ctrl+Shift+A in the website demo and added an editable, animated Inbox preview.
 
 - Added an autoplaying workspace preview for task widgets, Sticky Notes and packing lists.
