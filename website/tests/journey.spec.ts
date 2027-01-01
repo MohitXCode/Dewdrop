@@ -91,3 +91,28 @@ test("chapter controls move forward and back without losing the interactive pane
   await page.locator("#closing a").click();
   await expect(page.locator("#main-heading")).toBeInViewport();
 });
+
+test("the water wordmark animates, pauses and respects reduced motion", async ({ page }) => {
+  await page.setViewportSize({ width: 800, height: 720 });
+  await page.goto("./#closing");
+  const pool = page.locator("#water-word");
+  const play = page.locator("#water-play");
+  const snapshot = () => pool.evaluate((el: HTMLCanvasElement) => el.toDataURL());
+  await expect(pool).toBeInViewport();
+  const initial = await snapshot();
+  await expect.poll(async () => (await snapshot()) !== initial).toBe(true);
+  await play.click();
+  await expect(play).toHaveAccessibleName("Play water animation");
+  const paused = await snapshot();
+  await pool.click();
+  expect((await snapshot()) === paused).toBe(true);
+  await play.click();
+  await pool.click();
+  await expect.poll(async () => (await snapshot()) !== paused).toBe(true);
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await expect(play).toBeHidden();
+  await expect(play).toHaveJSProperty("hidden", true);
+  const still = await snapshot();
+  await pool.click();
+  expect((await snapshot()) === still).toBe(true);
+});

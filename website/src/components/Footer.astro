@@ -51,14 +51,24 @@ const base = import.meta.env.BASE_URL.replace(/\/?$/, "/");
   {Astro.url.pathname.replace(/\/$/,"")===base.replace(/\/$/,"")&&(
     <div id="closing">
       <a href="#home">Back to top ↑</a>
-      <span aria-hidden="true">Dewdrop</span>
-      <svg viewBox="0 0 1200 300" preserveAspectRatio="none" aria-hidden="true">
-        {Array.from({length:18},(_,i)=><path d={`M-40 ${180+i*7} Q250 ${330-i*3} 600 ${248+i*5} T1240 ${194+i*7} V340H-40Z`} fill={`hsl(${160+i} 47% ${38-i*1.55}%)`} fill-opacity={i<6?.23:1} stroke="#afffdc" stroke-opacity=".22"/>)}
-      </svg>
+      <button id="water-play" type="button" aria-label="Pause water animation" hidden>
+        <svg width="16" height="16" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true">
+          <path d="M4 2h3v12H4zM9 2h3v12H9z"/>
+        </svg>
+      </button>
+      <div class="water" aria-hidden="true">
+        <span>Dewdrop</span>
+        <canvas id="water-word"></canvas>
+      </div>
     </div>
   )}
 </footer>
 
+<script>
+  import { waterWord } from "../scripts/water-word";
+  const pool = document.querySelector<HTMLCanvasElement>("#water-word");
+  if(pool) waterWord(pool);
+</script>
 <style>
   .site-footer {
     border-top: 1px solid var(--border-subtle);

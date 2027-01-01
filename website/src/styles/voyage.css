@@ -316,13 +316,7 @@ body:has(#voyage) .site-footer {
   letter-spacing: -0.087em;
   padding-right: 0.08em;
 }
-#closing svg {
-  width: 100%;
-  height: 100%;
-  position: absolute;
-  inset: 0;
-  pointer-events: none;
-}
+
 #closing a {
   display: inline-block;
   margin-top: 18px;
@@ -348,34 +342,7 @@ body:has(#voyage) .site-footer {
     display: inline;
   }
 }
-@media (prefers-reduced-motion: no-preference) {
-  @supports (animation-timeline: view()) {
-    #closing svg,
-    #closing span {
-      animation: emerge linear both;
-      animation-timeline: view();
-      animation-range: entry 0% entry 95%;
-    }
-    #closing svg {
-      animation-name: surface;
-    }
-    @keyframes emerge {
-      from {
-        transform: translateY(55%) scale(0.83);
-        opacity: 0.3;
-      }
-    }
-    @keyframes surface {
-      from {
-        transform: translate(-8%, 30%) scale(1.3);
-      }
-    }
-  }
-}
 
-#voyage #fs-ring-card {
-  max-width: 1220px;
-}
 @media (min-width: 960px) {
   #voyage #fs-ring-card .dial {
     width: min(66%, 298px);
@@ -418,9 +385,7 @@ body:has(#voyage) .site-footer {
 #voyage .take #themes .themes-header p {
   font-size: 15px;
 }
-#closing svg {
-  pointer-events: none;
-}
+
 @media (prefers-reduced-motion: reduce) {
   #voyage,
   .faq-answer {
@@ -451,5 +416,63 @@ body:has(#voyage) .site-footer {
     content: counter(chapter, decimal-leading-zero);
     font-size: 11px;
     letter-spacing: 0.06em;
+  }
+}
+
+body:has(#closing) .site-footer {
+  padding-bottom: 0;
+}
+#closing .water {
+  position: relative;
+  width: 100%;
+  aspect-ratio: 1500/435;
+  margin-top: clamp(12px, 1.4vw, 30px);
+  background: radial-gradient(ellipse at 50% 105%, #22665c 0%, transparent 68%);
+  overflow: hidden;
+}
+#water-word {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  touch-action: pan-y;
+}
+#closing .water.ready span {
+  visibility: hidden;
+}
+#water-play {
+  display: inline-grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  margin-left: 8px;
+  border-radius: 50%;
+  border: 1px solid #94cfbb77;
+  background: transparent;
+  color: #effff9;
+  vertical-align: middle;
+  cursor: pointer;
+}
+#water-play[hidden] {
+  display: none;
+}
+#water-play:hover {
+  background: #194238;
+}
+#closing a {
+  vertical-align: middle;
+  margin-top: 0;
+}
+#closing {
+  padding-top: 16px;
+}
+#closing :is(button, a):focus-visible {
+  outline: 2px solid #bdffde;
+  outline-offset: 4px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  #water-play {
+    display: none;
   }
 }
