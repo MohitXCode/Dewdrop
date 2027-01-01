@@ -1,0 +1,50 @@
+{
+  "$schema": "https://fundingjson.org/schema/v1.1.1.json",
+  "version": "v1.1.1",
+  "entity": {
+    "type": "individual",
+    "role": "owner",
+    "name": "Mohit",
+    "email": "mohitxcode@gmail.com",
+    "description": "I maintain Dewdrop, an open-source Windows app for people who want to organize their work offline and keep their notes and tasks on their own computer.",
+    "webpageUrl": {
+      "url": "https://github.com/MohitXCode"
+    }
+  },
+  "projects": [
+    {
+      "guid": "dewdrop",
+      "name": "Dewdrop",
+      "description": "Dewdrop brings tasks, sticky notes, focus sessions and desktop widgets into one Windows workspace. It stores data locally in SQLite so people can keep working without an internet connection. The desktop app uses Tauri, Rust, React and TypeScript.",
+      "webpageUrl": {
+        "url": "https://github.com/MohitXCode/Dewdrop"
+      },
+      "repositoryUrl": {
+        "url": "https://github.com/MohitXCode/Dewdrop"
+      },
+      "licenses": ["spdx:MIT"],
+      "tags": ["windows", "productivity", "offline-first", "tauri", "rust"]
+    }
+  ],
+  "funding": {
+    "channels": [
+      {
+        "guid": "contact",
+        "type": "other",
+        "description": "Please email the maintainer to arrange payment details privately."
+      }
+    ],
+    "plans": [
+      {
+        "guid": "dewdrop-reliability",
+        "status": "active",
+        "name": "Dewdrop offline reliability and Windows release testing",
+        "description": "I am requesting a one-time grant of INR 50,000 for maintainer time. I propose INR 25,000 to test and fix issues with saving and reopening tasks and notes after a restart, INR 15,000 to test Windows installs and upgrades with existing user data, and INR 10,000 to document recovery steps and publish a release checklist. I will share the test cases, fixes and documentation in the public repository so contributors can repeat these checks before future releases.",
+        "amount": 50000,
+        "currency": "INR",
+        "frequency": "one-time",
+        "channels": ["contact"]
+      }
+    ]
+  }
+}
