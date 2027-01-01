@@ -440,25 +440,6 @@ body:has(#closing) .site-footer {
 #closing .water.ready span {
   visibility: hidden;
 }
-#water-play {
-  display: inline-grid;
-  place-items: center;
-  width: 40px;
-  height: 40px;
-  margin-left: 8px;
-  border-radius: 50%;
-  border: 1px solid #94cfbb77;
-  background: transparent;
-  color: #effff9;
-  vertical-align: middle;
-  cursor: pointer;
-}
-#water-play[hidden] {
-  display: none;
-}
-#water-play:hover {
-  background: #194238;
-}
 #closing a {
   vertical-align: middle;
   margin-top: 0;
@@ -466,13 +447,7 @@ body:has(#closing) .site-footer {
 #closing {
   padding-top: 16px;
 }
-#closing :is(button, a):focus-visible {
+#closing a:focus-visible {
   outline: 2px solid #bdffde;
   outline-offset: 4px;
-}
-
-@media (prefers-reduced-motion: reduce) {
-  #water-play {
-    display: none;
-  }
 }

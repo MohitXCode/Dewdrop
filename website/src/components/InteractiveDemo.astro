@@ -15,7 +15,7 @@ import { DEWDROP_THEMES } from "../data/site";
       <span class="bubble"></span><span class="bubble"></span><span class="bubble"></span><span class="bubble"></span>
     </div>
     <div class="demo-intro">
-      <p class="demo-kicker"><span></span> <b id="day-label">Morning · 08:00</b></p>
+      <p class="demo-kicker"><b id="day-label">Morning · 08:00</b></p>
       <h2 id="demo-title"><span>Try</span> <em>Dewdrop.</em></h2>
       <div class="desk-clock"><time></time><div></div></div>
       <div class="prompts">
@@ -746,13 +746,6 @@ import { DEWDROP_THEMES } from "../data/site";
     letter-spacing: 0.15em;
     text-transform: uppercase;
     font-weight: 650;
-  }
-  .demo-kicker span {
-    width: 8px;
-    height: 8px;
-    border-radius: 50%;
-    background: var(--pool);
-    box-shadow: 0 0 0 5px color-mix(in srgb, var(--pool) 13%, transparent);
   }
   #demo-title {
     font-size: clamp(54px, 6.4vw, 88px);

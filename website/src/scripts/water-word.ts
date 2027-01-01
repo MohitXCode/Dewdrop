@@ -1,5 +1,4 @@
 import { clamp } from "./motion-core";
-import { required } from "./required";
 
 import { pool, type Impact } from "./pool";
 const width = 1500,
@@ -14,11 +13,9 @@ export function waterWord(canvas: HTMLCanvasElement) {
   if (!surfaceContext || !textContext) return;
   const c = surfaceContext,
     ink = textContext;
-  const toggle = required("#water-play");
   const reduced = matchMedia("(prefers-reduced-motion: reduce)");
   const family = getComputedStyle(canvas).fontFamily;
   let active = false,
-    paused = false,
     frame = 0,
     last = 0,
     time = 0,
@@ -202,7 +199,6 @@ export function waterWord(canvas: HTMLCanvasElement) {
   function sync() {
     cancelAnimationFrame(frame);
     last = 0;
-    toggle.hidden = reduced.matches;
     if (reduced.matches) {
       rings.length = 0;
       letters.forEach((letter) => {
@@ -210,10 +206,10 @@ export function waterWord(canvas: HTMLCanvasElement) {
         letter.speed = 0;
       });
       paint(0);
-    } else if (active && !paused && !document.hidden) frame = requestAnimationFrame(tick);
+    } else if (active && !document.hidden) frame = requestAnimationFrame(tick);
   }
   function splash(event: PointerEvent) {
-    if (paused || reduced.matches) return;
+    if (reduced.matches) return;
     const box = canvas.getBoundingClientRect();
     const x = ((event.clientX - box.left) * width) / box.width;
     if (event.type === "pointermove" && (time - lastHit < 0.14 || Math.abs(x - lastX) < 38)) return;
@@ -224,15 +220,6 @@ export function waterWord(canvas: HTMLCanvasElement) {
   }
   canvas.addEventListener("pointermove", splash);
   canvas.addEventListener("pointerdown", splash);
-  toggle.onclick = () => {
-    paused = !paused;
-    toggle.setAttribute("aria-label", (paused ? "Play" : "Pause") + " water animation");
-    required("path", toggle).setAttribute(
-      "d",
-      paused ? "M4 2l10 6-10 6z" : "M4 2h3v12H4zM9 2h3v12H9z",
-    );
-    sync();
-  };
   new ResizeObserver(resize).observe(canvas);
   new IntersectionObserver(
     ([entry]) => {

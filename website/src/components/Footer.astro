@@ -51,11 +51,6 @@ const base = import.meta.env.BASE_URL.replace(/\/?$/, "/");
   {Astro.url.pathname.replace(/\/$/,"")===base.replace(/\/$/,"")&&(
     <div id="closing">
       <a href="#home">Back to top ↑</a>
-      <button id="water-play" type="button" aria-label="Pause water animation" hidden>
-        <svg width="16" height="16" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true">
-          <path d="M4 2h3v12H4zM9 2h3v12H9z"/>
-        </svg>
-      </button>
       <div class="water" aria-hidden="true">
         <span>Dewdrop</span>
         <canvas id="water-word"></canvas>
