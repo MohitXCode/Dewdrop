@@ -9,6 +9,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- Removed the website highlights carousel so the interactive demo follows the hero directly.
+
 - Redesigned the interactive website demo with eight live palettes, task progress, a lined notebook and a focus timer that keeps running across tabs.
 - Corrected the Quick Capture shortcut to Ctrl+Shift+A in the website demo and added an editable, animated Inbox preview.
 

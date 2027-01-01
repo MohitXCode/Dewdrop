@@ -23,13 +23,10 @@ function makeFilm(el: HTMLElement) {
     count = find("[data-count]"),
     cleared = find("[data-cleared]");
   const note = find("[data-type]"),
-    line = note?.textContent ?? "",
-    tick = find("[data-tick]");
+    line = note?.textContent ?? "";
   const time = find("[data-time]"),
     ring = find("[data-ring]"),
     playing = find("[data-playing]");
-  const swatches = el.querySelectorAll<HTMLElement>(".swatches span");
-  const sample = find(".sample");
   let seconds = 0,
     frame = 0,
     last = 0,
@@ -75,10 +72,6 @@ function makeFilm(el: HTMLElement) {
       );
       if (note.textContent !== text) note.textContent = text;
     }
-    if (tick) {
-      const state = t > 4.5 && t < 7.5 ? "☑" : "☐";
-      if (tick.textContent !== state) tick.textContent = state;
-    }
     if (time && ring && playing) {
       const elapsed = Math.min(6, Math.floor(t));
       const label = "18:" + String(12 - elapsed).padStart(2, "0");
@@ -86,13 +79,6 @@ function makeFilm(el: HTMLElement) {
       ring.setAttribute("stroke-dasharray", String((1092 - Math.min(6, t)) / 15) + " 100");
       const action = t < 6 ? "Ⅱ　Pause" : "▶　Resume";
       if (playing.textContent !== action) playing.textContent = action;
-    }
-    if (sample) {
-      const choice = Math.floor(t / 2) % 4;
-      const color = ["#e2efe9", "#ddecfc", "#eae3ff", "#ffdee6"][choice];
-      sample.style.background = color;
-      sample.style.transform = "rotateY(" + (1 - springEase(seg(t % 2, 0, 0.6))) * 18 + "deg)";
-      swatches.forEach((node, i) => (node.style.background = i === choice ? color : ""));
     }
     if (hero) renderLogo?.(phase);
   }
@@ -165,11 +151,6 @@ function makeFilm(el: HTMLElement) {
     deck.draw(0, paused);
   }
   return {
-    el,
-    restart() {
-      seconds = 0;
-      draw(0);
-    },
     seek(t: number) {
       paused = true;
       sync();
@@ -189,7 +170,6 @@ if (!flat && !reduced.matches) {
 }
 if (import.meta.env.DEV || new URLSearchParams(location.search).has("d3review"))
   Object.assign(window, { d3Motion: { renderAt: (t: number) => films.forEach((f) => f.seek(t)) } });
-const viewport = required("#highlights-viewport");
 function switcher(selector: string, apply: (index: number) => void) {
   const tabs = Array.from(document.querySelectorAll<HTMLButtonElement>(selector));
   let current = 0;
@@ -202,21 +182,11 @@ function switcher(selector: string, apply: (index: number) => void) {
     if (e.key !== "ArrowRight" && e.key !== "ArrowLeft") return;
     e.preventDefault();
     select(current + (e.key === "ArrowRight" ? 1 : -1));
-    if (e.target !== viewport) tabs[current].focus();
+    tabs[current].focus();
   }
   tabs.forEach((tab, i) => {
     tab.onclick = () => select(i);
     tab.onkeydown = keys;
   });
-  return { keys, next: () => select(current + 1) };
 }
 switcher("[data-mobile-view]", (i) => (poster.dataset.view = ["tasks", "note", "focus"][i]));
-const reels = films.filter((f) => viewport.contains(f.el));
-const gallery = switcher("[data-hc-dot]", (index) =>
-  reels.forEach((film, i) => {
-    film.el.hidden = index !== i;
-    if (i === index && !reduced.matches) film.restart();
-  }),
-);
-viewport.onkeydown = gallery.keys;
-required("#hc-next").onclick = gallery.next;

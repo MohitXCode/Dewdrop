@@ -55,7 +55,12 @@ test.describe("Navigation, pages, and internal links", () => {
     await page.goto("./");
 
     await expect(page).toHaveTitle(/Dewdrop/);
-    await expect(page.locator("header .local-nav a")).toHaveCount(5);
+    await expect(page.locator("header .local-nav a")).toHaveText([
+      "Demo",
+      "Features",
+      "Personalize",
+      "FAQ",
+    ]);
 
     const internalUrls = await page.evaluate(() => {
       const urls = new Set<string>();
@@ -96,7 +101,9 @@ test.describe("Navigation, pages, and internal links", () => {
       "href",
       "https://github.com/MohitXCode/Dewdrop/releases/download/v0.5.0/Dewdrop_0.5.0_x64-setup.exe",
     );
-    await expect(page.locator("#whats-new")).toContainText("A closer look.");
+    await expect(
+      page.locator("main > section.hero:first-of-type ~ section#demo:nth-of-type(2)"),
+    ).toHaveCount(1);
     await expect(page.locator(".hero-status")).toContainText("v0.5.0 · Free and open source");
     await expect(page.locator(".hero-status")).not.toContainText(/pre-release/i);
 
@@ -315,9 +322,7 @@ test.describe("Responsive viewports & accessibility", () => {
     }
   });
 
-  test("highlights carousel, no-WebGL poster, reduced-motion, and 3D scrubbing work cleanly", async ({
-    page,
-  }) => {
+  test("no-WebGL poster, reduced-motion, and 3D scrubbing work cleanly", async ({ page }) => {
     const errors = attachErrorListeners(page);
     await page.setViewportSize({ width: 1280, height: 900 });
 
@@ -333,16 +338,7 @@ test.describe("Responsive viewports & accessibility", () => {
     await expect(page.locator("#hero-poster")).toBeVisible();
     await expect(page.locator("#hero-poster")).not.toHaveClass(/is-enhanced/);
 
-    // 3. Highlights carousel navigation
-    await page.locator("#hc-next").click();
-    await expect(page.locator('[data-hc-dot="1"]')).toHaveAttribute("aria-selected", "true");
-    await page.locator("#highlights-viewport").focus();
-    await page.keyboard.press("ArrowRight");
-    await expect(page.locator('[data-hc-dot="2"]')).toHaveAttribute("aria-selected", "true");
-    await page.keyboard.press("ArrowLeft");
-    await expect(page.locator('[data-hc-dot="1"]')).toHaveAttribute("aria-selected", "true");
-
-    // 4. Production bundle has no review/debug globals and Replay/Skip work cleanly
+    // 3. Production bundle has no review/debug globals and Replay/Skip work cleanly
     await page.goto("./");
     await expect(page.locator("#hero-poster")).toHaveClass(/is-enhanced/, { timeout: 10000 });
     const hasDebugHook = await page.evaluate(() =>
@@ -439,25 +435,17 @@ test("coded scenes animate in sync without screenshots or video files", async ({
         (window as unknown as { d3Motion: { renderAt: (n: number) => void } }).d3Motion.renderAt(t),
       t,
     );
-  const reel = page.locator("#highlights-viewport article:visible");
+  const reel = page.locator("#hero-poster");
   await seek(0);
   await expect(reel.locator("[data-count]")).toHaveText("4");
   await seek(2.5);
   await expect(reel.locator("[data-count]")).toHaveText("3");
   await expect(reel.locator("[data-check]")).toHaveClass(/done/);
-  await page.locator("#hc-next").click();
   await seek(5);
   await expect(reel.locator("[data-type]")).toHaveText("More white space.");
-  await expect(reel.locator("[data-tick]")).toHaveText("☑");
-  await page.locator("#hc-next").click();
   await seek(6.5);
   await expect(reel.locator("[data-time]")).toHaveText("18:06");
   await expect(reel.locator("[data-playing]")).toContainText("Resume");
-  await page.locator("#hc-next").click();
-  await seek(1);
-  const sage = await reel.locator(".sample").evaluate((e) => getComputedStyle(e).backgroundColor);
-  await seek(3);
-  await expect(reel.locator(".sample")).not.toHaveCSS("background-color", sage);
 });
 
 test("focus preview uses a single clock and stays compact in both modes", async ({ page }) => {
