@@ -651,3 +651,31 @@ test("workspace tours tasks, notes and checklists, with manual and reduced motio
   await panel.getByRole("button", { name: "Lists" }).click();
   await expect(panel.locator("[data-tick]")).toHaveText("☑");
 });
+
+test("Quick Capture types, parses and previews without overwriting manual input", async ({
+  page,
+}) => {
+  await page.goto("./#features");
+  const stage = page.locator("#features");
+  await stage.scrollIntoViewIfNeeded();
+  await expect(stage.locator("kbd")).toHaveText(["Ctrl", "Shift", "A"]);
+  await expect(stage.locator(".receipt strong")).toHaveText("Send invoice", { timeout: 10000 });
+  await page.locator("#qc-try").click();
+  const input = page.locator("#qc-live-input");
+  await expect(input).toBeFocused();
+  await input.fill("Buy paper tomorrow 1pm #studio !med");
+  await expect(stage).not.toHaveClass(/running/);
+  await expect(stage.locator("#qc-chips span")).toHaveText(["Tomorrow · 1pm", "#studio", "Medium"]);
+  await input.press("Enter");
+  await expect(stage.locator(".receipt strong")).toHaveText("Buy paper");
+  await page.locator("#qc-save").click();
+  await expect(input).toHaveValue("Buy paper tomorrow 1pm #studio !med");
+  await page.locator("#qc-try").click();
+  await page.locator("#qc-play").click();
+  await expect(stage).not.toHaveClass(/running/);
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await expect(page.locator("#qc-play")).toBeHidden();
+  await page.setViewportSize({ width: 320, height: 760 });
+  await expect(input).toHaveValue("Send invoice tomorrow 9am #work !high");
+  expect(await input.evaluate((e) => e.scrollHeight <= e.clientHeight + 1)).toBe(true);
+});

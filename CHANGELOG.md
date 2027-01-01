@@ -9,6 +9,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- Corrected the Quick Capture shortcut to Ctrl+Shift+A in the website demo and added an editable, animated Inbox preview.
+
 - Added an autoplaying workspace preview for task widgets, Sticky Notes and packing lists.
 
 - Added a working focus and break countdown and a pausable, looping tour of local storage, offline use, backups and source code to the website.
