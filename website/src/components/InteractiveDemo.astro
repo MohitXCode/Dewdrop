@@ -1,19 +1,22 @@
 ---
+import "../styles/desktop.css";
+import Daylight from "./Daylight.astro";
 import Mark from "./Mark.astro";
 import { DEWDROP_THEMES } from "../data/site";
 ---
 
 <section class="section demo-section" id="demo" aria-labelledby="demo-title">
-  <div class="container">
+  <div class="container cinema">
   <div class="demo-grid">
+    <Daylight/>
     <div class="pool" aria-hidden="true">
       <div class="ripples">{[0,1,2,3,4,5].map(i=><i style={`inset:${i*6}%`}/>)}</div>
       <div class="pulse"></div>
-      <span class="bubble"></span><span class="bubble"></span><span class="bubble"></span><span class="bubble"></span>
     </div>
     <div class="demo-intro">
-      <p class="demo-kicker"><span></span> Interactive demo</p>
-      <h2 id="demo-title">Try <em>Dewdrop.</em></h2>
+      <p class="demo-kicker"><b id="day-label">Morning · 08:00</b></p>
+      <h2 id="demo-title"><span>Try</span> <em>Dewdrop.</em></h2>
+      <div class="desk-clock"><time></time><div></div></div>
       <div class="prompts">
         <p>Check off a task, add your own, or switch lists. Try a priority like <strong>!high</strong> or a tag like <strong>#work</strong>.</p>
         <p hidden>Write a quick note. Switch back to Tasks and return to your note whenever you like.</p>
@@ -40,6 +43,7 @@ import { DEWDROP_THEMES } from "../data/site";
         </div>
       </div>
 
+      <div class="launchpad"><button id="open-desk" type="button"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M3 9V3h6m6 0h6v6M3 15v6h6m6 0h6v-6"/></svg>Open playground</button><button type="button" data-pin>Add sticky note</button></div>
       <div class="demo-footer-actions">
         <button type="button" id="demo-reset-btn">
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 4v6h6M3 10a9 9 0 1 1 2 8"/></svg> Reset demo
@@ -50,6 +54,7 @@ import { DEWDROP_THEMES } from "../data/site";
 
     <div class="demo-stage">
       <div class="demo-widget" id="demo-widget" data-widget-theme="dewdrop">
+        <button type="button" class="desk-grip" aria-label="Move widget with arrow keys. Enter to center."><span></span></button>
         <div class="dw-mode-tabs" role="tablist" aria-label="Demo preview modes">
           <button type="button" role="tab" aria-selected="true" class="dw-mode-tab is-active" data-demo-mode="tasks">
             <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6l2 2 4-5M12 6h9M3 16l2 2 4-5M12 16h9"/></svg> Tasks
@@ -139,8 +144,20 @@ import { DEWDROP_THEMES } from "../data/site";
         </div>
       </div>
     </div>
+
+    <div id="desk-notes"></div>
+  </div>
+  <div class="scene-nav" aria-label="Desktop scenes" role="group">
+    {["Morning","Afternoon","Sunset","Midnight"].map((name,i)=><button type="button" data-hour={i} aria-pressed={i===0?"true":"false"}><span/>{name}</button>)}
+    <button type="button" id="tour-control">Pause tour</button>
   </div>
   </div>
+  <dialog id="playground" aria-label="Dewdrop playground">
+    <div class="desk-bar"><strong><Mark size={24}/> Playground</strong><button data-pin>Add sticky note</button><button id="tidy">Arrange</button><button id="leave">Exit</button></div>
+  </dialog>
+  <template id="sticky-template">
+    <div class="memo"><div><button class="memo-grip" aria-label="Move sticky note with arrow keys">⠿　Sticky note</button><button aria-label="Remove sticky note">×</button></div><textarea aria-label="Sticky note text" placeholder="Jot down an idea…"></textarea></div>
+  </template>
 </section>
 
 <script>
@@ -599,9 +616,12 @@ import { DEWDROP_THEMES } from "../data/site";
 
   renderTasks();
   syncClock();
+  import { desktop } from "../scripts/desktop";
+  desktop();
 </script>
 
 <style>
+
   @property --pool {
     syntax: "<color>";
     inherits: true;
@@ -665,42 +685,6 @@ import { DEWDROP_THEMES } from "../data/site";
     opacity: 0;
     border-width: 3px;
   }
-  .bubble {
-    position: absolute;
-    aspect-ratio: 1;
-    border-radius: 50%;
-    width: 8%;
-    left: 41%;
-    top: 9%;
-    background:
-      radial-gradient(ellipse 25% 13% at 30% 16%, white, transparent 86%),
-      radial-gradient(circle at 66% 89%, #ffffffe0, transparent 27%),
-      radial-gradient(
-        circle at 43% 37%,
-        #ffffff08 22%,
-        color-mix(in srgb, var(--pool) 49%, transparent) 67%,
-        #fff9 85%
-      );
-    box-shadow:
-      inset 1px 2px 3px #fff,
-      inset -2px -4px 9px #fff8,
-      5px 13px 16px -5px color-mix(in srgb, var(--pool) 55%, transparent);
-  }
-  .bubble:nth-of-type(2) {
-    width: 3.3%;
-    left: 37%;
-    top: 23%;
-  }
-  .bubble:nth-of-type(3) {
-    width: 5%;
-    left: 42%;
-    top: 81%;
-  }
-  .bubble:nth-of-type(4) {
-    width: 8%;
-    left: 94%;
-    top: 64%;
-  }
   .demo-intro {
     padding: 0 8% 0 14%;
     min-width: 0;
@@ -725,13 +709,6 @@ import { DEWDROP_THEMES } from "../data/site";
     letter-spacing: 0.15em;
     text-transform: uppercase;
     font-weight: 650;
-  }
-  .demo-kicker span {
-    width: 8px;
-    height: 8px;
-    border-radius: 50%;
-    background: var(--pool);
-    box-shadow: 0 0 0 5px color-mix(in srgb, var(--pool) 13%, transparent);
   }
   #demo-title {
     font-size: clamp(54px, 6.4vw, 88px);
@@ -1174,19 +1151,8 @@ import { DEWDROP_THEMES } from "../data/site";
         background-color 0.35s,
         color 0.35s;
     }
-    .bubble {
-      animation: drift 7s ease-in-out infinite alternate;
-    }
-    .bubble:nth-of-type(even) {
-      animation-delay: -4s;
-    }
     .prompts p:not([hidden]) {
       animation: fade 0.4s ease-out;
-    }
-  }
-  @keyframes drift {
-    to {
-      translate: 5% -19%;
     }
   }
   @keyframes fade {
@@ -1247,24 +1213,6 @@ import { DEWDROP_THEMES } from "../data/site";
       width: 185%;
       top: 72%;
       left: 48%;
-    }
-    .bubble:first-of-type {
-      left: 82%;
-      top: 3%;
-      width: 13%;
-    }
-    .bubble:nth-of-type(2) {
-      left: 76%;
-      top: 8%;
-      width: 5%;
-    }
-    .bubble:nth-of-type(3) {
-      left: 0%;
-      top: 50%;
-    }
-    .bubble:nth-of-type(4) {
-      left: 94%;
-      top: 37%;
     }
   }
   @media (max-width: 420px) {

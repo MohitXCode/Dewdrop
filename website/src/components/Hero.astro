@@ -7,7 +7,7 @@ import Waves from "./Waves.astro";
 import Mark from "./Mark.astro";
 ---
 
-<section class="hero" aria-labelledby="main-heading" data-film>
+<section id="home" class="hero" aria-labelledby="main-heading" data-film>
   <Waves />
   <div class="wrap">
     <div class="intro">
@@ -52,6 +52,10 @@ import Mark from "./Mark.astro";
         </a>
       </div>
 
+      <div class="journey-entry">
+          <a href="#demo"><span>↓</span> Explore the demo</a>
+          <button id="enter-desk" type="button">Open playground ↗</button>
+        </div>
     </div>
     <div class="exhibit">
       <div id="hero-stage">
@@ -366,4 +370,12 @@ import Mark from "./Mark.astro";
     .exhibit {margin-bottom:-4px;}
     .store-link {white-space:nowrap;}
   }
+
+.journey-entry{display:flex;align-items:center;flex-wrap:wrap;gap:18px;margin-top:28px;font-size:13px;font-weight:550}
+.journey-entry a,.journey-entry button{border:0;background:none;color:inherit;text-decoration:none;display:flex;align-items:center;gap:9px;cursor:pointer;padding:0;font:inherit}
+.journey-entry span{border:1px solid currentColor;border-radius:50%;width:28px;height:28px;display:grid;place-items:center}
+.journey-entry button{width:auto;height:auto;border-radius:0;white-space:nowrap;border-left:1px solid #819f9866;padding:6px 0 6px 18px}
+.journey-entry button:hover{text-decoration:underline}
+@media(max-width:800px){.journey-entry{order:2;justify-content:center;margin:15px 0;gap:10px}.journey-entry a{display:none}.journey-entry button{border:none;padding:4px}}
+@media(prefers-reduced-motion:no-preference){.journey-entry span{animation:hint 1.8s ease-in-out 2}@keyframes hint{50%{transform:translateY(4px)}}}
 </style>

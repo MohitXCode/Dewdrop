@@ -1,0 +1,453 @@
+#voyage {
+  --aura: #93efcc;
+  --room: min(85vw, 1370px);
+  position: relative;
+  isolation: isolate;
+  background: #091d21;
+  overflow: clip;
+  overflow-clip-margin: 0;
+}
+#voyage .horizon {
+  pointer-events: none;
+  position: sticky;
+  top: 70px;
+  height: calc(100svh - 70px);
+  margin-bottom: calc(70px - 100svh);
+  z-index: -1;
+  background:
+    radial-gradient(
+      ellipse at 26% 28%,
+      color-mix(in srgb, var(--aura) 26%, #08161b),
+      transparent 64%
+    ),
+    radial-gradient(
+      ellipse at 90% 90%,
+      color-mix(in srgb, var(--aura) 17%, #010f15),
+      transparent 56%
+    ),
+    #07191e;
+}
+@property --aura {
+  syntax: "<color>";
+  initial-value: #93efcc;
+  inherits: true;
+}
+#voyage {
+  transition: --aura 0.6s;
+}
+.horizon canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+.reel-nav {
+  position: sticky;
+  top: 71px;
+  z-index: 25;
+  color: white;
+  display: flex;
+  align-items: center;
+  gap: clamp(16px, 4vw, 84px);
+  height: 66px;
+  padding: 0 max(7.5vw, (100% - 1370px)/2);
+  background: #091c20eb;
+  backdrop-filter: blur(25px);
+  border-bottom: 1px solid #ffffff21;
+  font-size: 13px;
+}
+.reel-index {
+  font-variant-numeric: tabular-nums;
+  font-size: 12px;
+  letter-spacing: 0.13em;
+  font-weight: 600;
+  color: #c6d6d7;
+  white-space: nowrap;
+}
+.reel-index span {
+  font-size: 18px;
+  letter-spacing: -0.03em;
+  color: var(--aura);
+  margin-right: 4px;
+}
+.reel-nav a {
+  color: inherit;
+  text-decoration: none;
+}
+.reel-nav .stops {
+  display: flex;
+  gap: 12px;
+  flex: 1;
+  height: 100%;
+}
+.stops a {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  justify-content: center;
+  color: #c8d7d6;
+  font-weight: 550;
+  position: relative;
+}
+.stops a i {
+  height: 2px;
+  background: #ffffff30;
+  border-radius: 8px;
+  overflow: hidden;
+}
+.stops a i:before {
+  content: "";
+  display: block;
+  height: 100%;
+  background: var(--tone);
+  transform: scaleX(0);
+  transform-origin: left;
+  transition: transform 0.48s cubic-bezier(0.2, 0.88, 0.3, 1);
+}
+.stops a[aria-current],
+.stops a:hover {
+  color: var(--tone);
+}
+.stops a:is([aria-current], :hover) i:before {
+  transform: scaleX(1);
+}
+.skip-story {
+  white-space: nowrap;
+}
+#voyage :is(.features-pair, .capture-wrap, .workspace) {
+  display: contents;
+}
+#voyage .take {
+  position: relative;
+  display: grid;
+  place-items: center;
+  padding: 32px 0;
+  min-height: calc(100svh - 134px);
+  pointer-events: none;
+}
+#voyage .take section {
+  width: var(--room);
+  pointer-events: auto;
+  box-shadow:
+    0 32px 88px -28px #0009,
+    0 0 0 1px #ffffff40;
+  scroll-margin-top: 144px;
+}
+#voyage .take :is(#features, #workspace, #privacy) {
+  min-height: clamp(445px, 65svh, 790px);
+}
+#voyage .take :is(#themes, #download) {
+  padding: 0;
+  border-radius: 30px;
+  overflow: clip;
+}
+#voyage :is(#themes, #download) > .container {
+  padding-inline: 0;
+  max-width: none;
+}
+#voyage .take #themes {
+  padding: clamp(18px, 1.8vw, 32px);
+  max-width: min(1160px, 134svh);
+}
+#voyage #download .download-hero {
+  padding: clamp(32px, 4vw, 74px);
+  min-height: min(65svh, 710px);
+}
+#voyage :is(#features, #workspace, #privacy) h2 {
+  font-size: clamp(52px, 5.1vw, 86px);
+  line-height: 0.99;
+  letter-spacing: -0.06em;
+}
+#voyage :is(#features, #workspace, #privacy) .copy p {
+  font-size: clamp(16px, 1.13vw, 20px);
+  line-height: 1.45;
+}
+#voyage .take :is(.copy, .stage, .desk, .board, .dial) {
+  backface-visibility: hidden;
+}
+@media (max-width: 1120px) {
+  #voyage {
+    --room: 92vw;
+  }
+  .reel-nav {
+    padding: 0 4%;
+    gap: 22px;
+  }
+}
+@media (max-width: 959px), (max-height: 659px), (prefers-reduced-motion: reduce) {
+  #voyage .take {
+    min-height: 0;
+    padding: 18px 0;
+  }
+  #voyage .take :is(#features, #workspace, #privacy) {
+    min-height: 0;
+  }
+}
+@media (max-width: 900px) {
+  #voyage :is(#features, #workspace, #privacy) h2 {
+    font-size: clamp(35px, 5vw, 50px);
+  }
+  #voyage .take #download .download-hero {
+    padding: 26px 20px;
+    min-height: 0;
+  }
+  .reel-nav {
+    font-size: 12px;
+  }
+  .reel-index,
+  .skip-story {
+    display: none;
+  }
+}
+@media (max-width: 670px) {
+  .reel-nav {
+    height: 51px;
+  }
+  .stops a:not([aria-current]) span {
+    display: none;
+  }
+  .reel-nav .stops {
+    gap: 6px;
+    align-items: center;
+  }
+  .stops a {
+    height: 100%;
+    justify-content: end;
+    padding-bottom: 10px;
+    gap: 5px;
+  }
+  .stops a[aria-current] {
+    flex: 3;
+    min-width: 86px;
+  }
+  #voyage .take #themes {
+    padding: 16px 12px;
+  }
+  #voyage .take {
+    padding: 10px 0;
+  }
+}
+#faq {
+  position: relative;
+  background: var(--bg);
+  padding-block: clamp(60px, 8vw, 148px);
+}
+#faq .faq-wrap {
+  display: grid;
+  grid-template-columns: 38% 1fr;
+  gap: 20px 8%;
+  max-width: 1280px;
+  align-items: start;
+}
+#faq .faq-head {
+  position: sticky;
+  top: 130px;
+  grid-row: 1/4;
+  z-index: 1;
+}
+#faq #faq-title {
+  font-size: clamp(46px, 5.6vw, 92px);
+  letter-spacing: -0.065em;
+  line-height: 0.99;
+  margin: 0 0 29px;
+}
+#faq h2 em {
+  display: block;
+  font-family: Georgia, serif;
+  font-weight: 400;
+  color: var(--accent);
+}
+#faq .faq-item {
+  background: none;
+  border-width: 0 0 1px;
+  border-radius: 0;
+}
+#faq .faq-item summary {
+  padding: 22px 4px;
+  font-size: clamp(15px, 1.2vw, 19px);
+  line-height: 1.4;
+}
+#faq .faq-answer {
+  padding: 0 12px 20px 4px;
+}
+#faq .faq-item[open] .faq-answer {
+  animation: unfold-answer 0.36s ease-out;
+}
+@keyframes unfold-answer {
+  from {
+    opacity: 0;
+    transform: translateY(-8px);
+  }
+}
+#faq .faq-feedback {
+  grid-column: 2;
+  text-align: left;
+}
+#faq .faq-search-wrap input {
+  border-radius: 24px;
+  padding: 14px 20px;
+}
+body:has(#voyage) .site-footer {
+  background: #0a2627;
+  --text: #f3fff9;
+  --text-muted: #becfc9;
+  --text-secondary: #d3e5df;
+  --link-blue: #b0f1dd;
+  --border-subtle: #ffffff30;
+  color: var(--text);
+  position: relative;
+  isolation: isolate;
+  overflow: clip;
+}
+#closing {
+  display: block;
+  width: 100%;
+  position: relative;
+  text-align: center;
+  overflow: clip;
+  margin-top: 28px;
+}
+#closing span {
+  display: block;
+  font-size: 19vw;
+  color: #c4f8dc;
+  line-height: 1.18;
+  font-weight: 650;
+  letter-spacing: -0.087em;
+  padding-right: 0.08em;
+}
+
+#closing a {
+  display: inline-block;
+  margin-top: 18px;
+  border: 1px solid #94cfbb77;
+  color: #effff9;
+  text-decoration: none;
+  padding: 11px 22px;
+  border-radius: 24px;
+  font-size: 14px;
+}
+#closing a:hover {
+  background: #194238;
+}
+@media (max-width: 780px) {
+  #faq .faq-wrap {
+    display: block;
+  }
+  #faq .faq-head {
+    position: relative;
+    top: auto;
+  }
+  #faq h2 em {
+    display: inline;
+  }
+}
+
+@media (min-width: 960px) {
+  #voyage #fs-ring-card .dial {
+    width: min(66%, 298px);
+  }
+  #voyage #fs-ring-card h2 {
+    font-size: clamp(42px, 3.65vw, 56px);
+  }
+  #voyage #fs-ring-card .copy {
+    padding-block: 29px;
+  }
+}
+#voyage .take #themes .themes-header {
+  margin-bottom: 18px;
+}
+#voyage .take #themes .gallery {
+  margin-top: 0;
+}
+#voyage .take #themes .themes-header h2 {
+  font-size: clamp(32px, 3.25vw, 50px);
+}
+#voyage .take #themes .scene {
+  border-radius: 23px;
+}
+@media (max-width: 959px), (max-height: 659px) {
+  #voyage .take #themes {
+    max-width: none;
+  }
+}
+#voyage .reel-nav .stops a:focus-visible {
+  outline: 2px solid #defff4;
+  outline-offset: -2px;
+}
+#voyage .reel-nav .stops a i:before {
+  transform: scaleX(var(--filled, 0));
+  transition: none;
+}
+#voyage .reel-nav .stops a:hover i:before {
+  transform: scaleX(1);
+}
+#voyage .take #themes .themes-header p {
+  font-size: 15px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  #voyage,
+  .faq-answer {
+    animation: none !important;
+    transition: none !important;
+  }
+}
+
+@media (min-width: 960px) {
+  #voyage .take #themes .scene {
+    padding-block: 32px 118px;
+  }
+  #voyage .take #themes {
+    padding: 20px;
+  }
+  #voyage #themes .caption h3 {
+    margin-block: 14px 20px;
+  }
+}
+@media (max-width: 670px) {
+  .reel-nav .stops {
+    counter-reset: chapter;
+  }
+  .reel-nav .stops a {
+    counter-increment: chapter;
+  }
+  .reel-nav .stops a:not([aria-current]):before {
+    content: counter(chapter, decimal-leading-zero);
+    font-size: 11px;
+    letter-spacing: 0.06em;
+  }
+}
+
+body:has(#closing) .site-footer {
+  padding-bottom: 0;
+}
+#closing .water {
+  position: relative;
+  width: 100%;
+  aspect-ratio: 1500/435;
+  margin-top: clamp(12px, 1.4vw, 30px);
+  background: radial-gradient(ellipse at 50% 105%, #22665c 0%, transparent 68%);
+  overflow: hidden;
+}
+#water-word {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  touch-action: pan-y;
+}
+#closing .water.ready span {
+  visibility: hidden;
+}
+#closing a {
+  vertical-align: middle;
+  margin-top: 0;
+}
+#closing {
+  padding-top: 16px;
+}
+#closing a:focus-visible {
+  outline: 2px solid #bdffde;
+  outline-offset: 4px;
+}

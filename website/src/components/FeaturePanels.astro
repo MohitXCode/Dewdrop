@@ -30,7 +30,7 @@ const traces = [
 ];
 ---
 <div class="container features-pair">
-  <section class="section focus-section" id="fs-ring-card" aria-labelledby="ch-focus-title">
+  <div class="take"><section class="section focus-section" id="fs-ring-card" aria-labelledby="ch-focus-title">
     <svg class="ribbons" viewBox="0 0 1100 340" preserveAspectRatio="none" aria-hidden="true">
       <defs>
         <linearGradient id="silk">
@@ -64,9 +64,9 @@ const traces = [
         </button>
       </div>
     </div>
-  </section>
+  </section></div>
 
-  <section class="section privacy" aria-labelledby="ch-privacy-title" data-layer="0">
+  <div class="take"><section id="privacy" class="section privacy" aria-labelledby="ch-privacy-title" data-layer="0">
     <div class="copy">
       <span class="eyebrow">Local by design</span>
       <h2 id="ch-privacy-title">Your data <em>stays close.</em></h2>
@@ -118,7 +118,7 @@ const traces = [
         </svg>
       </div>
     </div>
-  </section>
+  </section></div>
 </div>
 <script>
   const find = (s: string) => document.querySelector<HTMLElement>(s)!;
@@ -302,14 +302,6 @@ const traces = [
     font-size: 11px;
     font-weight: 650;
     color: var(--accent);
-  }
-  .eyebrow:before {
-    content: "";
-    width: 7px;
-    height: 7px;
-    border-radius: 50%;
-    background: currentColor;
-    box-shadow: 0 0 12px currentColor;
   }
   .features-pair h2 {
     font-size: clamp(32px, 3.5vw, 48px);

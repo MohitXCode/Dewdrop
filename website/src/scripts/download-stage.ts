@@ -59,6 +59,57 @@ export function downloadStage(el: HTMLElement, models: HTMLElement[]) {
     renderMark?.(lastPhase);
   }
 
+  // Fold the three windows into the mark once when the download stage comes into view.
+  const reduced = matchMedia("(prefers-reduced-motion: reduce)");
+  const animations: Animation[] = [];
+  const stopEntrance = () => animations.splice(0).forEach((a) => a.cancel());
+  const entrance = new IntersectionObserver(
+    ([entry]) => {
+      if (!entry.isIntersecting || entry.intersectionRatio < 0.34) return;
+      entrance.disconnect();
+      if (reduced.matches || new URLSearchParams(location.search).has("d3review")) return;
+      const duration = 2550;
+      models.forEach((model, i) => {
+        const angle = (i - 1) * 14;
+        animations.push(
+          model.animate(
+            [
+              { opacity: 1, scale: "1", rotate: "0deg" },
+              { opacity: 1, scale: ".85", rotate: angle + "deg", offset: 0.17 },
+              { opacity: 1, scale: ".34", rotate: angle * 2 + "deg", offset: 0.34 },
+              { opacity: 0, scale: ".04", rotate: angle * 3 + "deg", offset: 0.4 + i * 0.025 },
+              { opacity: 0, scale: ".04", offset: 0.69 },
+              { opacity: 1, scale: ".32", offset: 0.76 },
+              { opacity: 1, scale: "1", rotate: "0deg" },
+            ],
+            { duration, easing: "ease-in-out" },
+          ),
+        );
+      });
+      const center = "translate(210%, 209%) scale(2.55)";
+      animations.push(
+        gem.animate(
+          [
+            { opacity: 1, transform: "none" },
+            { opacity: 0, transform: "scale(.45)", offset: 0.2 },
+            { opacity: 0, transform: "translate(210%,209%) scale(.2)", offset: 0.35 },
+            { opacity: 1, transform: center, offset: 0.49 },
+            { opacity: 1, transform: center, offset: 0.69 },
+            { opacity: 1, transform: "none" },
+          ],
+          { duration, easing: "ease-in-out" },
+        ),
+      );
+      lastPhase = 0;
+    },
+    { threshold: 0.34 },
+  );
+  entrance.observe(el);
+  controls.addEventListener("click", () => {
+    entrance.disconnect();
+    stopEntrance();
+  });
+  reduced.addEventListener("change", stopEntrance);
   // Reuse the hero's beveled geometry and light rig only near the download panel.
   if (
     !matchMedia("(prefers-reduced-motion: reduce)").matches &&

@@ -9,6 +9,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- Removed decorative dots and floating bubbles from the website and softened the night sky and snow.
+
+- Animated the website footer with moving water, reflections that follow the waves and interactive splashes. Reduced motion shows a still version.
+
+- Linked six website features with scroll-driven chapter transitions and direct navigation, redesigned the searchable FAQ and added a wave animation to the homepage footer.
+
+- Added a scroll-driven desktop tour, a fullscreen playground with movable notes and a live clock, a floating navigation dock, optional sound effects and a new download animation to the website.
+
 - Removed the website highlights carousel so the interactive demo follows the hero directly.
 
 - Redesigned the interactive website demo with eight live palettes, task progress, a lined notebook and a focus timer that keeps running across tabs.
