@@ -9,6 +9,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- Clarified the website’s Windows app description, linked the official downloads in structured data and added a plain-text product guide for readers and crawlers.
+
 - Added a static Google Search Console verification file to the website without adding visitor tracking.
 
 - Removed decorative dots and floating bubbles from the website and softened the night sky and snow.

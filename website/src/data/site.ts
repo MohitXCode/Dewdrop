@@ -3,7 +3,7 @@ export const SITE = {
   storeUrl: "https://apps.microsoft.com/detail/9NF3NQ44JMW2",
   tagline: "A little clarity for your day.",
   description:
-    "Tasks, sticky notes, focus sessions, and beautiful desktop widgets. Everything you need to organize your day, right on your Windows desktop.",
+    "Dewdrop is a free, open-source desktop to-do widget for Windows 10 and 11. Manage tasks, sticky notes and focus timers offline without an account.",
   version: "0.5.0",
   versionLabel: "v0.5.0",
   releaseTitle: "Dewdrop v0.5.0 — The Refinement Update",
