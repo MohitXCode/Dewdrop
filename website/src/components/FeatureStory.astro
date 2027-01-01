@@ -1,5 +1,5 @@
 ---
-import Widget from "./Widget.astro";
+import WorkspaceShowcase from "./WorkspaceShowcase.astro";
 import FeaturePanels from "./FeaturePanels.astro";
 ---
 
@@ -40,36 +40,7 @@ import FeaturePanels from "./FeaturePanels.astro";
   </div>
 </section>
 
-<!-- Chapter 2: Multiple Widgets, Sticky Notes & Desktop Modes (Gallery White band) -->
-<section class="section band-white chapter-section" aria-labelledby="ch-workspace-title">
-  <div class="container chapter-grid chapter-reverse">
-    <div class="chapter-copy reveal">
-      <h2 id="ch-workspace-title">A place for <em>each project.</em></h2>
-      <p>
-        Open separate widgets for Work and Personal, keep formatted Sticky
-        Notes with linked files beside them, and switch between Desktop Mode or
-        Click-through with instant tray or keyboard recovery.
-      </p>
-      <div class="chapter-ctrl-row">
-        <button type="button" class="btn btn-secondary btn-pill-sm" id="ws-split-toggle" aria-pressed="true">
-          Separate windows
-        </button>
-      </div>
-    </div>
-
-    <div class="chapter-media chapter-card-mist reveal">
-      <div class="dual-shots is-split" id="ws-dual-shots">
-        <figure class="shot-fig">
-          <Widget kind="tasks"/>
-        </figure>
-        <figure class="shot-fig">
-          <Widget kind="note"/>
-        </figure>
-      </div>
-    </div>
-  </div>
-</section>
-
+<WorkspaceShowcase/>
 <FeaturePanels/>
 
 <script>
@@ -110,16 +81,6 @@ import FeaturePanels from "./FeaturePanels.astro";
       qcChips.appendChild(span);
     });
   });
-
-  // Workspace Split / Stack dimensional toggle
-  const wsBtn = document.getElementById("ws-split-toggle");
-  const wsShots = document.getElementById("ws-dual-shots");
-  wsBtn?.addEventListener("click", () => {
-    const split = wsShots?.classList.toggle("is-split") ?? true;
-    wsBtn.setAttribute("aria-pressed", split ? "true" : "false");
-    wsBtn.textContent = split ? "Separate windows" : "Stack windows";
-  });
-
 </script>
 
 <style>
@@ -128,10 +89,6 @@ import FeaturePanels from "./FeaturePanels.astro";
     grid-template-columns: 0.9fr 1.1fr;
     gap: 52px;
     align-items: center;
-  }
-
-  .chapter-reverse .chapter-copy {
-    order: 2;
   }
 
   .chapter-copy,
@@ -163,15 +120,8 @@ import FeaturePanels from "./FeaturePanels.astro";
     background: var(--bg-muted);
   }
 
-
   .chapter-card {
     background: var(--bg-elevated);
-    border-radius: var(--radius-cards);
-    padding: 36px;
-  }
-
-  .chapter-card-mist {
-    background: var(--bg-muted);
     border-radius: var(--radius-cards);
     padding: 36px;
   }
@@ -250,64 +200,15 @@ import FeaturePanels from "./FeaturePanels.astro";
     color: var(--link-blue);
   }
 
-  .chapter-ctrl-row {
-    margin-top: 16px;
-  }
-
-  .dual-shots {
-    display: grid;
-    grid-template-columns: 1fr 0.9fr;
-    gap: 18px;
-    align-items: center;
-    perspective: 900px;
-  }
-
-  .dual-shots .shot-fig {
-    transition: transform 0.55s cubic-bezier(0.22, 1, 0.36, 1);
-  }
-
-  .dual-shots:not(.is-split) .shot-fig:first-child {
-    transform: translate3d(28px, 0, 0) scale(0.96);
-  }
-
-  .dual-shots:not(.is-split) .shot-fig:last-child {
-    transform: translate3d(-44px, 12px, -40px) scale(0.9);
-  }
-
-  .dual-shots.is-split .shot-fig:first-child {
-    transform: translate3d(0, 0, 0) rotateY(4deg);
-  }
-
-  .dual-shots.is-split .shot-fig:last-child {
-    transform: translate3d(0, 0, 12px) rotateY(-5deg);
-  }
-
-  .shot-fig {
-    margin: 0;
-    min-width: 0;
-    display: flex;
-    justify-content: center;
-  }
-
-  .shot-fig :global(.model){width:100%;max-width:300px}
-
   @media (max-width: 860px) {
     .chapter-grid {
       grid-template-columns: 1fr;
       gap: 24px;
     }
 
-    .chapter-reverse .chapter-copy {
-      order: 0;
-    }
-
-    .chapter-card,
-    .chapter-card-mist {
+    .chapter-card {
       padding: 22px;
     }
 
-    .dual-shots {
-      grid-template-columns: 1fr;
-    }
   }
 </style>

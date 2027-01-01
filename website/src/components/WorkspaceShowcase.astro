@@ -1,0 +1,559 @@
+---
+import Widget from "./Widget.astro";
+
+const scenes = [
+  {
+    kind: "tasks",
+    label: "Tasks",
+    text: "Give each project its own task widget. Check off the sketches and keep the shoot on track.",
+    icon: "M3 6l2 2 4-5M12 6h9M3 16l2 2 4-5M12 16h9",
+  },
+  {
+    kind: "note",
+    label: "Notes",
+    text: "Pin a formatted Sticky Note beside your tasks. Keep the art direction and linked files in reach.",
+    icon: "M4 3h16v11l-6 7H4zM14 21v-7h6M8 8h8M8 12h3",
+  },
+  {
+    kind: "list",
+    label: "Lists",
+    text: "Turn a note into a packing list. Tick off the backdrop as it goes into the kit.",
+    icon: "M3 4h5v5H3zM3 15h5v5H3zM12 6h9M12 17h9",
+  },
+] as const;
+---
+<div class="container workspace">
+  <section id="workspace" class="section" data-scene="0" aria-labelledby="ch-workspace-title">
+    <div class="paper" aria-hidden="true">
+      <svg viewBox="0 0 800 800">
+        <defs>
+          <linearGradient id="fold" x1="0" y1="0" x2="1" y2="0">
+            <stop stop-color="#fff9eb" />
+            <stop offset=".2" stop-color="var(--ws-petal)" />
+            <stop offset="1" stop-color="var(--shadow)" />
+          </linearGradient>
+        </defs>
+        {Array.from({length:36},(_,i)=>
+          <path transform={`rotate(${i*10} 400 400)`} fill="url(#fold)" stroke="#ffffff55" stroke-width=".8"
+            d="M400 400Q280 230 381 17Q465 107 400 400Z" />
+        )}
+      </svg>
+    </div>
+    <div class="copy">
+      <span class="kicker"><span>Spring studio</span> <b>01 / 03</b></span>
+      <h2 id="ch-workspace-title">A place for <em>each project.</em></h2>
+      <div class="captions" id="project-copy">
+        {scenes.map(({text},i)=><p hidden={i!==0}>{text}</p>)}
+      </div>
+      <div class="controls" role="group" aria-label="Workspace preview">
+        {scenes.map(({icon,label},i)=>
+          <button type="button" data-step aria-controls="project-copy" aria-pressed={i===0}>
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d={icon}/></svg>{label}
+            <span class="meter"></span>
+          </button>
+        )}
+        <button id="ws-pause" type="button" aria-label="Pause workspace tour" hidden>
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5v14M16 5v14"/></svg>
+        </button>
+      </div>
+      <div class="arrange">
+    <button type="button" aria-controls="ws-dual-shots" id="ws-split-toggle" hidden>
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 8l10-5 10 5-10 5zM2 12l10 5 10-5M2 16l10 5 10-5"/></svg>
+      <span>Stack windows</span>
+    </button>
+      </div>
+    </div>
+    <div class="desk" id="ws-dual-shots">
+      {scenes.map(({kind},i)=>
+        <div class="pane" data-slot={i}><Widget kind={kind}/></div>
+      )}
+    </div>
+  </section>
+</div>
+
+<script>
+  import { ioEase, seg, springEase } from "../scripts/motion-core";
+  const stage = document.querySelector<HTMLElement>("#workspace")!;
+  const get = (s: string) => stage.querySelector<HTMLElement>(s)!;
+  const panes = stage.querySelectorAll<HTMLElement>(".pane");
+  const buttons = stage.querySelectorAll<HTMLButtonElement>("[data-step]");
+  const captions = stage.querySelectorAll<HTMLElement>(".captions p");
+  const pause = get("#ws-pause"),
+    stack = get("#ws-split-toggle");
+  const reduce = matchMedia("(prefers-reduced-motion: reduce)");
+  const pointer = get("[data-pointer]"),
+    task = get("[data-check]"),
+    note = get("[data-type]");
+  const line = note.textContent!;
+  const duration = 5;
+  let active = 0,
+    visible = false,
+    paused = false,
+    elapsed = 0,
+    frame = 0,
+    last = 0;
+
+  function draw(t: number) {
+    const meter = buttons[active]!.querySelector<HTMLElement>(".meter")!;
+    meter.style.transform = "scaleX(" + t / duration + ")";
+    const checked = active !== 0 || t >= 2.2;
+    if (task.classList.contains("done") !== checked) {
+      task.classList.toggle("done", checked);
+      get("[data-count]").textContent = checked ? "3" : "4";
+      get("[data-cleared]").textContent = checked ? "2" : "1";
+    }
+    if (active === 0) {
+      const travel = 1 - ioEase(seg(t, 0.65, 2)) + ioEase(seg(t, 2.6, 3.6));
+      pointer.style.opacity = String(1 - seg(travel, 0.6, 1));
+      pointer.style.transform = "translate(" + travel * 6 + "em," + travel * 3 + "em)";
+      get("[data-check] i").style.transform =
+        "scale(" + (1 + 0.36 * (springEase(seg(t, 2.2, 2.65)) - ioEase(seg(t, 2.65, 3)))) + ")";
+    }
+    if (active === 1) {
+      const value = line.slice(0, Math.round(line.length * seg(t, 1, 3.7)));
+      if (note.textContent !== value) note.textContent = value;
+    }
+    if (active === 2) {
+      const tick = get("[data-tick]");
+      const value = t < 2.15 ? "☐" : "☑";
+      tick.style.transform =
+        "scale(" + (1 + 0.45 * (springEase(seg(t, 2.15, 2.6)) - ioEase(seg(t, 2.6, 2.95)))) + ")";
+      if (tick.textContent !== value) tick.textContent = value;
+    }
+  }
+  function choose(i: number) {
+    elapsed = 0;
+    active = i;
+    stage.dataset.scene = String(i);
+    get(".kicker b").textContent = "0" + (i + 1) + " / 03";
+    panes.forEach((pane, k) => {
+      pane.dataset.slot = String((k - i + panes.length) % panes.length);
+      buttons[k]!.setAttribute("aria-pressed", String(i === k));
+      captions[k]!.hidden = k !== i;
+    });
+    pointer.style.opacity = "0";
+    get("[data-check] i").style.transform = "";
+    note.textContent = line;
+    get("[data-tick]").textContent = "☐";
+    get("[data-tick]").style.transform = "";
+    draw(paused || reduce.matches ? duration : 0);
+  }
+  function loop(now: number) {
+    if (now - last >= 1000 / 30) {
+      elapsed += last ? (now - last) / 1000 : 0;
+      last = now;
+      if (elapsed >= duration) choose((active + 1) % panes.length);
+      else draw(elapsed);
+    }
+    frame = requestAnimationFrame(loop);
+  }
+  function sync() {
+    cancelAnimationFrame(frame);
+    last = 0;
+    pause.hidden = reduce.matches;
+    pause.setAttribute("aria-label", paused ? "Resume workspace tour" : "Pause workspace tour");
+    get("#ws-pause path").setAttribute("d", paused ? "M7 4l13 8-13 8Z" : "M8 5v14M16 5v14");
+    const running =
+      visible &&
+      !document.hidden &&
+      !paused &&
+      !reduce.matches &&
+      !document.querySelector("#trailer-dialog[open]");
+    stage.classList.toggle("running", running);
+    if (running) frame = requestAnimationFrame(loop);
+  }
+  pause.onclick = () => {
+    paused = !paused;
+    sync();
+  };
+  stack.hidden = false;
+  stack.onclick = () => {
+    const stacked = stage.classList.toggle("stacked");
+    get("#ws-split-toggle span").textContent = stacked ? "Separate windows" : "Stack windows";
+  };
+  buttons.forEach((button, i) => (button.onclick = () => choose(i)));
+  new IntersectionObserver(
+    ([entry]) => {
+      visible = entry!.intersectionRatio >= 0.3;
+      sync();
+    },
+    { threshold: 0.3 },
+  ).observe(stage);
+  document.addEventListener("visibilitychange", sync);
+  document.addEventListener("dewdrop:trailer", sync);
+  reduce.addEventListener("change", () => {
+    choose(active);
+    sync();
+  });
+  if (reduce.matches) choose(0);
+  sync();
+</script>
+<style>
+  @property --ws-wash {
+    syntax: "<color>";
+    inherits: true;
+    initial-value: #ffddbe;
+  }
+  @property --ws-petal {
+    syntax: "<color>";
+    inherits: true;
+    initial-value: #ffb18c;
+  }
+  .workspace {
+    margin-top: clamp(32px, 5vw, 72px);
+    margin-bottom: calc(20px - clamp(32px, 5vw, 72px));
+  }
+  #workspace {
+    --ws-petal: #ffb18c;
+    --shadow: #ad4754;
+    --ws-wash: #ffddbe;
+    --ink: #422028;
+    --brand: #a34129;
+    isolation: isolate;
+    position: relative;
+    overflow: clip;
+    border-radius: 30px;
+    display: grid;
+    grid-template-columns: 43% 57%;
+    align-items: center;
+    padding: 0;
+    color: var(--ink);
+    background: linear-gradient(113deg, #fffcf5 4%, var(--ws-wash) 72%, var(--ws-petal));
+  }
+  #workspace[data-scene="1"] {
+    --ws-petal: #bba3ec;
+    --shadow: #54378f;
+    --ws-wash: #e7defc;
+    --ink: #271d42;
+    --brand: #663e98;
+  }
+  #workspace[data-scene="2"] {
+    --ws-petal: #f4bf54;
+    --shadow: #b36226;
+    --ws-wash: #fff0c3;
+    --ink: #3f2c13;
+    --brand: #8a4914;
+  }
+  .paper {
+    position: absolute;
+    z-index: -1;
+    width: 97%;
+    right: -23%;
+    top: 75%;
+    translate: 0 -50%;
+    pointer-events: none;
+    mask-image: linear-gradient(90deg, transparent 3%, black 45%);
+  }
+  .paper svg {
+    width: 100%;
+    display: block;
+  }
+  .copy {
+    padding: 42px 0 42px 14%;
+    z-index: 2;
+  }
+  .kicker {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    font-size: 11px;
+    font-weight: 650;
+    text-transform: uppercase;
+    letter-spacing: 0.15em;
+    color: var(--brand);
+  }
+  .kicker b {
+    font-weight: 550;
+    font-variant-numeric: tabular-nums;
+    display: flex;
+    gap: 14px;
+    align-items: center;
+  }
+  .kicker b:before {
+    content: "";
+    width: 38px;
+    height: 1px;
+    background: currentColor;
+    opacity: 0.5;
+  }
+  #ch-workspace-title {
+    font-size: clamp(42px, 5vw, 68px);
+    line-height: 0.98;
+    margin: 23px 0 18px;
+    letter-spacing: -0.065em;
+    font-weight: 650;
+    color: inherit;
+    scroll-margin-top: 185px;
+  }
+  #ch-workspace-title em {
+    display: block;
+    color: var(--brand);
+    letter-spacing: -0.055em;
+  }
+  .captions {
+    display: grid;
+    max-width: 38ch;
+  }
+  .captions p {
+    grid-area: 1/1;
+    font-size: 16px;
+    line-height: 1.5;
+    margin: 0;
+    color: inherit;
+    text-wrap: pretty;
+  }
+  .captions p[hidden] {
+    display: block;
+    visibility: hidden;
+  }
+  .controls,
+  button:not([hidden]) {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+  }
+  .controls {
+    margin-top: 26px;
+    padding: 5px;
+    background: #ffffffa6;
+    border: 1px solid #fff9;
+    border-radius: 30px;
+    box-shadow: 0 6px 15px #53323a0c;
+    gap: 2px;
+  }
+  button {
+    position: relative;
+    font: inherit;
+    font-size: 13px;
+    font-weight: 600;
+    color: inherit;
+    border: none;
+    background: transparent;
+    border-radius: 30px;
+    padding: 10px 13px;
+    cursor: pointer;
+    white-space: nowrap;
+    overflow: hidden;
+  }
+  button:focus-visible {
+    outline: 2px solid var(--ink);
+    outline-offset: 2px;
+  }
+  button:hover {
+    background: #fff9;
+  }
+  button svg {
+    width: 16px;
+    height: 16px;
+    fill: none;
+    stroke: currentColor;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+    stroke-width: 1.8;
+  }
+  button[aria-pressed="true"] {
+    background: var(--ink);
+    color: white;
+  }
+  #ws-pause {
+    padding: 10px;
+  }
+  #ws-pause svg {
+    stroke-width: 3;
+  }
+  [aria-pressed="true"] .meter {
+    position: absolute;
+    inset: auto 0 0;
+    height: 3px;
+    background: var(--ws-petal);
+    transform: scaleX(0);
+    transform-origin: left;
+  }
+  .arrange {
+    margin-top: 10px;
+  }
+  #ws-split-toggle {
+    font-size: 13px;
+    padding: 8px 10px;
+    color: var(--brand);
+  }
+  #ws-split-toggle:hover {
+    background: #ffffff70;
+  }
+  .desk :global([data-type]:empty:before) {
+    content: "\200b";
+  }
+  .desk :global([data-tick]) {
+    display: inline-block;
+  }
+
+  .desk {
+    position: relative;
+    aspect-ratio: 1.35;
+    perspective: 1250px;
+  }
+  .pane {
+    width: 46%;
+    position: absolute;
+    left: 27%;
+    top: 50%;
+    transform-style: preserve-3d;
+    transform: translate(-44%, -50%) rotateY(4deg) rotateZ(-1.5deg);
+    z-index: 3;
+  }
+  .pane[data-slot="1"] {
+    transform: translate(46%, -93%) rotateY(-6deg) rotateZ(5deg) scale(0.76);
+    z-index: 2;
+  }
+  .pane[data-slot="2"] {
+    transform: translate(42%, 1%) rotateY(-5deg) rotateZ(-4deg) scale(0.72);
+    z-index: 1;
+  }
+  .pane:first-child[data-slot="1"] {
+    transform: translate(48%, -61%) rotateZ(5deg) scale(0.66);
+  }
+  .pane:first-child[data-slot="2"] {
+    transform: translate(40%, -24%) rotateZ(-5deg) scale(0.62);
+  }
+  .stacked .pane[data-slot="1"] {
+    transform: translate(19%, -60%) rotate(10deg) scale(0.88);
+  }
+  .stacked .pane[data-slot="2"] {
+    transform: translate(-18%, -48%) rotate(-10deg) scale(0.86);
+  }
+  .pane:not([data-slot="0"]) :global(.writing em) {
+    border: 0;
+  }
+  @media (prefers-reduced-motion: no-preference) {
+    .pane {
+      transition:
+        transform 0.92s cubic-bezier(0.22, 1.08, 0.33, 1),
+        z-index 0.68s;
+    }
+    .captions p:not([hidden]) {
+      animation: rise 0.55s ease-out;
+    }
+    #workspace {
+      transition:
+        --ws-wash 0.85s,
+        --ws-petal 0.85s;
+    }
+    .paper svg {
+      animation: turn 95s linear infinite paused;
+    }
+    .running .paper svg {
+      animation-play-state: running;
+    }
+    .paper stop {
+      transition: stop-color 0.85s;
+    }
+    button,
+    .copy,
+    .kicker,
+    #ch-workspace-title em {
+      transition:
+        background-color 0.5s,
+        color 0.5s;
+    }
+    .pane[data-slot="0"] :global(.window) {
+      animation: land 0.92s ease-in-out;
+    }
+  }
+  @keyframes turn {
+    to {
+      transform: rotate(360deg);
+    }
+  }
+  @keyframes rise {
+    from {
+      opacity: 0;
+      translate: 0 8px;
+    }
+  }
+  @keyframes land {
+    45% {
+      transform: translateZ(50px) rotateY(-9deg);
+    }
+  }
+  @media (max-width: 970px) {
+    .copy {
+      padding-left: 9%;
+    }
+    button {
+      padding: 10px 9px;
+    }
+    .captions p {
+      font-size: 15px;
+    }
+    .desk {
+      aspect-ratio: 1.2;
+    }
+  }
+  @media (max-width: 810px) {
+    #workspace {
+      grid-template-columns: 100%;
+    }
+    .copy {
+      padding: 28px 6% 0;
+    }
+    #ch-workspace-title {
+      font-size: clamp(34px, 8vw, 46px);
+      text-wrap: balance;
+      margin: 14px 0;
+    }
+    #ch-workspace-title em {
+      display: inline;
+    }
+    .captions {
+      max-width: 52ch;
+    }
+    .controls {
+      margin-top: 16px;
+    }
+    .paper {
+      width: 165%;
+      right: -48%;
+      top: 89%;
+      mask-image: linear-gradient(transparent 5%, black 55%);
+    }
+    .desk {
+      width: min(100%, 510px);
+      margin: 0 auto 40px;
+      aspect-ratio: 1.22;
+    }
+    .arrange {
+      position: absolute;
+      bottom: 10px;
+      right: 12px;
+    }
+    #ws-split-toggle,
+    #ws-split-toggle:hover {
+      font-size: 12px;
+      padding: 8px 14px;
+      background: #fffdf4ec;
+      color: var(--ink);
+    }
+  }
+  @media (max-width: 420px) {
+    .controls {
+      padding: 3px;
+    }
+    button {
+      font-size: 12px;
+      padding: 9px;
+    }
+    [data-step] svg {
+      display: none;
+    }
+    #ws-pause {
+      padding: 8px;
+    }
+    .captions p {
+      font-size: 14px;
+    }
+    .kicker {
+      font-size: 10px;
+    }
+  }
+</style>

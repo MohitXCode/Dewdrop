@@ -625,3 +625,29 @@ test("privacy tour loops in order, pauses and respects reduced motion", async ({
   await expect(page.locator("#privacy-play")).toBeHidden();
   expect(await running()).toBe(0);
 });
+
+test("workspace tours tasks, notes and checklists, with manual and reduced motion controls", async ({
+  page,
+}) => {
+  await page.goto("./#workspace");
+  const panel = page.locator("#workspace");
+  await panel.scrollIntoViewIfNeeded();
+  await expect(panel.locator("[data-count]")).toHaveText("3");
+  await expect(panel).toHaveAttribute("data-scene", "1", { timeout: 7500 });
+  await expect(panel.locator("[data-type]")).toHaveText("More white space.");
+  await expect(panel).toHaveAttribute("data-scene", "2");
+  await expect(panel.locator("[data-tick]")).toHaveText("☑");
+  await expect(panel).toHaveAttribute("data-scene", "0");
+  await panel.getByRole("button", { name: "Pause workspace tour" }).click();
+  await expect(panel).not.toHaveClass(/running/);
+  await panel.getByRole("button", { name: "Notes" }).click();
+  await expect(panel.locator(".pane[data-slot='0'] .note")).toBeVisible();
+  await panel.getByRole("button", { name: "Stack windows" }).click();
+  await expect(panel).toHaveClass(/stacked/);
+  await panel.getByRole("button", { name: "Separate windows" }).click();
+  await expect(panel).not.toHaveClass(/stacked/);
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await expect(panel.locator("#ws-pause")).toBeHidden();
+  await panel.getByRole("button", { name: "Lists" }).click();
+  await expect(panel.locator("[data-tick]")).toHaveText("☑");
+});
