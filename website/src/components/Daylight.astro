@@ -1,0 +1,34 @@
+---
+const layers = Array.from({length:7},(_,n)=>{
+ const points=Array.from({length:241},(_,i)=>{
+ const x=i*6-120;
+ const y=407+n*46-118*Math.cos(x/226+n*.27)*(.5+n*.068)-126*(x/1200)+20*Math.sin(x/110+n*.65)+Math.sin(x/11)*1.1;
+ return x+","+Math.round(y)
+ });
+ return "M-120 800 L"+points.join(" ")+" V800Z";
+});
+---
+<div class="lightfield" aria-hidden="true">
+  <div class="stars">{Array.from({length:64},(_,i)=><i style={`left:${(i*67.34)%100}%;top:${(i*i*2.17)%66}%;opacity:${.4+.6*Math.sin(i)**2}`}/>)}</div>
+  <div class="sun"></div>
+  <svg viewBox="0 0 1200 680" preserveAspectRatio="none">
+    <defs>
+      <linearGradient id="haze" x1="0" x2="0.2" y1="0" y2="1">
+        <stop stop-color="var(--ridge)"/><stop offset="1" stop-color="var(--sea)"/>
+      </linearGradient>
+    </defs>
+    {layers.map((path,i)=><path d={path} fill="url(#haze)" stroke="#ffffff6b" stroke-width=".8" opacity={.18+i*.125} style={`transform:translateX(calc(var(--cam,0px) * ${1+i*.35}))`}/>)}
+    <g fill="none" stroke="var(--sea)" stroke-width="2" stroke-linecap="round">
+      {[0,1,2].map(i=><path d="M-10 0Q-4 -2 0 5Q4 -2 10 -2" transform={`translate(${515+i*31} ${202-i*17+i*i*4}) scale(${1-i*.15})`}/>)}
+    </g>
+  </svg>
+</div>
+<style>
+.lightfield,.stars,svg{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+.lightfield{overflow:hidden;z-index:-2;background:linear-gradient(155deg,var(--sky),var(--horizon) 63%,var(--sea));}
+.lightfield:after{content:"";position:absolute;inset:0;background:linear-gradient(100deg,var(--veil) 8%, transparent 65%)}
+.sun{position:absolute;left:49%;top:var(--alt);width:12%;aspect-ratio:1;border-radius:50%;background:linear-gradient(155deg,#fff,#fff6c2);box-shadow:0 0 44px 15px #fff1a980,0 0 144px 60px #fff3bf70;transform:translate(-50%,-50%);transition:top 1.25s cubic-bezier(.22,.74,.29,1)}
+.stars{opacity:var(--night);transition:opacity .85s}
+.stars i{width:2px;height:2px;border-radius:50%;background:white;position:absolute;box-shadow:0 0 7px white}
+@media(max-width:810px){.sun{left:84%;width:24%}.lightfield:after{background:linear-gradient(160deg,var(--veil),transparent)}}
+</style>
