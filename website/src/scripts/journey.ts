@@ -1,5 +1,4 @@
 import { required as get } from "./required";
-import { clamp } from "./motion-core";
 
 export function journey() {
   const dock = get(".journey"),
@@ -56,11 +55,6 @@ export function journey() {
     if (e.isTrusted && e.target.closest("button,a") && !e.target.closest("#ear"))
       drop(e.target.closest("a") ? 430 : 680);
   });
-  const panels = Array.from(
-    document.querySelectorAll<HTMLElement>(
-      "#features .stage, #workspace .desk, #fs-ring-card .dial, #themes .gallery",
-    ),
-  );
   let active = -1,
     frame = 0;
   function camera() {
@@ -68,20 +62,14 @@ export function journey() {
     let next = 0;
     const height = innerHeight;
     chapters.forEach((section, i) => {
-      if (section.getBoundingClientRect().top < height * 0.49) next = i;
+      if ((section.closest(".take") ?? section).getBoundingClientRect().top < height * 0.55)
+        next = i;
     });
     if (next !== active) {
       links[active]?.removeAttribute("aria-current");
       if (active >= 0) drop(330);
       active = next;
       links[next].setAttribute("aria-current", "location");
-    }
-    for (const panel of panels) {
-      const box = panel.getBoundingClientRect();
-      if (box.bottom < 0 || box.top > height) continue;
-      const t = reduced.matches ? 0 : clamp((box.top - height * 0.52) / (height * 0.5));
-      panel.style.setProperty("--zoom", String(1 - 0.13 * t));
-      panel.style.setProperty("--tilt", t * 11 + "deg");
     }
   }
   const queue = () => {

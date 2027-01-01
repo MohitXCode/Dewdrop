@@ -2,8 +2,36 @@
 import QuickCaptureShowcase from "./QuickCaptureShowcase.astro";
 import WorkspaceShowcase from "./WorkspaceShowcase.astro";
 import FeaturePanels from "./FeaturePanels.astro";
+import ThemeShowcase from "./ThemeShowcase.astro";
+import DownloadSection from "./DownloadSection.astro";
+import "../styles/voyage.css";
+const stops = [
+  ["features", "Capture", "#93efcc"],
+  ["workspace", "Workspace", "#ffc58d"],
+  ["fs-ring-card", "Focus", "#9dbdff"],
+  ["privacy", "Privacy", "#7be5d3"],
+  ["themes", "Appearance", "#debaff"],
+  ["download", "Download", "#b5f2c8"],
+];
 ---
-
-<QuickCaptureShowcase/>
-<WorkspaceShowcase/>
-<FeaturePanels/>
+<div id="voyage">
+  <div class="horizon" aria-hidden="true">
+    <canvas></canvas>
+  </div>
+  <nav class="reel-nav" aria-label="Feature chapters">
+    <div class="reel-index"><span>01</span> / 06</div>
+    <div class="stops">
+      {stops.map(([id,label,tone],i)=><a href={"#"+id} style={`--tone:${tone}`} aria-label={label} aria-current={i===0?"step":undefined}><span>{label}</span><i/></a>)}
+    </div>
+    <a href="#faq" class="skip-story">FAQ ↓</a>
+  </nav>
+  <div class="take"><QuickCaptureShowcase/></div>
+  <div class="take"><WorkspaceShowcase/></div>
+  <FeaturePanels/>
+  <div class="take"><ThemeShowcase/></div>
+  <div class="take"><DownloadSection/></div>
+</div>
+<script>
+  import {mountVoyage} from "../scripts/voyage";
+  mountVoyage();
+</script>

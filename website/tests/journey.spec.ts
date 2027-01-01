@@ -73,3 +73,21 @@ test("compact dock, sound opt-in and reduced motion work on mobile", async ({ pa
   await page.locator("#leave").click();
   await expect(page.locator("#open-desk")).toBeFocused();
 });
+
+test("chapter controls move forward and back without losing the interactive panels", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto("./#features");
+  const rail = page.locator(".reel-nav");
+  for (const id of ["privacy", "workspace", "themes", "features"]) {
+    const stop = rail.locator('a[href="#' + id + '"]');
+    await stop.click();
+    await expect(stop).toHaveAttribute("aria-current", "step");
+    await expect(page.locator("#" + id)).toBeInViewport({ ratio: 0.9 });
+  }
+  await page.locator("#qc-try").click();
+  await expect(page.locator("#qc-live-input")).toBeFocused();
+  await page.locator("#closing a").click();
+  await expect(page.locator("#main-heading")).toBeInViewport();
+});

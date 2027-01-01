@@ -367,14 +367,6 @@ body:has(#playground[open]) {
       box-shadow 0.24s,
       background-color 0.25s;
   }
-  #features .stage,
-  #workspace .desk,
-  #fs-ring-card .dial,
-  #themes .gallery {
-    scale: var(--zoom, 1);
-    rotate: x var(--tilt, 0deg);
-    transform-origin: center;
-  }
   @supports (animation-timeline: view()) {
     .hero .intro {
       animation: depart linear both;
