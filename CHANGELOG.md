@@ -9,6 +9,19 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- Removed the website highlights carousel so the interactive demo follows the hero directly.
+
+- Redesigned the interactive website demo with eight live palettes, task progress, a lined notebook and a focus timer that keeps running across tabs.
+- Corrected the Quick Capture shortcut to Ctrl+Shift+A in the website demo and added an editable, animated Inbox preview.
+
+- Added an autoplaying workspace preview for task widgets, Sticky Notes and packing lists.
+
+- Added a working focus and break countdown and a pausable, looping tour of local storage, offline use, backups and source code to the website.
+
+- Reworked the website theme preview with a six-second tour, animated weather and reflections, a draggable glass widget, keyboard navigation, and local photo previews.
+
+- Added a pausable, animated Tasks, Notes, and Focus preview to the website download section.
+
 - The homepage now plays a muted, captioned preview once before showing the widgets. The expanded trailer includes feature shortcuts.
 
 ## [0.5.1] - Release candidate

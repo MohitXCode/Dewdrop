@@ -55,7 +55,12 @@ test.describe("Navigation, pages, and internal links", () => {
     await page.goto("./");
 
     await expect(page).toHaveTitle(/Dewdrop/);
-    await expect(page.locator("header .local-nav a")).toHaveCount(5);
+    await expect(page.locator("header .local-nav a")).toHaveText([
+      "Demo",
+      "Features",
+      "Personalize",
+      "FAQ",
+    ]);
 
     const internalUrls = await page.evaluate(() => {
       const urls = new Set<string>();
@@ -96,7 +101,9 @@ test.describe("Navigation, pages, and internal links", () => {
       "href",
       "https://github.com/MohitXCode/Dewdrop/releases/download/v0.5.0/Dewdrop_0.5.0_x64-setup.exe",
     );
-    await expect(page.locator("#whats-new")).toContainText("A closer look.");
+    await expect(
+      page.locator("main > section.hero:first-of-type ~ section#demo:nth-of-type(2)"),
+    ).toHaveCount(1);
     await expect(page.locator(".hero-status")).toContainText("v0.5.0 · Free and open source");
     await expect(page.locator(".hero-status")).not.toContainText(/pre-release/i);
 
@@ -315,9 +322,7 @@ test.describe("Responsive viewports & accessibility", () => {
     }
   });
 
-  test("highlights carousel, no-WebGL poster, reduced-motion, and 3D scrubbing work cleanly", async ({
-    page,
-  }) => {
+  test("no-WebGL poster, reduced-motion, and 3D scrubbing work cleanly", async ({ page }) => {
     const errors = attachErrorListeners(page);
     await page.setViewportSize({ width: 1280, height: 900 });
 
@@ -333,16 +338,7 @@ test.describe("Responsive viewports & accessibility", () => {
     await expect(page.locator("#hero-poster")).toBeVisible();
     await expect(page.locator("#hero-poster")).not.toHaveClass(/is-enhanced/);
 
-    // 3. Highlights carousel navigation
-    await page.locator("#hc-next").click();
-    await expect(page.locator('[data-hc-dot="1"]')).toHaveAttribute("aria-selected", "true");
-    await page.locator("#highlights-viewport").focus();
-    await page.keyboard.press("ArrowRight");
-    await expect(page.locator('[data-hc-dot="2"]')).toHaveAttribute("aria-selected", "true");
-    await page.keyboard.press("ArrowLeft");
-    await expect(page.locator('[data-hc-dot="1"]')).toHaveAttribute("aria-selected", "true");
-
-    // 4. Production bundle has no review/debug globals and Replay/Skip work cleanly
+    // 3. Production bundle has no review/debug globals and Replay/Skip work cleanly
     await page.goto("./");
     await expect(page.locator("#hero-poster")).toHaveClass(/is-enhanced/, { timeout: 10000 });
     const hasDebugHook = await page.evaluate(() =>
@@ -439,25 +435,17 @@ test("coded scenes animate in sync without screenshots or video files", async ({
         (window as unknown as { d3Motion: { renderAt: (n: number) => void } }).d3Motion.renderAt(t),
       t,
     );
-  const reel = page.locator("#highlights-viewport article:visible");
+  const reel = page.locator("#hero-poster");
   await seek(0);
   await expect(reel.locator("[data-count]")).toHaveText("4");
   await seek(2.5);
   await expect(reel.locator("[data-count]")).toHaveText("3");
   await expect(reel.locator("[data-check]")).toHaveClass(/done/);
-  await page.locator("#hc-next").click();
   await seek(5);
   await expect(reel.locator("[data-type]")).toHaveText("More white space.");
-  await expect(reel.locator("[data-tick]")).toHaveText("☑");
-  await page.locator("#hc-next").click();
   await seek(6.5);
   await expect(reel.locator("[data-time]")).toHaveText("18:06");
   await expect(reel.locator("[data-playing]")).toContainText("Resume");
-  await page.locator("#hc-next").click();
-  await seek(1);
-  const sage = await reel.locator(".sample").evaluate((e) => getComputedStyle(e).backgroundColor);
-  await seek(3);
-  await expect(reel.locator(".sample")).not.toHaveCSS("background-color", sage);
 });
 
 test("focus preview uses a single clock and stays compact in both modes", async ({ page }) => {
@@ -476,4 +464,244 @@ test("focus preview uses a single clock and stays compact in both modes", async 
     await section.getByRole("button", { name: "Back to focus" }).click();
     await expect(clock).toHaveText("18:45");
   }
+});
+
+test("download preview rotates through live widgets and supports reduced motion", async ({
+  page,
+}) => {
+  await page.goto("./?d3review=1#download");
+  const stage = page.locator("[data-download]");
+  await stage.scrollIntoViewIfNeeded();
+  const seek = (t: number) =>
+    page.evaluate(
+      (t) =>
+        (window as unknown as { d3Motion: { renderAt: (time: number) => void } }).d3Motion.renderAt(
+          t,
+        ),
+      t,
+    );
+  const pose = () => stage.locator(".tasks").evaluate((el) => el.getAttribute("style"));
+  await seek(0);
+  const initial = await pose();
+  await seek(2.4);
+  await expect(stage.locator("[data-count]")).toHaveText("3");
+  await expect(stage.locator("[data-cleared]")).toHaveText("2");
+  await seek(9);
+  await expect(stage.locator("[data-scene='1']")).toHaveAttribute("aria-pressed", "true");
+  await expect(stage.locator("[data-type]")).toHaveText(/^More/);
+  await seek(14);
+  await expect(stage.locator("[data-time]")).toHaveText("18:10");
+  await seek(18);
+  expect(await pose()).toBe(initial);
+  await seek(0.5);
+  await expect(stage.locator("[data-count]")).toHaveText("4");
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.goto("./#download");
+  await expect(stage.locator("canvas")).toHaveCount(0);
+  await stage.getByRole("button", { name: "Notes", exact: true }).press("Enter");
+  await expect(stage.locator("[data-scene='1']")).toHaveAttribute("aria-pressed", "true");
+  await stage.getByRole("button", { name: "Play widget preview" }).click();
+  await stage.getByRole("button", { name: "Pause widget preview" }).click();
+  await expect(stage.getByRole("button", { name: "Play widget preview" })).toBeFocused();
+});
+
+test("landscape controls, local photo preview and reduced motion", async ({ page }) => {
+  await page.goto("./#themes");
+  const scene = page.locator("#themes .scene");
+  await page.locator("#motion").click();
+  await expect(scene).toHaveClass(/still/);
+  await page.locator("#previous").click();
+  await expect(page.locator("#palette-name")).toHaveText("Cloud Glass");
+  await page.locator("#next").click();
+  const selected = page.locator("#themes [aria-selected=true]");
+  await selected.focus();
+  await page.keyboard.press("ArrowRight");
+  await expect(selected).toHaveAccessibleName("Forest Mist");
+  await expect(selected).toBeFocused();
+  await page.locator('[data-preview-mode="dark"]').click();
+  await expect(scene).toHaveClass(/night/);
+  await expect(page.locator("#palette-name")).toHaveCSS("color", "rgb(255, 255, 255)");
+  const photo = page.locator("#photo");
+  await photo.setInputFiles({
+    name: "broken.png",
+    mimeType: "image/png",
+    buffer: Buffer.from("bad"),
+  });
+  await expect(page.locator("#photo-status")).toContainText("valid PNG");
+  await photo.setInputFiles({
+    name: "test.png",
+    mimeType: "image/png",
+    buffer: await selected.screenshot(),
+  });
+  await expect(page.locator("#tp-theme-label")).toContainText("Photo");
+  await page.locator("#dim").fill("60");
+  await expect(page.locator("#tp-widget")).toHaveCSS("--dim", "0.6");
+  await page.getByRole("button", { name: "Remove photo" }).click();
+  await expect(page.locator("#tp-theme-label")).toHaveText("Forest Mist · Gradient · Dark");
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await expect(page.locator("#motion")).toBeHidden();
+  await expect(scene.locator(".boat")).toHaveCSS("animation-name", "none");
+});
+
+test("theme tour yields to manual selection and widget dragging", async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await page.goto("./#themes");
+  const scene = page.locator("#themes .scene");
+  await expect(scene).toHaveAttribute("data-weather", "forest-mist", { timeout: 10500 });
+  await page.locator('[data-bg-id="midnight-sky"]').click();
+  await expect(scene.locator(".meteor")).toHaveCSS("display", "block");
+  await page.locator('[data-bg-id="arctic-frost"]').click();
+  await expect(scene.locator(".snow")).toBeVisible();
+  const handle = page.locator("#grip");
+  await page.waitForTimeout(950);
+  const gripBounds = async () => {
+    const bounds = await handle.boundingBox();
+    if (!bounds) throw new Error("Widget grip is hidden");
+    return bounds;
+  };
+  const box = await gripBounds();
+  await page.mouse.move(box.x + 60, box.y + 20);
+  await page.mouse.down();
+  await page.mouse.move(box.x - 56, box.y + 28, { steps: 5 });
+  await page.mouse.up();
+  await expect.poll(async () => (await gripBounds()).x).toBeLessThan(box.x - 80);
+  await handle.press("Enter");
+  await expect.poll(async () => (await gripBounds()).x).toBeGreaterThan(box.x - 10);
+  await page.waitForTimeout(6100);
+  await expect(scene).toHaveAttribute("data-weather", "arctic-frost");
+});
+
+test("focus countdown plays and pauses, and each data topic has its own illustration", async ({
+  page,
+}) => {
+  await page.goto("./#ch-focus-title");
+  const play = page.locator("#play-focus");
+  await play.click();
+  await expect(page.locator("#fs-ring-clock")).toHaveText("18:44");
+  await play.click();
+  await expect(play).toHaveAccessibleName("Start preview timer");
+  const panel = page.locator(".features-pair .privacy");
+  const mark = panel.locator(".symbol > span");
+  await expect(mark).toBeVisible();
+  for (const [i, word] of ["analytics", "Markdown", "MIT"].entries()) {
+    await panel
+      .locator(".options button")
+      .nth(i + 1)
+      .click();
+    await expect(mark).toBeHidden();
+    await expect(panel.locator(".symbol > svg > path").nth(i)).toBeVisible();
+    await expect(panel.locator("p:visible")).toContainText(word);
+  }
+  await page.setViewportSize({ width: 320, height: 800 });
+  const rows = await panel
+    .locator(".options button")
+    .evaluateAll((buttons) => new Set(buttons.map((b) => (b as HTMLElement).offsetTop)).size);
+  expect(rows).toBe(1);
+});
+
+test("privacy tour loops in order, pauses and respects reduced motion", async ({ page }) => {
+  await page.goto("./#ch-privacy-title");
+  const panel = page.locator(".features-pair .privacy");
+  await expect(panel).toHaveClass(/in-view/);
+  const active = panel.locator('.options [aria-pressed="true"]');
+  for (const topic of ["Offline", "Backups", "Code", "Storage"]) {
+    await active.locator(".progress").evaluate((el) => {
+      const animation = el.getAnimations()[0];
+      if (!animation) throw new Error("Missing progress animation");
+      animation.finish();
+    });
+    await expect(active).toHaveText(topic);
+  }
+  await page.getByRole("button", { name: "Pause privacy tour" }).click();
+  await panel.getByRole("button", { name: "Code" }).click();
+  const running = () => active.locator(".progress").evaluate((el) => el.getAnimations().length);
+  expect(await running()).toBe(0);
+  await page.getByRole("button", { name: "Resume privacy tour" }).click();
+  expect(await running()).toBe(1);
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await expect(page.locator("#privacy-play")).toBeHidden();
+  expect(await running()).toBe(0);
+});
+
+test("workspace tours tasks, notes and checklists, with manual and reduced motion controls", async ({
+  page,
+}) => {
+  await page.goto("./#workspace");
+  const panel = page.locator("#workspace");
+  await panel.scrollIntoViewIfNeeded();
+  await expect(panel.locator("[data-count]")).toHaveText("3");
+  await expect(panel).toHaveAttribute("data-scene", "1", { timeout: 7500 });
+  await expect(panel.locator("[data-type]")).toHaveText("More white space.");
+  await expect(panel).toHaveAttribute("data-scene", "2");
+  await expect(panel.locator("[data-tick]")).toHaveText("☑");
+  await expect(panel).toHaveAttribute("data-scene", "0");
+  await panel.getByRole("button", { name: "Pause workspace tour" }).click();
+  await expect(panel).not.toHaveClass(/running/);
+  await panel.getByRole("button", { name: "Notes" }).click();
+  await expect(panel.locator(".pane[data-slot='0'] .note")).toBeVisible();
+  await panel.getByRole("button", { name: "Stack windows" }).click();
+  await expect(panel).toHaveClass(/stacked/);
+  await panel.getByRole("button", { name: "Separate windows" }).click();
+  await expect(panel).not.toHaveClass(/stacked/);
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await expect(panel.locator("#ws-pause")).toBeHidden();
+  await panel.getByRole("button", { name: "Lists" }).click();
+  await expect(panel.locator("[data-tick]")).toHaveText("☑");
+});
+
+test("Quick Capture types, parses and previews without overwriting manual input", async ({
+  page,
+}) => {
+  await page.goto("./#features");
+  const stage = page.locator("#features");
+  await stage.scrollIntoViewIfNeeded();
+  await expect(stage.locator("kbd")).toHaveText(["Ctrl", "Shift", "A"]);
+  await expect(stage.locator(".receipt strong")).toHaveText("Send invoice", { timeout: 10000 });
+  await page.locator("#qc-try").click();
+  const input = page.locator("#qc-live-input");
+  await expect(input).toBeFocused();
+  await input.fill("Buy paper tomorrow 1pm #studio !med");
+  await expect(stage).not.toHaveClass(/running/);
+  await expect(stage.locator("#qc-chips span")).toHaveText(["Tomorrow · 1pm", "#studio", "Medium"]);
+  await input.press("Enter");
+  await expect(stage.locator(".receipt strong")).toHaveText("Buy paper");
+  await page.locator("#qc-save").click();
+  await expect(input).toHaveValue("Buy paper tomorrow 1pm #studio !med");
+  await page.locator("#qc-try").click();
+  await page.locator("#qc-play").click();
+  await expect(stage).not.toHaveClass(/running/);
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await expect(page.locator("#qc-play")).toBeHidden();
+  await page.setViewportSize({ width: 320, height: 760 });
+  await expect(input).toHaveValue("Send invoice tomorrow 9am #work !high");
+  expect(await input.evaluate((e) => e.scrollHeight <= e.clientHeight + 1)).toBe(true);
+});
+test("demo preserves notes and a running session across all eight palettes", async ({ page }) => {
+  await page.goto("./#demo");
+  await page.locator('[data-demo-mode="tasks"]').focus();
+  await page.keyboard.press("ArrowRight");
+  const note = page.locator("#demo-note-area");
+  await note.fill("Collect the print samples");
+  await page.locator('[data-demo-mode="focus"]').click();
+  await page.locator("#demo-focus-toggle").click();
+  const colors = new Set<string>();
+  const swatches = page.locator("[data-demo-theme]");
+  await expect(swatches).toHaveCount(8);
+  for (const swatch of await swatches.all()) {
+    await swatch.click();
+    await expect(swatch).toHaveAttribute("aria-pressed", "true");
+    await expect(page.locator("#theme-name")).toHaveText(
+      (await swatch.getAttribute("title")) ?? "",
+    );
+    colors.add(
+      await page
+        .locator("#demo [data-widget-theme]")
+        .evaluate((el) => getComputedStyle(el).getPropertyValue("--dw-accent")),
+    );
+  }
+  expect(colors.size).toBe(8);
+  await page.locator('[data-demo-mode="note"]').click();
+  await expect(note).toHaveValue("Collect the print samples");
+  await page.locator('[data-demo-mode="focus"]').click();
+  await expect(page.locator("#demo-focus-clock")).toHaveText(/^24:/);
 });

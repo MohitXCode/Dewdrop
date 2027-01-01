@@ -1,0 +1,346 @@
+---
+const shores = [
+  [256, 288, 313, 341, 370, 424, 503, 480, 347, 283, 240, 203],
+  [307, 338, 367, 403, 442, 459, 491, 505, 386, 343, 302, 265],
+] as const;
+
+function elevation(heights: readonly number[], x: number) {
+  const pos = (x / 1200) * (heights.length - 1);
+  const j = Math.min(Math.floor(pos), heights.length - 2);
+  return heights[j]! + (heights[j + 1]! - heights[j]!) * (pos - j);
+}
+// The ridges and glints are generated once at build time.
+function ridge(heights: readonly number[], roughness: number) {
+  const points = Array.from({ length: 601 }, (_, i) => {
+    const h = elevation(heights, i * 2);
+    const grain = Math.sin(i * 0.17) * 2 + Math.sin(i * 0.54) + Math.sin(i * 2.65);
+    return i * 2 + "," + Math.round(h + roughness * grain);
+  });
+  return "M0 480 L" + points.join(" ") + " V480Z";
+}
+// Repeat one pine silhouette at deterministic heights along each shore.
+function forest(side: number, near: boolean) {
+  const width = near ? 350 : 462;
+  const trees = Array.from({ length: near ? 64 : 98 }, (_, n) => {
+    const x = (n * width) / (near ? 64 : 98);
+    const slope = 1 - x / width;
+    const at = side === 1 ? x : 1200 - x;
+    const y = elevation(shores[near ? 1 : 0], at) + 2;
+    const h = (near ? 80 : 28) * (0.14 + slope) * (0.69 + 0.33 * Math.sin(n * 73 + side));
+    return [Math.round(side === 1 ? x : 1200 - x), Math.round(y), Math.round(h) / 100];
+  });
+  return trees;
+}
+const mountains = [
+  ridge(
+    [
+      210, 195, 217, 190, 208, 176, 194, 213, 220, 246, 236, 258, 214, 190, 203, 165, 145, 170, 110,
+      105, 72,
+    ],
+    1.5,
+  ),
+  ridge(
+    [208, 219, 254, 235, 230, 253, 267, 245, 266, 268, 283, 276, 234, 232, 205, 217, 177, 162, 121],
+    1,
+  ),
+  ridge([256, 248, 270, 267, 291, 307, 300, 312, 290, 286, 255, 250, 240, 210, 205, 172], 0.65),
+];
+---
+<div class="vista" aria-hidden="true">
+  <div class="sun"><i></i></div>
+  <svg viewBox="0 0 1200 480" preserveAspectRatio="none">
+    <defs>
+      <clipPath id="water-mask"><rect width="1200" height="314"/></clipPath>
+      <path id="studio-pine" d="M0 -100L7 -70 3 -72 11 -52 6 -55 15 -32 9 -35 19 -13 12 -18 22 3 4 0 4 12H-4V0L-22 3 -12 -18 -19 -13 -9 -35 -15 -32 -6 -55 -11 -52 -3 -72 -7 -70Z"/>
+      <linearGradient id="mist-bank" x2="0" y2="1">
+        <stop stop-color="currentColor" />
+        <stop offset="1" stop-color="currentColor" stop-opacity=".04" />
+      </linearGradient>
+      <linearGradient id="still-water" x2="0" y2="1">
+        <stop stop-color="currentColor" stop-opacity=".12" />
+        <stop offset="1" stop-color="currentColor" stop-opacity="1" />
+      </linearGradient>
+    </defs>
+    <g fill="currentColor" opacity=".72" class="flock">
+      {[ [456,125,1],[476,114,.66],[427,118,.52],[447,102,.42],[491,127,.48] ].map(([x,y,k])=>
+        <path transform={`translate(${x} ${y}) scale(${k})`} d="M-11 -5Q-4 -6 0 -1Q5 -6 12 -4Q4 -4 0 2Q-5 -4 -11 -5"/>)}
+    </g>
+    <g class="stars" fill="white">
+      {Array.from({length:95},(_,i)=><circle cx={(i*491)%1200} cy={(i*i*23)%228} r={i%4*.38+.45}/>)}
+    </g>
+    <g id="studio-peaks">
+    {mountains.map((d,i)=><path class="ridge" d={d} opacity={.33+i*.25} fill="url(#mist-bank)" style={'--depth:'+(i+1)}/>)}
+    </g>
+    <rect y="314" width="1200" height="166" fill="var(--horizon)" />
+    <use clip-path="url(#water-mask)" href="#studio-peaks" transform="translate(0 628) scale(1 -1)" opacity=".55"/>
+    <rect y="314" width="1200" height="166" fill="url(#still-water)" />
+    <g class="ripples" fill="none" stroke="currentColor" opacity=".22">
+      {Array.from({length:25},(_,i)=><path d={`M${320+(i*137)%390} ${319+i*5} q18 -2 42 0 t38 0`} style={`animation-delay:-${i*.37}s`}/>)}
+    </g>
+    {Array.from({length:100},(_,i)=>
+      <rect class="spark" x={584+Math.sin(i*1.8)*(14+i*.6)} y={315+i*1.68}
+        width={4+(i*13)%37} height={1+i%3*.42} rx="1" fill="white" style={'animation-delay:-'+i*.17+'s'}/>
+    )}
+    <g class="boat" transform="translate(497 346)">
+      <path d="M0 0L14 -36V0ZM16 -27L26 0H16Z" fill="ivory"/>
+      <path d="M-3 2H30L25 6H1Z" fill="currentColor"/>
+      <path d="M2 10H24L15 32Z" opacity=".25" fill="white"/>
+    </g>
+    <g class="trees far">
+    <g opacity=".68" fill="currentColor">{forest(1,false).concat(forest(-1,false)).map(([x,y,k])=><use href="#studio-pine" transform={`translate(${x} ${y}) scale(${k})`} />)}</g>
+    <path fill="currentColor" opacity=".72" d={ridge(shores[0],.4)}/>
+    </g>
+    <g class="trees">
+    <g fill="currentColor">{forest(1,true).concat(forest(-1,true)).map(([x,y,k])=><use href="#studio-pine" transform={`translate(${x} ${y}) scale(${k})`} />)}</g>
+    <path fill="currentColor" d={ridge(shores[1],.45)}/>
+    </g>
+  </svg>
+  <div class="mist"></div>
+  <div class="meteor"></div>
+  <div class="snow">{Array.from({length:36},(_,i)=><b style={`left:${(i*37)%100}%;animation-delay:-${i*.63}s;animation-duration:${5+i%6}s;width:${2+i%4}px`}/>)}</div>
+</div>
+<style>
+  .vista,
+  svg {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+  }
+  .vista {
+    overflow: hidden;
+    color: color-mix(in srgb, var(--tone) 63%, #001c20);
+    background:
+      radial-gradient(ellipse 40% 50% at 50% 41%, var(--glow, #ffdfac9c), transparent),
+      linear-gradient(160deg, transparent 32%, #ffffff18 37%, transparent 38%),
+      linear-gradient(var(--sky), var(--horizon) 60%);
+  }
+  :global(:is(.night, [data-weather="midnight-sky"])) .vista {
+    --glow: transparent;
+  }
+  .sun {
+    position: absolute;
+    left: 50%;
+    top: 34%;
+    width: 7%;
+    aspect-ratio: 1;
+    transform: translate(-50%, -50%);
+    border-radius: 50%;
+    background: #fffdee;
+    box-shadow:
+      0 0 48px 22px #ffedbbd1,
+      0 0 120px 45px #ffffe055;
+    overflow: hidden;
+  }
+  i {
+    position: absolute;
+    inset: 0;
+    border-radius: 100%;
+    background: var(--sky);
+    transform: translate(105%, -15%);
+  }
+  .stars {
+    opacity: 0;
+  }
+  :global(:is(.night, [data-weather="midnight-sky"])) .stars {
+    opacity: 0.8;
+  }
+  :global(:is(.night, [data-weather="midnight-sky"])) .sun {
+    top: 24%;
+    box-shadow: 0 0 65px #efffff44;
+  }
+  :global(:is(.night, [data-weather="midnight-sky"])) i {
+    transform: translate(23%, -17%);
+  }
+  .mist,
+  .meteor,
+  .snow {
+    display: none;
+    position: absolute;
+    pointer-events: none;
+  }
+  :global([data-weather="morning-dew"]) .mist,
+  :global([data-weather="forest-mist"]) .mist {
+    display: block;
+    left: -15%;
+    width: 115%;
+    height: 26%;
+    top: 46%;
+    opacity: 0.58;
+    background:
+      radial-gradient(ellipse 32% 19% at 45% 50%, #fffbecdf, transparent),
+      radial-gradient(ellipse 29% 11% at 64% 62%, #ffffff99, transparent);
+  }
+  :global([data-weather="arctic-frost"]) .snow {
+    display: block;
+    inset: 0;
+  }
+  .snow b {
+    position: absolute;
+    top: -4%;
+    background: white;
+    aspect-ratio: 1;
+    border-radius: 50%;
+    box-shadow: 0 0 4px #fff9;
+  }
+  :global([data-weather="midnight-sky"]) .meteor {
+    display: block;
+    width: 110px;
+    height: 2px;
+    border-radius: 50%;
+    top: 3%;
+    left: 65%;
+    opacity: 0;
+    transform: rotate(-32deg);
+    background: linear-gradient(to right, white, transparent);
+  }
+  @keyframes haze {
+    to {
+      translate: 17% -7%;
+      opacity: 0.25;
+    }
+  }
+  @keyframes fall {
+    from {
+      opacity: 0.2;
+    }
+    45% {
+      opacity: 1;
+    }
+    to {
+      transform: translate3d(30px, 760px, 0);
+      opacity: 0.12;
+    }
+  }
+  @keyframes shoot {
+    0%,
+    26%,
+    100% {
+      opacity: 0;
+    }
+    8% {
+      opacity: 1;
+    }
+    26%,
+    100% {
+      translate: -260px 162px;
+    }
+  }
+  @keyframes ripple {
+    from {
+      translate: -12px;
+      opacity: 0.25;
+    }
+    to {
+      translate: 15px;
+      opacity: 1;
+    }
+  }
+  @media (prefers-reduced-motion: no-preference) {
+    .mist {
+      animation: haze 8s infinite alternate ease-in-out;
+    }
+    .meteor {
+      animation: shoot 5.4s infinite ease-out;
+    }
+    .snow b {
+      animation: fall linear infinite;
+    }
+    .ripples path {
+      animation: ripple 3s ease infinite alternate;
+    }
+    :global(.still) .vista * {
+      animation-play-state: paused;
+    }
+    .trees,
+    .ridge {
+      transform-origin: center;
+      transform-box: view-box;
+      transition: transform 0.65s ease-out;
+    }
+    .trees {
+      transform: translateX(calc(-3 * var(--pan, 0px))) scaleX(1.04);
+    }
+    .far {
+      transform: translateX(calc(-2 * var(--pan, 0px))) scaleX(1.03);
+    }
+
+    .stars,
+    .sun,
+    i {
+      transition: all 0.85s cubic-bezier(0.2, 0.7, 0.2, 1);
+    }
+    .ridge {
+      transform: translate(
+          calc(var(--depth) * var(--pan, 0px)),
+          calc(var(--depth) * var(--shift, 0px))
+        )
+        scaleX(1.04);
+      transition: transform 1s ease-out;
+    }
+    .spark {
+      animation: glitter 3s ease-in-out infinite alternate;
+    }
+    .flock {
+      animation: soar 21s ease-in-out infinite alternate;
+    }
+    .boat {
+      animation: drift 14s ease-in-out infinite alternate;
+    }
+    :global(.still) .flock,
+    :global(.still) .spark,
+    :global(.still) .boat {
+      animation-play-state: paused;
+    }
+  }
+  @keyframes soar {
+    to {
+      translate: 48px -27px;
+    }
+  }
+  @keyframes glitter {
+    from {
+      opacity: 0.1;
+      translate: -12px 0;
+    }
+    to {
+      opacity: 0.85;
+      translate: 8px 0;
+    }
+  }
+  @keyframes drift {
+    to {
+      translate: 56px 4px;
+    }
+  }
+  @media (max-width: 720px) {
+    .vista .mist {
+      top: 23%;
+    }
+    .vista:after {
+      content: "";
+      position: absolute;
+      inset: 46% 0 41%;
+      background: linear-gradient(transparent, currentColor 90%);
+    }
+    svg {
+      height: 58%;
+      mask-image: linear-gradient(black 82%, transparent);
+    }
+    .vista {
+      background-color: currentColor;
+      background-size: 100% 58%;
+      background-repeat: no-repeat;
+      width: 180%;
+      left: -36%;
+    }
+    .sun {
+      left: 65%;
+      top: 21%;
+      width: 12%;
+    }
+    :global(:is(.night, [data-weather="midnight-sky"])) .sun {
+      top: 14%;
+    }
+  }
+</style>

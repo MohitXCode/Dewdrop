@@ -1,5 +1,6 @@
 ---
-import Widget from "./Widget.astro";
+import DownloadStage from "./DownloadStage.astro";
+import Waves from "./Waves.astro";
 import Mark from "./Mark.astro";
 import { SITE } from "../data/site";
 
@@ -9,39 +10,41 @@ const base = import.meta.env.BASE_URL.replace(/\/?$/, "/");
 <section class="section band-white download-section" id="download" aria-labelledby="download-title">
   <div class="container">
     <div class="download-hero reveal">
+      <div class="ribbons" aria-hidden="true"><Waves /></div>
       <div class="dl-copy">
         <div class="dl-brand-row">
           <Mark size={36}/>
           <span class="launch-label">{SITE.versionLabel}</span>
         </div>
-        <h2 id="download-title">Download Dewdrop for Windows.</h2>
+        <h2 id="download-title">Download Dewdrop <em>for Windows.</em></h2>
         <p class="dl-lead">
-          Install {SITE.releaseTitle} on 64-bit Windows 10 or Windows 11. Free,
-          MIT-licensed, and stored locally on your machine.
+          Free and open source. Works offline on 64-bit Windows 10 and 11. Your data stays on your device.
         </p>
 
-        <div class="dl-actions"><a class="btn btn-primary" href={SITE.storeUrl} target="_blank" rel="noopener">Get it from Microsoft Store</a>
-          <a class="btn btn-primary" href={SITE.releaseExeUrl}>
-            Download Windows Installer (.exe · {SITE.releaseExeSize})
+        <div class="dl-actions">
+          <a class="btn btn-primary" href={SITE.storeUrl} target="_blank" rel="noopener">
+            <svg width="16" height="16" viewBox="0 0 15 15" aria-hidden="true" fill="currentColor">
+              <path d="M0 0h7v7H0zm8 0h7v7H8zM0 8h7v7H0zm8 0h7v7H8z" />
+            </svg>
+            Get it from Microsoft Store
           </a>
-          <a class="btn btn-secondary" href={SITE.releaseMsiUrl}>
-            MSI Installer (.msi · {SITE.releaseMsiSize})
+          <a class="btn btn-secondary" href={SITE.releaseExeUrl} aria-label={`Download EXE installer (.exe · ${SITE.releaseExeSize})`}>
+            <svg width="16" height="16" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 2v11m-5-5 5 5 5-5M3 14v3h14v-3"/></svg>
+            .exe · {SITE.releaseExeSize}
           </a>
+          <a class="btn btn-secondary" href={SITE.releaseMsiUrl} aria-label={`Download MSI installer (.msi · ${SITE.releaseMsiSize})`}>.msi · {SITE.releaseMsiSize}</a>
         </div>
 
         <p class="dl-links">
           <a class="gallery-link" href={SITE.releaseNotesUrl} target="_blank" rel="noopener noreferrer">
-            Release notes ({SITE.version})
+            Release notes
           </a>
-          <span>·</span>
           <a class="gallery-link" href={SITE.releaseChecksumsUrl} target="_blank" rel="noopener noreferrer">
             SHA-256 checksums
           </a>
-          <span>·</span>
           <a class="gallery-link" href={SITE.releasesUrl} target="_blank" rel="noopener noreferrer">
             Previous releases
           </a>
-          <span>·</span>
           <a class="gallery-link" href={`${base}installation/`}>Installation guide</a>
         </p>
 
@@ -50,33 +53,40 @@ const base = import.meta.env.BASE_URL.replace(/\/?$/, "/");
           <p>
             GitHub v{SITE.version} Windows installers are unsigned, so Windows
             SmartScreen may show an unknown-publisher prompt. Existing users
-            should export a JSON backup in <strong>Settings → Data</strong> before
+            should export a JSON backup in <b>Settings → Data</b> before
             upgrading. Checksums in <code>checksums.txt</code> verify file
             integrity, not publisher identity.
           </p>
         </aside>
       </div>
 
-      <div class="dl-visual">
-        <Widget kind="tasks"/>
-      </div>
+      <DownloadStage />
     </div>
   </div>
 </section>
 
 <style>
   .download-hero {
-    background: var(--bg-muted);
+    position:relative;
+    isolation:isolate;
+    overflow:hidden;
+    background:var(--bg-muted);
     border-radius: var(--radius-cards);
     padding: 44px;
     display: grid;
-    grid-template-columns: 1.25fr 0.75fr;
+    grid-template-columns: 1.18fr 1fr;
     gap: 40px;
     align-items: center;
   }
 
-  .dl-copy,
-  .dl-visual {
+  .ribbons {
+    position:absolute;
+    inset:0 -8% 0 22%;
+    mask-image:linear-gradient(90deg,transparent,#000 65%);
+    z-index:-1;
+  }
+  :global([data-theme="dark"]) .ribbons {filter:brightness(.37) saturate(1.2);}
+  .dl-copy {
     min-width: 0;
   }
 
@@ -87,23 +97,22 @@ const base = import.meta.env.BASE_URL.replace(/\/?$/, "/");
     margin-bottom: 14px;
   }
 
-  .dl-mark {
-    transition: transform 0.45s cubic-bezier(0.22, 1, 0.36, 1);
+  .launch-label {
+    color:var(--link-blue);
+    font-size:14px;
+    font-variant-numeric:tabular-nums;
   }
-
-  .download-hero:hover .dl-mark {
-    transform: rotate(-8deg) scale(1.06);
-  }
-
+  .dl-copy h2 em {display:block;}
   .dl-copy h2 {
     margin: 0 0 12px;
-    font-size: var(--text-feature-heading);
+    font-size: clamp(1.55rem, 4.35vw, 3.1rem);
     font-weight: 600;
     line-height: var(--leading-feature-heading);
-    letter-spacing: var(--tracking-feature-heading);
+    letter-spacing: -.055em;
   }
 
   .dl-lead {
+    max-width: 43ch;
     margin: 0 0 24px;
     color: var(--text-secondary);
   }
@@ -111,7 +120,7 @@ const base = import.meta.env.BASE_URL.replace(/\/?$/, "/");
   .dl-actions {
     display: flex;
     flex-wrap: wrap;
-    gap: 12px;
+    gap: 8px;
     margin-bottom: 16px;
   }
 
@@ -119,9 +128,9 @@ const base = import.meta.env.BASE_URL.replace(/\/?$/, "/");
     display: flex;
     flex-wrap: wrap;
     align-items: center;
-    gap: 10px;
+    gap: 10px 16px;
     margin: 0 0 24px;
-    font-size: var(--text-body-small);
+    font-size: 13px;
     color: var(--text-muted);
   }
 
@@ -150,17 +159,40 @@ const base = import.meta.env.BASE_URL.replace(/\/?$/, "/");
     font-size: 0.9em;
   }
 
-  .dl-visual {
-    display: flex;
-    justify-content: center;
+  .dl-actions .btn {
+    font-size:14px;
+    padding:12px 9px;
+    min-height:46px;
+    font-weight:600;
   }
-
-  .dl-visual :global(.model){width:100%;max-width:300px}
-
+  .dl-actions .btn-primary {flex-grow:1;}
+  .dl-actions .btn-secondary {
+    background:color-mix(in srgb,var(--bg-elevated) 80%, transparent);
+    border-color:var(--border);
+  }
+  @media (prefers-reduced-motion:no-preference) {
+    .dl-actions .btn {transition:transform .28s cubic-bezier(.2,.9,.3,1.35),box-shadow .25s;}
+    .dl-actions .btn:is(:hover,:focus-visible) {transform:translateY(-3px);box-shadow:0 8px 20px #164d4026;}
+    .dl-actions .btn:active {transform:scale(.97);}
+  }
+  @media (max-width: 1110px) {
+    .dl-actions .btn-primary {flex-basis:100%;}
+    .dl-actions .btn-secondary {flex:1; padding-inline:5px;}
+    .dl-actions .btn-secondary svg {display:none;}
+  }
   @media (max-width: 900px) {
+    .ribbons {inset:42% 0 0;mask-image:linear-gradient(transparent,#000 70%);}
+    .dl-actions .btn-primary {flex-basis:auto;}
+    .dl-copy h2 {font-size:clamp(26px,7vw,46px);}
     .download-hero {
       grid-template-columns: 1fr;
       padding: 28px 22px;
     }
+  }
+  @media(max-width:620px) {
+    .dl-actions .btn-primary {flex-basis:100%;}
+    .dl-actions .btn-secondary {font-size:12px;}
+    .dl-links {display:grid;grid-template-columns:1fr 1fr;gap:8px;font-size:13px;}
+    .dl-disclosure {padding:13px 15px;}
   }
 </style>

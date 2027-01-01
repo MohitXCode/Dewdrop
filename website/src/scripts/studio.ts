@@ -1,10 +1,7 @@
+import { required } from "./required";
+import { downloadStage, sceneLength } from "./download-stage";
 import { springEase, seg, ioEase } from "./motion-core";
 
-function required(selector: string, parent: ParentNode = document) {
-  const element = parent.querySelector<HTMLElement>(selector);
-  if (!element) throw new Error("Missing studio element " + selector);
-  return element;
-}
 const reduced = matchMedia("(prefers-reduced-motion: reduce)");
 const poster = required("#hero-poster");
 const flat = new URLSearchParams(location.search).has("nowebgl");
@@ -12,6 +9,8 @@ let renderLogo: ((phase: number) => void) | undefined;
 function makeFilm(el: HTMLElement) {
   const models = Array.from(el.querySelectorAll<HTMLElement>(".model"));
   const find = (s: string) => el.querySelector<HTMLElement>(s);
+  const deck = el.hasAttribute("data-download") ? downloadStage(el, models) : null;
+  const duration = deck ? sceneLength * models.length : 8;
   const hero = el.contains(poster);
   const stop = required("[data-stop]", el),
     play = required("[data-play]", el);
@@ -20,20 +19,19 @@ function makeFilm(el: HTMLElement) {
     count = find("[data-count]"),
     cleared = find("[data-cleared]");
   const note = find("[data-type]"),
-    line = note?.textContent ?? "",
-    tick = find("[data-tick]");
+    line = note?.textContent ?? "";
   const time = find("[data-time]"),
     ring = find("[data-ring]"),
     playing = find("[data-playing]");
-  const swatches = el.querySelectorAll<HTMLElement>(".swatches span");
-  const sample = find(".sample");
   let seconds = 0,
     frame = 0,
     last = 0,
     visible = false,
     paused = reduced.matches;
-  function draw(t: number) {
-    const phase = (t * Math.PI) / 4;
+  function draw(position: number) {
+    deck?.draw(position, paused);
+    const t = deck ? position % sceneLength : position;
+    const phase = (t * Math.PI) / (deck ? sceneLength / 2 : 4);
     const checked = t >= 2.1 && t < 6.8;
     const pulse = springEase(seg(t, 2, 2.7)) - ioEase(seg(t, 6.7, 7.5));
     models.forEach((m, i) => {
@@ -70,10 +68,6 @@ function makeFilm(el: HTMLElement) {
       );
       if (note.textContent !== text) note.textContent = text;
     }
-    if (tick) {
-      const state = t > 4.5 && t < 7.5 ? "☑" : "☐";
-      if (tick.textContent !== state) tick.textContent = state;
-    }
     if (time && ring && playing) {
       const elapsed = Math.min(6, Math.floor(t));
       const label = "18:" + String(12 - elapsed).padStart(2, "0");
@@ -82,18 +76,11 @@ function makeFilm(el: HTMLElement) {
       const action = t < 6 ? "Ⅱ　Pause" : "▶　Resume";
       if (playing.textContent !== action) playing.textContent = action;
     }
-    if (sample) {
-      const choice = Math.floor(t / 2) % 4;
-      const color = ["#e2efe9", "#ddecfc", "#eae3ff", "#ffdee6"][choice];
-      sample.style.background = color;
-      sample.style.transform = "rotateY(" + (1 - springEase(seg(t % 2, 0, 0.6))) * 18 + "deg)";
-      swatches.forEach((node, i) => (node.style.background = i === choice ? color : ""));
-    }
     if (hero) renderLogo?.(phase);
   }
   function loop(now: number) {
     if (now - last >= 1000 / 40) {
-      seconds = (seconds + (last ? (now - last) / 1000 : 0)) % 8;
+      seconds = (seconds + (last ? (now - last) / 1000 : 0)) % duration;
       last = now;
       draw(seconds);
     }
@@ -102,6 +89,8 @@ function makeFilm(el: HTMLElement) {
   function sync() {
     cancelAnimationFrame(frame);
     last = 0;
+    if (deck && paused)
+      models.forEach((model) => model.getAnimations().forEach((animation) => animation.cancel()));
     stop.hidden = paused;
     play.hidden = !paused;
     if (
@@ -133,20 +122,35 @@ function makeFilm(el: HTMLElement) {
   };
   play.onclick = () => {
     paused = false;
-    seconds = 0;
+    if (!deck) seconds = 0;
     sync();
     stop.focus({ preventScroll: true });
   };
+  if (deck) {
+    deck.buttons.forEach((button, i) => {
+      button.onclick = () => {
+        const from = models.map((model) => getComputedStyle(model).transform);
+        seconds = sceneLength * i;
+        last = 0;
+        draw(seconds);
+        if (!paused && !reduced.matches) {
+          models.forEach((model, index) => {
+            model.getAnimations().forEach((animation) => animation.cancel());
+            model.animate([{ transform: from[index] }, { transform: model.style.transform }], {
+              duration: 520,
+              easing: "cubic-bezier(.2,.86,.26,1.08)",
+            });
+          });
+        }
+      };
+    });
+    deck.draw(0, paused);
+  }
   return {
-    el,
-    restart() {
-      seconds = 0;
-      draw(0);
-    },
     seek(t: number) {
       paused = true;
       sync();
-      draw(t % 8);
+      draw(t % duration);
     },
   };
 }
@@ -162,7 +166,6 @@ if (!flat && !reduced.matches) {
 }
 if (import.meta.env.DEV || new URLSearchParams(location.search).has("d3review"))
   Object.assign(window, { d3Motion: { renderAt: (t: number) => films.forEach((f) => f.seek(t)) } });
-const viewport = required("#highlights-viewport");
 function switcher(selector: string, apply: (index: number) => void) {
   const tabs = Array.from(document.querySelectorAll<HTMLButtonElement>(selector));
   let current = 0;
@@ -175,21 +178,11 @@ function switcher(selector: string, apply: (index: number) => void) {
     if (e.key !== "ArrowRight" && e.key !== "ArrowLeft") return;
     e.preventDefault();
     select(current + (e.key === "ArrowRight" ? 1 : -1));
-    if (e.target !== viewport) tabs[current].focus();
+    tabs[current].focus();
   }
   tabs.forEach((tab, i) => {
     tab.onclick = () => select(i);
     tab.onkeydown = keys;
   });
-  return { keys, next: () => select(current + 1) };
 }
 switcher("[data-mobile-view]", (i) => (poster.dataset.view = ["tasks", "note", "focus"][i]));
-const reels = films.filter((f) => viewport.contains(f.el));
-const gallery = switcher("[data-hc-dot]", (index) =>
-  reels.forEach((film, i) => {
-    film.el.hidden = index !== i;
-    if (i === index && !reduced.matches) film.restart();
-  }),
-);
-viewport.onkeydown = gallery.keys;
-required("#hc-next").onclick = gallery.next;

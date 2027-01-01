@@ -1,0 +1,638 @@
+---
+import Mark from "./Mark.astro";
+const sample = "Send invoice tomorrow 9am #work !high";
+---
+<div class="container capture-wrap">
+  <section class="section" id="features" aria-labelledby="ch-capture-title">
+    <svg class="stream" viewBox="0 0 1100 400" preserveAspectRatio="none" aria-hidden="true">
+      <defs>
+        <linearGradient id="qc-ribbon" x2=".25" y2="1">
+          <stop stop-color="#f7fff5" stop-opacity=".84"/>
+          <stop offset=".6" stop-color="#65bc9a" stop-opacity=".48"/>
+          <stop offset="1" stop-color="#075952" stop-opacity=".7"/>
+        </linearGradient>
+      </defs>
+      {Array.from({length:11},(_,i)=>
+        <path d={`M${70+i*52} 460 C${730+i*24} 360 ${560+i*34} ${-130+i*36} 1190 ${-60+i*41}V460Z`}
+          fill="url(#qc-ribbon)" opacity={.37+i*.055} stroke="#ffffff94" stroke-width=".9"/>
+      )}
+    </svg>
+    <div class="copy">
+      <span class="eyebrow"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14 1 3 14h7l-1 9 12-14h-8z"/></svg> Quick Capture</span>
+      <h2 id="ch-capture-title">Capture a task <em>in seconds.</em></h2>
+      <p>Press <strong>Ctrl+Shift+A</strong> from any Windows app. Type a task and Dewdrop picks out dates, tags and priorities right on your device.</p>
+      <div class="actions">
+        <button id="qc-try" hidden>Try it yourself <span aria-hidden="true">↗</span></button>
+        <button id="qc-play" hidden aria-label="Pause Quick Capture demo">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 5h4v14H6zM14 5h4v14h-4z"/></svg>
+        </button>
+      </div>
+    </div>
+    <div class="stage">
+      <div class="keys" aria-hidden="true">
+        {["Ctrl","Shift","A"].map(key=><kbd><span>{key}</span></kbd>)}
+      </div>
+      <div class="sheet">
+        <div class="bar">
+          <Mark size={24}/>
+          <textarea rows="1" id="qc-live-input" aria-label="Try Quick Capture parsing" autocomplete="off" maxlength="140" spellcheck="false" placeholder="Add a task…">{sample}</textarea>
+          <div class="receipt" hidden><small>Inbox · Preview</small><strong></strong></div>
+          <button type="button" id="qc-save" aria-label="Preview task in Inbox">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 5v9H4m6-6-6 6 6 6"/></svg>
+          </button>
+        </div>
+        <div id="qc-chips">
+          <span>Tomorrow · 9am</span><span>#work</span><span>High</span>
+        </div>
+      </div>
+      <div class="status"><small>Local preview</small></div>
+    </div>
+  </section>
+</div>
+<script>
+  const stage = document.querySelector<HTMLElement>("#features")!;
+  const get = (s: string) => stage.querySelector<HTMLElement>(s)!;
+  const input = get("#qc-live-input") as HTMLTextAreaElement;
+  const play = get("#qc-play"),
+    tryIt = get("#qc-try"),
+    save = get("#qc-save") as HTMLButtonElement;
+  const keys = stage.querySelectorAll("kbd");
+  const chips = get("#qc-chips"),
+    receipt = get(".receipt");
+  const reduce = matchMedia("(prefers-reduced-motion: reduce)");
+  const samples = [
+    input.defaultValue,
+    "Review sketches today 2pm #design !med",
+    "Call Maya tomorrow 5pm #studio !low",
+  ];
+  const pauseIcon = "M6 5h4v14H6zM14 5h4v14h-4z";
+  const enterIcon = "M20 5v9H4m6-6-6 6 6 6";
+  let manual = false,
+    paused = false,
+    visible = false,
+    step = 0,
+    elapsed = 0,
+    last = 0,
+    frame = 0;
+  const duration = 7200;
+  function parse(value: string) {
+    const day = value.match(/\b(today|tomorrow)\b/i)?.[0];
+    const time = value.match(/\b\d{1,2}(:\d{2})?\s?(am|pm)\b/i)?.[0];
+    const priority = value.match(/!(high|h|1|medium|med|m|2|low|l|3)\b/i)?.[1]?.toLowerCase();
+    const due = [day && day[0]!.toUpperCase() + day.slice(1).toLowerCase(), time]
+      .filter(Boolean)
+      .join(" · ");
+    const tags = (value.match(/#[a-z0-9_-]+/gi) ?? []).slice(0, 3);
+    const level = priority
+      ? /^(h|1)/.test(priority)
+        ? "High"
+        : /^(m|2)/.test(priority)
+          ? "Medium"
+          : "Low"
+      : "";
+    const tokens = [due, ...tags, level].filter(Boolean);
+    if (manual && !tokens.length) tokens.push("Try tomorrow, #work or !high");
+    tokens.forEach((word, i) => {
+      let chip = chips.children[i] as HTMLElement | undefined;
+      if (!chip) {
+        chip = document.createElement("span");
+        chips.append(chip);
+      }
+      if (chip.textContent !== word) chip.textContent = word;
+      chip.className =
+        word === level
+          ? "level"
+          : word.startsWith("#")
+            ? "tag"
+            : manual && !due && i === 0
+              ? "hint"
+              : "date";
+    });
+    while (chips.childElementCount > tokens.length) chips.lastElementChild!.remove();
+    save.disabled = !value.trim();
+    return (
+      value
+        .replace(
+          /\b(today|tomorrow|\d{1,2}(:\d{2})?\s?(am|pm))\b|#[a-z0-9_-]+|!(high|h|1|medium|med|m|2|low|l|3)\b/gi,
+          "",
+        )
+        .replace(/\s+/g, " ")
+        .trim() || value
+    );
+  }
+  function inbox(show: boolean) {
+    if (show === !receipt.hidden) return;
+    receipt.hidden = !show;
+    input.hidden = show;
+    stage.classList.toggle("sent", show);
+    if (show) get(".receipt strong").textContent = parse(input.value);
+    get("#qc-save path").setAttribute("d", show ? "M4 12l5 5L20 6" : enterIcon);
+    save.setAttribute("aria-label", show ? "Edit preview task" : "Preview task in Inbox");
+    get(".status small").textContent = show ? "Inbox preview · Nothing saved" : "Local preview";
+  }
+  function draw() {
+    const line = samples[step]!;
+    keys.forEach((key, i) =>
+      key.classList.toggle("down", elapsed >= 180 + i * 135 && elapsed < 840 + i * 70),
+    );
+    const text = line.slice(0, Math.max(0, Math.floor((elapsed - 1050) / 78)));
+    if (input.value !== text) {
+      input.value = text;
+      parse(text);
+      input.scrollTop = input.scrollHeight;
+    }
+    inbox(elapsed >= 5100);
+  }
+  function loop(now: number) {
+    if (!last || now - last >= 40) {
+      elapsed += last ? now - last : 0;
+      last = now;
+      if (elapsed >= duration) {
+        step = (step + 1) % samples.length;
+        elapsed = 0;
+      }
+      draw();
+    }
+    frame = requestAnimationFrame(loop);
+  }
+  function sync() {
+    cancelAnimationFrame(frame);
+    last = 0;
+    const running =
+      visible &&
+      !paused &&
+      !manual &&
+      !reduce.matches &&
+      !document.hidden &&
+      !document.querySelector("#trailer-dialog[open]");
+    stage.classList.toggle("running", running);
+    play.hidden = manual || reduce.matches;
+    play.setAttribute("aria-label", (paused ? "Resume" : "Pause") + " Quick Capture demo");
+    get("#qc-play path").setAttribute("d", paused ? "M7 4L20 12L7 20Z" : pauseIcon);
+    if (running) frame = requestAnimationFrame(loop);
+  }
+  function edit() {
+    if (manual) return;
+    manual = true;
+    keys.forEach((key) => key.classList.remove("down"));
+    inbox(false);
+    sync();
+    tryIt.textContent = reduce.matches ? "Reset example" : "Replay demo";
+    chips.setAttribute("aria-live", "polite");
+    get(".status small").textContent = "Preview only · Nothing saved";
+    parse(input.value);
+  }
+  function reset() {
+    manual = paused = false;
+    chips.removeAttribute("aria-live");
+    inbox(false);
+    tryIt.textContent = "Try it yourself ↗";
+    elapsed = step = 0;
+    input.value = samples[0]!;
+    parse(input.value);
+    keys.forEach((key) => key.classList.remove("down"));
+    get(".status small").textContent = "Local preview";
+    sync();
+  }
+  input.onfocus = edit;
+  input.oninput = () => {
+    edit();
+    parse(input.value);
+  };
+  input.onkeydown = (e) => {
+    if (e.key === "Enter" && !e.isComposing && !save.disabled) {
+      e.preventDefault();
+      save.focus();
+      inbox(true);
+    }
+  };
+  save.onclick = () => {
+    const wasSent = !receipt.hidden;
+    edit();
+    inbox(!wasSent);
+    if (wasSent) input.focus();
+  };
+  tryIt.hidden = false;
+  tryIt.onclick = () => {
+    if (manual) reset();
+    else {
+      edit();
+      input.focus();
+      input.select();
+    }
+  };
+  play.onclick = () => {
+    paused = !paused;
+    sync();
+  };
+  new IntersectionObserver(
+    ([entry]) => {
+      visible = entry!.intersectionRatio >= 0.3;
+      sync();
+    },
+    { threshold: 0.3 },
+  ).observe(stage);
+  document.addEventListener("visibilitychange", sync);
+  document.addEventListener("dewdrop:trailer", sync);
+  reduce.addEventListener("change", () => (manual ? sync() : reset()));
+  reset();
+</script>
+<style>
+  .capture-wrap {
+    padding-top: clamp(32px, 5vw, 72px);
+    margin-bottom: calc(20px - clamp(32px, 5vw, 72px));
+  }
+  #features {
+    position: relative;
+    isolation: isolate;
+    overflow: clip;
+    border-radius: 30px;
+    padding: 0;
+    display: grid;
+    grid-template-columns: 44% 56%;
+    align-items: center;
+    color: #102f29;
+    background: linear-gradient(114deg, #f5fbf2, #dff3e8 43%, #8acbb4 75%, #358775);
+  }
+  .stream {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    z-index: -1;
+    mask-image: linear-gradient(100deg, transparent 25%, black 74%);
+  }
+  .copy {
+    padding: 48px 0 48px 14%;
+  }
+  .eyebrow,
+  .actions,
+  .keys,
+  .bar,
+  #qc-chips,
+  .status,
+  button:not([hidden]) {
+    display: flex;
+    align-items: center;
+  }
+  .eyebrow {
+    gap: 7px;
+    font-weight: 650;
+    letter-spacing: 0.16em;
+    text-transform: uppercase;
+    color: #295e50;
+    font-size: 11px;
+  }
+  .eyebrow svg,
+  button svg {
+    width: 17px;
+    height: 17px;
+    fill: currentColor;
+  }
+  #ch-capture-title {
+    color: inherit;
+    font-size: clamp(40px, 4.7vw, 64px);
+    line-height: 1.01;
+    letter-spacing: -0.065em;
+    font-weight: 650;
+    margin: 22px 0 18px;
+    scroll-margin-top: 184px;
+  }
+  #ch-capture-title em {
+    display: block;
+    color: #236d58;
+    letter-spacing: -0.05em;
+  }
+  p {
+    font-size: 16px;
+    line-height: 1.5;
+    margin: 0;
+    max-width: 41ch;
+    color: #284b41;
+    text-wrap: pretty;
+  }
+  .actions {
+    margin-top: 26px;
+    gap: 10px;
+  }
+  button {
+    justify-content: center;
+    cursor: pointer;
+    font: inherit;
+    font-size: 14px;
+    font-weight: 600;
+    border: 0;
+    padding: 0;
+    border-radius: 40px;
+    background: #174b40;
+    color: white;
+  }
+  button:hover {
+    filter: brightness(1.12);
+  }
+  button:focus-visible {
+    outline: 3px solid #163f38;
+    outline-offset: 3px;
+  }
+  #qc-try {
+    padding: 0 20px;
+    height: 42px;
+    gap: 12px;
+  }
+  #qc-try span {
+    font-size: 18px;
+  }
+  #qc-play {
+    width: 42px;
+    height: 42px;
+    color: #174b40;
+    background: #ffffffa6;
+    border: 1px solid #174b4033;
+  }
+  .stage {
+    margin: 0 9% 0 7%;
+    position: relative;
+    container-type: inline-size;
+    padding: 36px 0 12px;
+  }
+  .keys {
+    justify-content: center;
+    gap: 4%;
+    perspective: 720px;
+    margin-bottom: 10%;
+    user-select: none;
+  }
+  kbd {
+    width: 23%;
+    height: 17cqw;
+    position: relative;
+    border-radius: 3.6cqw;
+    background: linear-gradient(110deg, #f1f7f6, #9fb9b1 54%, #d6e5e0 96%);
+    box-shadow:
+      0 1px 1px #67877f,
+      0 2px 0 #fff7,
+      0 2.2cqw 3.8cqw -1cqw #073c3099;
+    transform: rotateX(22deg);
+    color: #173630;
+  }
+  kbd:nth-child(2) {
+    width: 27%;
+  }
+  kbd span {
+    display: grid;
+    place-items: center;
+    position: absolute;
+    inset: -1% 5% 15%;
+    border-radius: 3cqw;
+    background: linear-gradient(#fff, #edf3f0);
+    box-shadow:
+      inset 0 1px 3px white,
+      0 1px 2px #274c4338;
+    font:
+      600 5.3cqw/1 "Inter Variable",
+      sans-serif;
+    letter-spacing: -0.05em;
+  }
+  kbd:last-child {
+    width: 19%;
+    background: linear-gradient(120deg, #43967c, #08382e 52%, #247863);
+    color: white;
+  }
+  kbd:last-child span {
+    background: linear-gradient(140deg, #499e85, #135846);
+    box-shadow:
+      inset 0 1px 2px #fff9,
+      0 1px 3px #00291a55;
+  }
+  kbd.down {
+    translate: 0 1.6cqw;
+    box-shadow:
+      0 0 0 3px #e5ffef88,
+      0 1cqw 2cqw #115f4c42;
+  }
+  kbd.down span {
+    bottom: 6%;
+    top: 9%;
+  }
+  .sheet {
+    background: linear-gradient(135deg, #fffffffa, #f5fff9e6);
+    backdrop-filter: blur(20px);
+    border: 1px solid white;
+    border-radius: 21px;
+    padding: 0 4%;
+    box-shadow:
+      0 0 0 5px #ffffff45,
+      0 18px 36px #063c3433,
+      0 2px 5px #043c3533;
+  }
+  .bar {
+    gap: 10px;
+    min-height: 72px;
+    border-bottom: 1px solid #1938301c;
+  }
+  textarea,
+  .receipt {
+    flex: 1;
+    min-width: 0;
+  }
+  textarea {
+    resize: none;
+    field-sizing: content;
+    max-height: 4em;
+    font:
+      500 clamp(13px, 3.25cqw, 16px)/1.4 "Segoe UI",
+      sans-serif;
+    color: #122c24;
+    background: none;
+    border: 0;
+    padding: 8px 0;
+  }
+  textarea:focus-visible {
+    outline: 0;
+    box-shadow: 0 2px #2c705c;
+  }
+  #qc-save {
+    width: 35px;
+    height: 35px;
+    background: #286b59;
+    border-radius: 11px;
+  }
+  #qc-save:disabled {
+    opacity: 0.55;
+    cursor: default;
+  }
+  #qc-save svg {
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 2;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+  }
+  .receipt small {
+    font-size: 11px;
+    color: #286b59;
+    font-weight: 600;
+  }
+  .receipt strong {
+    display: block;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    font-size: 16px;
+  }
+  #qc-chips {
+    min-height: 58px;
+    gap: 5px;
+    flex-wrap: wrap;
+    padding: 9px 0;
+  }
+  #qc-chips:empty:before {
+    content: "Inbox · No date or priority";
+    color: #49655c;
+    font-size: 12px;
+  }
+  #qc-chips :global(span) {
+    font-size: clamp(11px, 2.7cqw, 13px);
+    background: #e0efe8;
+    color: #205847;
+    border-radius: 20px;
+    padding: 5px 9px;
+    font-weight: 550;
+    overflow-wrap: anywhere;
+  }
+  #qc-chips :global(.tag) {
+    color: #564785;
+    background: #eee8fd;
+  }
+  #qc-chips :global(.level) {
+    color: #8c3c22;
+    background: #ffebde;
+  }
+  .status {
+    justify-content: center;
+    margin-top: 19px;
+    gap: 7px;
+    color: #0e362e;
+  }
+  .status small {
+    font-size: 12px;
+    font-weight: 550;
+    background: #f4fff3bf;
+    padding: 4px 11px;
+    border-radius: 14px;
+  }
+  .status small:before {
+    content: "";
+    display: inline-block;
+    border-radius: 50%;
+    width: 6px;
+    height: 6px;
+    background: #24785e;
+    vertical-align: middle;
+    margin-right: 7px;
+  }
+  @media (prefers-reduced-motion: no-preference) {
+    kbd,
+    kbd span {
+      transition: all 0.2s cubic-bezier(0.22, 1.2, 0.3, 1);
+    }
+    .stream {
+      animation: drift 10s ease-in-out infinite alternate paused;
+    }
+    .running .stream {
+      animation-play-state: running;
+    }
+    #qc-chips :global(span) {
+      animation: pop 0.33s cubic-bezier(0.17, 1.4, 0.33, 1);
+    }
+    .sent .sheet {
+      animation: deliver 0.62s cubic-bezier(0.21, 1, 0.32, 1);
+    }
+    .receipt:not([hidden]) {
+      animation: pop 0.5s ease-out;
+    }
+  }
+  @keyframes pop {
+    from {
+      opacity: 0;
+      transform: translateY(6px) scale(0.91);
+    }
+  }
+  @keyframes deliver {
+    0% {
+      transform: perspective(750px) rotateX(0);
+    }
+    35% {
+      transform: perspective(750px) rotateX(-12deg) translateY(-8px) scale(0.96);
+    }
+  }
+  @keyframes drift {
+    to {
+      transform: scale(1.15) translateY(-4%);
+    }
+  }
+  @media (max-width: 970px) {
+    .copy {
+      padding-left: 9%;
+    }
+    p {
+      font-size: 15px;
+    }
+    .stage {
+      margin-inline: 6%;
+    }
+  }
+  @media (max-width: 810px) {
+    #features {
+      grid-template-columns: 1fr;
+      background: linear-gradient(145deg, #f5fbf2, #dff3e8 43%, #8acbb4 85%, #358775);
+    }
+    .copy {
+      padding: 28px 6% 0;
+    }
+    #ch-capture-title {
+      font-size: clamp(34px, 8vw, 46px);
+      margin: 14px 0;
+      text-wrap: balance;
+    }
+    #ch-capture-title em {
+      display: inline;
+    }
+    p {
+      max-width: 52ch;
+    }
+    .actions {
+      margin-top: 16px;
+    }
+    .stage {
+      width: min(87%, 480px);
+      margin: auto;
+      padding: 30px 0 20px;
+    }
+    .stream {
+      mask-image: linear-gradient(transparent 23%, black 85%);
+    }
+  }
+  @container (max-width:410px) {
+    .bar {
+      gap: 5px;
+      min-height: 70px;
+    }
+    #qc-chips {
+      gap: 4px;
+      min-height: 52px;
+    }
+    #qc-chips :global(span) {
+      font-size: 11px;
+      padding: 5px 6px;
+    }
+    #qc-save {
+      width: 30px;
+      height: 30px;
+    }
+    .sheet {
+      border-radius: 16px;
+      padding-inline: 3%;
+    }
+  }
+</style>
