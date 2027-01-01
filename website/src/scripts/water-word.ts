@@ -1,7 +1,7 @@
 import { clamp } from "./motion-core";
 import { required } from "./required";
 
-type Ring = { x: number; start: number; strength: number };
+import { pool, type Impact } from "./pool";
 const width = 1500,
   height = 435,
   line = 299;
@@ -27,7 +27,12 @@ export function waterWord(canvas: HTMLCanvasElement) {
     lastX = -100,
     dropIndex = 0;
   let pending = 3.2;
-  const rings: Ring[] = [];
+  const water = pool(width, height, line);
+  if (!water) return;
+  const render = water;
+  const rings: Impact[] = [];
+  const offsets = new Float32Array(width);
+  let mask: Uint8ClampedArray;
   const letters = Array.from(word, () => ({ x: 0, lift: 0, speed: 0 }));
   let font = "",
     base: CanvasGradient;
@@ -53,6 +58,17 @@ export function waterWord(canvas: HTMLCanvasElement) {
       letter.x = x;
       x += advances[i];
     });
+    // Cache the lettering at design resolution, avoiding GPU readback during animation.
+    const template = document.createElement("canvas");
+    template.width = width;
+    template.height = height;
+    const stamp = template.getContext("2d");
+    if (!stamp) return;
+    stamp.font = font;
+    stamp.filter = "blur(3px)";
+    letters.forEach((letter, i) => stamp.fillText(word[i], letter.x, line));
+    mask = stamp.getImageData(0, 0, width, height).data;
+    render.resize(ratio);
     base = ink.createLinearGradient(0, 44, 0, line + 40);
     base.addColorStop(0, "#f3fff4");
     base.addColorStop(0.53, "#beffdd");
@@ -60,12 +76,12 @@ export function waterWord(canvas: HTMLCanvasElement) {
     paint(0);
     canvas.parentElement?.classList.add("ready");
   }
-  function hit(x: number, strength: number) {
-    rings.push({ x, start: time, strength });
-    if (rings.length > 10) rings.shift();
+  function hit(x: number, strength: number, z = 42) {
+    rings.push({ x, z, start: time, strength });
+    if (rings.length > 6) rings.shift();
     letters.forEach((letter, i) => {
       const distance = Math.abs((letter.x + (letters[i + 1]?.x ?? 1390)) / 2 - x);
-      letter.speed = Math.min(370, letter.speed + strength * 255 * Math.exp(-distance / 172));
+      letter.speed = Math.min(370, letter.speed + strength * 94 * Math.exp(-distance / 172));
     });
   }
   function orb(x: number, y: number, r: number, stretch = 1) {
@@ -101,7 +117,12 @@ export function waterWord(canvas: HTMLCanvasElement) {
       const rise = p === 1 ? 0 : Math.exp(-6 * p) * Math.cos(8 * p);
       letter.speed += (-144 * letter.lift - 10 * letter.speed) * dt;
       letter.lift += letter.speed * dt;
-      const buoyancy = still ? 0 : 4 * Math.sin(t * 1.65 - i * 0.85) - letter.lift;
+      const buoyancy = still ? 0 : 1.8 * Math.sin(t * 1.25 - i * 0.85) - letter.lift;
+      offsets.fill(
+        rise * 270 + buoyancy,
+        Math.round(letter.x),
+        Math.round(letters[i + 1]?.x ?? width),
+      );
       ink.fillText(word[i], letter.x, line + rise * 270 + buoyancy);
     });
     ink.globalCompositeOperation = "source-atop";
@@ -114,81 +135,47 @@ export function waterWord(canvas: HTMLCanvasElement) {
     ink.fillRect(0, 0, width, height);
     ink.globalCompositeOperation = "source-over";
     c.drawImage(type, 0, 0, width, height);
-    // Clip the letter bases and sample the same moving glyphs upside down below the crest.
-    const surface = (x: number) => {
-      let y = line - 5 + 12 * Math.sin(x * 0.0045 + t * 0.98) + 6 * Math.sin(x * 0.009 - t * 0.73);
-      for (const ring of rings) {
-        const age = t - ring.start;
-        const offset = Math.abs(x - ring.x) - age * 385;
-        y +=
-          ring.strength *
-          19 *
-          Math.exp(-age * 1.85 - (offset * offset) / 17500) *
-          Math.sin(offset * 0.044);
-      }
-      return y;
-    };
-    c.save();
-    c.beginPath();
-    c.moveTo(0, height);
-    for (let x = 0; x <= width; x += 5) c.lineTo(x, surface(x));
-    c.lineTo(width, height);
-    c.closePath();
-    c.clip();
-    const sea = c.createLinearGradient(0, line - 26, 0, height);
-    sea.addColorStop(0, "#4da68f");
-    sea.addColorStop(0.24, "#21665d");
-    sea.addColorStop(1, "#082528");
-    c.fillStyle = sea;
-    c.fillRect(0, 0, width, height);
-    for (let y = line - 48; y < height; y += 2) {
-      const depth = clamp((y - line) / 140);
-      const glide =
-        Math.sin(y * 0.41 + t * 2.6) * (0.22 + depth) * 25 + Math.cos(y * 0.98 - t * 2) * 7;
-      const source = line - Math.abs(y - line) * 1.34 + Math.sin(y * 0.36 + t * 1.8) * 7;
-      c.globalAlpha = 0.42 * (1 - depth) ** 1.7;
-      c.drawImage(type, 0, source * ratio, type.width, ratio * 3, glide, y, width, 2.25);
-    }
-    c.globalAlpha = 1;
-    for (let j = 0; j < 16; j++) {
-      c.beginPath();
-      for (let x = 0; x <= width; x += 5) {
-        const y = surface(x) + j * 9.5 + Math.sin(j * 0.6 + x * 0.01 + t) * j * 0.7;
-        c.lineTo(x, y);
-      }
-      c.strokeStyle = j === 0 ? "#defff2" : "rgba(170,255,219," + (0.34 - j * 0.018) + ")";
-      c.lineWidth = j === 0 ? 2 : 1;
-      c.stroke();
-    }
-    c.restore();
-    for (const ring of rings) {
-      const age = t - ring.start;
-      for (let i = 0; i < 3; i++) {
-        const p = clamp((age - i * 0.135) / 1.42);
-        if (!p || p >= 1) continue;
-        c.globalAlpha = (1 - p) ** 2;
-        c.beginPath();
-        c.ellipse(ring.x, line + 9, 260 * p, 65 * p, 0, 0, Math.PI * 2);
-        c.lineWidth = 2.5;
-        c.strokeStyle = "#d2ffeb";
-        c.stroke();
-      }
-      c.globalAlpha = 1;
-      if (age < 0.82)
-        for (let i = 0; i < 9; i++) {
-          const d = age / (0.46 + (i % 4) * 0.1);
-          if (d < 1)
-            orb(
-              ring.x + (i - 4) * d * 40,
-              line - d * (1 - d) * (190 + (i % 3) * 113),
-              ring.strength * (1 - d) * ((i % 4) + 4),
-            );
-        }
-    }
+    render.draw(c, t, rings, mask, offsets);
     if (still) return;
+    for (const ring of rings) {
+      if (ring.strength < 0.6) continue;
+      const age = t - ring.start;
+      const y = line + ring.z / 4.9;
+      const force = ring.strength;
+      // A short returning column breaks into droplets with individual flight times.
+      if (age < 0.38) {
+        const pulse = Math.sin((Math.PI * age) / 0.38) ** 2;
+        const h = force * 32 * pulse;
+        const lip = c.createLinearGradient(ring.x - 18, y, ring.x + 18, y);
+        lip.addColorStop(0, "#5ac4b700");
+        lip.addColorStop(0.4, "#a8ffecbe");
+        lip.addColorStop(0.58, "#18645ebe");
+        lip.addColorStop(1, "#88e7d500");
+        c.beginPath();
+        c.moveTo(ring.x - 27, y);
+        c.bezierCurveTo(ring.x - 2, y, ring.x - 8, y - h, ring.x, y - h);
+        c.bezierCurveTo(ring.x + 7, y - h, ring.x + 3, y, ring.x + 27, y);
+        c.fillStyle = lip;
+        c.fill();
+      }
+      for (let i = 0; i < 12; i++) {
+        const seed = i * 17.34 + ring.x * 0.071;
+        const flight = age - 0.045 * (1 + Math.sin(seed));
+        const vy = force * (145 + Math.cos(seed * 4) * 94 + (i === 0 ? 165 : 0));
+        const lift = flight * (vy - 580 * flight);
+        if (flight < 0 || lift <= 0) continue;
+        const vx = i === 0 ? 9 : Math.sin(seed) * 211;
+        orb(
+          ring.x + vx * flight,
+          y - lift,
+          force * (i === 0 ? 4.6 : 1.9 + Math.sin(seed * 6)),
+          1 + Math.abs(vy - 1160 * flight) * 0.001,
+        );
+      }
+    }
     const x = targets[dropIndex] * width;
-    const fall = clamp(1 - (pending - t) / 1.08);
-    if (fall > 0) orb(x, -22 + (line + 20) * fall * fall, 14, 1 + 0.46 * fall);
+    const fall = clamp(1 - (pending - t) / 0.82);
+    if (fall > 0) orb(x, -16 + (line + 24) * fall * fall, 8.8, 1 + 0.27 * fall);
   }
   function tick(now: number) {
     frame = 0;
@@ -206,7 +193,7 @@ export function waterWord(canvas: HTMLCanvasElement) {
     if (time >= pending) {
       hit(targets[dropIndex] * width, 1);
       dropIndex = (dropIndex + 1) % targets.length;
-      pending = time + 4.4;
+      pending = time + 3.6 + 0.85 * Math.sin(dropIndex * 4.13);
     }
     while (rings.length && time - rings[0].start > 1.9) rings.shift();
     paint(dt);
@@ -229,11 +216,11 @@ export function waterWord(canvas: HTMLCanvasElement) {
     if (paused || reduced.matches) return;
     const box = canvas.getBoundingClientRect();
     const x = ((event.clientX - box.left) * width) / box.width;
-    if (event.type === "pointermove" && (time - lastHit < 0.105 || Math.abs(x - lastX) < 38))
-      return;
+    if (event.type === "pointermove" && (time - lastHit < 0.14 || Math.abs(x - lastX) < 38)) return;
     lastHit = time;
     lastX = x;
-    hit(x, event.type === "pointerdown" ? 1.24 : 0.52);
+    const y = clamp(((event.clientY - box.top) * height) / box.height - line, 9, 120);
+    hit(x, event.type === "pointerdown" ? 1.08 : 0.32, y * (4.9 - 0.009 * y));
   }
   canvas.addEventListener("pointermove", splash);
   canvas.addEventListener("pointerdown", splash);

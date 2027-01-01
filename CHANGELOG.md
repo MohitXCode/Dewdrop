@@ -9,7 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
-- Animated the website footer wordmark with interactive ripples, reflected lettering and a pause control. Reduced motion shows a still version.
+- Animated the website footer with moving water, reflections that follow the waves, interactive splashes and a pause control. Reduced motion shows a still version.
 
 - Linked six website features with scroll-driven chapter transitions and direct navigation, redesigned the searchable FAQ and added a wave animation to the homepage footer.
 
