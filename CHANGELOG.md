@@ -9,6 +9,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- Moved website logo rendering to a worker on browsers with OffscreenCanvas support to keep the page responsive during WebGL startup.
+
 - Reduced website startup work by deferring offscreen scenery, sharing wave gradients, preloading the main font and skipping the 3D bundle when WebGL is unavailable.
 
 - Added opt-in Microsoft Clarity to the website with masked demos and separate Microsoft Store, EXE and MSI click counts. The desktop app remains telemetry-free.

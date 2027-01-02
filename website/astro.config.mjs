@@ -7,6 +7,7 @@ export default defineConfig({
   site: "https://mohitxcode.github.io",
   base: "/Dewdrop",
   output: "static",
+  vite: { worker: { format: "es" } },
   integrations: [
     sitemap(),
     {
