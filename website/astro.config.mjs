@@ -1,3 +1,4 @@
+import { URL } from "node:url";
 import { copyFile } from "node:fs/promises";
 import { defineConfig } from "astro/config";
 import sitemap from "@astrojs/sitemap";
