@@ -7,13 +7,14 @@ import {
 
 // Keep the SVG visible while expensive GPU setup yields to input and paint.
 function yieldToBrowser() {
-  const scheduler = (window as Window & { scheduler?: { yield?: () => Promise<void> } }).scheduler;
+  const scheduler = (
+    globalThis as typeof globalThis & { scheduler?: { yield?: () => Promise<void> } }
+  ).scheduler;
   return scheduler?.yield?.() ?? new Promise<void>((resolve) => setTimeout(resolve, 0));
 }
 
 export async function mountLogo(
-  host: HTMLElement,
-  canvas: HTMLCanvasElement,
+  canvas: HTMLCanvasElement | OffscreenCanvas,
   context: WebGL2RenderingContext,
 ) {
   await yieldToBrowser();
@@ -32,10 +33,7 @@ export async function mountLogo(
   await yieldToBrowser();
   await renderer.compileAsync(scene, camera);
   if (context.isContextLost()) return;
-  host.append(canvas);
-  canvas.addEventListener("webglcontextlost", () => canvas.remove());
   return (phase: number) => {
-    if (!canvas.isConnected) return;
     mark.rotation.set(
       0.14 * Math.cos(phase),
       -0.33 + 0.48 * Math.sin(phase),

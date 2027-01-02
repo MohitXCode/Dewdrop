@@ -4,7 +4,7 @@ Dewdrop uses fast, isolated tests at each architectural boundary.
 
 ## Website performance checks
 
-Run the production browser suite to verify the WebGL fallback and landscape startup. Compare mobile and desktop PageSpeed reports on the deployed homepage, including blocking time and layout shift. Test the preview, skipped trailer, section links, reduced motion and scroll transitions before publishing.
+Run the production browser suite to verify the WebGL fallback and landscape startup. For the 3D logo, use `?d3review=1` to skip the trailer and compare main-thread long tasks with software WebGL enabled. Check that the canvas animates and that the SVG remains visible if WebGL is unavailable. Compare mobile and desktop PageSpeed reports on the deployed homepage, including blocking time and layout shift. Test the preview, skipped trailer, section links, reduced motion and scroll transitions before publishing.
 
 ## Test Layers
 
