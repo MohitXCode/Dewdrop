@@ -50,6 +50,7 @@ flowchart LR
    - Re-encodes images (WebP/PNG) to strip EXIF/GPS metadata and normalize orientation, deduplicating by SHA-256.
 4. **External Network Connections:**
    - The desktop app makes **zero** outbound network requests during normal operation (no telemetry, crash reporting, cloud sync, or auto-update checks).
+   - Only the production website can load Microsoft Clarity after opt-in. Mask editable demo surfaces, keep user-entered text out of HTML attributes, and send only fixed download event names.
    - Google Search Console ownership for the website uses a public HTML file under `website/public/`. Preserve its name and contents across deployments. It runs no scripts and collects no visitor data.
    - The static product website (`website/`) is hosted separately on GitHub Pages; releases are distributed manually via GitHub Releases.
 

@@ -46,6 +46,7 @@ const base = import.meta.env.BASE_URL.replace(/\/?$/, "/");
 
   <div class="container footer-bottom">
     <p>© 2026 {SITE.creator} · <a href={SITE.licenseUrl} target="_blank" rel="noopener noreferrer">MIT License</a></p>
+    <button id="analytics-settings" type="button" aria-controls="analytics-choice" hidden>Analytics settings</button>
     <p>Version {SITE.version}</p>
   </div>
   {Astro.url.pathname.replace(/\/$/,"")===base.replace(/\/$/,"")&&(
@@ -145,6 +146,15 @@ const base = import.meta.env.BASE_URL.replace(/\/?$/, "/");
     margin: 0;
   }
 
+  #analytics-settings {
+    background: transparent;
+    border: none;
+    padding: 0;
+    font: inherit;
+    cursor: pointer;
+  }
+
+  #analytics-settings,
   .footer-bottom a {
     color: var(--link-blue);
     text-decoration: underline;

@@ -5,7 +5,7 @@ import Mark from "./Mark.astro";
 import { DEWDROP_THEMES } from "../data/site";
 ---
 
-<section class="section demo-section" id="demo" aria-labelledby="demo-title">
+<section class="section demo-section" id="demo" data-clarity-mask="true" aria-labelledby="demo-title">
   <div class="container cinema">
   <div class="demo-grid">
     <Daylight/>
@@ -326,10 +326,7 @@ import { DEWDROP_THEMES } from "../data/site";
       const chk = document.createElement("button");
       chk.type = "button";
       chk.className = "dw-check";
-      chk.setAttribute(
-        "aria-label",
-        task.done ? `Mark ${task.title} incomplete` : `Complete ${task.title}`,
-      );
+
       chk.textContent = task.done ? "✓" : "";
       chk.addEventListener("click", () => {
         task.done = !task.done;
@@ -370,7 +367,7 @@ import { DEWDROP_THEMES } from "../data/site";
       const editBtn = document.createElement("button");
       editBtn.type = "button";
       editBtn.className = "dw-mini-btn";
-      editBtn.setAttribute("aria-label", `Edit ${task.title}`);
+      editBtn.setAttribute("aria-label", "Edit");
       editBtn.append(actionIcon("M15 5l4 4M4 20l4-1 13-13-4-4L4 15Z"));
       editBtn.addEventListener("click", () => {
         const input = document.createElement("input");
@@ -400,7 +397,7 @@ import { DEWDROP_THEMES } from "../data/site";
       const delBtn = document.createElement("button");
       delBtn.type = "button";
       delBtn.className = "dw-mini-btn";
-      delBtn.setAttribute("aria-label", `Delete ${task.title}`);
+      delBtn.setAttribute("aria-label", "Delete");
       delBtn.append(actionIcon("M3 6h18M9 6V3h6v3M6 6l1 15h10l1-15M10 10v7m4-7v7"));
       delBtn.addEventListener("click", () => {
         const idx = tasks.findIndex((t) => t.id === task.id);
@@ -413,6 +410,13 @@ import { DEWDROP_THEMES } from "../data/site";
         }
       });
 
+      // Keep the task name in masked text nodes, never in recorded attributes.
+      titleSpan.id = "demo-task-title-" + index;
+      for (const [action, button] of [chk, editBtn, delBtn].entries()) {
+        button.id = "demo-action-" + index + "-" + action;
+        button.setAttribute("aria-labelledby", button.id + " " + titleSpan.id);
+      }
+      chk.setAttribute("aria-label", task.done ? "Mark incomplete" : "Complete");
       actions.append(editBtn, delBtn);
       li.append(chk, body, actions);
       listEl.appendChild(li);

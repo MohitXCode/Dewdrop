@@ -9,6 +9,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- Added opt-in Microsoft Clarity to the website with masked demos and separate Microsoft Store, EXE and MSI click counts. The desktop app remains telemetry-free.
+
 - Clarified the website’s Windows app description, linked the official downloads in structured data and added a plain-text product guide for readers and crawlers.
 
 - Added a static Google Search Console verification file to the website without adding visitor tracking.
