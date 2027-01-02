@@ -108,7 +108,6 @@ const mountains = [
     height: 100%;
   }
   .vista {
-    content-visibility: auto;
     overflow: hidden;
     color: color-mix(in srgb, var(--tone) 63%, #001c20);
     background:
@@ -294,8 +293,13 @@ const mountains = [
     }
   }
   /* Avoid allocating paused animations until the landscape approaches the viewport. */
-  .vista:not(.prepared) * {
-    animation: none !important;
+  @media (scripting: enabled) {
+    .vista:not(.prepared) {
+      content-visibility: hidden;
+    }
+    .vista:not(.prepared) * {
+      animation: none !important;
+    }
   }
   @keyframes soar {
     to {
