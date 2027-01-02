@@ -7,7 +7,7 @@ const base = import.meta.env.BASE_URL.replace(/\/?$/, "/");
 
 <BaseLayout
   title={`Installation — ${SITE.name}`}
-  description={`How to choose, verify, and install Dewdrop ${SITE.versionLabel} on Windows 10 and Windows 11.`}
+  description="Install Dewdrop on Windows 10 or 11 from the Microsoft Store or GitHub. Choose an EXE or MSI, verify its SHA-256 checksum, and back up your tasks."
   canonicalPath="installation/"
 >
   <section class="section band-white page-doc">
@@ -50,6 +50,8 @@ const base = import.meta.env.BASE_URL.replace(/\/?$/, "/");
             <a class="gallery-link" href={SITE.releasesUrl} target="_blank" rel="noopener noreferrer">
               Previous releases
             </a>
+            {" · "}
+            <a class="gallery-link" href={base + "trailer/"}>Watch trailer</a>
           </p>
         </article>
 

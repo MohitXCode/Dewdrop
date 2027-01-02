@@ -23,37 +23,44 @@ const canonicalUrl = new URL(cleanPath, SITE.url).toString();
 const ogImageUrl = new URL("brand/social-preview.png", SITE.url).toString();
 
 const appId = SITE.url + "#app";
+const isGuide = cleanPath === "installation/";
 const structuredData = cleanPath ? {
   "@context": "https://schema.org",
-  "@type": "WebPage",
+  "@type": isGuide ? "Article" : "WebPage",
+  ...(isGuide && {
+    headline: "Getting Dewdrop on Windows.",
+    image: ogImageUrl,
+    author: { "@type": "Person", name: SITE.creator, url: SITE.repoUrl },
+    datePublished: "2026-12-20T23:10:39+05:30",
+    dateModified: "2027-01-02T20:23:00+05:30",
+    mainEntityOfPage: canonicalUrl,
+  }),
   name: title,
   description,
   url: canonicalUrl,
   about: { "@id": appId },
 } : {
   "@context": "https://schema.org",
-  "@type": "SoftwareApplication",
+  // The free desktop product has a real offer but no published reviews.
+  "@type": "Product",
   "@id": appId,
   name: SITE.name,
   alternateName: "Dewdrop – Desktop To-Do Widget",
   image: ogImageUrl,
   sameAs: [SITE.storeUrl, SITE.repoUrl],
-  installUrl: SITE.storeUrl,
-  downloadUrl: SITE.releaseExeUrl,
-  featureList: ["Desktop task lists", "Quick Capture", "Sticky notes", "Focus timer", "Offline storage"],
+  category: "Windows productivity software",
+  brand: { "@type": "Brand", name: SITE.name },
+  additionalProperty: [
+    { "@type": "PropertyValue", name: "Operating system", value: "Windows 10, Windows 11" },
+    { "@type": "PropertyValue", name: "Version", value: SITE.version },
+    { "@type": "PropertyValue", name: "License", value: SITE.license },
+  ],
   description: SITE.description,
-  applicationCategory: "ProductivityApplication",
-  operatingSystem: "Windows 10, Windows 11",
-  softwareVersion: SITE.version,
-  license: SITE.licenseUrl,
   url: SITE.url,
-  author: {
-    "@type": "Person",
-    name: SITE.creator,
-  },
   offers: {
     "@type": "Offer",
     url: SITE.storeUrl,
+    availability: "https://schema.org/InStock",
     price: "0",
     priceCurrency: "USD",
   },
@@ -66,6 +73,7 @@ const structuredData = cleanPath ? {
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <meta name="generator" content={Astro.generator} />
+    <slot name="styles" />
     <title>{title}</title>
     <meta name="description" content={description} />
     <link rel="canonical" href={canonicalUrl} />
@@ -73,7 +81,7 @@ const structuredData = cleanPath ? {
     <link rel="icon" type="image/png" sizes="32x32" href={`${base}brand/favicon-32.png`} />
     <link rel="apple-touch-icon" sizes="180x180" href={`${base}brand/apple-touch-icon.png`} />
 
-    <meta property="og:type" content="website" />
+    <meta property="og:type" content={isGuide ? "article" : "website"} />
     <meta property="og:site_name" content={SITE.name} />
     <meta property="og:title" content={title} />
     <meta property="og:description" content={description} />
@@ -115,11 +123,8 @@ const structuredData = cleanPath ? {
     <script>
       const els = document.querySelectorAll<HTMLElement>(".reveal");
       const show = (el: HTMLElement) => el.classList.add("is-visible");
-      els.forEach((el) => {
-        if (el.getBoundingClientRect().top < window.innerHeight * 1.05) {
-          show(el);
-        }
-      });
+      const fold = window.innerHeight * 1.05;
+      Array.from(els).filter((el) => el.getBoundingClientRect().top < fold).forEach(show);
       if ("IntersectionObserver" in window) {
         const io = new IntersectionObserver(
           (entries) => {
