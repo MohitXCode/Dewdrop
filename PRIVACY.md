@@ -2,6 +2,10 @@
 
 Dewdrop is designed to keep your tasks and preferences strictly on your own device.
 
+## Optional website analytics
+
+The separate [Dewdrop website](https://mohitxcode.github.io/Dewdrop/privacy/#website) loads Microsoft Clarity only after you opt in. Clarity uses analytics cookies for visits, approximate locations, referrers, heatmaps, session recordings and download clicks. The site masks interactive demo content and denies advertising storage. Your browser saves your choice locally. Select **Analytics settings** in the footer to change it. This does not affect the desktop application.
+
 ## Data Stored Locally
 
 Dewdrop stores the following information locally in a SQLite database (`dewdrop.db`) inside your operating system's application data directory:

@@ -1,0 +1,64 @@
+---
+const base = import.meta.env.BASE_URL.replace(/\/?$/, "/");
+---
+<section id="analytics-choice" aria-label="Website analytics" hidden>
+  <p>
+    Allow Microsoft Clarity cookies, heatmaps and session recordings to help us
+    understand visits and download clicks? <a href={base + "privacy/#website"}>Privacy details</a>
+  </p>
+  <p id="analytics-warning" hidden>Analytics is on. Declining reloads this page and resets the demo.</p>
+  <div>
+    <button type="button" id="analytics-no">Decline</button>
+    <button type="button" id="analytics-yes">Allow analytics</button>
+  </div>
+</section>
+
+<script>
+  import { SITE } from "../data/site";
+  import { setupClarity } from "../scripts/clarity";
+  const site = new URL(SITE.url);
+  if (location.origin === site.origin && location.pathname.startsWith(site.pathname)) {
+    setupClarity();
+  }
+</script>
+
+<style>
+  button {
+    background: transparent;
+    color: inherit;
+    padding: 0;
+    border: none;
+    font: inherit;
+    cursor: pointer;
+  }
+
+  #analytics-choice {
+    position: fixed;
+    z-index: 150;
+    left: 16px;
+    bottom: max(16px, env(safe-area-inset-bottom));
+    width: min(380px, calc(100vw - 32px));
+    max-height: 75vh;
+    overflow: auto;
+    padding: 16px;
+    border: 1px solid var(--border-subtle);
+    border-radius: 18px;
+    color: var(--text);
+    background: var(--bg);
+    box-shadow: 0 8px 40px #061c1826;
+    font-size: 14px;
+    line-height: 1.5;
+    text-align: left;
+  }
+  #analytics-choice p { margin: 0 0 12px; }
+  #analytics-choice a { color: inherit; text-decoration: underline; }
+  #analytics-choice div { display: flex; flex-wrap: wrap; gap: 8px; }
+  #analytics-choice button {
+    flex: 1 0 auto;
+    padding: 8px 12px;
+    border-radius: 24px;
+    border: 1px solid currentColor;
+    font-weight: 600;
+  }
+  #analytics-choice button:hover { background: color-mix(in srgb, currentColor 8%, transparent); }
+</style>

@@ -1,5 +1,6 @@
 ---
 import Navbar from "../components/Navbar.astro";
+import Analytics from "../components/Analytics.astro";
 import Footer from "../components/Footer.astro";
 import { SITE } from "../data/site";
 import "../styles/global.css";
@@ -109,6 +110,7 @@ const structuredData = cleanPath ? {
       <slot />
     </main>
     <Footer />
+    {cleanPath !== "404.html" && <Analytics />}
 
     <script>
       const els = document.querySelectorAll<HTMLElement>(".reveal");
