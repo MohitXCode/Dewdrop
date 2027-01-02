@@ -276,10 +276,11 @@ import { DEWDROP_THEMES } from "../data/site";
   const motion = matchMedia("(prefers-reduced-motion: reduce)");
   const prompts = demo.querySelectorAll<HTMLElement>(".prompts p");
   const wave = demo.querySelector<HTMLElement>(".pulse")!;
+  let waveMotion: Animation | undefined;
   const ripple = () => {
     if (motion.matches) return;
-    wave.getAnimations().forEach((a) => a.cancel());
-    wave.animate(
+    waveMotion?.cancel();
+    waveMotion = wave.animate(
       [
         { transform: "translate(-50%, -50%) rotate(-22deg) scaleY(.82) scale(.28)", opacity: 0 },
         { opacity: 1, offset: 0.32 },

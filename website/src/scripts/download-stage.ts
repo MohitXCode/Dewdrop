@@ -1,3 +1,4 @@
+import { loadLogo } from "./load-logo";
 import { required } from "./required";
 import { ioEase, seg, springEase } from "./motion-core";
 
@@ -118,9 +119,9 @@ export function downloadStage(el: HTMLElement, models: HTMLElement[]) {
     const observer = new IntersectionObserver(([entry]) => {
       if (!entry.isIntersecting) return;
       observer.disconnect();
-      import("./hero3d")
-        .then(({ mountLogo }) => {
-          renderMark = mountLogo(gem);
+      loadLogo(gem)
+        .then((render) => {
+          renderMark = render;
           renderMark?.(lastPhase);
         })
         .catch(() => gem.querySelector("canvas")?.remove());

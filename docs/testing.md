@@ -2,6 +2,10 @@
 
 Dewdrop uses fast, isolated tests at each architectural boundary.
 
+## Website performance checks
+
+Run the production browser suite to verify the WebGL fallback and landscape startup. Compare mobile and desktop PageSpeed reports on the deployed homepage, including blocking time and layout shift. Test the preview, skipped trailer, section links, reduced motion and scroll transitions before publishing.
+
 ## Test Layers
 
 | Layer                   | Tooling                               | Location                       | Scope                                                                                                                                                                                                                                                                |

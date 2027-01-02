@@ -292,6 +292,15 @@ const mountains = [
       animation-play-state: paused;
     }
   }
+  /* Avoid allocating paused animations until the landscape approaches the viewport. */
+  @media (scripting: enabled) {
+    .vista:not(.prepared) {
+      content-visibility: hidden;
+    }
+    .vista:not(.prepared) * {
+      animation: none !important;
+    }
+  }
   @keyframes soar {
     to {
       translate: 48px -27px;

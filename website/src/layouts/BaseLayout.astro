@@ -4,6 +4,7 @@ import Analytics from "../components/Analytics.astro";
 import Footer from "../components/Footer.astro";
 import { SITE } from "../data/site";
 import "../styles/global.css";
+import inter from "@fontsource-variable/inter/files/inter-latin-wght-normal.woff2?url";
 
 interface Props {
   title?: string;
@@ -74,6 +75,7 @@ const structuredData = cleanPath ? {
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <meta name="generator" content={Astro.generator} />
     <slot name="styles" />
+    <link rel="preload" href={inter} as="font" type="font/woff2" crossorigin="anonymous" />
     <title>{title}</title>
     <meta name="description" content={description} />
     <link rel="canonical" href={canonicalUrl} />
@@ -123,8 +125,6 @@ const structuredData = cleanPath ? {
     <script>
       const els = document.querySelectorAll<HTMLElement>(".reveal");
       const show = (el: HTMLElement) => el.classList.add("is-visible");
-      const fold = window.innerHeight * 1.05;
-      Array.from(els).filter((el) => el.getBoundingClientRect().top < fold).forEach(show);
       if ("IntersectionObserver" in window) {
         const io = new IntersectionObserver(
           (entries) => {
@@ -137,9 +137,7 @@ const structuredData = cleanPath ? {
           },
           { threshold: 0.05, rootMargin: "0px 0px -16px 0px" }
         );
-        els.forEach((el) => {
-          if (!el.classList.contains("is-visible")) io.observe(el);
-        });
+        els.forEach((el) => io.observe(el));
       } else {
         els.forEach(show);
       }
