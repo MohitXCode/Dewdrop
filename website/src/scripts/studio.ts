@@ -1,3 +1,4 @@
+import { loadLogo } from "./load-logo";
 import { required } from "./required";
 import { downloadStage, sceneLength } from "./download-stage";
 import { springEase, seg, ioEase } from "./motion-core";
@@ -171,9 +172,9 @@ if (!flat && !reduced.matches) {
     near.disconnect();
     document.removeEventListener("dewdrop:preview", prepare);
     reduced.removeEventListener("change", prepare);
-    import("./hero3d")
-      .then(({ mountLogo }) => {
-        renderLogo = mountLogo(required("#sculpture"));
+    loadLogo(required("#sculpture"))
+      .then((render) => {
+        renderLogo = render;
         renderLogo?.(0);
       })
       .catch(() => poster.classList.remove("is-enhanced"));

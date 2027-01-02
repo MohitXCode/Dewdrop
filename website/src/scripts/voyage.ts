@@ -11,12 +11,13 @@ export function mountVoyage() {
   const counter = required(".reel-index span", root);
   const reduced = matchMedia("(prefers-reduced-motion: reduce)");
   const canvas = required("canvas", root) as HTMLCanvasElement;
-  const ctx = canvas.getContext("2d");
+  let ctx: CanvasRenderingContext2D | null = null;
   const colors = tabs.map((tab) => tab.style.getPropertyValue("--tone").trim());
   let queued = 0,
     previous = -1,
-    lastPaint = -100;
+    lastPaint = Number.NEGATIVE_INFINITY;
   function trace(progress: number) {
+    ctx ??= canvas.getContext("2d");
     if (!ctx) return;
     const w = canvas.width,
       h = canvas.height;
@@ -109,9 +110,14 @@ export function mountVoyage() {
     queued = 0;
     const height = innerHeight;
     const area = root.getBoundingClientRect();
-    if ((area.bottom < 0 || area.top > height) && previous !== -1) return;
+    if (area.bottom < -height || area.top > height * 2) return;
+    if (!Number.isFinite(lastPaint)) {
+      canvas.width = Math.min(innerWidth, 2200);
+      canvas.height = Math.round((height * canvas.width) / innerWidth);
+    }
     const center = (height + 134) / 2;
     const positions = sections.map((slot) => slot.getBoundingClientRect());
+    const sizes = frames.map((el) => el.offsetHeight);
     let progress = 0;
     positions.forEach((box, i) => {
       if (i === 0) return;
@@ -137,7 +143,6 @@ export function mountVoyage() {
     );
     trace(progress);
     const desktop = innerWidth >= 960 && height >= 660;
-    const sizes = frames.map((el) => el.offsetHeight);
     frames.forEach((frame, i) => {
       const box = positions[i];
       const delta = box.top + box.height / 2 - center;
@@ -188,12 +193,10 @@ export function mountVoyage() {
     if (!queued) queued = requestAnimationFrame(draw);
   }
   function resize() {
-    canvas.width = Math.min(innerWidth, 2200);
-    canvas.height = Math.round((innerHeight * canvas.width) / innerWidth);
-    lastPaint = -100;
+    lastPaint = Number.NEGATIVE_INFINITY;
     queue();
   }
-  resize();
+  queue();
   addEventListener("resize", resize);
   addEventListener("scroll", queue, { passive: true });
   reduced.addEventListener("change", queue);

@@ -136,6 +136,12 @@ const initial = DEWDROP_BACKGROUNDS_12[0]!;
     visible = false,
     photo = "",
     request = 0;
+  const prepareVista = new IntersectionObserver(([entry], observer) => {
+    if (!entry?.isIntersecting) return;
+    get(".vista").classList.add("prepared");
+    observer.disconnect();
+  }, { rootMargin: "800px 0px" });
+  prepareVista.observe(scene);
   const controls = landscapeControls(scene, wrap, get("#grip"));
   function paint() {
     scene.dataset.weather = cards[index]!.dataset.bgId!;

@@ -78,7 +78,7 @@ export function journey() {
   addEventListener("resize", queue);
   addEventListener("scroll", queue, { passive: true });
   reduced.addEventListener("change", queue);
-  camera();
+  queue();
   const mouse = matchMedia("(hover:hover) and (pointer:fine)");
   for (const button of document.querySelectorAll<HTMLElement>(
     ".hero-actions .btn,.dl-actions .btn,#open-desk,#enter-desk",

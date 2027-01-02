@@ -1,6 +1,6 @@
 ---
-import desktop from "../styles/desktop.css?url";
-import voyage from "../styles/voyage.css?url";
+import desktop from "../styles/desktop.css?inline";
+import voyage from "../styles/voyage.css?inline";
 import BaseLayout from "../layouts/BaseLayout.astro";
 import JourneyDock from "../components/JourneyDock.astro";
 import Hero from "../components/Hero.astro";
@@ -11,8 +11,8 @@ import FaqSection from "../components/FaqSection.astro";
 
 <BaseLayout>
   <Fragment slot="styles">
-    <link rel="stylesheet" href={desktop} />
-    <link rel="stylesheet" href={voyage} />
+    <style is:inline set:html={desktop} />
+    <style is:inline set:html={voyage} />
   </Fragment>
   <Hero />
   <InteractiveDemo />
