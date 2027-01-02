@@ -61,9 +61,16 @@ const base = import.meta.env.BASE_URL.replace(/\/?$/, "/");
 </footer>
 
 <script>
-  import { waterWord } from "../scripts/water-word";
   const pool = document.querySelector<HTMLCanvasElement>("#water-word");
-  if(pool) waterWord(pool);
+  if (pool) {
+    // Prepare the reflection just before the footer enters the viewport.
+    const near = new IntersectionObserver(([entry]) => {
+      if (!entry.isIntersecting) return;
+      near.disconnect();
+      void import("../scripts/water-word").then(({ waterWord }) => waterWord(pool));
+    }, { rootMargin: "800px" });
+    near.observe(pool);
+  }
 </script>
 <style>
   .site-footer {

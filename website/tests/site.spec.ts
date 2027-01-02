@@ -310,6 +310,11 @@ test.describe("Responsive viewports & accessibility", () => {
 
     for (const path of ["./", "./installation/", "./privacy/"]) {
       await page.goto(path);
+      // The initial panel fades in. Check the settled foreground colors.
+      await page.evaluate(async () => {
+        const panel = document.querySelector("#demo-widget [data-demo-panel]:not([hidden])");
+        await Promise.allSettled((panel?.getAnimations() ?? []).map((a) => a.finished));
+      });
       const lightResults = await new AxeBuilder({ page }).analyze();
       expect(lightResults.violations, `Axe violations (light) on ${path}`).toEqual([]);
 

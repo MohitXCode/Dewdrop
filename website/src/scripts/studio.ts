@@ -157,12 +157,30 @@ function makeFilm(el: HTMLElement) {
 const films = Array.from(document.querySelectorAll<HTMLElement>("[data-film]"), makeFilm);
 if (!flat && !reduced.matches) {
   poster.classList.add("is-enhanced");
-  import("./hero3d")
-    .then(({ mountLogo }) => {
-      renderLogo = mountLogo(required("#sculpture"));
-      renderLogo?.(0);
-    })
-    .catch(() => poster.classList.remove("is-enhanced"));
+  // The autoplay preview covers the sculpture. Build the WebGL scene only
+  // when its poster is visible, including skipped and unsupported previews.
+  const preview = required("#hero-trailer");
+  let inView = false;
+  const near = new IntersectionObserver(([entry]) => {
+    inView = entry.isIntersecting;
+    prepare();
+  });
+  function prepare() {
+    if (!inView || !preview.hidden || preview.hasAttribute("data-pending") || reduced.matches)
+      return;
+    near.disconnect();
+    document.removeEventListener("dewdrop:preview", prepare);
+    reduced.removeEventListener("change", prepare);
+    import("./hero3d")
+      .then(({ mountLogo }) => {
+        renderLogo = mountLogo(required("#sculpture"));
+        renderLogo?.(0);
+      })
+      .catch(() => poster.classList.remove("is-enhanced"));
+  }
+  near.observe(poster);
+  document.addEventListener("dewdrop:preview", prepare);
+  reduced.addEventListener("change", prepare);
 }
 if (import.meta.env.DEV || new URLSearchParams(location.search).has("d3review"))
   Object.assign(window, { d3Motion: { renderAt: (t: number) => films.forEach((f) => f.seek(t)) } });
